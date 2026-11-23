@@ -10,7 +10,7 @@ real functions and are not listed.
 
 | Module | Function | Best | Blocker / notes |
 | --- | --- | --- | --- |
-| rt_circ_buf | free, use, store, copy, normalize_with_buf, get_avail_nowrap, get_start_used_ptr, get_start_avail_ptr, is_wrapped | 2 to 28 | v0-compare pattern ([MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md)); try the positive-test shape that solved `rt_token_start` |
+| rt_circ_buf | free, use, copy, normalize_with_buf, is_wrapped | 13 to 28 | free/use: right size with the batch 19 shape (16 words); retail stores the new position after a `beql`, gcc uses `movz` and hoists the `nUsed` load. is_wrapped: retail stores `buffer != 0` (`sltu a2,zero,a0`) as the `1` (13). See [MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md) |
 | rt_pack | rt_pack_cstring | 13 | register allocation in the rollback tail (batch 3) |
 | rt_timebase | rt_timebase_update_globaltime | 1 | retail copies `roundTrip` (`move v1,a0`) (batch 4) |
 | rt_list_buf | pool_alloc, pool_free | ~58, 13 | scan-loop peeling; `mflo` scheduled before the branch (batch 5) |
@@ -20,7 +20,7 @@ real functions and are not listed.
 | ps2/rt_time_platform | get_date_time | 1 | `bnez` vs `bnezl` delay slot (batch 7) |
 | ps2/rt_time_platform | update_base | 31 | empty delay slot after the unsigned-to-float conversion (batch 7) |
 | ps2/rt_time_platform | timer_getcount | - | COP0 `mfc0 Count`; inline asm, keep as assembly unless asm-in-C is wanted |
-| rt_token | create_table, release_ownership, grant_ownership, update_ownership | 8, 22, 31, 51 | v0-compare pattern; positive-test shape helps only partly |
+| rt_token | create_table, release_ownership, grant_ownership, update_ownership | 8, 22, 31, 51 | v0-compare pattern; positive-test shape helps only partly. release_ownership: retail re-loads 0xDAC2 into `v0` in every delay slot; `&&` chains, nesting and a preset `result` (22 to 33) do not reproduce it (batch 19). create_table has assembler `nop`s in its loop |
 | rt_token | list_check/grant/release/update_ownership, build_token_list_msg | - | not attempted |
 | ps2/rt_mtrandgen_platform | ScrambleSeed, setNewSeed_platform | - | not attempted: COP0 Count/Random inline asm, RCNT hardware counters |
 | rt_crypt | KM_GetGameSessionKey | 1 | `beqz` vs `beqzl` on the key-master test; tried nested, inverted and early-return shapes (batch 9) |
@@ -33,7 +33,7 @@ real functions and are not listed.
 | DmeMetrics | MetricsEvent | 37 | retail keeps a `sltiu <2` range check before `== 1` (a `switch`?) and copies the 12-byte record with unaligned `ldl/lwl`. It builds `NetLatencyMetricsDataArgs` with `LatencyMin`/`LatencyMax` swapped and calls the `LatencyMetrics` pair at 0x00167F80 |
 | rt_lanmessage | LANTextMessageHandler, LANRawMessageHandler | - | not attempted: 0xA8-byte message copy, then a `gLANMessage` callback |
 | MediusDMetaType | create, getThisField | - | not attempted |
-| rt_parse | rt_parse_initialize, register, reg_parser, get_callback | 32 to 58 | v0-compare pattern (batch 11) |
+| rt_parse | rt_parse_initialize, register | 20 (register) | register: right size; retail copies the old count (`move a3,a0`) and stores `*pMessageType` after the `mult` (`build/medius-work/claude/r2.c`, batch 19) |
 | rt_parse | rt_parse_execute, fragment handling, timeout, find_frag_msg | - | not attempted |
 | DmeList | NetGenerateClientList, NetGenerateJoinedClientList | 12, ~33 | single exit (`result = NetErrorInvalidArg; if (h && list) { ... result = NetErrorNone; }`) leaves only a s0/s1 swap between the handle and the strength-reduced loop pointer (`build/medius-work/cl5.c`); an explicit pointer walk is worse (batch 13) |
 | MediusDList_shared | MediusDListSubscribePack | 36 | `\|\|` chain and ternary tail both tried (batch 11) |
@@ -56,6 +56,175 @@ Use them for EE kernel and libcdvd calls (`kernel.h`: `ee_sema_t`, `CreateSema`,
 `GetThreadId`; `libcdvd-common.h`: `sceCdCLOCK`). Sony SDK calls that PS2SDK lacks
 (`sceDevctl`, `sceScfGetLocalTimefromRTC`) are declared in `code/sdk/sce_missing.h`.
 Add new ones there rather than in individual files.
+
+## Medius batch 22 (2026-11-23)
+
+**769 Medius functions now compile to exact retail bytes** (768 after batch 21).
+
+| Module | Added |
+| --- | --- |
+| `rt_udp/src/rt_p2p.c` | 1: unpack_type |
+
+Pinned:
+
+- `rt_p2p_process_overlay_type` (7 words): retail loads `OverlayInfo` after copying the
+  8-byte `RT_P2P_OVERLAY_TYPE` message to the stack; every variant hoists the load
+  (struct copy, pointer cast, local `pInfo`).
+- `rt_udp_buffer_ack`: assembler-inserted `nop`s in its search loop, like
+  `rt_comm_metric_update_single` (batch 20).
+- `rt_udp_get_packet_seed`/`rt_udp_set_packet_seed`: select a header pointer with
+  `movn` between `p + 0x18` and a constant 0x10; the header type is not identified.
+
+## Medius batch 21 (2026-11-23)
+
+**768 Medius functions now compile to exact retail bytes** (762 after batch 20).
+
+| Module | Added |
+| --- | --- |
+| `rt_comm/src/rt_comm.c` | 3: generate_lookup_query, process_response_header, process_rr |
+| `rt_udp/src/rt_udp.c` | 3: ack_list_flush, find_free_connection, process_heartbeat |
+
+New globals complete rt_comm's bss: `mediusCommLookupRecvBuffer` (0x001B1EC0, 512 bytes),
+`mediusCommLookupResponse` (0x001B20C0, `RT_COMM_LOOKUP_RESPONSE`, ending at
+`mediusCommMetrics`) and `mediusCommLookupQueryId` (0x00167F90, data u2byte).
+
+`rt_comm_receive_from`'s parameters are `(CID, pSourceAddr, pSourcePort, pBuffer,
+nBufferSize, pnBytesRead)`; batch 20 had the names in the wrong order (same bytes). Its null
+check is on `pBuffer`.
+
+`RT_UDP_ICHANNEL` now follows the prototype from 0x00 to 0x70 (`iChannel`, `Security`,
+`iConnection`, `pConnList`, `igd`, `BufferPool`, `UnconnectedRecvBuf`, `BroadcastSendBuf`,
+`LastBroadcastTime`, `pScratchBuf`, `pRecvBuf`, `nConnections`, buffer sizes).
+`RT_UDP_ICONNECTION` gains `nKeyIndex` (0x74), `pAckList` (0x84, `RT_UDP_ACK_LIST`) and
+`UserData` (0x88). The duplicate `RT_UDP3_LINKADDRESS` view was merged into
+`RT_LINKADDRESS`. All 70 rt_udp functions still probe exact.
+
+Source-shape findings:
+
+- `generate_lookup_query`: the name loop is a `do { } while (i < 256)` (a `for` adds a
+  jump to the test), and the label length is a full-width counter masked when passed.
+- `process_rr`: zero the locals in the order `nType, nClass, nDataLen, nLabelLen`.
+- `process_heartbeat`: `result = 0` at the top with one `return result`, and `Empty = 0`
+  written after the null check (otherwise the store moves into the branch delay slot).
+
+Pinned:
+
+- `rt_comm_check_for_query_response` (33 words, one-word shift): the `LinkAddressIsEqual`
+  call has an unfilled delay slot in retail, the same as `rt_comm_linkaddress_isequal`. An
+  unprototyped pointer type does not change it. Candidate: `build/medius-work/claude/cl2.c`.
+- `rt_udp_remove_non_delivery_critical_packets`: walks 8-byte records with an `int` count
+  at +0x44 and clears +0x40/+0x44; the record type is not in the prototype types.
+
+## Medius batch 20 (2026-11-23)
+
+**762 Medius functions now compile to exact retail bytes** (752 after batch 19).
+
+| Module | Added |
+| --- | --- |
+| `rt_comm/src/rt_comm.c` | 9: create, send, send_to, vsend_to, send_echo, receive, receive_from, receive_echo, resend_lookup_query |
+| `rt_udp/src/rt_udp.c` | 1: del_conn_from_list |
+
+rt_comm.c now has 37 compiled functions. Nine real functions stay in assembly, plus three
+one-instruction fragments.
+
+The platform interface is now named from 0x00 to 0x30 after the prototype
+`COMM_PLATFORM_INTERFACE` (`Create`, `Send`, `SendTo`, `VSend`, `VSendTo`, `SendEcho`,
+`Receive`, `ReceiveFrom`, `ReceiveEcho`, `GetAvailBytesToRead`). The send and receive
+wrappers matched on the first try once the slots had prototypes. 64-bit `RT_LINKADDRESS`
+arguments need a real prototype to be passed in one register.
+
+New global: `mediusCommLookupTimeoutResponse` (0x001B1E38), an `RT_COMM_LOOKUP_RESPONSE`
+(0x88). The splitter showed it as `mediusParseResult + 0x10`, but only rt_comm uses it.
+`rt_comm_check_for_query_response` also reads `mediusParseResult + 0x98` and `+ 0x298`, which
+are probably more rt_comm statics. Name them before decompiling that function.
+
+`rt_udp_del_conn_from_list`: compare as `pConnection == pCurrent->next` and read
+`piChannel->pConnList` again in the `else` (7 to 8 words off otherwise).
+
+Pinned:
+
+- `rt_comm_metric_update_single`: same instructions, but retail has assembler hazard
+  `nop`s (two after `mtc1`/before each `div.s`, one after each `b`) that our ee-gcc 2.96
+  `as` does not emit. Likely needs the legacy assembler profile used for 989snd.
+- `rt_comm_skip_query_section` (20): retail has a `nop` before the loop head, probably the
+  same assembler issue; best shape is a `result` set inside the `!nLabelLen` branch.
+- `rt_udp_get_address`: retail tests `&piChannel->field2C != 0` (`li v0,-0x2C; bne a0,v0`)
+  before reading +0x38; the struct at +0x2C is unknown. Batch 21 identifies it as
+  `UnconnectedRecvBuf` (+0x38 is its `pHead`).
+
+## Medius batch 19 (2026-11-23)
+
+**752 Medius functions now compile to exact retail bytes** (746 after batch 18).
+
+| Module | Added |
+| --- | --- |
+| `rt_util/rt_circ_buf.c` | 4: store, get_avail_nowrap, get_start_used_ptr, get_start_avail_ptr |
+| `rt_util/rt_parse.c` | 2: reg_parser, get_callback |
+
+**The rt_circ_buf v0-compare pattern is partly solved.** Test the getter's out-value
+positively and put the failure return last:
+
+- `store`: `if (avail >= size) { ...; return 0; } return RT_CIRC_BUF_ERROR;`
+- Pointer getters: `if (used) { *pointer = &buffer->pBuf[buffer->nStartPos]; } else { return
+  RT_CIRC_BUF_ERROR; } return 0;`. The early `if (!used) return ...` form was 8 words off.
+- `get_avail_nowrap`: `else if (buffer->nEndPos >= buffer->nStartPos)` with the `nSize` case
+  first; `<`/`>` orders leave 6 words.
+
+`rt_parse_get_callback` and `rt_parse_reg_parser` match as straightforward code once
+`rtParseMaxTypes`/`rtParseMaxClasses` are declared `unsigned int` and the callback table as
+`int (**)()`. The earlier 32 to 58-word drafts were not a v0 problem.
+
+## Medius batch 18 (2026-11-23)
+
+16 more functions compile to exact retail bytes (746 after batch 17's 730).
+
+| Module | Added |
+| --- | --- |
+| `rt_comm/src/rt_comm.c` | 14: startup, shutdown, update, destroy, get_interface_data, get_local_port, is_connected, is_valid_channel, metric_init, metric_add_data, metric_update, echo_send, echo_update, echo_shutdown |
+| `rt_udp/src/rt_udp.c` | 2: get_sequence_id, get_buffer_size |
+
+Types: `mediusCommMetrics` is now the debug-info `RT_COMM_METRIC_DATA` (`StartTime` plus four
+`RT_COMM_METRIC` counters). `rt_comm_metric_update` takes no arguments: `metric_add_data`
+tail-calls it with a garbage `a0`, and `rt_comm_get_metrics` still matches with the `void`
+prototype. The platform interface gained `Destroy` (0x0C) and `IsConnected` (0x48).
+
+Source-shape findings:
+
+- **`&&` chain, then `return 1; return 0;`** gives retail's per-test `move v0,zero` delay
+  slots in `rt_comm_is_valid_channel`; separate early returns fold into one `sltiu`.
+  Nested `if`s match too. Worth trying on the v0-compare functions.
+- A channel type range check is `(RT_U4BYTE)Type < MAX_RT_COMM_CHANNEL_TYPE` (`sltiu`).
+- `rt_comm_is_connected`: the call sits inside `if (!CID->bConnected)`, sharing the
+  `*pbConnected = CID->bConnected; return 0;` tail.
+- `rt_udp_get_sequence_id`: write the two bytes of a local `RT_U2BYTE` in index order
+  `[0]`, `[1]`; gcc emits them in reverse, matching retail. A union shifts and ORs instead.
+- `rt_udp_get_buffer_size`: a store and `return 0` in each `which` branch, not one shared store.
+- **`rt_comm_echo_update` solves a v0-compare case.** Retail loads the `bReceived` out-value
+  into `v0`. An early `if (!bReceived) return 0;` puts it in `v1` (8 words off). Testing it
+  only as `if (bReceived) { callback }` inside `do { } while (bReceived)` matches; so do
+  `if (!bReceived) break;` and `if (bReceived && callback)`. `SeqNum` is initialised before
+  `bReceived` (retail stores 0x14 before 0x10). Try this on the rt_circ_buf getters.
+
+New globals. None has a debug-info name; the two structs use the prototype `dltypes.txt` types,
+whose sizes match the `memset` lengths in startup/shutdown:
+
+| Name | Address | Type |
+| --- | --- | --- |
+| `mediusCommStartupCount` | 0x00167F8C | core.data word, startup reference count |
+| `mediusCommMetricsResetTime` | 0x001B2180 | `RT_TIME_STAMP`, written only by `rt_comm_metric_init` |
+| `mediusCommLookupData` | 0x001B2188 | `RT_COMM_LOOKUP_DATA` (0x224) |
+| `mediusCommEchoInfo` | 0x001B23B0 | `RT_COMM_CLIENT_ECHO_INFO` (0xC) |
+
+The platform interface now also names `Startup` (0x00), `Shutdown` (0x04) and `Update` (0x4C).
+
+Not integrated:
+
+- `rt_comm_get_host_by_name_nb` (2 words): right size and layout; only the `lui` temporary
+  for `&mediusCommLookupData` is `a0` instead of retail's `v0`. Tried a local pointer,
+  `!= 0` tests, a preset result and reordered locals. Candidate: `build/medius-work/claude/g2.c`.
+- `rt_comm_linkaddress_isequal` (5 words): retail leaves `ld a1` before `jalr` and a `nop`
+  in its delay slot.
+- `rt_udp_get_pool_used` (6): retail does not tail-call `rt_list_buf_get_pool_used`.
 
 ## Medius batch 17 (2026-10-29)
 
@@ -139,7 +308,7 @@ Medius inventory: 663 of 1,462 INCLUDE_ASM entries replaced (45.35%).
 | `MediusClientLibrary/src/MediusClient.c` | 12: NAT service address, processing state, client address list, queued request type, connect callback set/get/clear, MUISDisconnectCB |
 | `dme_client/src/DmeLocal.c` | 5: RemoteClientDisconnects, NetIGetValidClientCount, NetConvertTransportFlags, udp_event_cb, p2p_broadcast_update_cb |
 | `rt_comm/src/ps2/scei/rt_comm_platform.c` | 2: rt_comm_platform_destroy, rt_comm_platform_shutdown |
-| `rt_libnet/ee/src/libnet.c` | 1: CallRpc. Its two `scePrintf` strings are placed by one slot, 0x00195858–0x001958B9. |
+| `rt_libnet/ee/src/libnet.c` | 1: CallRpc. Its two `scePrintf` strings are placed by one slot, 0x00195858 to 0x001958B9. |
 
 **Keeping `jal` + `jr` before the return.** Some functions end in a call that retail does
 not tail-call, while other functions in the same file do. They match when declared `int` and
@@ -260,7 +429,7 @@ Medius inventory: 503 of 1,462 INCLUDE_ASM entries replaced (34.40%).
 
 | Module | Compiled (exact) | Retained assembly |
 | --- | --- | --- |
-| `dme_client/src/DmeLocal.c` | 34 small functions (getters/setters, mutex and memory wrappers, NetUseDme, udp_data_cb, ParseMessageList, …) | the larger functions |
+| `dme_client/src/DmeLocal.c` | 34 small functions (getters/setters, mutex and memory wrappers, NetUseDme, udp_data_cb, ParseMessageList, ...) | the larger functions |
 | `MediusDList/src/MediusDList.c` | 20 (init/cleanup, subscriptions, action checks, callbacks, refresh/unsubscribe, setLevel) | SendDRequest_, SendSubscription_, subscribe, ParseMsg_, UpdateDList_ |
 | `rt_comm/src/rt_comm.c` | 14 (channel ids, link-address helpers, platform-interface wrappers, metrics) | the rest |
 
@@ -289,7 +458,7 @@ Source-shape findings:
 - `DMEmalloc` takes `unsigned int` and passes it to the `unsigned long` size parameter.
   That gives retail's `dsll32`/`dsrl32` zero-extension.
 - rt_comm passes `RT_LINKADDRESS` by value.
-- Retail DmeLocal mixes tail calls (DmeFree, NetMutexLock, …) with one `jal` + `jr`
+- Retail DmeLocal mixes tail calls (DmeFree, NetMutexLock, ...) with one `jal` + `jr`
   (RemoteClientDisconnects), so one per-file flag cannot match both kinds.
 
 Pinned:
@@ -310,7 +479,7 @@ Medius inventory: 435 of 1,462 INCLUDE_ASM entries replaced (29.75%).
 | `MediusClientLibrary/src/callback.c` | 137 of 138: 117 dispatchers, 11 size-only handlers, 9 written-out handlers | MediusUniqueCallbackUniverseVariableInfoHandler |
 | `MediusDList/src/MediusDType.c` | 19 (mask builders, field lookup, type/meta getters, print) | getFieldId___dupe2, createMask, create___dupe2 |
 | `MediusDList/src/MediusDArgList.c` | 9 (construct, destruct, top-field getters, getNumArguments, getObjectSize, print, rewindMask) | see "Pinned for later" |
-| `dme_object/src/DmeObject.c` | 9 lock/forward wrappers (NetRegisterObjectStart … NetGetSessionMasterClientIndex) | NetRegisterStructure, NetCreateObject, NetObjectField |
+| `dme_object/src/DmeObject.c` | 9 lock/forward wrappers (NetRegisterObjectStart to NetGetSessionMasterClientIndex) | NetRegisterStructure, NetCreateObject, NetObjectField |
 | `MediusMessage/src/MediusMessage.c` | MediusMessageDestCreate, _packTransaction, getObjectSize___dupe3 | see "Pinned for later" |
 | `MediusClientLibrary/src/MediusBilling.c` | +5: MediusBillingServerVersion, Update, IsLoaded, AccountLogout, ClientVersion | MediusBillingAccountLogin, MediusBillingLogInCallback |
 | `MediusClientLibrary/src/MediusFileServices.c` | +1: MediusFileListFiles | Upload, InitAttributes |
@@ -367,14 +536,14 @@ Medius inventory: 251 of 1,462 INCLUDE_ASM entries replaced (17.17%).
 
 | Module | Compiled (exact) | Retained assembly |
 | --- | --- | --- |
-| `MediusClientLibrary/src/MediusBilling.c` | 22 clan request wrappers (MediusCreateClan … MediusGetClanTeamChallengeHistory) | the MediusBilling* functions, leftover fragments |
+| `MediusClientLibrary/src/MediusBilling.c` | 22 clan request wrappers (MediusCreateClan to MediusGetClanTeamChallengeHistory) | the MediusBilling* functions, leftover fragments |
 | `MediusClientLibrary/src/MediusClans.c` (complete) | MediusUpdateClanStats, MediusClanLadderList, MediusClanLadderPosition, MediusGetClanMemberList_ExtraInfo | fragment `func_01ED53A0` |
 | `MediusClientLibrary/src/MediusFileServices.c` | MediusFileCreate, MediusFileClose, MediusFileDownload, MediusFileDelete | see "Pinned for later" |
 | `MediusClientLibrary/src/MediusClient.c` | +6: MediusLadderList_ExtraInfo, MediusLadderPosition_ExtraInfo, MediusSessionEnd, MediusUpdateClientState, MediusSetLobbyWorldFilter, MediusAccountDelete | see "Pinned for later" |
 | `dme_client/src/DmeAddress.c` | +1: BinaryAddressToNetAddress (jump table 0x00195B70) | StringAddressToNetAddress, NetIAddressToStringAddress |
 
 **Clan wrapper names are inferred.** The retail debug information has no function at
-0x01ED4818–0x01ED54A8, so the names are not from DWARF. Evidence for each:
+0x01ED4818 to 0x01ED54A8, so the names are not from DWARF. Evidence for each:
 
 - the `MediusSendMessage` size equals the size of exactly one `Medius*Request` type in the
   debug information;
@@ -452,7 +621,7 @@ pointer. `sequence.h` holds `CSequence`/`SEQBLOCK` (0x4010) and `CVSequence`/`VS
 
 Jump tables: Medius objects now go through `svo3_rodata_sections.py`, like SVO3 and
 iksemel. A `switch` table compiled inside `.medius_<module>_<fn>` moves to
-`.medius_<module>_<fn>.rodata` (later tables in the same function get `.rodata.1`, …).
+`.medius_<module>_<fn>.rodata` (later tables in the same function get `.rodata.1`, ...).
 Register each table under `rodata:` in `decompiled_functions.yaml`: object, function,
 section, and the retail table start and end in `core.data/091E80.rodata`. Use the end of
 the table entries, not the padding after them. The linker places the compiled table at

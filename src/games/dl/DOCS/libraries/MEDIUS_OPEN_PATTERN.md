@@ -1,8 +1,10 @@
 # Medius open pattern: getter result compared in v0 (2026-10-19)
 
-Status: **unsolved.** Nine `rt_circ_buf.c` functions stay in assembly because of it.
-The module still matches retail byte-for-byte through retained assembly; see
-[MEDIUS.md](MEDIUS.md).
+Status: **partly solved (2026-11-23).** Testing the out-value positively, with the failure
+return last, matches `store`, `get_start_used_ptr`, `get_start_avail_ptr` and
+`get_avail_nowrap` (MEDIUS.md batch 19), and `rt_comm_echo_update` (batch 18). Still in
+assembly: `free`, `use`, `copy`, `normalize_with_buf` and `is_wrapped`. The module still
+matches retail byte-for-byte through retained assembly; see [MEDIUS.md](MEDIUS.md).
 
 | Function | Address | Best candidate | Remaining difference |
 | --- | --- | --- | --- |
