@@ -32,6 +32,8 @@ extern unsigned int *gaTypeCount;
 extern void *rtParseMessageCounts;
 // 256 fragment-reassembly slots of 0x34 bytes.
 extern RT_PARSE_FRAG_MSG *rtParseFragments;
+extern unsigned int rtParseMaxTypes;
+extern unsigned int rtParseMaxClasses;
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_initialize);
 
@@ -55,11 +57,38 @@ int MEDIUS_PARSE_SECTION(rt_parse_shutdown) rt_parse_shutdown(void)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_register);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_reg_parser);
+int MEDIUS_PARSE_SECTION(rt_parse_reg_parser) rt_parse_reg_parser(unsigned int MessageType, unsigned int MessageClass, int (*pCallback)())
+{
+    if (rtParseInitialized != 1) return 5;
+    if (!rtParseParsers) return 5;
+    if (!gaTypeCount) return 5;
+    if (MessageType >= 256) return 2;
+    if (MessageClass >= rtParseMaxClasses) return 2;
+    if (gaTypeCount[MessageClass] > rtParseMaxTypes) return 1003;
+    if (MessageType >= gaTypeCount[MessageClass]) {
+        gaTypeCount[MessageClass] = MessageType;
+        gaTypeCount[MessageClass]++;
+    }
+    if (rtParseParsers[MessageClass * rtParseMaxTypes + MessageType]) return 1002;
+    rtParseParsers[MessageClass * rtParseMaxTypes + MessageType] = pCallback;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_execute);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_get_callback);
+int MEDIUS_PARSE_SECTION(rt_parse_get_callback) rt_parse_get_callback(unsigned int MessageClass, unsigned int MessageType, int (**ppCallback)())
+{
+    if (!ppCallback) return 2;
+    *ppCallback = 0;
+    if (rtParseInitialized != 1) return 5;
+    if (!rtParseParsers) return 5;
+    if (!gaTypeCount) return 5;
+    if (MessageClass >= rtParseMaxClasses) return 2;
+    if (MessageType >= rtParseMaxTypes) return 2;
+    *ppCallback = rtParseParsers[MessageClass * rtParseMaxTypes + MessageType];
+    if (*ppCallback) return 0;
+    return 2;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_fragment_message);
 

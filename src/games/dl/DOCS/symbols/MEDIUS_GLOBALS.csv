@@ -53,7 +53,15 @@ mediusConnInfoTable,0x001AF918,code/medius/dme_client/src/DmeLocal.c,"core.bss N
 mediusClientPingInfo,0x001AF928,code/medius/dme_client/src/DmeLocal.c,"core.bss void *[256], no debug-info name; per-client ping info pointers",DmeLocal
 mediusNetUpdateErrors,0x001AFD80,code/medius/dme_client/src/DmeLocal.c,"core.bss 0x28 bytes, no debug-info name; accumulated NetUpdate connection errors",DmeLocal
 mediusParseResult,0x001B1E28,code/medius/dme_client/src/DmeLocal.c,"core.bss int[], no debug-info name; last parse result per DME connection",DmeLocal
-mediusCommMetrics,0x001B2148,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_METRICS (0x38), no debug-info name; copied out by rt_comm_get_metrics after rt_comm_metric_update",rt_comm
+mediusCommMetrics,0x001B2148,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_METRIC_DATA (0x38), no debug-info name; copied out by rt_comm_get_metrics after rt_comm_metric_update",rt_comm
+mediusCommMetricsResetTime,0x001B2180,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_TIME_STAMP, no debug-info name; copy of the metrics start time written only by rt_comm_metric_init",rt_comm
+mediusCommLookupTimeoutResponse,0x001B1E38,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_RESPONSE (0x88, prototype type), no debug-info name; cleared, given RT_COMM_LOOKUP_TIMEOUT and passed to the lookup callback by rt_comm_resend_lookup_query after 60 sends",rt_comm
+mediusCommLookupRecvBuffer,0x001B1EC0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_U1BYTE[512], no debug-info name; DNS response buffer filled by rt_comm_check_for_query_response through rt_comm_receive_from",rt_comm
+mediusCommLookupResponse,0x001B20C0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_RESPONSE (0x88, prototype type), no debug-info name; addresses parsed from a DNS answer and passed to the lookup callback; ends at mediusCommMetrics",rt_comm
+mediusCommLookupQueryId,0x00167F90,code/medius/rt_comm/src/rt_comm.c,"core.data u2byte, no debug-info name; next DNS query ID, post-incremented by rt_comm_generate_lookup_query",rt_comm
+mediusCommLookupData,0x001B2188,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_DATA (0x224, prototype type), no debug-info name; pending non-blocking DNS lookup cleared by rt_comm_startup/shutdown and passed to the lookup query functions",rt_comm
+mediusCommEchoInfo,0x001B23B0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_CLIENT_ECHO_INFO (0xC, prototype type), no debug-info name; echo channel used by rt_comm_echo_send/update/shutdown",rt_comm
+mediusCommStartupCount,0x00167F8C,code/medius/rt_comm/src/rt_comm.c,"core.data word, 0 in retail, no debug-info name; rt_comm_startup reference count, decremented by rt_comm_shutdown and tested by rt_comm_update",rt_comm
 mediusDListInterestIds,0x001B7908,code/medius/MediusDList/src/MediusDList.c,"core.bss int[2], no debug-info name; interest id per list id",MediusDList
 mediusDListMetaTypes,0x001B7910,code/medius/MediusDList/src/MediusDList.c,"core.bss MediusDMetaType *[2], no debug-info name; per-list player list meta types filled by MediusDListInit",MediusDList
 mediusDListPlayerInterestCallback,0x001B7918,code/medius/MediusDList/src/MediusDList.c,"core.bss MediusDInterestCallback (0x14), no debug-info name; player interest callback record",MediusDList

@@ -16,6 +16,7 @@
 #endif
 
 extern void *memset(void *pointer, int value, unsigned int size);
+extern void *memcpy(void *destination, const void *source, unsigned int size);
 
 int MEDIUS_CIRC_SECTION(rt_circ_buf_create) rt_circ_buf_create(RT_CIRC_BUF *buffer, unsigned int size, unsigned char *scratch)
 {
@@ -59,7 +60,36 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", 
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_use);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_store);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_store) rt_circ_buf_store(RT_CIRC_BUF *buffer, unsigned char *source, unsigned int size)
+{
+    int result;
+    unsigned int avail = 0;
+    unsigned int tail;
+
+    if (!buffer) return RT_INVALID_PARAM;
+    if (!source) return RT_INVALID_PARAM;
+    if (!size) return RT_INVALID_PARAM;
+    result = rt_circ_buf_get_avail(buffer, &avail);
+    if (result != 0) return result;
+    if (avail >= size) {
+        tail = buffer->nSize - buffer->nEndPos;
+        if (tail >= size) {
+            memcpy(buffer->pBuf + buffer->nEndPos, source, size);
+            buffer->nUsed += size;
+            buffer->nEndPos += size;
+            if (buffer->nEndPos == buffer->nSize) buffer->nEndPos = 0;
+        } else {
+            memcpy(buffer->pBuf + buffer->nEndPos, source, tail);
+            size -= tail;
+            buffer->nUsed += tail;
+            memcpy(buffer->pBuf, source + tail, size);
+            buffer->nUsed += size;
+            buffer->nEndPos = size;
+        }
+        return 0;
+    }
+    return RT_CIRC_BUF_ERROR;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_copy);
 
@@ -103,11 +133,53 @@ int MEDIUS_CIRC_SECTION(rt_circ_buf_get_avail) rt_circ_buf_get_avail(RT_CIRC_BUF
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_get_avail_nowrap);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_get_avail_nowrap) rt_circ_buf_get_avail_nowrap(RT_CIRC_BUF *buffer, unsigned int *avail)
+{
+    if (!buffer) return RT_INVALID_PARAM;
+    if (!avail) return RT_INVALID_PARAM;
+    if (buffer->nUsed == buffer->nSize) {
+        *avail = 0;
+    } else if (buffer->nEndPos >= buffer->nStartPos) {
+        *avail = buffer->nSize - buffer->nEndPos;
+    } else {
+        *avail = buffer->nStartPos - buffer->nEndPos;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_get_start_used_ptr);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_get_start_used_ptr) rt_circ_buf_get_start_used_ptr(RT_CIRC_BUF *buffer, unsigned char **pointer)
+{
+    int result;
+    unsigned int used = 0;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_get_start_avail_ptr);
+    if (!buffer) return RT_INVALID_PARAM;
+    if (!pointer) return RT_INVALID_PARAM;
+    result = rt_circ_buf_get_used(buffer, &used);
+    if (result) return result;
+    if (used) {
+        *pointer = &buffer->pBuf[buffer->nStartPos];
+    } else {
+        return RT_CIRC_BUF_ERROR;
+    }
+    return 0;
+}
+
+int MEDIUS_CIRC_SECTION(rt_circ_buf_get_start_avail_ptr) rt_circ_buf_get_start_avail_ptr(RT_CIRC_BUF *buffer, unsigned char **pointer)
+{
+    int result;
+    unsigned int avail = 0;
+
+    if (!buffer) return RT_INVALID_PARAM;
+    if (!pointer) return RT_INVALID_PARAM;
+    result = rt_circ_buf_get_avail(buffer, &avail);
+    if (result) return result;
+    if (avail) {
+        *pointer = &buffer->pBuf[buffer->nEndPos];
+    } else {
+        return RT_CIRC_BUF_ERROR;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_is_wrapped);
 

@@ -26,44 +26,64 @@ typedef struct {
     char pad4[0x10 - 0x4];
 } RT_LIST_BUF;
 
-typedef struct RT_UDP_ICONNECTION {
-    RT_U4BYTE State;
-    char pad4[0x8 - 0x4];
-    RT_LINKADDRESS DestAddress;
-    RT_U4BYTE DestPort;
-    RT_LIST_BUF SendBuf;
-    RT_LIST_BUF RecvBuf;
-    char pad34[0x44 - 0x34];
-    RT_U4BYTE InactivityTimeout;
-    RT_U4BYTE pad48;
-    RT_U4BYTE LatencyC;
-    RT_U4BYTE LatencyA;
-    RT_U4BYTE LatencyB;
-    char pad58[0x5C - 0x58];
-    RT_U2BYTE VirtualPort;
-    char pad5e[0x70 - 0x5E];
-    RT_U4BYTE nPeerID;
-    char pad74[0x8C - 0x74];
-    struct RT_UDP_ICONNECTION *next;
+typedef struct { // 0x402
+    /* 0x000 */ RT_U2BYTE Count;
+    /* 0x002 */ RT_U2BYTE Acks[512];
+} RT_UDP_ACK_LIST;
+
+typedef struct RT_UDP_ICONNECTION { // 0x90
+    /* 0x00 */ RT_U4BYTE State;
+    /* 0x04 */ char pad4[0x8 - 0x4];
+    /* 0x08 */ RT_LINKADDRESS DestAddress;
+    /* 0x10 */ RT_U4BYTE DestPort;
+    /* 0x14 */ RT_LIST_BUF SendBuf;
+    /* 0x24 */ RT_LIST_BUF RecvBuf;
+    /* 0x34 */ char pad34[0x44 - 0x34];
+    /* 0x44 */ RT_U4BYTE InactivityTimeout;
+    /* 0x48 */ RT_U4BYTE pad48;
+    /* 0x4c */ RT_U4BYTE LatencyC;
+    /* 0x50 */ RT_U4BYTE LatencyA;
+    /* 0x54 */ RT_U4BYTE LatencyB;
+    /* 0x58 */ char pad58[0x5C - 0x58];
+    /* 0x5c */ RT_U2BYTE VirtualPort;
+    /* 0x5e */ char pad5e[0x70 - 0x5E];
+    /* 0x70 */ RT_U4BYTE nPeerID;
+    /* 0x74 */ RT_U4BYTE nKeyIndex;
+    /* 0x78 */ char pad78[0x84 - 0x78];
+    /* 0x84 */ RT_UDP_ACK_LIST *pAckList;
+    /* 0x88 */ void *UserData;
+    /* 0x8c */ struct RT_UDP_ICONNECTION *next;
 } RT_UDP_ICONNECTION;
 
 typedef void (*RT_UDP_RESOLVE_CB)(void *piChannel, RT_U4BYTE b, RT_LINKADDRESS addr, RT_U4BYTE port, void *pUserData);
 
-typedef struct {
-    char pad0[0xC];
-    RT_UDP_ICONNECTION *pConnList;
-    void *igd;
-    char BufferPool[0x70 - 0x14];
-    RT_U4BYTE AggregationInterval;
-    char pad74[0x80 - 0x74];
-    RT_U4BYTE bListening;
-    RT_U4BYTE bResolving;
-    char pad88[0x94 - 0x88];
-    RT_LINKADDRESS LocalIP;
-    RT_U4BYTE BindPort;
-    char pad9c[0xB0 - 0xA0];
-    RT_UDP_RESOLVE_CB pResolveCallback;
-    void *pResolveUserData;
+typedef struct { // 0xb8
+    /* 0x00 */ void *iChannel;
+    /* 0x04 */ RT_U4BYTE Security;
+    /* 0x08 */ RT_UDP_ICONNECTION *iConnection;
+    /* 0x0c */ RT_UDP_ICONNECTION *pConnList;
+    /* 0x10 */ void *igd;
+    /* 0x14 */ char BufferPool[0x2C - 0x14];
+    /* 0x2c */ RT_LIST_BUF UnconnectedRecvBuf;
+    /* 0x3c */ RT_LIST_BUF BroadcastSendBuf;
+    /* 0x4c */ RT_U4BYTE LastBroadcastTime[2];
+    /* 0x54 */ RT_U4BYTE BroadcastLatencyCriticalPending;
+    /* 0x58 */ RT_U1BYTE *pScratchBuf;
+    /* 0x5c */ RT_U1BYTE *pRecvBuf;
+    /* 0x60 */ RT_U4BYTE nConnections;
+    /* 0x64 */ RT_U4BYTE nSendBufSize;
+    /* 0x68 */ RT_U4BYTE nRecvBufSize;
+    /* 0x6c */ RT_U4BYTE nMaxMsgSize;
+    /* 0x70 */ RT_U4BYTE AggregationInterval;
+    /* 0x74 */ char pad74[0x80 - 0x74];
+    /* 0x80 */ RT_U4BYTE bListening;
+    /* 0x84 */ RT_U4BYTE bResolving;
+    /* 0x88 */ char pad88[0x94 - 0x88];
+    /* 0x94 */ RT_LINKADDRESS LocalIP;
+    /* 0x9c */ RT_U4BYTE BindPort;
+    /* 0xa0 */ char pad9c[0xB0 - 0xA0];
+    /* 0xb0 */ RT_UDP_RESOLVE_CB pResolveCallback;
+    /* 0xb4 */ void *pResolveUserData;
 } RT_UDP_ICHANNEL;
 
 typedef struct {
@@ -101,12 +121,9 @@ extern char mediusUdpVersionString[];
 extern RT_U4BYTE mediusUdpInactivityTimeout;
 
 typedef struct {
-    unsigned int Addr[2];
-} RT_UDP3_LINKADDRESS;
-typedef struct {
     void *comm;
     char pad4[0x8 - 0x4];
-    RT_UDP3_LINKADDRESS addr;
+    RT_LINKADDRESS addr;
     int port;
     char pad14[0x5E - 0x14];
     unsigned short id;
@@ -124,8 +141,10 @@ extern int rt_comm_destroy(void *c);
 extern int rt_memory_free(void *p);
 extern int rt_upnp_destroy(void *p);
 extern int rt_comm_shutdown(void);
-extern int rt_comm_send_to(void *c, RT_UDP3_LINKADDRESS addr, int port, void *buf, int len, int *out);
+extern int rt_comm_send_to(void *c, RT_LINKADDRESS addr, int port, void *buf, int len, int *out);
 extern void *memset(void *, int, unsigned int);
+extern void *memcpy(void *, const void *, unsigned int);
+extern int memcmp(const void *, const void *, unsigned int);
 extern int rt_upnp_get_external_address(void *u);
 
 void MEDIUS_UDP_SECTION(rt_udp_enable_unexpected_port) rt_udp_enable_unexpected_port(int b_setting)
@@ -133,9 +152,31 @@ void MEDIUS_UDP_SECTION(rt_udp_enable_unexpected_port) rt_udp_enable_unexpected_
     mediusUdpUnexpectedPortEnabled = b_setting;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_get_sequence_id);
+RT_U2BYTE MEDIUS_UDP_SECTION(rt_udp_get_sequence_id) rt_udp_get_sequence_id(RT_UDP_SUB_HEADER *pSubHeader)
+{
+    RT_U2BYTE SeqId;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_ack_list_flush);
+    ((RT_U1BYTE *)&SeqId)[0] = pSubHeader->Seq.b[0];
+    ((RT_U1BYTE *)&SeqId)[1] = pSubHeader->Seq.b[1];
+    return SeqId;
+}
+
+RT_RESULT MEDIUS_UDP_SECTION(rt_udp_ack_list_flush) rt_udp_ack_list_flush(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection)
+{
+    RT_U1BYTE Packet[0x410];
+    int nBytesSent;
+    RT_RESULT result;
+
+    if (!pConnection->pAckList) {
+        return 3;
+    }
+    *(RT_U2BYTE *)Packet = 0x4000;
+    memcpy(Packet + 2, pConnection->pAckList, pConnection->pAckList->Count * 2 + 2);
+    result = rt_comm_send_to(piChannel->iChannel, pConnection->DestAddress, pConnection->DestPort, Packet,
+                             pConnection->pAckList->Count * 2 + 4, &nBytesSent);
+    pConnection->pAckList->Count = 0;
+    return result;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_buffer_ack);
 
@@ -215,7 +256,28 @@ RT_RESULT MEDIUS_UDP_SECTION(rt_udp_set_aggregation_interval) rt_udp_set_aggrega
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_get_buffer_size);
+RT_RESULT MEDIUS_UDP_SECTION(rt_udp_get_buffer_size) rt_udp_get_buffer_size(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection, RT_U4BYTE which, RT_U4BYTE *pSize)
+{
+    *pSize = 0;
+    if (piChannel == 0) {
+        return 0xD2F2;
+    }
+    if (pConnection == 0) {
+        return 0xD2F3;
+    }
+    if (pConnection->State != 0xD) {
+        return 0xD2F3;
+    }
+    if (which == 0) {
+        *pSize = pConnection->SendBuf.nDataSize;
+        return 0;
+    }
+    if (which == 1) {
+        *pSize = pConnection->RecvBuf.nDataSize;
+        return 0;
+    }
+    return 2;
+}
 
 RT_RESULT MEDIUS_UDP_SECTION(rt_udp_get_aggregation_interval) rt_udp_get_aggregation_interval(RT_UDP_ICHANNEL *piChannel, RT_U4BYTE *pInterval)
 {
@@ -350,9 +412,39 @@ void MEDIUS_UDP_SECTION(rt_udp_add_conn_to_list) rt_udp_add_conn_to_list(RT_UDP_
     piChannel->pConnList = pConnection;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_del_conn_from_list);
+void MEDIUS_UDP_SECTION(rt_udp_del_conn_from_list) rt_udp_del_conn_from_list(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection)
+{
+    RT_UDP_ICONNECTION *pCurrent;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_find_free_connection);
+    if (piChannel->pConnList == pConnection) {
+        piChannel->pConnList = pConnection->next;
+    } else {
+        pCurrent = piChannel->pConnList;
+        while (pCurrent) {
+            if (pConnection == pCurrent->next) {
+                pCurrent->next = pConnection->next;
+                break;
+            }
+            pCurrent = pCurrent->next;
+        }
+    }
+}
+
+RT_UDP_ICONNECTION *MEDIUS_UDP_SECTION(rt_udp_find_free_connection) rt_udp_find_free_connection(RT_UDP_ICHANNEL *piChannel)
+{
+    RT_U4BYTE i;
+    RT_UDP_ICONNECTION *pConnection = piChannel->iConnection;
+
+    for (i = 0; i < piChannel->nConnections; i++, pConnection++) {
+        if (pConnection->State == 0) {
+            memset(pConnection, 0, sizeof(RT_UDP_ICONNECTION));
+            pConnection->nKeyIndex = i;
+            pConnection->InactivityTimeout = mediusUdpInactivityTimeout;
+            return pConnection;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_setup_packet_sub_header);
 
@@ -395,7 +487,23 @@ RT_RESULT MEDIUS_UDP_SECTION(rt_udp_process_reset) rt_udp_process_reset(RT_UDP_I
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_process_heartbeat);
+RT_RESULT MEDIUS_UDP_SECTION(rt_udp_process_heartbeat) rt_udp_process_heartbeat(RT_UDP_ICHANNEL *piChannel, void *pData, RT_UDP_ICONNECTION *pConnection)
+{
+    RT_RESULT result = 0;
+    RT_U2BYTE Empty;
+
+    if (!pConnection) {
+        return 0xD2F3;
+    }
+    Empty = 0;
+    if (memcmp(&Empty, pData, 2) != 0 || pConnection->State != 0xD) {
+        result = 0xD2F4;
+        if (pConnection->State != 0xD) {
+            result = 0xD2F5;
+        }
+    }
+    return result;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_process_acknowlege);
 

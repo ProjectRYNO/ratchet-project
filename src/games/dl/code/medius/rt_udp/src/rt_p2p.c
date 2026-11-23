@@ -140,6 +140,7 @@ extern int rt_p2p_generate_grid_add_peer(RT_P2P3 *p, char idx);
 extern int rt_p2p_generic_disconnect(RT_P2P3 *p, void *conn, int a, int b);
 extern int rt_time_start(void *t);
 extern int rt_udp_deny(void *ch, void *conn);
+extern int rt_msg_get_u2byte(unsigned char *buffer, unsigned short *value);
 
 RT_RESULT MEDIUS_P2P_SECTION(NetUsePeerToPeer) NetUsePeerToPeer(RT_P2P_INTERFACE_PARAMS *pParams)
 {
@@ -368,7 +369,14 @@ RT_U2BYTE MEDIUS_P2P_SECTION(rt_p2p_pack_type) rt_p2p_pack_type(int type, RT_U2B
     return (size & 0x7FF) | ((type & 0x1F) << 11);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_unpack_type);
+void MEDIUS_P2P_SECTION(rt_p2p_unpack_type) rt_p2p_unpack_type(RT_U1BYTE *pMsg, RT_U4BYTE *pType, RT_U2BYTE *pIndex)
+{
+    RT_U2BYTE value;
+
+    rt_msg_get_u2byte(pMsg, &value);
+    *pType = value >> 11;
+    *pIndex = value & 0x7FF;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_udp_event_cb);
 

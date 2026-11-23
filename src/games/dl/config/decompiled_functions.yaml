@@ -1347,6 +1347,10 @@ functions:
   rt_circ_buf_get_used: 0x01EA71C8
   rt_circ_buf_get_used_nowrap: 0x01EA71F0
   rt_circ_buf_get_avail: 0x01EA7248
+  rt_circ_buf_store: 0x01EA6EC0
+  rt_circ_buf_get_avail_nowrap: 0x01EA7278
+  rt_circ_buf_get_start_used_ptr: 0x01EA72C8
+  rt_circ_buf_get_start_avail_ptr: 0x01EA7338
   rt_ip_string2ip: 0x01EA9140
   rt_ip_ip2string: 0x01EA91C0
   rt_list_buf_create_pool: 0x01EB5FB0
@@ -1430,6 +1434,8 @@ functions:
   NetIRegisterApplicationMessage: 0x01EA62A8
   rt_parse_shutdown: 0x01EAA610
   rt_parse_update: 0x01EAAE98
+  rt_parse_reg_parser: 0x01EAA7B8
+  rt_parse_get_callback: 0x01EAAA90
   NetBitMaskIsSet: 0x01E9FF68
   NetBitMaskSet: 0x01E9FFD8
   MediusDListUpdatePack: 0x01EDA408
@@ -1687,6 +1693,7 @@ functions:
   rt_p2p_generate_grid: 0x01EBBDC0
   rt_p2p_get_latency_info: 0x01EBCE60
   rt_p2p_set_host_inactivity_timeout_connection: 0x01EBCF88
+  rt_p2p_unpack_type: 0x01EB8EB0
   rt_udp_enable_unexpected_port: 0x01EBD5B8
   rt_udp_get_first_sub_header: 0x01EBD718
   FUN_01ebd750: 0x01EBD750
@@ -1713,6 +1720,12 @@ functions:
   rt_udp_get_inactivity_timeout: 0x01EC2268
   rt_udp_set_connection_inactivity_timeout: 0x01EC2280
   rt_udp_get_latency_info: 0x01EC2298
+  rt_udp_get_sequence_id: 0x01EBD5C8
+  rt_udp_get_buffer_size: 0x01EBDE78
+  rt_udp_del_conn_from_list: 0x01EBF978
+  rt_udp_ack_list_flush: 0x01EBD5E8
+  rt_udp_find_free_connection: 0x01EBF9D0
+  rt_udp_process_heartbeat: 0x01EC1438
   construct: 0x01ED84C8
   destruct: 0x01ED8500
   FindFirstFieldId_: 0x01ED8528
@@ -1826,6 +1839,32 @@ functions:
   rt_comm_linkaddress_toext: 0x01EA8C38
   rt_comm_linkaddress_toint: 0x01EA8C68
   rt_comm_get_dns_servers: 0x01EA8DC8
+  rt_comm_destroy: 0x01EA76E8
+  rt_comm_get_interface_data: 0x01EA7E28
+  rt_comm_get_local_port: 0x01EA7E78
+  rt_comm_is_connected: 0x01EA7EC8
+  rt_comm_is_valid_channel: 0x01EA8928
+  rt_comm_metric_add_data: 0x01EA89E0
+  rt_comm_metric_update: 0x01EA8A50
+  rt_comm_startup: 0x01EA7408
+  rt_comm_shutdown: 0x01EA74A0
+  rt_comm_update: 0x01EA7538
+  rt_comm_metric_init: 0x01EA8968
+  rt_comm_echo_send: 0x01EA8CA0
+  rt_comm_echo_update: 0x01EA8CF0
+  rt_comm_echo_shutdown: 0x01EA8D80
+  rt_comm_create: 0x01EA75F8
+  rt_comm_send: 0x01EA7740
+  rt_comm_send_to: 0x01EA7830
+  rt_comm_vsend_to: 0x01EA7920
+  rt_comm_send_echo: 0x01EA79F8
+  rt_comm_receive: 0x01EA7AC8
+  rt_comm_receive_from: 0x01EA7BC8
+  rt_comm_receive_echo: 0x01EA7C98
+  rt_comm_resend_lookup_query: 0x01EA8270
+  rt_comm_generate_lookup_query: 0x01EA80F8
+  rt_comm_process_response_header: 0x01EA8518
+  rt_comm_process_rr: 0x01EA8720
   MediusUniqueCallbackErrorMessageHandler: 0x01EDBB28
   MediusUniqueCallbackSessionBeginResponseHandler: 0x01EDBB60
   MediusUniqueCallbackSessionEndResponseHandler: 0x01EDBBC0
