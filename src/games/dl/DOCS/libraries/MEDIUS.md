@@ -2,6 +2,24 @@
 
 ## Pinned for later
 
+**Re-check pins made with the old probe (2026-11-24).** `build/medius-work/probe.py` assembled
+without `-g`, but `MEDIUS_AS_FLAGS` uses `as -EL -G0 -g`, which keeps the compiler's own `nop`s
+and delay slots. Without `-g` the assembler reorders and fills delay slots, so the probe reported
+false "unfilled delay slot", "`bnez` vs `bnezl`" and "extra `nop`" differences. The probe now
+passes `-g`. Treat pins in the table below that blame delay slots or `nop`s as unverified until
+re-probed (batch 23).
+
+**Branch-likely depends on which callees are compiled above the caller (batch 37).** ee-gcc 2.96
+treats v0/v1 as live across a `jal` to a function it has not compiled yet in the same file. A
+delay slot that would need v0/v1 (`li v0,N`, `lui v0,%hi(sym)`, `lw v1,global`) is then annulled
+and the branch becomes `bnezl`/`beqzl`/`blezl`. When the callee's C body is defined earlier in
+the file, the branch stays plain, as in retail. So a stand-alone candidate that only declares its
+callees can be off by one branch-likely and still match once it sits in its module, below
+compiled callees. A callee kept as `INCLUDE_ASM` counts as not compiled. When probing, copy the
+module's already-matched callees above the function. Re-check pins below that blame
+`bnezl`/`beqzl`. In batch 38, re-probing 82 near misses in module context changed none of
+them; every new match there needed a body change.
+
 These real functions are set aside and stay as retained assembly (`INCLUDE_ASM`), so
 every module is still byte-identical to retail. Numbers are differing words against
 retail for the best candidate so far. Pick them up from here; the shapes already tried
@@ -10,20 +28,16 @@ real functions and are not listed.
 
 | Module | Function | Best | Blocker / notes |
 | --- | --- | --- | --- |
-| rt_circ_buf | free, use, copy, normalize_with_buf, is_wrapped | 13 to 28 | free/use: right size with the batch 19 shape (16 words); retail stores the new position after a `beql`, gcc uses `movz` and hoists the `nUsed` load. is_wrapped: retail stores `buffer != 0` (`sltu a2,zero,a0`) as the `1` (13). See [MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md) |
+| rt_circ_buf | free, use, copy, normalize_with_buf | 16 to 28 | free/use: right size with the batch 19 shape (16 words); retail stores the new position after a `beql`, gcc uses `movz` and hoists the `nUsed` load. See [MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md) |
 | rt_pack | rt_pack_cstring | 13 | register allocation in the rollback tail (batch 3) |
-| rt_timebase | rt_timebase_update_globaltime | 1 | retail copies `roundTrip` (`move v1,a0`) (batch 4) |
 | rt_list_buf | pool_alloc, pool_free | ~58, 13 | scan-loop peeling; `mflo` scheduled before the branch (batch 5) |
 | rt_time | delay | 12 | v0-compare pattern |
 | rt_time | timestamp_to_msecs, timestamp_to_usecs | 26, 13 | result kept in `v0` across the arithmetic (batch 6) |
-| rt_time | calc_diff | 47 | first draft only, not worked on |
-| ps2/rt_time_platform | get_date_time | 1 | `bnez` vs `bnezl` delay slot (batch 7) |
 | ps2/rt_time_platform | update_base | 31 | empty delay slot after the unsigned-to-float conversion (batch 7) |
 | ps2/rt_time_platform | timer_getcount | - | COP0 `mfc0 Count`; inline asm, keep as assembly unless asm-in-C is wanted |
-| rt_token | create_table, release_ownership, grant_ownership, update_ownership | 8, 22, 31, 51 | v0-compare pattern; positive-test shape helps only partly. release_ownership: retail re-loads 0xDAC2 into `v0` in every delay slot; `&&` chains, nesting and a preset `result` (22 to 33) do not reproduce it (batch 19). create_table has assembler `nop`s in its loop |
-| rt_token | list_check/grant/release/update_ownership, build_token_list_msg | - | not attempted |
+| rt_token | create_table, release_ownership | 8, 21 | v0-compare pattern; positive-test shape helps only partly. release_ownership: retail re-loads 0xDAC2 into `v0` in every delay slot; `&&` chains, nesting and a preset `result` (22 to 33) do not reproduce it (batch 19). create_table has assembler `nop`s in its loop |
+| rt_token | list_release_ownership | 63 | bit/id registers swapped, rotated loop (batch 36) |
 | ps2/rt_mtrandgen_platform | ScrambleSeed, setNewSeed_platform | - | not attempted: COP0 Count/Random inline asm, RCNT hardware counters |
-| rt_crypt | KM_GetGameSessionKey | 1 | `beqz` vs `beqzl` on the key-master test; tried nested, inverted and early-return shapes (batch 9) |
 | rt_crypt | KM_DeleteSymmetricKey | 9 | retail does not tail-call the last `memset`; keep the original inverted `pDecrypt` test |
 | rt_crypt | KM_GetSymmetricKey, KM_CopyKeys, KM_Cleanup, KM_Create | 17, 32, 42, 57 | result-variable/branch layout; Ghidra's shapes and early returns tried |
 | rt_crypt | rt_crypt_resolve_interface, KM_DigiSign, KM_DigiVerify, KM_Encrypt, KM_Encrypt2, KM_Decrypt, KM_Decrypt2, GetSoftwareKeyPair | - | not attempted |
@@ -39,13 +53,13 @@ real functions and are not listed.
 | MediusDList_shared | MediusDListSubscribePack | 36 | `\|\|` chain and ternary tail both tried (batch 11) |
 | DmeAddress | StringAddressToNetAddress, NetIAddressToStringAddress | 12, 32 | String: `pAddress` and `Type` swap s1/s2 (equal global-alloc priority; the lower pseudo wins). NetI: retail leaves `nop` in both `jal rt_comm_linkaddress_tostr` delay slots and keeps the error in v0 (batch 12; best tries in `build/medius-work/dad_best_partial.c`) |
 | DmeToken | HostProcessTokenMessage; TokenNotifyEvent, TokenHostEvent, TokenEvent | 25; - | HostProcessTokenMessage: Ghidra's shared-tail shape (`build/medius-work/tk_hptm_best.c`) is the right size, only registers differ; `tk_h9.c` (74) has retail's global registers but case 1 is not cross-jumped. The others not attempted (batch 13) |
-| sequence, vsequence | AddSequence; GetSequenceData; AddVSequence; GetVDataBytes, GetVSequenceData | 1; 69; 37; - | AddSequence: only `addu a0,s0,a0` vs `addu a0,a0,s0` for the memcpy destination (`build/medius-work/aseq2.c`); index the block array directly, no block pointer. AddVSequence does use a block pointer (`avseq2.c`): register choice and one unfilled delay slot remain. GetSequenceData is a first draft (batch 13) |
+| sequence, vsequence | GetSequenceData; AddVSequence; GetVDataBytes, GetVSequenceData | 69; 37; - | AddVSequence does use a block pointer (`avseq2.c`): register choice and one unfilled delay slot remain. GetSequenceData is a first draft (batch 13) |
 | MediusClient | MediusGetUniverseInformation, MediusSessionBegin | 2, 3 | GetUniverseInformation: retail stores UA[56] before FP[56] (FP in the `jal` delay slot); 240 more orderings and pointer temps tried. SessionBegin: the request byte store may alias the globals, so `sb` first lets GCC hoist the struct-copy loads (42+ words) (batch 13; `mc2_uv_a.c`, `mc2_sb1.c`) |
-| MediusClient | MediusAccountLogin, MediusAccountLogout, MediusJoinGame, MediusAccountLoginInternal | - | not attempted: billing paths with `printf`, struct copies into 0x001B78E0, NetResolveAddr in JoinGame |
+| MediusClient | MediusAccountLogout, MediusJoinGame, MediusAccountLoginInternal | - | not attempted: billing paths with `printf`, struct copies into 0x001B78E0, NetResolveAddr in JoinGame |
 | MediusDType | getFieldId___dupe2; createMask, create___dupe2 | 12; - | retail keeps the 0xFFFF default in v0 and loads straight into it; createMask is varargs with qsort (batch 13) |
 | MediusDArgList | FindFirstFieldId_; flush, pushRowData, FlushField_, popField, pushField, popRowData, popFieldData | 17; - | `li v1,-1` scheduled into an earlier delay slot (batch 13) |
 | DmeObject | NetRegisterStructure; NetCreateObject, NetObjectField | 4; - | first two arguments land in s1/s0 instead of s0/s1 (batch 13) |
-| MediusMessage | _getTransactionId, _packMessage, constructIn, constructOut, send, sendRequest, sendResponse, sendResult, sendException | 7 to 71 | retail loads the -21 error into v0 before the null checks and then tail-calls with `j`. `result = f(); return result;` gives that layout but a `jal`; `return f();` gives the `j` but moves the error load. Possibly a different flag set for this object. `_getTransactionId` uses 0x0016A078 (last transaction id) (batch 13) |
+| MediusMessage | send | - | not retried; the other eight functions of the module match since batch 38 (two separate `return -0x15` null checks give retail's hoisted error load and the `j`) |
 | callback | MediusUniqueCallbackUniverseVariableInfoHandler | - | not attempted: flag-driven unpack into a 0x3C0-byte local, then `memcmp` against `mediusUniverseSvoURL` |
 | MediusFileServices | MediusFileUpload, MediusFileInitAttributes | 19, - | Upload does extra work; InitAttributes is not a request wrapper |
 
@@ -56,6 +70,927 @@ Use them for EE kernel and libcdvd calls (`kernel.h`: `ee_sema_t`, `CreateSema`,
 `GetThreadId`; `libcdvd-common.h`: `sceCdCLOCK`). Sony SDK calls that PS2SDK lacks
 (`sceDevctl`, `sceScfGetLocalTimefromRTC`) are declared in `code/sdk/sce_missing.h`.
 Add new ones there rather than in individual files.
+
+## Medius batch 38 (2026-12-03)
+
+**1,021 Medius functions now compile to exact retail bytes** (1,008 after batch 37). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. This batch re-probed 82 near misses
+inside a copy of their own module (`build/medius-work/b38_ctx.py <module> <function> <candidate>
+<out>`), so the compiler sees the same compiled callees as the real build.
+
+| Module | Added |
+| --- | --- |
+| `MediusMessage/src/MediusMessage.c` | 8: _getTransactionId, _packMessage, constructIn, constructOut, sendResponse, sendRequest, sendResult, sendException |
+| `MediusClientLibrary/src/MediusClient.c` | 2: MediusResolveAddrCallback, MediusAccountLogin |
+| `rt_crypt/src/rt_crypt.c` | 1: KM_GetGameSessionKey |
+| `rt_util/rt_timebase.c` | 1: rt_timebase_update_globaltime |
+| `rt_util/rt_circ_buf.c` | 1: rt_circ_buf_is_wrapped |
+
+Module context alone fixed none of the 82: every re-probed candidate kept its word count. All 13
+matches came from body changes.
+
+MediusAccountLogin's strings (0x001983F0 to 0x00198478) have their own rodata slot.
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- mediusMessageLastTransactionId (0x0016A078): the last id handed out by _getTransactionId.
+
+Types and prototypes:
+
+- MediusMessage: `MediusMessageInterface` with `constructIn` (0x0), `constructOut` (0x4) and
+  `getObjectSize` (0x1C); `MediusMessage_I` is the instance at 0x001995E8.
+- MediusClient: `MediusBillingLoginParams` (0x1B0: LoginValue, AccountName[0x100] at 0x8,
+  Password[0x40] at 0x108, Extra[0x68] at 0x148) and `MediusResolveAddrData` (Status, Error,
+  NetAddressList).
+
+Shapes that worked:
+
+- MediusMessage null checks: two separate `if (x == 0) return -0x15;` lines, then `return f(...);`.
+  This gives both the hoisted `-21` load and the tail-call `j` that batch 13 could not combine.
+  Stores go transactionId, clientContextId, then transactionState.
+- `_getTransactionId`: `if (id < 0xFFFFFFFF) return id; if (last == 0xFFFFFFFF) last = 0; return ++last;`.
+- constructOut: `unsigned int rest = size - 0x4C;` first, `p = (char *)msg + 0x4C` after the
+  memset, then `rt_init_pack_buffer(&msg->buffer, p, p + rest)`.
+- sendResult/sendException: load `MediusMessage_I.getObjectSize` into a local once and call it
+  twice (the alloca size and the constructOut argument).
+- KM_GetGameSessionKey: everything nested under `if (pKey) { ... }` with one `return 0xFFFFFFFF`
+  at the end.
+- rt_timebase_update_globaltime: the `rtTimebaseStarted` test comes before `half = roundTrip >> 1`.
+- rt_circ_buf_is_wrapped: `int one = (buffer != 0);` at the top, then `*wrapped = one` in the
+  else branch.
+- MediusAccountLogin: the billing branch ends with `if (ret != 0) return
+  MediusErrorSendingMessage; return MediusErrorNone;`; the other branch keeps the ternary.
+- MediusResolveAddrCallback ends with the no-op `mediusProcessingState = mediusProcessingState;`.
+  It emits no code but stops GCC from tail-calling the final MediusSetProcessingState, as retail
+  does. No cleaner form was found; the original probably had a statement there that compiled away.
+
+Near misses (best tries in `build/medius-work/claude/`, or `build/medius-work/` for older files):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_comm_skip_query_section | 2 | `b34s_near_rt_comm_skip.c` | `addiu v1,v1,5` before `li v0,0xc35a` |
+| rt_comm_get_host_by_name_nb | 2 | `b34s_near_rt_comm_ghbn.c` | `lui a0` vs retail `lui v0` |
+| rt_p2p_quit_overlay | 2 | `near_rt_p2p_quit_overlay.c` | `move v0,zero` before `lw v1,476(s0)` |
+| rt_p2p_determine_new_host | 2 | `p28_d4.c` | order of `li 0xFFFE` and `li 0xFFFF` |
+| ArbitrateJoinPacketHandler | 2 | `b37r_ara_1.c` | `lbu pVoid[0]` before `lw s2` |
+| RequestOwnershipPacketHandler | 2 | `b36d_om_ro.c` | 0x90/0x94 stores swapped; needs NetConnInfo and NetTypeObjectInfo fields |
+| MediusGetUniverseInformation | 2 | `mc2_uv_a.c` | UA[56], `jal`, FP[56] in the slot; 12 more orders |
+| rt_udp_find_connection | 3 | `b36n_udp_fc6.c` | unchanged in context |
+| MediusSessionBegin | 3 | `mc2_sb1.c` | store order sb, UA[1], FP[1] |
+| NetStreamMediaPlayVideo | 4 | `b37r_pva_best.c` | 148/116 load and store order |
+| NetFindNextSessionMaster | 4 | `b31o_l8.c` | `li v0,256`/`beql` vs `li v1`/`beq` |
+| GetFreeNetObjectBlock | 6 | `b31o_m3.c` | `c` and `start` registers swapped |
+| NetGetClientPingInfo | 8 | `b38a_ngc_b.c` | prologue: `sll` first, `sltiu` result in a0 |
+| rt_p2p_update_grid | 9 | `near_rt_p2p_update_grid.c` | `k` and `myIndex` registers swapped; module prototype lacks the third argument |
+| MediusAccountLogout | 9 | `b32m_MediusClient_al.c` | scheduling around the printfs |
+| NetSendMessageByTCP | 11 | `b31c_s15.c` | `movz t3,s0,v1` and `move a1,zero` order |
+| rt_p2p_process_join_overlay | 56 in context | `p4_body.c` | missing `move t0,v0` element-pointer copy |
+
+Not retried or not ported this batch: candidates whose preludes conflict with their module's
+types (NetCheckForPingTimeouts, NetIDisconnect, NetInitialize, ElectSessionMaster, NetJoin2,
+pushField, createMask and others), and rt_ac_iop_query, dma_pump_get_block,
+rt_p2p_process_game_session_key, KM_GetMediusPublicKey (undeclared names in their module).
+In rt_p2p.c, the placeholder prototypes of rt_p2p_update_grid, rt_p2p_send and
+rt_udp_send_unconnected need real signatures before those can be placed.
+
+## Medius batch 37 (2026-12-03)
+
+**1,008 Medius functions now compile to exact retail bytes** (995 after batch 36). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072. This batch went back to the closest near
+misses instead of untried functions.
+
+| Module | Added |
+| --- | --- |
+| `MediusDList/src/MediusDField.c` | 3: getFieldId, getTypeId, print |
+| `dme_object/src/DmeObjectLocal.c` | 2: NetIFreeAllObjects, NetGetDataStreamPacket |
+| `dme_client/src/DmeLocal.c` | 1: NetProcessEchoRequests |
+| `StreamMedia/src/sequence.c` | 1: AddSequence |
+| `dme_object/src/DmeObjectMessage.c` | 1: DataStreamEndPacketHandler |
+| `rt_util/rt_token.c` | 1: rt_token_list_grant_ownership |
+| `rt_comm/src/ps2/scei/rt_comm_platform.c` | 1: rt_comm_platform_get_dns_servers |
+| `rt_util/ps2/rt_time_platform.c` | 1: rt_time_platform_get_date_time |
+| `rt_udp/src/rt_udp.c` | 1: rt_udp_is_duplicate_packet |
+| `MediusClientLibrary/src/MediusClient.c` | 1: MediusCheckRequestQueue |
+
+The eight `bnezl`/`beqzl` near misses (rt_token_list_grant_ownership, get_dns_servers,
+MediusCheckRequestQueue, NetGetDataStreamPacket, NetIFreeAllObjects, get_date_time,
+is_duplicate_packet, DataStreamEndPacketHandler) all match. Seven of them only needed their
+compiled callees above them, which the modules already have; see "Branch-likely depends on which
+callees are compiled above the caller" under "Pinned for later". DataStreamEndPacketHandler has a
+different cause: it matches as `if (ds == 0) return 1; if (ds->Status == 2) { ... } return 1;`.
+
+NetProcessEchoRequests' jump table (0x00195EB0, 5 entries) has its own rodata slot.
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- rtTimePlatformDateValid (0x00168BA2): set once rt_time_platform_get_date_time has read the date.
+
+Types and prototypes:
+
+- MediusDField: `MediusDFieldDef.numElem` (0x18) is unsigned, as in MediusDArgList and
+  MediusDMetaType; print compares it with `sltiu`.
+- sequence.h: `AddSequence(CSequence *, NetStreamMediaAudioType, unsigned int nSequence,
+  unsigned char *pBuffer, unsigned int cbSize)`; `THRESHOLD` has NORMAL (0), LOW (1), HIGH (2).
+- DmeLocal: `rt_time_get_time_stamp` returns `int` (with `void`, `li v1,2` lands in the wrong
+  register).
+
+Shapes that worked:
+
+- getFieldId/getTypeId: `if (!f) return 0; d = f->def; return d->fieldId;`.
+- print: two early returns for the null field and null data, then both `numElem` branches.
+- AddSequence: the memcpy destination is `(char *)(index * sizeof(SEQBLOCK) + 24) +
+  (unsigned int)pSequence`; everything else indexes `m_Blocks[index]`.
+
+Near misses (best tries in `build/medius-work/claude/`, or `build/medius-work/` for older files):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_process_join_overlay | 1 short | `b37r_jo0.c` | missing `move t0,v0` for the element pointer; 14 shapes |
+| rt_comm_skip_query_section | 2 | `b34s_near_rt_comm_skip.c` | exit block order; about 11 tail shapes |
+| rt_comm_get_host_by_name_nb | 2 | `b34s_near_rt_comm_ghbn.c` | `lui` of `&mediusCommLookupData` in a0, retail v0 |
+| rt_p2p_quit_overlay | 2 | `near_rt_p2p_quit_overlay.c` | retail `lw v1,476(s0)` before `move v0,zero`; 6 tails |
+| ArbitrateJoinPacketHandler | 2 | `b37r_ara_1.c` | retail `lbu pVoid[0]` before `lw s2` |
+| MediusGetUniverseInformation | 2 | `mc2_uv_a.c` | UA[56], `jal`, FP[56] in the slot; 4 more orders |
+| rt_udp_find_connection | 3 | `b36n_udp_fc6.c` | `ld a0,0(sp)` before the `ldl`/`ldr` |
+| sceInetName2Address | 3 | `b37r_n2a_b_0.c` | MemcpyS argument order |
+| MediusAccountLogin | 3 | `b37r_ala_*.c` | retail duplicates `li v1,-5`/`movz` in the billing branch |
+| MediusSessionBegin | 3 | `mc2_sb1.c` | store order sb, UA[1], FP[1] |
+| NetStreamMediaPlayVideo | 4 | `b37r_pva_best.c` | load order 148/116 before stores; all 120 store orders |
+| rt_udp_pre_accept | 4 | `b37r_pa0.c` | `36(s2)` before `12(s2)`; all 24 load and store orders |
+| MediusResolveAddrCallback | 4 | `b32m_MediusClient_s2.c` | retail `jal` without a tail call |
+| NetFindNextSessionMaster | 4 | `b31o_l8.c` | prototype flips do not help |
+| NetGetClientPingInfo | 8 | `dl2_r3.c` | `sll`/`sltiu` before the `addiu sp` |
+
+Not retried this batch: MemcpyD, MemcpyS, rt_token_create_table, StreamMediaClientInfoPacketHandler,
+rt_p2p_update_grid, MediusAccountLogout, GetFreeNetObjectBlock. Several near misses above were
+probed stand-alone; with the batch 37 rule they may behave differently inside their module.
+
+## Medius batch 36 (2026-12-03)
+
+**995 Medius functions now compile to exact retail bytes** (990 after batch 35). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_util/rt_token.c` | 3: rt_token_list_check_ownership, rt_token_build_token_list_msg, rt_token_list_update_ownership |
+| `dme_object/src/DmeObjectLocal.c` | 1: NetClientLeaves |
+| `StreamMedia/src/StreamMedia.c` | 1: p2p_overlay_data_cb |
+
+rt_p2p_process_internal_message is 2 words off (see near misses), so it stays assembly; its jump
+table is at 0x00197350 (19 entries, case 12 is the default) and the cases are in source order
+0, 1, 16, 2, 3, 13, 4-11, 14, 15, 17, 18.
+
+Types and prototypes:
+
+- rt_p2p: every `rt_p2p_process_*` handler takes `(RT_P2P *, RT_PEER_INDEX, RT_U1BYTE *pData,
+  RT_U4BYTE size)`. The handlers matched earlier with fewer parameters now carry the unused ones,
+  and connection_detached/broadcast_disconnect read their message through `pData`.
+  rt_p2p_process_internal_message takes `RT_U4BYTE size`. `RT_P2P` 0x200 is
+  `pMsgCallback(peerIndex, pData + 2, size - 2, pArg, pUserData)` for message type 10.
+- DmeObjectLocal: `MediusObjectLocals` 0x120 `nObjects`, 0x124 `bAccepted`, 0x13C `State`;
+  `NetConnInfo` 0x45C and 0x480/0x484 (request callback and data).
+- StreamMedia: `sequence.h` declares `AddSequence` and `AddVSequence`.
+- rt_token_list_check_ownership and NetClientLeaves return void.
+
+Shapes that worked:
+
+- Token bitmaps: `byte * 8 + firstID` (operand order matters), an `unsigned char mask = 1 << bit`
+  local, and the token id as `unsigned int` cast to `unsigned short` where used.
+- rt_token_list_update_ownership: `owner = 0` at the top, `t = id` before the `mode >= 2` test,
+  and `else if (owner == RT_TOKEN_NO_OWNER) remove; else store`.
+- NetClientLeaves stores `Field14`, `Field10`, then `ClientStatus`.
+- p2p_overlay_data_cb's audio loop bounds on `info->MaxIncomingAudioStreams` directly; the video
+  branch needs a local sequence pointer.
+
+Facts from the helpers not yet in the module C:
+
+- DmeObjectLocal: `NetConnInfo` 0x454 `ConnectStatus`, 0x468 `ConnectionType`;
+  `MediusObjectLocals` 0x134 (NetJoin2 clears it); `NetTypeClient` has `char Name[0xC]` at 0x18.
+  `NetJoinInParams` is 0x48 bytes: bDefaultSet, pConnInfo, Name[0xC], NumObjects,
+  NumDataStreams, State, then join, client-join, SM, ownership and request callbacks with data.
+- RequestOwnershipPacketHandler uses a 0x10-byte `NetTypeOwnershipRequestData` {pConnInfo,
+  ClientIndex, ObjectIndex, pUserData}; the reply is {client, pad, object (u16), status}.
+- DmeLocal: `mediusNetUpdateErrors` is {Size; {conn, err} Conn[4]; Error at 0x24};
+  `medius_UDPInterface` 0x64/0x68 are `int (*)(int)`.
+- StreamMedia: `NetTypeStreamMediaInfo` 0x40/0x44 record callback and data, 0x50/0x54,
+  0x60/0x64 and 0x70/0x74; `VCODEC_JPEG_INTERFACE` 0x04 and 0x18. The helper's candidate declared MaxClients signed; the
+  matched functions compare it unsigned, so it stays unsigned.
+- rt_p2p `RT_P2P` 0x210 is a second callback (rt_p2p_send_peer_info).
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_token_list_grant_ownership | 1 | `b36d_rt_token_grant.c` | `bnezl` where retail has `bnez` with `sll v0,s5,3` in the slot |
+| rt_p2p_process_internal_message | 2 | `b36n_matches_rt_p2p.c` | case 10 loads `pMsgCallback` (0x200) before `pUserData` (0x218); retail loads 0x218 first. Locals for either, both, and `(*p->pMsgCallback)()` tried |
+| RequestOwnershipPacketHandler | 2 | `b36d_om_ro.c` | two stores (0x90/0x94) swapped; all 120 orders of the five assignments tried |
+| rt_udp_find_connection | 3 | `b36n_udp_fc6.c` | registers |
+| NetStreamMediaPlayVideo | 4 | `b36n_sm_pvA.c` | register swap in the tail |
+| NetStreamMediaPlayAudio | 22 | `b36n_sm_pa4.c` | buffer loop registers and scheduling |
+| ElectSessionMaster | 28 | `b36d_om_esm.c` | s4/s5/s6 numbering, `jd[0]`/`jd[1]` store order |
+| NetStreamMediaRecordAudio | ~28 | `b36n_sm_ra2.c` | scheduling |
+| rt_parse_register | 32 | `b36d_rt_parse_reg2.c` | retail does not copy a1 and uses t3 for a0 |
+| rt_p2p_send_token_list_msg | 33 | `b36n_p2p_tlm.c` | stack slots of the message and vector |
+| NetJoin2 | 34 | `b36d_ol_nj2.c` | registers and load order of the parameter copies |
+| rt_p2p_connect | 49 | `b36n_p2p_conn2.c` | registers |
+| rt_p2p_send_list | ~60 | `b36n_p2p_sl4.c` | loop shape |
+| rt_token_list_release_ownership | 63 | `b36d_rt_token_rel.c` | bit/id registers swapped, rotated loop |
+| rt_p2p_generate_grid_add_peer | ~71 | `b36n_p2p_gap3.c` | registers |
+| NetStreamMediaAudioEncodeAndSend | ~107 | `b36n_sm_ae2.c` | structure |
+| rt_p2p_send_overlay | ~119 | `b36n_p2p_so2.c` | stack and registers |
+| rt_p2p_process_grid_data | ~136 | `b36n_p2p_pgd2.c` | |
+| rt_p2p_send_peer_info | ~137 | `b36n_p2p_spi2.c` | 0x2A8 vs 0x294; flow decoded |
+| NetUpdateAll | 141 | `b36d_dl_nua.c` | callback load order |
+
+SendClientDataStreams uses soft-float `dp*` helpers and a double at 0x00197C20.
+
+Not attempted yet: DmeGameFind, the large DmeLocal connect/initialise functions, most of
+DmeObjectMessage, rt_udp create/connect/send/process_*, the remaining rt_p2p functions, StreamMedia
+record/buffer/create functions, codec, and the libnetb, SSL and x509 functions.
+
+## Medius batch 35 (2026-12-03)
+
+**990 Medius functions now compile to exact retail bytes** (980 after batch 34). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_udp/src/rt_p2p.c` | 4: rt_p2p_get_peer_buffer_stats, rt_p2p_get_buffer_stats, rt_p2p_join_overlay, rt_p2p_fill_new_peer_struct |
+| `rt_util/rt_parse.c` | 2: rt_parse_timeout_frag_msg, rt_parse_fragment_handler |
+| `rt_udp/src/rt_udp.c` | 1: rt_udp_process_acknowlege |
+| `rt_util/rt_time.c` | 1: rt_time_calc_diff |
+| `rt_util/rt_token.c` | 1: rt_token_grant_ownership |
+| `rt_upnp/src/rt_upnp.c` | 1: rt_upnp_set_memory_ceiling |
+
+Types and prototypes:
+
+- rt_parse: `RT_PARSE_FRAG_MSG` is the full 0x34-byte reassembly slot (inUse, Count, Id,
+  TotalSize, Received, nReceived, the handler's three leading arguments, a time stamp, message
+  class/type and the buffer). `RT_PARSE_FRAG_HDR` is the 0x14-byte fragment header. The handler
+  copies the header through a packed wrapper (`RT_PARSE_FRAG_PK`); that gives the retail
+  `lwl`/`lwr` tail of the 20-byte copy.
+- rt_p2p: `RT_P2P` 0x190 is `RT_P2P_PEER **pPeerList`; `rt_p2p_isend_list(p, list, n, flags,
+  vec)`; new `RT_P2P_NEW_PEER_MSG` (0x24).
+- rt_udp: rt_udp_process_acknowlege tests `ProtocolFlags & 0x8800` with a 32-bit `lw` and
+  `& 0x2000` with `lhu`, so the first test reads the field through an `RT_U4BYTE` cast.
+- rt_upnp_set_memory_ceiling returns `long` (retail clears v0 with `daddu`).
+- rt_token_grant_ownership tests `max_tokens`, not `num_tokens`, for the empty table.
+
+Shapes that worked:
+
+- A pre-set `RT_RESULT r = 2;` returned early hoists `li v0,2` to the top (rt_time_calc_diff).
+- A `goto` into the loop test avoids strength reduction and gives the retail loop layout.
+- Vector append: `n = vec->nCount; if (n < 8) { vec->e[n].nLength = L; vec->e[n].pData = &msg;
+  vec->nTotal += L; vec->nCount++; }` gives the retail `addu; sw; move; sw` sequence.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_udp_is_duplicate_packet | 3 | `b35n_udp_dup*.c` | retail `beqz`/`bgez` with `move v0,zero` in the slot; gcc emits branch-likely |
+| rt_p2p_send | 17 | `b35n_p2p_snd*.c` | one register choice (`li a0,2; addu v1,s0,v0`) |
+| rt_circ_buf_is_wrapped | 18 | `b35s_w2.c` | `sltu a2,zero,a0` store of `buffer != 0` |
+| rt_token_release_ownership | 21 | `b35s_tok6.c` | shared epilogue with `ori v0,0xDAC2` in every slot |
+| rt_circ_buf_free, rt_circ_buf_use | 24 | `b35s_cb2.c` | gcc if-converts to `movz`; retail `beql` and one store after the join |
+| rt_p2p_generate_grid_fill_empties | 27 | `b35n_p2p_fe2.c` | register numbering only |
+| rt_p2p_process_game_session_key | 27 | `b35n_p2p_gsk.c` | `gCryptInterfacePtr` in v1, retail a1 |
+| rt_p2p_send_token_msg | 29 | `b35n_p2p_mp.c` | registers |
+| KM_GetMediusPublicKey | 37 | `b35s_kmp.c` | global address in a3, `nop` in the first `beqz` slot |
+| rt_token_update_ownership | 45 | `b35s_tu3.c` | shared `daddu v0,zero` exit block |
+| sceBInetSendEcho | 47 | `b35s_lnb5.c` | signed `lb` vs `lbu`, address-byte load hoisted |
+| rt_parse_find_frag_msg | 59 | `b35s_pf6.c` | retail rematerialises `lui v0` at the join; gcc reuses s7 |
+| NetIStreamMediaEndRecording | 68 | `b35n_sm_er2.c` | |
+| rt_udp_broadcast | ~98 | `b35n_udp_bc*.c` | early-check branch layout |
+
+Hand-written, skipped: md5Encode (in-place `dsrl` chain, branch back to the entry),
+RCInitialize (`nop` in every slot), rt_time_platform_timer_getcount (`mfc0 Count`).
+
+The one-instruction `func_XXXXXXXX` fragments and rt_msg_client (another compiler) were left
+out of the lists. `build/medius-work/b35_all.txt` has every remaining function with its size and
+whether this file mentions it.
+
+Not attempted yet: most of rt_udp (connect, create, send, process_*, event_check), the larger
+rt_p2p functions, StreamMedia play/record/buffer functions, codec Encode/DecodeData,
+rt_parse_fragment_message, the rt_token list functions, the rest of libnetb, RSA2048Encrypt,
+rt_comm_platform create/resolve, rt_ssl and x509.
+
+## Medius batch 34 (2026-12-03)
+
+**980 Medius functions now compile to exact retail bytes** (971 after batch 33). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_crypt/src/rt_crypt.c` | 3: KM_DigiSign, KM_DigiVerify, GetSoftwareKeyPair |
+| `rt_comm/src/rt_comm.c` | 1: rt_isdigit |
+| `rt_comm/src/ps2/scei/rt_comm_platform.c` | 1: rt_comm_platform_startup |
+| `dme_object/src/DmeObjectRegister.c` | 1: RegisterChildStructure |
+| `dme_object/src/DmeObjectLocal.c` | 1: NetIOpenDataStream |
+| `dme_client/src/DmeLocal.c` | 1: NetSetIncomingClient |
+| `dme_client/src/DmeMessage.c` | 1: RegisterDMEmessages |
+
+NetSetIncomingClient's jump table (0x00195E90, 8 entries) has its own rodata slot.
+
+Types and prototypes:
+
+- DmeObjectRegister: `RField` (0x20: Offset, ElemSize, Count, Type, Interval, bUpdate, Bits at
+  0x1C) and `RStruct` (0x30: nFields at 4, Name[0x20], Fields at 0x28, Offsets at 0x2C).
+  `MediusObjectLocals` 0x168 is the field array and 0x16C the structure array; a field Type of
+  0x10 or more names the child structure `Structs[Type - 0x10]`. `nFields` is compared signed.
+- DmeObjectLocal: `NetTypeDataStream` fields 0x01, 0x08 and 0x1C-0x28 are named;
+  `MediusObjectLocals.nDataStreamTypes` (0x11C). `NetIOpenDataStream` takes nine scalar
+  arguments, not a struct by value.
+- DmeLocal: `NetIncomingClientInParams`, `NetIncomingClientOutParams`, `NetIncomingPeerParams`.
+- DmeMessage: `NetIRegParseMessage` returns `int` (with `void` the registers differ); the
+  object and stream-media interfaces are views with the parse-handler slots only (0xAC-0xD4,
+  0xE8/0xEC and 0x48-0x60, 0x68/0x6C).
+
+Unused facts from the helpers, not yet in the module C: `DmeGlobals` 0x3C is `int Mode` (2 is
+UDP), `medius_UDPInterface` 0x90, `NetConnInfo` 0x480/0x484 (request callback and data),
+`MediusObjectLocals` 0x120/0x124/0x164 and 0x180 (temporary fields, after `Objects`), and
+`D_169B38` is the temporary field count.
+
+The Makefile's Medius object list had literal `\n` text in place of line continuations (from
+an earlier batch); make warned "target '\n' doesn't match the target pattern". They are now real
+continuations.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_comm_platform_get_dns_servers | 1 | `b34s_near_rt_comm_platform_dns.c` | `move v0,zero` in a delay slot |
+| rt_comm_skip_query_section | 2 | `b34s_near_rt_comm_skip.c` | `addiu v1,5` / `li v0,0xC35A` order in the exit block |
+| rt_comm_get_host_by_name_nb | 2 | `b34s_near_rt_comm_ghbn.c` | `&mediusCommLookupData` in v0, mine in a0 |
+| dma_pump_get_block | 9 | `b34s_near_dma_get_block.c` | registers; `end - data` folds to `end - rd - 8` |
+| DestroyGlobalObjectInfo | 10 | `b34d_ol_dgoi.c` | retail reuses a0 as the element pointer |
+| NetILeave | 11 | `b34d_ol_leave.c` | order of the final independent stores |
+| dma_pump_startup | 18 | `b34s_near_dma_startup.c` | `ctrl`/`size` load order, semaphore store order |
+| AuthenticateCertificate | 29 | `b34s_near_x509_auth.c` | registers (`status` in t0) |
+| rt_comm_platform_wait_for_interface_startup | 49 | `b34s_near_rt_comm_platform_wait.c` | loop shape, registers |
+| sceBInetSendTo | 52 | `b34s_near_libnetb_sendto.c` | registers only |
+| dma_pump_request_block | 67 | `b34s_near_dma_request_block.c` | s-registers only |
+| NetIRegisterStructure | 74 | `b34d_reg_b.c` | extra copy of `hi(mediusObjectLocals+0x180)` |
+| KM_Encrypt2 | 81 | `b34s_near_rt_crypt_enc2dec2.c` | header and pData registers swapped |
+| LANFindGetMyPeerDesc | 83 | `b34d_gf_a.c` | block-copy scheduling |
+| CheckFieldsForUpdate | 92 | `b34d_ol_cffu.c` | callee-saved register assignment only |
+| SendLANFindReply | 99 | `b34d_gf_slr.c` | send-list append registers |
+| NetCreateP2PInfo | 103 | `b34d_dl_cp2p.c` | retail spills local `t`, mine `a2` |
+| KM_Decrypt2 | 112 | `b34s_near_rt_crypt_enc2dec2.c` | retail frame 0x150 with an unused RSA_KEYPAIR at sp+0x80 |
+| NetIRequestObjectPrivateOwnership | 115 | `b34d_ol_ropo.c` | shared `-1` and `0xB` constants |
+| FieldUpdatePacketHandler | 129 | `b34d_om_fup.c` | loop counter in `0(sp)` |
+
+dma_pump_release_block hoists `li s0,16` across a memset call; no source reproduced it.
+RCEncrypt/RCDecrypt and the LargeInt/SHA1 platform functions (MMI, 128-bit `lq`/`sq`, 64-bit
+spills) look hand-written.
+
+Not attempted yet: the larger DmeLocal, DmeObjectLocal, DmeObjectMessage and DmeGameFind
+functions (see `build/medius-work/b34_dme.txt`), dma_pump_update, most of libnetb, SSLLib and
+x509 parsing.
+
+## Medius batch 33 (2026-12-03)
+
+**971 Medius functions now compile to exact retail bytes** (945 after batch 32). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_util/ps2/rt_ac_util.c` (new) | 8: my_intc_handler, rt_ac_free_iop_data, get_n_intc, rt_ac_iop_relocatable_tweak, rt_ac_get_active_thread_count, rt_ac_get_remenant_thread_count, rt_ac_get_total_interrupt_handlers, rt_ac_iop_memory_request |
+| `rt_libnet/common/src/dma_pump.c` (new) | 4: dma_pump_send_block, dma_pump_get_local_proc_info, dma_pump_set_remote_proc_info, dma_pump_shutdown |
+| `rt_ssl/src/SSLLib.c` | 4: SSL_AddRootCertificate, SSL_Create, ParseChangeCipherSpec, ParseCertificateMsg |
+| `MediusDList/src/MediusDField.c` (new) | 2: getSize, PrintValueByTypeId_ |
+| `rt_ssl/src/ClientMsg.c` (new) | 2: CreateChangeCipherSpecMsg, VerifyServerMAC |
+| `rt_libnet/ee/src/libnet.c` | 2: sceInetRecv, GetInterfaceID |
+| `rt_libnet/ee/src/platform.c` | 2: libnetb_mem_alloc, libnetb_mem_align_alloc |
+| `rt_libnet/ee/src/libnetb.c` | 1: sceBLibnetTerminate |
+| `rt_cert/src/x509.c` | 1: CreateCertificate |
+
+The four new modules are on the Makefile's Medius object list. rt_ac_iop_relocatable_tweak's
+jump table (0x00197790, 20 entries) has its own rodata slot.
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- mediusLibnetbRecvPump (0x00167EF4) and mediusLibnetbSendPump (0x00167EF8): the two DMA pumps
+  sceBLibnetInitialize starts; sceBInetUpdate reads blocks from the receive pump.
+- Assert strings, following the existing `__assert(file, line, expr)` pattern:
+  mediusClientMsgSourceFile, mediusClientMsgAssertZero, mediusSSLAssertRootCertStatus,
+  mediusSSLAssertMallocFunc, mediusSSLAssertZero, mediusSSLAssertChangeCipherSize,
+  mediusSSLAssertChangeCipherByte, mediusSSLAssertCertMsgSize, mediusSSLAssertCertParsed,
+  mediusX509AssertRootCALen, mediusX509AssertRootStatus. The strings stay in the retail rodata;
+  one `__FILE__` string is shared by every function of a file, so they are not per-function
+  literals.
+
+Types and prototypes:
+
+- SSL: the region 0x20-0x414 is named: client/server sequence numbers (0x20-0x2C), timeNow
+  (0x3C), the malloc/free/random callbacks (0x40-0x48), the session id (0x4C/0x50), client and
+  server randoms (0x70/0x90), pre-master and master secrets (0xB0/0xE0), keys (0x130/0x140), the
+  SHA-1 and MD5 contexts (0x150/0x1B0) and both RC4 states (0x210/0x312). The cipher fields are
+  compared unsigned.
+- `LibnetClient.server` (0x24). platform.c takes `RT_MEMORY_ALIGNED` and the allocator prototypes
+  from `rt_memory.h`.
+- `my_intc_handler(int cause)` has the SDK's interrupt handler signature.
+- `libnetb_mem_alloc`/`libnetb_mem_align_alloc` only match as `return f(...) == 0 ? 0 : -1;`.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| getFieldId, getTypeId (MediusDField) | 2 each | `b33x_MediusDField_2.c` | `def` pointer in v1, result in v0 |
+| copy, get, set, print (MediusDField) | 1-10 | `b33x_MediusDField_2.c`, `b33x_t5.c` | `-0x15` lands in v1 and is moved; retail keeps it in v0 |
+| sceInetName2Address | 3 | `b33l_libnet_g.c` | MemcpyS argument setup order (varargs after `nretry`) |
+| dma_pump_startup | 6 | `b33l_dma_d.c` | |
+| CreateNetMsg | 6 | `b33l_ssl_c.c` | s2/s4 swap for `total` |
+| dma_pump_get_block | 9 | `b33l_dma_d.c` | registers only |
+| GetASN1Item | 16 | `b33l_x509_b.c` | n in t0, length in v0 |
+| rt_ac_iop_query | 17 | `b33x_u10.c` | registers for the two `lui`s and s1/s2 |
+| MemcpyD, MemcpyS | 17 | `b33l_libnet_c.c` | offset*4 into the dead `cd` register; inverted `slt`/`beqzl` |
+| sceLibnetTerminate | 18 | `b33l_libnet_e.c` | delay loop placed before the test |
+| process_control_block | 21 | `b33l_libnetb_c.c` | |
+| dma_pump_release_block | 29 | `b33l_dma_d.c` | 0x10 kept in s0 across memset |
+| createMask | 30 | `b33x_w1.c` | varargs loop shape |
+| sceLibnetInitialize | 32 | `b33l_libnet_i.c` | delay loop placement |
+| DeleteCertificate | 37 | `b33l_x509_a.c` | gcc uses `xor`/`movz`; retail keeps branches |
+| pushField | 39 | `b33x_v3.c` | `li v0,-21` hoisting, mask-test load order |
+| ParseUTCTime, ParseGENTime | 44 | `b33l_x509_t.c` | gcc folds the -36525 adjust into the constant |
+| rt_ac_get_thread_info | ~56 | `b33x_rt_ac_util_3.c` | `li v0,2` up front, `move v0,zero` in a delay slot |
+| ParseServerHello | 95 | `b33l_ssl_c.c` | gcc simplifies n to `idLen + 35`; frame 0x30 vs 0x40 |
+| CreateClientFinishedMsg | 96 | `b33l_ssl_g.c` | `*p++` stores folded into offsets |
+
+`MediusDType_I` (0x1994D0) is the middle of one function table based at 0x1994A8
+(create___dupe2 at +0x00 through getMetaType at +0x34); pushRowData loads through that base.
+
+`probe.py`'s `retail_size()` takes the first `<name>.s` it finds, so for names that exist in
+several modules (copy, get, set, print) the size it prints is wrong; the word diff is correct.
+
+Not attempted yet: rt_crypt, DmeGameFind, the remaining MediusClient functions, the libnetb
+inet send/receive functions and most of SSLLib/x509 parsing (see `build/medius-work/b33_libs.txt`
+and `b33_misc.txt`).
+
+## Medius batch 32 (2026-12-03)
+
+**945 Medius functions now compile to exact retail bytes** (918 after batch 31). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `MediusClientLibrary/src/MediusClient.c` | 7: BillingLoginCallback, BillingLogoutCallback, MediusConnect, MediusDisconnectCB, MediusAccountLoginInternal, MediusJoinGame, MediusCreateMessageID |
+| `rt_udp/src/rt_udp.c` | 7: rt_udp_get_pool_used, rt_udp_process_unconnected_data, rt_udp_destroy, rt_udp_event_process, rt_udp_disconnect, rt_udp_buffer_data_for_send, rt_udp_resolve_interface |
+| `StreamMedia/src/StreamMedia.c` | 6: StreamMediaClientInfoPacketHandler, StreamMediaBufferGrantedHandler, StreamMediaBufferReleaseHandler, NetStreamMediaDestroyInfo, NetStreamMediaRemoteClientDisconnects, StreamMediaHostQueryHandler |
+| `rt_udp/src/rt_p2p.c` | 6: rt_p2p_process_overlay_type, rt_p2p_ignore_peer_in_overlay, rt_p2p_handle_timeout_event, rt_p2p_process_peer_host_query, rt_p2p_destroy, rt_p2p_resolve_interface |
+| `dme_client/src/DmeToken.c` (new) | 1: TokenNotifyEvent |
+
+DmeToken.o is now in the Makefile's Medius object list.
+
+Rodata slots in `config/decompiled_functions.yaml`:
+
+- BillingLoginCallback: `.rodata` (its 15 printf strings, 0x001981E8-0x0019836A) and `.rodata.1`
+  (the 11-entry jump table, 0x00198370-0x0019839C). A function with both strings and a switch
+  gets two sections.
+- BillingLogoutCallback (0x001983A0-0x001983BE) and MediusAccountLoginInternal
+  (0x00198478-0x0019849C): one string each. Slot ends must fall on a split data line (2 bytes),
+  so an odd string end is rounded up to include its padding byte.
+
+Global named: mediusBillingLoginRequest (0x001B7878, a `MediusAccountLoginRequest`, 0x66 bytes),
+the login counterpart of mediusBillingLogoutRequest.
+
+Types and prototypes:
+
+- rt_udp: `RT_UDP_ICONNECTION` names ConnectTime (0x34), LastSendTime (0x3C), RecvSeqA/B (0x66,
+  0x68); `RT_UDP_INTERFACE` is the 0x94-byte function table rt_udp_resolve_interface fills.
+  `rt_udp_setup_packet_sub_header` is `void` (it has no return; declaring it `RT_RESULT` costs
+  rt_udp_disconnect 4 bytes). `rt_list_buf_get_pool_used` returns `short`, which keeps
+  rt_udp_get_pool_used from tail-calling it.
+- rt_p2p: `RT_P2P` names nCurrentOverlay (0x18C), pSendList (0x194), nSendBufSize/nRecvBufSize
+  (0x1D0/0x1D4), DefaultOverlayType (0x1DC), bTimebaseSynced (0x1E8) and pErrorCallback (0x1F0).
+  `RT_P2P_INTERFACE` slot 0x84 is token_event_notify, filled with the still-unnamed
+  `FUN_01ebc970`.
+- MediusClient: `NetConnectInParams` names ConnectCallback (0xA4); MediusCreateMessageID returns
+  `int`; MediusDisconnectCB takes `NetTypeConnectCallbackData *`; the resolve callback takes a
+  `void *`.
+- StreamMedia: `NetTypeStreamMediaInfo` names pfCallback/pCallbackData (0x48/0x4C), aPeers (0x90),
+  pCodec (0x9C), pJpeg[4] and aVSeq (0xB0); the callback returns `int`. NetStreamMediaDestroyInfo
+  returns `int`. The module now includes `sequence.h`.
+- Every prototype of a function the module defines now matches its definition
+  (`build/medius-work/b32_fixproto.py`).
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_process_join_overlay | ~1 | `p4_body.c` | retail copies the element pointer (`move t0,v0`) |
+| MediusCheckRequestQueue | 1 | `b32m_MediusClient_s4.c` | `bne` vs `bnel` on the unknown-type branch |
+| rt_p2p_quit_overlay | 2 | `near_rt_p2p_quit_overlay.c` | result register |
+| MediusAccountLogin | 3 | `b32m_MediusClient_al.c` | `movz` and tail scheduling in the billing branch |
+| rt_udp_pre_accept | 4 | `near_rt_udp_pre_accept.c` | load order |
+| MediusResolveAddrCallback | 4 | `b32m_MediusClient_s2.c` | retail does not tail-call MediusSetProcessingState |
+| rt_p2p_update_grid | 9 | `near_rt_p2p_update_grid.c` | |
+| MediusAccountLogout | 9 | `b32m_MediusClient_al.c` | scheduling around the printfs and struct copy |
+| NetStreamMediaGetChannelOwners | 13 | `b32m_StreamMedia_s2.c` | null-owners exit (`b` + `ld s0`) |
+| rt_udp_send_unconnected | 14 | `near_rt_udp_send_unconnected.c` | |
+| NetStreamMediaEnableOnConnection | 28 | `b32m_StreamMedia_e1.c` | NetGetNatService tail |
+| NetStreamMediaSendMyIndexInfo | 44 | `b32m_StreamMedia_m1.c` | send list count/total kept in memory |
+| NetStreamMediaSendAddressInfo | 46 | `b32m_StreamMedia_a2.c` | s0/s1 swapped |
+| rt_p2p_process_timebase_data | 58 | `near_rt_p2p_process_timebase_data.c` | |
+| rt_p2p_isend_list | 68 | `near_rt_p2p_isend_list.c` | |
+| StreamMediaResolveInterface | 83 | `b32m_StreamMedia_ri.c` | store scheduling |
+| rt_p2p_handle_connect_event | - | `near_rt_p2p_handle_connect_event.c` | registers only |
+| rt_udp_send_version_exchange | - | `near_rt_udp_send_version_exchange.c` | frame 0x1CC vs 0x1EC |
+
+Not attempted yet: DmeGameFind (7), TokenEvent, TokenHostEvent, and the larger rt_p2p, rt_udp
+and StreamMedia functions (see `build/medius-work/b32_net.txt` and `b32_client.txt`).
+
+## Medius batch 31 (2026-12-03)
+
+**918 Medius functions now compile to exact retail bytes** (897 after batch 30). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `dme_client/src/DmeLocal.c` | 12: NetFragSendCB, NetIUpdate, SendMyClientStatus, RemoteClientEvent, NetIConnect, MapMsgClientFailureReason, NetMapRtError, NetIEnableUDP, NetSendMessageByUDP, NetIClose, p2p_connect_cb, p2p_peer_update_cb |
+| `dme_object/src/DmeObjectLocal.c` | 4: NetGetStreamChannel, NetFreeRemoteObject, SendClientNetObjectUpdates, NetCompleteJoin |
+| `dme_object/src/DmeObject.c` | 2: NetObjectField, NetCreateObject |
+| `dme_object/src/DmeObjectMessage.c` | 2: GrantOwnershipPacketHandler, AcceptClientPacketHandler |
+| `dme_client/src/DmeMessage.c` | 1: ServerResponsePacketHandler |
+
+MapMsgClientFailureReason's jump table (0x00195E40, 10 entries) has its own rodata slot in
+`config/decompiled_functions.yaml`.
+
+Types:
+
+- DmeObjectLocal: `MediusObjectLocals.ConnInfo` is a `NetConnInfo *` (MyClientIndex 0x404,
+  SessionMasterClientIndex 0x408, MaxClients 0x460, the ownership callback and its data at
+  0x478/0x47C); the raw `+0x404`/`+0x408` reads use those fields. Also named: bJoined (0x128),
+  the join and session-master callbacks (0x140/0x144, 0x150/0x154), DataStreamCallbacks2
+  (0x178). `NetTypeObjectInfo` has FullUpdateInterval (0x38) and LastFullUpdate (0x3C).
+- DmeObjectLocal and DmeObjectMessage share one `NetTypeDataStream`: bHasBuffer (0x2), Type
+  (0x3), BufferComplete (0x4), OwnerClientIndex (0xC), pBuffer (0x10), Field14/Field18.
+- DmeLocal: `medius_UDPInterface` gains pfSendTo (0x4C), pfEnable (0x6C) and pfDisable (0x70);
+  `DmeGlobals` names HostIP (0x4), HostPort (0xC) and the UDP channel at 0x14;
+  `NetTypePingIP` names Arg, TS and Latency; `NetFragSendData.TransportFlags` is signed (`lb`).
+  `STREAM_MEDIA_INTERFACE` and `medius_ObjectInterface` gained the function pointers the new
+  functions call, named by offset.
+
+Source shapes:
+
+- Prototypes matter: `MyClientConnectsPeerToPeer` called without one gives `lui v1` instead of
+  `lui v0` in p2p_connect_cb. DmeLocal now declares every function its compiled code calls.
+- A call through a function pointer whose result is ignored allocates like retail only when the
+  pointer returns `int`, not `void`.
+- `(x & 1) != 0` folds to `and`; retail's `andi` + `sltu` comes from `if (x & 1) b = 1; else b = 0;`.
+- NetMapRtError: an unsigned `switch`; the `0xCB21`/`0xCB22` case group puts the root at 0xC35C.
+
+Not integrated:
+
+- NetIGetDataStream and MyClientJoins match only without sibling calls (retail keeps `jal` +
+  `jr`). DmeObjectLocal cannot take `-fno-optimize-sibling-calls`, because NetISendFieldUpdates
+  tail-calls. NetIGetDataStream matches when declared to return `long` (a 64-bit return blocks
+  the sibcall), but that would change its matched callers (`build/medius-work/claude/b31s_B.c`).
+- NetIObjectField uses `mtlo1`/`madd1`/`mflo1` (pipeline 1), which this compiler does not emit.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| NetGetDataStreamPacket | 1 | `b31o_l10b.c` | `blezl` vs `blez` |
+| NetIFreeAllObjects | 1 | `b31o_f2.c` | `beqz` vs `beqzl` |
+| NetProcessEchoRequests | 2 | `b31c_s16.c` | `li v1,2` vs `li v0,2` |
+| ArbitrateJoinPacketHandler | 2 | `b31o_m1.c` | `lw`/`lbu` order |
+| DataStreamEndPacketHandler | 4 | `b31o_m5.c` | branch-likely vs `bne` with `li v0,1` in the slot |
+| NetFindNextSessionMaster | 4 | `b31o_l8.c` | |
+| GetFreeNetObjectBlock | 6 | `b31o_m3.c` | registers for the client and `start` |
+| NetSendMessageByTCP | 8 | `b31c_s15.c` | order in the 0x100-target branch |
+| NetCheckForPingTimeouts | 9 | `b31c_s3.c` | register for the table `lui` |
+| NetGetClientPingInfo | 13 | `b31c_s2.c` | block layout |
+| SendCloseDataStream | 15 | `b31o_l6.c` | stack slot order (0x70/0x74) |
+| MyClientConnectsPeerToPeer | 15 | `b31c_s22.c` | scheduling in the connect block |
+| NetIDisconnect | 16 | `b31c_s21.c` | registers around the p2p disconnect call |
+| RequestServersPacketHandler | 18 | `b31c_s10.c` | registers for gDmeGlobals and HostPort |
+| NetInitialize | 21 | `b31c_d1.c` | stores to mediusNetOpen/mediusNetOpenCount |
+| GlobalFieldErrorExceedsThreshold | 24 | `b31o_l2.c` | s-register numbering |
+| AddToObjectUpdateList | 24 | `b31o_b1.c` | |
+| PingPacketHandler | 39 | `b31c_s20.c` | early-return layout |
+| NetISendMyClientUpdate | 41 | `b31o_c1.c` | s0/s1 swapped |
+| NetISendTo | 43 | `b31c_s8.c` | |
+| NetIsPeerToPeerHost | 48 | `b31c_s3.c` | |
+| NetIReleaseObjectPrivateOwnership | ~58 | `b31o_l7.c` | retail hoists `li v0,8` to the top |
+| NetIResolveAddr | 82 | `b31c_s19.c` | s-register assignment |
+
+Not attempted yet: the larger DmeLocal connect/host/update functions, DmeGameFind (7), DmeToken
+events, and most of the bigger DmeObjectLocal/DmeObjectMessage functions (see
+`build/medius-work/b31_dme_client.txt` and `b31_dme_object.txt`).
+
+## Medius batch 30 (2026-12-03)
+
+**897 Medius functions now compile to exact retail bytes** (850 after batch 29). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `dme_object/src/ClientMgr.c` (new) | 7: NetInitializeClients, NetIGetClient, NetIGetClientStatus, NetCreateClient, NetFreeClients, NetFreeAllClients, NetFreeClientPointers |
+| `dme_object/src/DmeObjectRegister.c` (new) | 2: NetIRegisterRemoteObjectCallback, NetIRegisterDataStream |
+| `rt_upnp/src/rt_upnp.c` (new) | 9: rt_upnp_create, rt_upnp_destroy, rt_upnp_resolve_external_address, rt_upnp_get_external_address, rt_upnp_disable_natservice_heartbeat, rt_upnp_uber_resolve, rt_upnp_update, upnp_iresolve_cb, process_heartbeat_timeslice |
+| `dme_client/src/DmeGameFind.c` (new) | 1: SendLANFindResultsOnExchange |
+| `MediusClientLibrary/src/MediusClient.c` | 5: MediusLocalConnectCallback, MediusInitializeBare, MediusGetPolicy, MediusSetDefaultConnectInParams, vLocalSetLobbyWorldFilter |
+| `rt_udp/src/rt_p2p.c` | 5: rt_p2p_send_peer_updates, rt_p2p_get_peer_by_address, rt_udp_event_cb, rt_p2p_set_overlay_type, rt_p2p_disconnect |
+| `rt_udp/src/rt_udp.c` | 5: rt_udp_get_buffer_stats, rt_udp_resolve_address, rt_udp_setup_packet_sub_header, rt_udp_process_disconnect, rt_udp_create_shared_channel_data |
+| `StreamMedia/src/StreamMedia.c` | 5: NetIStreamMediaQuitChannel, NetIStreamMediaGetClientInfo, NetIStreamMediaGetCurrentChannelState, NetIStreamMediaSetIgnoreState, StreamMediaHostInfoPacketHandler |
+| `dme_object/src/DmeObjectLocal.c` | 2: NetClientJoins, NetIAddToDataStream |
+| `dme_client/src/DmeLocal.c` | 2: NetISendMessage, NetDisablePingIPs |
+| `dme_object/src/DmeObjectMessage.c` | 1: FindFreeDataStreamBlock |
+| `dme_client/src/DmeMessage.c` | 1: ClientConnectsPacketHandler |
+| `dme_client/src/Dme.c` | 1: NetClose |
+| `rt_udp/src/rt_udp_mgr.c` | 1: rt_udp_mgr_destroy |
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+mediusNetOpen (0x00167F00), mediusNetOpenCount (0x00167F04), mediusLANFindCallback (0x00167F1C),
+mediusLANFindReplyValue (0x00167F20), mediusPingEchoActive (0x00167F6C), mediusPingIPs
+(0x001AFDA8), mediusClientTable (0x001B6A50), mediusBillingLoginValue (0x00169D54).
+
+Types:
+
+- `gObjectInterfacePtr` is a `MediusObjectLocals *` in DmeObjectLocal and DmeObjectMessage.
+  Named: MaxFields (0xFC), MaxObjects (0x100), MaxDataStreams (0x10C), UpdateList (0x12C),
+  ConnInfo (0x138), the client-join callback and its data (0x148, 0x14C), the creation, update
+  and deletion callbacks (0x158-0x160) and Objects (0x17C). `NetTypeObjectInfo` has
+  pClientUpdate at 0x40.
+- rt_udp.c: `RT_UDP_ICONNECTION` names RttVar, Rto, SendSeq and ConnectionId (0x5E);
+  `rt_udp_send_reset` takes the channel and the connection (`RT_UDP3_CONN` is gone).
+- rt_p2p.c: `RT_OVERLAY_INFO` has `pNeighbors[3]` at 0x4.
+- MediusClient.c: `MyFilterMaskInfo` is a `MediusFilterMaskState`; `MEDIUS_FUNCTION_POINTER`
+  is a struct view of `gMediusFunctionPointers`.
+
+Source shapes:
+
+- rt_udp_event_cb: `case 4` (closed) is written before `case 3` (reset). The jump table
+  (0x00197330, 6 entries) has its own rodata slot in `config/decompiled_functions.yaml`.
+- NetISendMessage: an `if/else` assignment, not `|=`.
+
+Open declaration mismatches: rt_udp.c declares `rt_upnp_get_external_address` with one
+argument (retail takes three) and `rt_upnp_destroy` with `void *`; DmeLocal types
+`rt_p2p_disconnect` (void) as `int (*)()`.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words |
+| --- | --- |
+| NetStreamMediaUpdate | 1 |
+| NetFreeClient | 2 |
+| NetIRegisterObjectStart | 5 |
+| NetIRegisterObjectFilter | 5 |
+| ClientUpdatePacketHandler | 5 |
+| StreamMediaSendHostQuery | 6 |
+| udp_resolve_cb | 7 |
+| MediusDisconnect | 7 |
+| ReleaseOwnershipPacketHandler | 8 |
+| rt_p2p_process_quit_overlay | 20 |
+| LocalObjectName2Index | 22 |
+| MediusUpdateUniverseInformation | 26 |
+| generate_grid_fill_empties | 27 |
+| process_game_session_key | 27 |
+| send_token_msg | 29 |
+| send_token_list_msg | 35 |
+| rt_udp_send_broadcasts | 53 |
+| rt_udp_calculate_rto | 53 |
+
+## Medius batch 29 (2026-12-03)
+
+**850 Medius functions now compile to exact retail bytes** (848 after batch 28).
+
+| Module | Added |
+| --- | --- |
+| `rt_udp/src/rt_p2p.c` | 2: rt_p2p_set_peer_update_bit, rt_p2p_quit_all_overlays |
+
+- rt_p2p_set_peer_update_bit: one `if (!(m & mask[idx])) { ... }` with a shared `return 0`,
+  the bit in a local `m` and the word index in a local `idx = (bit >> 5) + 1`. `m & mask[idx]`
+  (in that order) keeps the test in v0; an early `if (...) return 0;` gives a `beqzl`.
+- rt_p2p_quit_all_overlays: nested null checks (`if (p != 0) { if (p->OverlayInfo != 0) {
+  ... } return 0; } return 2;`), `status` declared before `idx`, one combined
+  `idx >= p->MaxPeers || idx == 0xFFFE` test and a loop that enters at its test (`goto`).
+
+Still open in rt_p2p:
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_determine_new_host | 2 | `p28_d4.c` | retail loads 0xFFFE (minId) before 0xFFFF (best). Declaring or assigning minId first puts the right order but swaps minId and the MaxPeers copy (a3/t0, 5 words); all 120 declaration orders, derived constants (`best = minId + 1`) and other types tried |
+| rt_p2p_process_join_response | 13 | `nm1_j.c` | `me` in a2, `pPeers` in a1, slot pointer in t1 and the `peerIndex*80` offset in t2; locals, casts and `asm` register pins (worse) tried |
+| rt_p2p_get_peer_address | 37 | `nm2_qe_c.c` | retail moves type to t1 and pIP/pPort into a2/a3 at entry, so the call needs no moves; also `addu v0,v0,v1` operand order |
+
+## Medius batch 28 (2026-12-03)
+
+**848 Medius functions now compile to exact retail bytes** (816 after batch 27). The Medius load
+segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_udp/src/rt_p2p.c` | 21: rt_p2p_host, rt_p2p_update, rt_p2p_receive_broadcasts, rt_udp_data_cb, rt_p2p_handle_connected_event, rt_p2p_find_free_peer_index, rt_p2p_process_coordinate_data, rt_p2p_process_connect_complete, rt_p2p_process_connection_detached, rt_p2p_process_ignore_update, rt_p2p_send_local_broadcast_tests, rt_p2p_send_my_broadcast_flag, rt_p2p_send_connection_detached_to_host, rt_p2p_send_broadcast_disconnect, rt_p2p_notify_peers_disconnect_forwarding, rt_p2p_notify_peers_disconnect, rt_p2p_find_backlog_connection, rt_p2p_timeout_backlog_connection, rt_p2p_timebase_query, rt_p2p_set_host_invactivity_timeout_session, rt_p2p_reset_peer_info |
+| `rt_udp/src/rt_udp.c` | 5: rt_udp_get_address, rt_udp_remove_non_delivery_critical_packets, rt_udp_set_packet_seed, rt_udp_get_packet_seed, rt_udp_append_data_to_packet |
+| `dme_object/src/DmeObjectLocal.c` | 4: NetIDataStreamBytesFree, NetFreeAllDataStreams, NetFreeLocalObject, NetGetMyPersistantObjectCount |
+| `StreamMedia/src/StreamMedia.c` | 2: NetIStreamMediaJoinChannel, NetStreamMediaRemoteClientConnects |
+
+**One view each of the P2P object and its peer.** rt_p2p.c had three partial views of the
+P2P object (`RT_IP2P`, `RT_P2P3`, `RT_P2P3_BACKLOG`) and three of the 0x50 peer record
+(`RT_PEER_INFO`, `RT_P2P3_PEER`, `RT_OVERLAY_PEER`). They are merged into `RT_P2P` and
+`RT_P2P_PEER`; the offsets agreed everywhere and the existing functions still match.
+
+- `RT_P2P`: `Backlog[32]` at 0x4 (`RT_P2P_BACKLOG_ENTRY`: pConnection, StartTime[2]), so
+  `rt_p2p_save_backlog_connection` takes the P2P object itself. Also named: nConnected (0x19E),
+  nPendingCoordinate (0x1A0), nLocalBroadcastTests (0x1A8), LocalBroadcastTime (0x1AC),
+  bReceiveBroadcasts (0x1B8), bLocalBroadcastTest (0x1BC), bCoordinated (0x1C4),
+  nSessionConnId (0x1E0), the connect and coordinate callbacks (0x1FC, 0x214) and pUserData
+  (0x218, shared by the callbacks).
+- `RT_P2P_PEER`: bConnectComplete (0x1C), bCoordinateDone (0x20), Address (0x28), Port (0x30),
+  bIgnore (0x48), pMask (0x4C: a word count, then one bit per peer).
+- `RT_OVERLAY_INFO` (0x18): pPeers, nPeers (0x10), Type (0x14).
+- `rt_p2p_isend(p, peer, unsigned short flags, RT_VEC *vec)`: the third argument is the send
+  flags (0xF000), the fourth a message vector (`RT_VEC`: 8 {pData, nLength} entries, then
+  nTotal, nCount). `rt_p2p_get_my_peer_status` takes an `RT_PEER_INDEX *`.
+
+rt_udp.c's `RT_LIST_BUF` now uses rt_list_buf.h's names (nBufSize, nBufUsed, pBuf, pHead).
+DmeObjectLocal's `NetTypeDataStream` has its `RT_CIRC_BUF` at 0x2C, and
+`NetTypeStreamMediaInfo` names RecordNoDataTimeout, bOwnAudioBuffer and LastSendTime.
+
+Source shapes:
+
+- Message vectors are filled as `vec.nCount = 0; vec.nTotal = 0; vec.e[vec.nCount] = ...;
+  vec.nTotal += n; vec.nCount++;`.
+- A 2-byte message must be a struct (`RT_P2P_MSG2`), not a bare `RT_U2BYTE`, or the stack
+  slots swap. The 12-byte ignore message is a byte-array union.
+- rt_p2p_update: `result = ready; if (result != 0)` for the query-ready test.
+- rt_p2p_host: the gCryptInterfacePtr slots return `int`.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_determine_new_host | 2 | `p28_d4.c` | order of the first two `li` (0xFFFE before 0xFFFF) |
+| rt_p2p_process_join_response | 13 | `p28_j6.c` | register numbering, `addu a3,v0,a3` operand order |
+| rt_p2p_set_peer_update_bit | 20 | `p28_pb2.c` | retail keeps `((bit>>5)+1)*4` unfolded and the bit test in v0 |
+| rt_p2p_get_peer_address | 38 | `p28_g2.c` | retail copies the arguments at entry |
+| rt_p2p_quit_all_overlays | 46 | `p28_f.c` | loop enters at the test, no strength reduction; `p28_qa.c` (a `goto` loop) not probed |
+
+rt_udp_buffer_ack, NetStreamMediaGetChannelOwners, AddToObjectUpdateList and the other
+`u28_*` tries did not match; their files are in `build/medius-work/claude/`.
+
+Tooling: `build/medius-work/b28_merge.py` brings a candidate's typedefs and externs into a
+module (lists the types both define differently), and `b28_promote.py` promotes a list of
+matched functions with `add_one.py`, taking each address and size from the retail `.s`.
+
+## Medius batch 27 (2026-11-24)
+
+**816 Medius functions now compile to exact retail bytes** (801 after batch 26).
+
+| Module | Added |
+| --- | --- |
+| `dme_client/src/DmeLocal.c` | 14: NetIGetMyIntIP, NetIGetMyExtIP, NetIGetMyNetAddress, IncomingMessageFunc, MsgClientDisconnectCallback, NetSetDefaultConnectParams, NetCleanupConnInfo, NetCreateConnInfo, NetCreateClientInfo, NetProcessP2PDisconnect, p2p_disconnect_cb, p2p_host_change_cb, p2p_incoming_data_cb, udp_unconnected_data_cb |
+| `dme_client/src/Dme.c` | 1: NetSetDefaultStreamMediaParams |
+
+The static at 0x001AF8F8 is the prototype `NetIAddressList` (two 0x10 `NetIAddress` entries:
+external, then internal). It is named `mediusMyAddressList` in `symbols_core.text.txt` and
+`MEDIUS_GLOBALS.csv`.
+
+DmeLocal now declares the whole prototype `NetTypeConnectionInfo` (0x4AC), plus
+`NetTypeConnectCallbackData`, `NetConnectInParams`, `NetConnectionInfo`, `NetAddress`,
+`NetPeerToPeerHostChangeData` and the `NetConnectStatus`, `NetConnectionType` and
+`NetAddressType` enums. `gP2PInterfacePtr` is typed as the prototype `P2P_INTERFACE` (0x8C)
+instead of a byte pointer. The existing callers through it still match.
+`gStreamMediaInterfacePtr` uses the two `STREAM_MEDIA_INTERFACE` slots that
+`p2p_host_change_cb` calls.
+
+**`ConnectStatus` must be the enum.** `MsgClientDisconnectCallback` and `p2p_disconnect_cb`
+store `ConnectStatusNeedDisconnect` into both the stack callback data and the connection.
+With plain `int` fields gcc keeps the two stores in the wrong order whatever the source order.
+With the prototype `NetConnectStatus` type they match, writing the connection before the
+callback data.
+
+`NetSetDefaultConnectParams` stores `SendBufferSize` before `RecvBufferSize`, like
+`NetSetDefaultHostPeerToPeerParams`. `NetSetDefaultStreamMediaParams` needed the prototype
+`NetStreamMediaParams` with the nested `NetAudioDataCharacteristics` and the
+`NetStreamMediaGridType` enum, with `bDefaultSet` set last. A hill-climb over store orders
+(`build/medius-work/claude/permclimb.py`) narrowed it from 10 words to 2. The final
+`bDefaultSet`/`NumChannels` swap was found by hand.
+
+Still open in DmeLocal:
+
+- `NetGetClientPingInfo` (13 to 15): retail computes the slot address before the range check.
+- `NetCheckForPingTimeouts`: walks a 127-entry `NetTypePingInfo` table that the split labels
+  `sdkMRpcPool + 0x18`. It needs that table named first.
+- `MapMsgClientFailureReason`: a jump table in `.rodata`.
+
+## Medius batch 26 (2026-11-24)
+
+**801 Medius functions now compile to exact retail bytes** (799 after batch 25).
+
+| Module | Added |
+| --- | --- |
+| `dme_client/src/DmeLocal.c` | 2: NetISetSendAggregationInterval, NetIGetAverageDelayToClient |
+
+DmeLocal declares the prototype `NetTypeClientPingInfo` (0x1A0); `NetGetClientPingInfo` returns it.
+`NetIGetAverageDelayToClient` copies `PingHistory` through the struct member (a bare
+`unsigned int *` swaps the `addu` operands), bubble-sorts with `Pings[j] > Pings[j + 1]` and
+returns the median sample.
+
+Skipped: `NetIGetMyExtIP` reads an unnamed DmeLocal static at 0x001AF8F8 (split as
+`D_001AF2C0 + 0x638`; named in batch 27).
+
+## Medius batch 25 (2026-11-24)
+
+**799 Medius functions now compile to exact retail bytes** (792 after batch 24).
+
+| Module | Added |
+| --- | --- |
+| `dme_client/src/DmeLocal.c` | 3: NetDestroyConnInfo, NetISetMyClientReceiveBroadcast, NetSetDefaultHostPeerToPeerParams |
+| `MediusClientLibrary/src/MediusClient.c` | 4: MediusUpdate, MediusUpdateBare, MediusSetDefaultDisconnectParams, MediusCloseBare |
+
+DmeLocal's `NetTypeConnectionInfo` now has the prototype fields `ConnectionType` (0x468),
+`nDmeConnectionID` (0x46C), `nMsgConnectionID` (0x470) and `pP2P` (0x474). DmeLocal declares the
+prototype `NetHostPeerToPeerInParams` (0xC0) and `NetTokenParams`; MediusClient declares
+`MediusDisconnectParams`, and `MediusRequests.h` gains `MediusErrorGeneral` (-10).
+
+`MediusCheckRequestQueue` returns `int`: `MediusUpdate` tests it, and `MediusUpdateBare` matches as
+an `int` function that calls it last with no `return` (retail does not tail-call it).
+
+Not attempted or left: `MediusDisconnectCB` and `MediusCreateMessageID` (argument structs and the
+globals at 0x00169D44/0x00169D4C/0x00169D58 are unidentified), `MediusResolveAddrCallback` (its
+payload is `NetResolveAddrOutParams` followed by a `NetAddressList`, with no prototype type),
+`BillingLogoutCallback` (needs its `printf` string placed in a rodata slot) and `NetFragSendCB`.
+
+## Medius batch 24 (2026-11-24)
+
+**792 Medius functions now compile to exact retail bytes** (778 after batch 23).
+
+| Module | Added |
+| --- | --- |
+| `rt_comm/src/ps2/scei/rt_comm_platform.c` | 14: send, send_to, vsend, vsend_to, send_echo, receive, receive_from, receive_echo, get_avail_bytes_to_read, get_host_by_name, get_remote_ip, is_connected, get_local_ip_from_stack, get_broadcast_ip_from_stack |
+
+rt_comm_platform.c now has 29 compiled functions; `startup`, `get_dns_servers`,
+`wait_for_interface_startup`, `resolve_interface` and `create` remain.
+
+`get_remote_ip` reads Sony libinet's `sceInetInfo` (0x4C, `remote_adr` at 0x24) through
+`sceBInetControl` code 1; the struct is declared in the module. `RT_COMM_CHANNEL_CLOSED` (50006) is
+returned for libnetb's closed-connection flag (bit 2) and the -510..-508 error range.
+
+Source-shape findings:
+
+- Read a by-value `RT_LINKADDRESS`'s word into a local at the top
+  (`RT_IP ip = TargetIP.Addr[0];`) so retail loads it straight into the argument register
+  (`send_echo`, `send_to`, `vsend_to`).
+- Clamp a receive size in place (`if (nBufferSize > 0x1000) nBufferSize = 0x1000;`) with an
+  unsigned size; a ternary in the call schedules the constant differently.
+
+Pinned: `rt_comm_platform_get_dns_servers` (1 word, `blez` vs `blezl` on the loop guard) and
+`rt_comm_platform_startup` (2 words, temporary register for `&mediusCommInetClient`); candidates
+in `build/medius-work/claude/cp6.c`.
+
+## Re-probed near misses (2026-11-24)
+
+Every saved candidate in `build/medius-work` was re-run with the corrected (`-g`) probe. Best
+remaining results, in differing words (candidate file in brackets):
+
+| Words | Function | Remaining difference |
+| --- | --- | --- |
+| 0 | MyClientJoins, NetIGetDataStream (`tc_objl.c`) | match only with `short` callees; blocked, see batch 23 |
+| 1 | AddSequence (`aseq2.c`) | `addu a0,s0,a0` vs `addu a0,a0,s0` for the memcpy destination; `&...data[0]` and a block pointer do not change it |
+| 1 | NetIFreeAllObjects (`ol_d.c`) | retail `beqz` where we emit `beqzl` on the object test; `!= 0`, `while`, `continue` tried |
+| 1 | libnetb_mem_alloc, libnetb_mem_align_alloc (`pfv2.c`) | retail has `move a1,a1` in the `jal` delay slot; `unsigned long`/`long`/`long long` sizes on either side are worse |
+| 1 | rt_time_platform_get_date_time (`gd3.c`) | `bnez` vs `bnezl` on `!rtTimePlatformDateValid` |
+| 2 | MediusGetUniverseInformation (`mc2_uv_a.c`), rt_comm_get_host_by_name_nb (`claude/g2.c`) | store order; one temporary register |
+| 3 | MediusSessionBegin (`mc2_sb1.c`) | struct-copy load order |
+| 5 to 9 | rt_token_create_table (`tk5.c`), rt_udp_get_pool_used, MemcpyD/MemcpyS (`ln_a.c`), rt_p2p_process_overlay_type, NetGetClientPingInfo (`dl2_r3.c`), StreamMediaClientInfoPacketHandler (`sx2_b.c`) | |
+
+`rt_msg_client` helpers (`mc_a.c`) are 2 to 15 words off. The full list is reproducible with
+`build/medius-work/claude/sweep2.sh`.
+
+## Medius batch 23 (2026-11-24)
+
+**778 Medius functions now compile to exact retail bytes** (769 after batch 22).
+
+| Module | Added |
+| --- | --- |
+| `rt_comm/src/rt_comm.c` | 3: check_for_query_response, linkaddress_isequal, metric_update_single |
+| `rt_udp/src/rt_p2p.c` | 3: handle_closed_event, handle_reset_event, handle_error_event |
+| `rt_udp/src/rt_udp.c` | 1: receive_messages |
+| `rt_util/rt_list_buf.c` | 1: pool_free |
+| `StreamMedia/src/StreamMedia.c` | 1: NetStreamMediaGetMyPeerIndex |
+
+**The "legacy assembler" was a probe bug.** The functions pinned in batches 20 to 22 for
+assembler `nop`s and unfilled delay slots match as written once the probe assembles with
+`-g` like the Makefile. No Makefile change is needed. A sweep of every saved candidate in
+`build/medius-work` with the corrected probe found five matches: the three rt_comm functions
+above, `pool_free` (`pfD.c`) and `rt_udp_receive_messages` (`up3_h.c`).
+
+**Tail calls through a `short` callee.** Retail calls without a tail call where the wrapper
+returns another function's result. Declaring the callee to return `short` stops gcc 2.96
+making the sibling call without adding an extension. This is applied, with a comment on each
+declaration, for `rt_p2p_generic_disconnect` (the three event handlers) and `NetMapRtError`
+(`NetStreamMediaGetMyPeerIndex`). Their real return types are `RT_RESULT`/`int`; nothing else in
+those modules uses the result, and both modules still match completely.
+
+Not applied: `MyClientJoins` returns `ReserveNetObjectsAndDataStreamsForClient`, which is
+defined `void` in the same file, and `NetIGetDataStream` would need `NetGetStreamChannel`
+declared `short` although compiled code there uses it as a pointer.
+
+`rt_udp_buffer_ack` and `rt_comm_skip_query_section` are still open: they differ in code
+shape, not in assembler padding.
 
 ## Medius batch 22 (2026-11-23)
 
@@ -288,8 +1223,6 @@ assembly (`pextlb`/`prevh`/`ppacb`).
 
 Pinned:
 
-- `MsgClientDisconnectCallback` (3, store scheduling)
-- `NetSetDefaultStreamMediaParams` (store order)
 - `rt_udp_mgr_get_channel_ref` (registers)
 - `ArbitrateJoinPacketHandler`, `DeleteCertificate`
 - `rt_p2p_set_peer_update_bit`, `rt_p2p_notify_peers_disconnect_forwarding`

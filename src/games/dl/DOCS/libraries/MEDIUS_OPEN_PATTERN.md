@@ -6,6 +6,9 @@ return last, matches `store`, `get_start_used_ptr`, `get_start_avail_ptr` and
 assembly: `free`, `use`, `copy`, `normalize_with_buf` and `is_wrapped`. The module still
 matches retail byte-for-byte through retained assembly; see [MEDIUS.md](MEDIUS.md).
 
+Note (2026-11-24): earlier probes assembled without `-g`; see MEDIUS.md batch 23 before
+trusting delay-slot differences recorded here.
+
 | Function | Address | Best candidate | Remaining difference |
 | --- | --- | --- | --- |
 | rt_circ_buf_store | 0x01EA6EC0 | below | 2 words: compare register only |

@@ -16,7 +16,10 @@
 typedef int RT_4BYTE;
 typedef RT_MEMORY_ALIGNED LIBNETB_MEM_ALIGNED;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/platform", libnetb_mem_alloc);
+RT_4BYTE MEDIUS_LNPLAT_SECTION(libnetb_mem_alloc) libnetb_mem_alloc(void **pp_block, int size)
+{
+    return rt_memory_allocate(pp_block, size) == 0 ? 0 : -1;
+}
 
 RT_4BYTE MEDIUS_LNPLAT_SECTION(libnetb_mem_free) libnetb_mem_free(void **pp_block)
 {
@@ -26,7 +29,10 @@ RT_4BYTE MEDIUS_LNPLAT_SECTION(libnetb_mem_free) libnetb_mem_free(void **pp_bloc
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/platform", libnetb_mem_align_alloc);
+RT_4BYTE MEDIUS_LNPLAT_SECTION(libnetb_mem_align_alloc) libnetb_mem_align_alloc(RT_MEMORY_ALIGNED *p_aligned, unsigned int size, unsigned short alignment)
+{
+    return rt_memory_align_alloc(p_aligned, size, alignment) == 0 ? 0 : -1;
+}
 
 RT_4BYTE MEDIUS_LNPLAT_SECTION(libnetb_mem_align_free) libnetb_mem_align_free(LIBNETB_MEM_ALIGNED *p_aligned)
 {

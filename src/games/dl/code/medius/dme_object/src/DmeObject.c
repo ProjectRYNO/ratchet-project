@@ -43,6 +43,8 @@ extern int NetISendObjectFullUpdate(int TargetClientIndex, void *pObject, int fl
 extern int NetISetMyClientObject(int ObjectIndex);
 extern int NetIReleaseObjectPrivateOwnership(int ObjectIndex);
 extern int NetIGetSessionMasterClientIndex(int *SessionMasterClientIndex, HDME pConnInfo);
+extern int NetIObjectField(int a, int b, int c, int d, int e, int f);
+extern int NetICreateObject(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j);
 
 int MEDIUS_DOBJ_SECTION(NetRegisterObjectStart) NetRegisterObjectStart(void)
 {
@@ -83,11 +85,29 @@ int MEDIUS_DOBJ_SECTION(NetUseObjects) NetUseObjects(NetUseObjectsInParams *pInP
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObject", NetObjectField);
+int MEDIUS_DOBJ_SECTION(NetObjectField) NetObjectField(int a, int b, int c, int d, int e, int f)
+{
+    int err = NetMapRtError(NetMutexLock());
+    if (err == 0) {
+        int result = NetIObjectField(a, b, c, d, e, f);
+        err = NetMapRtError(NetMutexUnlock());
+        if (err == 0) err = result;
+    }
+    return err;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObject", func_01EC93E0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObject", NetCreateObject);
+int MEDIUS_DOBJ_SECTION(NetCreateObject) NetCreateObject(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j)
+{
+    int err = NetMapRtError(NetMutexLock());
+    if (err == 0) {
+        int result = NetICreateObject(a, b, c, d, e, f, g, h, i, j);
+        err = NetMapRtError(NetMutexUnlock());
+        if (err == 0) err = result;
+    }
+    return err;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObject", func_01EC94B8);
 

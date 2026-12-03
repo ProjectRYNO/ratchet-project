@@ -24,6 +24,12 @@ typedef struct {
     int GlobalBufferPoolSize;
 } NetUsePeerToPeerInParams;
 
+typedef struct {
+    /* 0x00 */ unsigned int SoftwareID;
+    /* 0x04 */ char pad04[0x20];
+    /* 0x24 */ int bInitialized;
+    /* 0x28 */ char Mutex[4];
+} DmeGlobals;
 extern void *memset(void *, int, unsigned int);
 extern int sprintf(char *, const char *, ...);
 extern int NetMutexLock(void);
@@ -94,6 +100,34 @@ typedef struct {
 } RT_TIME_DATE;
 extern medius_DmeObjectInterface *gObjectInterfacePtr;
 extern medius_DmeStreamMediaInterface *gStreamMediaInterfacePtr;
+
+typedef enum {
+    NetStreamMediaGridTypeRelay = 0,
+    NetStreamMediaGridTypeDirect = 1,
+    ExtraNetStreamMediaGridType = 0xFFFFFF
+} NetStreamMediaGridType;
+
+typedef struct { // 0x18
+    /* 0x00 */ int nChannelsIn;
+    /* 0x04 */ int nBitsPerSampleIn;
+    /* 0x08 */ int nSampleRateIn;
+    /* 0x0c */ int nChannelsOut;
+    /* 0x10 */ int nBitsPerSampleOut;
+    /* 0x14 */ int nSampleRateOut;
+} NetAudioDataCharacteristics;
+
+typedef struct { // 0x70
+    /* 0x00 */ int bDefaultSet;
+    /* 0x04 */ int bUseStreamMedia;
+    /* 0x08 */ unsigned int NumChannels;
+    /* 0x0c */ unsigned int MaxIncomingAudioStreams;
+    /* 0x10 */ unsigned int RecordNoDataTimeout;
+    /* 0x14 */ unsigned int SendBufferSize;
+    /* 0x18 */ unsigned int RecvBufferSize;
+    /* 0x1c */ NetStreamMediaGridType GridType;
+    /* 0x20 */ NetAudioDataCharacteristics AudioDataCharacteristics;
+    /* 0x38 */ char pad38[0x38];
+} NetStreamMediaParams;
 extern int gbTimebaseEnabled;
 extern int NetIUpdate(void);
 extern int NetIGetConnectStatus(void *, void *);
@@ -107,6 +141,12 @@ extern int NetIHostPeerToPeer(NetHostPeerToPeerInParams *, void *);
 extern int NetISendMessage(NetSendMessageInParams *, NetSendMessageOutParams *, int);
 extern void rt_time_get_gmtime(RT_TIME_DATE *);
 extern void seedMT(unsigned int);
+extern DmeGlobals *gDmeGlobals;
+extern unsigned int mediusNetOpenCount;
+extern int mediusNetOpen;
+extern int NetIClose(void);
+extern int rt_mutex_destroy(void *mutex);
+extern void ClearInterfacePointers(void);
 
 int MEDIUS_DME_SECTION(NetGetClientVersion) NetGetClientVersion(char *ReturnedVersion)
 {
@@ -142,7 +182,38 @@ int MEDIUS_DME_SECTION(NetSetDefaultInitializeParams) NetSetDefaultInitializePar
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/Dme", NetInitialize);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/Dme", NetClose);
+int MEDIUS_DME_SECTION(NetClose) NetClose(void)
+{
+    int err;
+    int result;
+    if (mediusNetOpenCount == 0) {
+        return 0x11;
+    }
+    if (mediusNetOpenCount >= 2) {
+        mediusNetOpenCount--;
+        return 0;
+    }
+    err = NetMapRtError(NetMutexLock());
+    if (err != 0) {
+        return err;
+    }
+    result = NetIClose();
+    err = NetMapRtError(NetMutexUnlock());
+    if (err != 0) {
+        return err;
+    }
+    if (result == 0) {
+        err = NetMapRtError(rt_mutex_destroy(gDmeGlobals->Mutex));
+        if (err != 0) {
+            return err;
+        }
+        gDmeGlobals->bInitialized = 0;
+        mediusNetOpen = 0;
+        mediusNetOpenCount = 0;
+    }
+    ClearInterfacePointers();
+    return result;
+}
 
 int MEDIUS_DME_SECTION(NetGetAverageDelayToClient) NetGetAverageDelayToClient(void *pConnInfo, void *pParams)
 {
@@ -343,7 +414,25 @@ int MEDIUS_DME_SECTION(NetGetConnectStatus) NetGetConnectStatus(void *pConnInfo,
     return err;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/Dme", NetSetDefaultStreamMediaParams);
+int MEDIUS_DME_SECTION(NetSetDefaultStreamMediaParams) NetSetDefaultStreamMediaParams(NetStreamMediaParams *pParams)
+{
+    if (!pParams) return 0x17;
+    memset(pParams, 0, sizeof(NetStreamMediaParams));
+    pParams->NumChannels = 1;
+    pParams->MaxIncomingAudioStreams = 1;
+    pParams->RecordNoDataTimeout = 2500;
+    pParams->GridType = NetStreamMediaGridTypeRelay;
+    pParams->SendBufferSize = 0x2000;
+    pParams->RecvBufferSize = 0x2000;
+    pParams->AudioDataCharacteristics.nChannelsIn = 1;
+    pParams->AudioDataCharacteristics.nBitsPerSampleIn = 16;
+    pParams->AudioDataCharacteristics.nSampleRateIn = 8000;
+    pParams->AudioDataCharacteristics.nBitsPerSampleOut = 16;
+    pParams->AudioDataCharacteristics.nSampleRateOut = 8000;
+    pParams->AudioDataCharacteristics.nChannelsOut = 1;
+    pParams->bDefaultSet = 1;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/Dme", func_01E9E790);
 

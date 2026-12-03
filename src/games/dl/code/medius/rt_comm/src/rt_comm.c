@@ -158,6 +158,10 @@ extern RT_U2BYTE mediusCommLookupQueryId;
 extern RT_COMM_CLIENT_ECHO_INFO mediusCommEchoInfo;
 // rt_comm_startup reference count (0x00167F8C).
 extern int mediusCommStartupCount;
+RT_RESULT rt_comm_generate_lookup_query(RT_COMM_LOOKUP_DATA *pLookup, RT_COMM_LOOKUP_PARAMS *pParams);
+RT_RESULT rt_comm_create(RT_COMM_CHANNEL_ID *pCID, RT_LINKADDRESS LocalAddr, int Port, RT_COMM_CHANNEL_OPTIONS *pOptions);
+RT_RESULT rt_comm_send_to(RT_COMM_CHANNEL_ID CID, RT_LINKADDRESS DestAddr, int DestPort, void *pData, RT_U4BYTE nBytes, RT_U4BYTE *pnBytesSent);
+int rt_isdigit(int c);
 
 void *memset(void *, int, unsigned int);
 void *memcpy(void *, const void *, unsigned int);
@@ -172,6 +176,9 @@ int rt_msg_set_ubyte(unsigned char *buffer, unsigned char value);
 int rt_msg_get_ubyte(unsigned char *buffer, unsigned char *value);
 int rt_msg_set_u2byte_be(unsigned char *buffer, unsigned short value);
 int rt_msg_get_u2byte_be(unsigned char *buffer, unsigned short *value);
+RT_RESULT rt_comm_process_response_header(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset, RT_U4BYTE *pnAnswers);
+RT_RESULT rt_comm_process_rr(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset, RT_LINKADDRESS *pAddr, RT_U4BYTE *pnAddrs);
+RT_RESULT rt_comm_receive_from(RT_COMM_CHANNEL_ID CID, RT_LINKADDRESS *pSourceAddr, int *pSourcePort, void *pBuffer, RT_U4BYTE nBufferSize, RT_U4BYTE *pnBytesRead);
 RT_RESULT rt_comm_skip_query_section(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset);
 void rt_comm_metric_add_data(RT_U4BYTE nSendBytes, RT_U4BYTE nRecvBytes, RT_U4BYTE nOverhead);
 void rt_comm_set_default_options(RT_COMM_CHANNEL_OPTIONS *pOptions);
@@ -616,7 +623,59 @@ RT_RESULT MEDIUS_COMM_SECTION(rt_comm_resend_lookup_query) rt_comm_resend_lookup
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_comm_check_for_query_response);
+RT_RESULT MEDIUS_COMM_SECTION(rt_comm_check_for_query_response) rt_comm_check_for_query_response(RT_COMM_LOOKUP_DATA *pLookup)
+{
+    RT_LINKADDRESS SourceAddr;
+    int SourcePort;
+    RT_U4BYTE nBytesRead = 0;
+    RT_U4BYTE nOffset = 0;
+    RT_U4BYTE nAnswers = 0;
+    RT_U4BYTE i;
+    RT_RESULT result;
+
+    if (pLookup->pfLookupCB) {
+        gCommPlatformInterfacePtr->LinkAddressSetNull(&SourceAddr);
+        SourcePort = 0;
+        rt_comm_receive_from(pLookup->cid, &SourceAddr, &SourcePort, mediusCommLookupRecvBuffer, 512, &nBytesRead);
+        if (nBytesRead) {
+            memset(&mediusCommLookupResponse, 0, sizeof(mediusCommLookupResponse));
+            if (!gCommPlatformInterfacePtr->LinkAddressIsEqual(SourceAddr, pLookup->serverIP)) {
+                return 0;
+            }
+            if (SourcePort != 53) {
+                return 0;
+            }
+            if (nBytesRead < 12) {
+                return 0;
+            }
+            result = rt_comm_process_response_header(pLookup, mediusCommLookupRecvBuffer, nBytesRead, &nOffset, &nAnswers);
+            if (result) {
+                mediusCommLookupResponse.ErrorCode = result;
+                pLookup->pfLookupCB(&mediusCommLookupResponse);
+                rt_comm_destroy(pLookup->cid);
+                memset(pLookup, 0, sizeof(*pLookup));
+                return 0;
+            }
+            for (i = 0; i < nAnswers; i++) {
+                result = rt_comm_process_rr(pLookup, mediusCommLookupRecvBuffer, nBytesRead, &nOffset,
+                                            &mediusCommLookupResponse.IPAddrs[mediusCommLookupResponse.nAddrs],
+                                            &mediusCommLookupResponse.nAddrs);
+                if (result) {
+                    mediusCommLookupResponse.ErrorCode = result;
+                    pLookup->pfLookupCB(&mediusCommLookupResponse);
+                    rt_comm_destroy(pLookup->cid);
+                    memset(pLookup, 0, sizeof(*pLookup));
+                    return 0;
+                }
+            }
+            mediusCommLookupResponse.ErrorCode = result;
+            pLookup->pfLookupCB(&mediusCommLookupResponse);
+            rt_comm_destroy(pLookup->cid);
+            memset(pLookup, 0, sizeof(*pLookup));
+        }
+    }
+    return 0;
+}
 
 RT_RESULT MEDIUS_COMM_SECTION(rt_comm_process_response_header) rt_comm_process_response_header(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset, RT_U4BYTE *pnAnswers)
 {
@@ -713,7 +772,15 @@ RT_RESULT MEDIUS_COMM_SECTION(rt_comm_process_rr) rt_comm_process_rr(RT_COMM_LOO
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_isdigit);
+int MEDIUS_COMM_SECTION(rt_isdigit) rt_isdigit(int c)
+{
+    if (c < 0x3a) {
+        if (c >= 0x30) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 RT_COMM_CHANNEL_ID MEDIUS_COMM_SECTION(rt_comm_get_new_channel_id) rt_comm_get_new_channel_id(void)
 {
@@ -784,7 +851,18 @@ void MEDIUS_COMM_SECTION(rt_comm_metric_update) rt_comm_metric_update(void)
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_comm_metric_update_single);
+void MEDIUS_COMM_SECTION(rt_comm_metric_update_single) rt_comm_metric_update_single(RT_COMM_METRIC *pMetric, RT_U4BYTE nMsecs)
+{
+    if (nMsecs) {
+        pMetric->AvgRate = (RT_4BYTE_FP)pMetric->RunningTotal / ((RT_4BYTE_FP)nMsecs / 1000.0f);
+    } else {
+        pMetric->AvgRate = 0;
+    }
+    if (pMetric->AvgRate > pMetric->MaxAvgRate) {
+        pMetric->MaxAvgRate = pMetric->AvgRate;
+    }
+    pMetric->RunningTotal = 0;
+}
 
 void MEDIUS_COMM_SECTION(rt_comm_linkaddress_setnull) rt_comm_linkaddress_setnull(RT_LINKADDRESS *pAddr)
 {
@@ -796,7 +874,10 @@ RT_BOOL MEDIUS_COMM_SECTION(rt_comm_linkaddress_isnull) rt_comm_linkaddress_isnu
     return gCommPlatformInterfacePtr->LinkAddressIsNull(LinkAddr);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_comm_linkaddress_isequal);
+RT_BOOL MEDIUS_COMM_SECTION(rt_comm_linkaddress_isequal) rt_comm_linkaddress_isequal(RT_LINKADDRESS LinkAddr1, RT_LINKADDRESS LinkAddr2)
+{
+    return gCommPlatformInterfacePtr->LinkAddressIsEqual(LinkAddr1, LinkAddr2);
+}
 
 char * MEDIUS_COMM_SECTION(rt_comm_linkaddress_tostr) rt_comm_linkaddress_tostr(char *pszStr, RT_LINKADDRESS LinkAddr)
 {

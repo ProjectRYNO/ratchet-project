@@ -181,6 +181,15 @@ int MEDIUS_CIRC_SECTION(rt_circ_buf_get_start_avail_ptr) rt_circ_buf_get_start_a
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_is_wrapped);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_is_wrapped) rt_circ_buf_is_wrapped(RT_CIRC_BUF *buffer, int *wrapped)
+{
+    int r = 2;
+    int one = (buffer != 0);
+    if (buffer && wrapped) {
+        if (buffer->nStartPos < buffer->nEndPos || buffer->nUsed == 0 || buffer->nStartPos == 0) *wrapped = 0; else *wrapped = one;
+        r = 0;
+    }
+    return r;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", func_01EA73F8);

@@ -102,7 +102,35 @@ int MEDIUS_TIME_SECTION(rt_time_initialize) rt_time_initialize(void)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_time", func_01EAB418);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_time", rt_time_calc_diff);
+int MEDIUS_TIME_SECTION(rt_time_calc_diff) rt_time_calc_diff(RT_TIME_STAMP *pStart, RT_TIME_STAMP *pEnd, RT_TIME_STAMP *pDiff)
+{
+    int result = 2;
+    if (pStart && pEnd && pDiff) {
+        if (pStart->Secs == pEnd->Secs) {
+            if (pStart->USecs > pEnd->USecs) {
+                pDiff->Secs = 0;
+                pDiff->USecs = 0;
+                return 0;
+            }
+            pDiff->Secs = 0;
+            pDiff->USecs = pEnd->USecs - pStart->USecs;
+        } else if (pStart->Secs < pEnd->Secs) {
+            if (pEnd->USecs < pStart->USecs) {
+                pDiff->Secs = pEnd->Secs - pStart->Secs - 1;
+                pDiff->USecs = 1000000 - (pStart->USecs - pEnd->USecs);
+            } else {
+                pDiff->Secs = pEnd->Secs - pStart->Secs;
+                pDiff->USecs = pEnd->USecs - pStart->USecs;
+            }
+        } else {
+            pDiff->Secs = 0;
+            pDiff->USecs = 0;
+            return 0;
+        }
+        result = 0;
+    }
+    return result;
+}
 
 int MEDIUS_TIME_SECTION(rt_time_timestamp_to_msecs) rt_time_timestamp_to_msecs(RT_TIME_STAMP *pTimeStamp, RT_TIME_VAL *pMSecs)
 {
