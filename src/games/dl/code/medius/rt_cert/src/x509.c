@@ -39,6 +39,8 @@ struct TBSCERTIFICATE {
     unsigned char signature[256];
 };
 
+typedef void *(*CERT_ALLOC)(unsigned int);
+typedef struct { unsigned int tag, cls, constructed, tagnum, length; } ASN1ITEM;
 extern TBSCERTIFICATE *gpRootCerts;
 extern TBSCERTIFICATE *gpInterMediateCerts;
 extern TBSCERTIFICATE *gpScertRootCert;
@@ -48,6 +50,13 @@ void __assert(const char *, int, const char *);
 extern char mediusX509SourceFile[];
 // assert string "nDataSize == pCert->pubKeyLen" (0x0019AD18)
 extern char mediusX509AssertPubKeyLen[];
+extern unsigned char gScertSoftkeyRootCA[];
+extern char mediusX509AssertRootCALen[];
+extern char mediusX509AssertRootStatus[];
+void *memset(void *, int, unsigned int);
+unsigned int ParseCertificate(TBSCERTIFICATE *pCert, unsigned char *pData, unsigned int nSize);
+unsigned int AuthenticateCertificate(TBSCERTIFICATE *pCert);
+TBSCERTIFICATE *InsertCertificate(TBSCERTIFICATE *pCert);
 void RSA2048Encrypt(unsigned char *, unsigned int, unsigned int, unsigned char *, unsigned int);
 TBSCERTIFICATE *DeleteCertificate(TBSCERTIFICATE *pCert);
 void DestroyCertificate(TBSCERTIFICATE *pCert);
@@ -119,7 +128,34 @@ TBSCERTIFICATE *MEDIUS_X509_SECTION(FindCertificate) FindCertificate(X509NAME *p
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_cert/src/x509", GetASN1Item);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_cert/src/x509", CreateCertificate);
+TBSCERTIFICATE *MEDIUS_X509_SECTION(CreateCertificate) CreateCertificate(unsigned int status, CERT_ALLOC pAlloc, CERT_FREE pFree, unsigned int time)
+{
+    TBSCERTIFICATE *pCert;
+    if (!pAlloc) return 0;
+    {
+        if (status != 0x80 && gpScertRootCert == 0) {
+            TBSCERTIFICATE *pRoot = CreateCertificate(0x80, pAlloc, pFree, time);
+            unsigned int r;
+            if (ParseCertificate(pRoot, gScertSoftkeyRootCA, 0x3BE) != 0x3BE)
+                __assert(mediusX509SourceFile, 0x201, mediusX509AssertRootCALen);
+            r = AuthenticateCertificate(pRoot);
+            if (InsertCertificate(pRoot) == 0)
+                DestroyCertificate(pRoot);
+            else
+                gpScertRootCert = pRoot;
+            if (r != 0xD4)
+                __assert(mediusX509SourceFile, 0x20F, mediusX509AssertRootStatus);
+        }
+        pCert = pAlloc(0x308);
+        if (pCert) {
+            memset(pCert, 0, 0x308);
+            pCert->status = status;
+            pCert->pFreeFunc = pFree;
+            pCert->receiveTime = time;
+        }
+    }
+    return pCert;
+}
 
 void MEDIUS_X509_SECTION(DestroyCertificate) DestroyCertificate(TBSCERTIFICATE *pCert)
 {

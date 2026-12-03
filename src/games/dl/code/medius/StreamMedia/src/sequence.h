@@ -5,7 +5,7 @@
 // Names and layouts from the retail ELF debug information.
 #define SEQ_BLOCKS 64
 
-typedef enum { THRESHOLD_LOW = 1 } THRESHOLD;
+typedef enum { THRESHOLD_NORMAL = 0, THRESHOLD_LOW = 1, THRESHOLD_HIGH = 2 } THRESHOLD;
 typedef enum { ExtraNetStreamMediaAudioType = 0xFFFFFF } NetStreamMediaAudioType;
 
 typedef struct { // 0x100
@@ -44,6 +44,8 @@ void DestroySequence(CSequence *pSequence);
 void InitSequence(CSequence *pSequence);
 CVSequence *CreateVSequence(void);
 void DestroyVSequence(CVSequence *pSequence);
+void AddSequence(CSequence *pSequence, NetStreamMediaAudioType eMedia, unsigned int nSequence, unsigned char *pBuffer, unsigned int cbSize);
+void AddVSequence(CVSequence *pSequence, unsigned int FlagsAndSize, void *pData, int Len);
 
 #ifdef __cplusplus
 }

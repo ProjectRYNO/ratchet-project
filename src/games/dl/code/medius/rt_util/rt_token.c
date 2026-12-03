@@ -72,19 +72,148 @@ void MEDIUS_TOKEN_SECTION(rt_token_check_ownership) rt_token_check_ownership(RT_
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_grant_ownership);
+int MEDIUS_TOKEN_SECTION(rt_token_grant_ownership) rt_token_grant_ownership(RT_TOKEN_ID tokenID, unsigned int *pClientID, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    if (*pClientID == RT_TOKEN_NO_OWNER) return RT_TOKEN_RESULT_INVALID_PARAM;
+    if (!pTokenSystem->max_tokens) {
+        if (rt_token_create_table(tokenID, pTokenSystem)) return RT_TOKEN_MEM_ALLOC;
+        rt_token_add_ownership(tokenID, *pClientID, pTokenSystem);
+        return 0;
+    }
+    if (tokenID >= pTokenSystem->max_tokens) {
+        if (rt_token_expand_table(tokenID, pTokenSystem)) return RT_TOKEN_MEM_ALLOC;
+        rt_token_add_ownership(tokenID, *pClientID, pTokenSystem);
+        return 0;
+    }
+    if (pTokenSystem->p_token_info_array[tokenID].ownerID == RT_TOKEN_NO_OWNER) {
+        rt_token_add_ownership(tokenID, *pClientID, pTokenSystem);
+        return 0;
+    }
+    *pClientID = pTokenSystem->p_token_info_array[tokenID].ownerID;
+    return RT_TOKEN_RESULT_INVALID_PARAM;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_release_ownership);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_update_ownership);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_list_check_ownership);
+void MEDIUS_TOKEN_SECTION(rt_token_list_check_ownership) rt_token_list_check_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned short *pOwners, unsigned int *pCount, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    unsigned short n;
+    unsigned int byte;
+    unsigned int bit;
+    unsigned int id;
+    unsigned char mask;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_list_grant_ownership);
+    if (!pList) return;
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    if (!pTokenSystem->num_tokens || firstID >= pTokenSystem->max_tokens) {
+        *pOwners = RT_TOKEN_NO_OWNER;
+        *pCount = 1;
+        return;
+    }
+    n = 0;
+    for (byte = 0; byte < nBytes; byte++) {
+        id = byte * 8 + firstID;
+        for (bit = 0; bit < 8; bit++) {
+            mask = 1 << bit;
+            if (pList[byte] & mask) {
+                unsigned short t = id;
+                if (t >= pTokenSystem->max_tokens)
+                    pOwners[n] = RT_TOKEN_NO_OWNER;
+                else
+                    pOwners[n] = pTokenSystem->p_token_info_array[t].ownerID;
+                n++;
+            }
+            id++;
+        }
+    }
+    *pCount = n;
+}
+
+int MEDIUS_TOKEN_SECTION(rt_token_list_grant_ownership) rt_token_list_grant_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned int ClientID, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    unsigned short n = 0;
+    unsigned short last;
+    unsigned int byte;
+    unsigned int bit;
+    unsigned int id;
+    unsigned char b;
+    unsigned char mask;
+
+    if (!pList) return 56002;
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    last = nBytes * 8 + firstID - 1;
+    if (!(unsigned short)pTokenSystem->max_tokens) {
+        if (rt_token_create_table(last, pTokenSystem)) return 56004;
+    }
+    if (last >= pTokenSystem->max_tokens) {
+        if (rt_token_expand_table(last, pTokenSystem)) return 56004;
+    }
+    for (byte = 0; byte < nBytes; byte++) {
+        id = byte * 8 + firstID;
+        for (bit = 0; bit < 8; bit++) {
+            b = pList[byte];
+            mask = 1 << bit;
+            if (b & mask) {
+                if (pTokenSystem->p_token_info_array[(unsigned short)id].ownerID == RT_TOKEN_NO_OWNER) {
+                    rt_token_add_ownership((unsigned short)id, ClientID, pTokenSystem);
+                    n++;
+                } else {
+                    pList[byte] = b & ~mask;
+                }
+            }
+            id++;
+        }
+    }
+    return n ? 0 : 56002;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_list_release_ownership);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_list_update_ownership);
+int MEDIUS_TOKEN_SECTION(rt_token_list_update_ownership) rt_token_list_update_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned short *pOwners, unsigned int mode, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    unsigned short n;
+    unsigned short last;
+    unsigned short owner = 0;
+    unsigned short t;
+    unsigned char mask;
+    unsigned int byte;
+    unsigned int bit;
+    unsigned int id;
+
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    last = nBytes * 8 + firstID - 1;
+    if (!pTokenSystem->max_tokens) {
+        if (rt_token_create_table(last, pTokenSystem)) return RT_TOKEN_MEM_ALLOC;
+    }
+    if (last >= pTokenSystem->max_tokens) {
+        if (rt_token_expand_table(last, pTokenSystem)) return RT_TOKEN_MEM_ALLOC;
+    }
+    if (mode == 1) owner = pOwners[0];
+    n = 0;
+    for (byte = 0; byte < nBytes; byte++) {
+        id = byte * 8 + firstID;
+        for (bit = 0; bit < 8; bit++) {
+            mask = 1 << bit;
+            if (pList[byte] & mask) {
+                t = id;
+                if (mode >= 2) owner = pOwners[n];
+                if (pTokenSystem->p_token_info_array[t].ownerID == RT_TOKEN_NO_OWNER) {
+                    if (owner != RT_TOKEN_NO_OWNER) rt_token_add_ownership(t, owner, pTokenSystem);
+                } else if (owner == RT_TOKEN_NO_OWNER) {
+                    rt_token_remove_ownership(t, pTokenSystem);
+                } else {
+                    pTokenSystem->p_token_info_array[t].ownerID = owner;
+                }
+                n++;
+            }
+            id++;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_create_table);
 
@@ -156,6 +285,48 @@ int MEDIUS_TOKEN_SECTION(rt_token_build_token_msg) rt_token_build_token_msg(unsi
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_build_token_list_msg);
+int MEDIUS_TOKEN_SECTION(rt_token_build_token_list_msg) rt_token_build_token_list_msg(unsigned char *p_buffer, unsigned int max_buffer_len, unsigned int *pMsgLen,
+                                  unsigned char MsgType, unsigned int TokenID, unsigned char Count,
+                                  unsigned char *pList, unsigned short *pOwners, unsigned int nOwners)
+{
+    unsigned char msg[512];
+    unsigned char *p = msg;
+    unsigned int len;
+    unsigned char c;
+
+    if (!((unsigned char)(MsgType - 11) < 2 || MsgType == 14 || MsgType == 13 || MsgType == 4 || MsgType == 5 || MsgType == 6))
+        return 2;
+    *p++ = MsgType;
+    c = Count | 0x80;
+    if (!TokenID) c = Count;
+    *p++ = c;
+    len = 2;
+    if (TokenID) {
+        rt_msg_set_u2byte(p, TokenID);
+        p += 2;
+        len = 4;
+    }
+    memcpy(p, pList, Count);
+    p += Count;
+    len += Count;
+    if (MsgType == 11) {
+        unsigned int bytes;
+        if (!pOwners) return 2;
+        if (!nOwners) return 2;
+        if (nOwners >= 2) {
+            rt_msg_set_u2byte(p, nOwners);
+            p += 2;
+            len += 2;
+        }
+        bytes = nOwners * 2;
+        if (!(len + bytes < max_buffer_len)) return 2;
+        memcpy(p, pOwners, bytes);
+        len += bytes;
+    }
+    if (len > max_buffer_len || !p_buffer) return 2;
+    memcpy(p_buffer, msg, len);
+    *pMsgLen = len;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", func_01EACE98);

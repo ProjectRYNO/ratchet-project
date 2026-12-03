@@ -12,10 +12,7 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
-typedef struct LibnetClient {
-    char pad[0x30];
-    int size;
-} LibnetClient;
+typedef struct LibnetClient { char pad[0x24]; int server; char pad2[8]; int size; } LibnetClient;
 
 int strlen(const char *);
 char *strcpy(char *, const char *);
@@ -27,6 +24,8 @@ int GetInterfaceID(LibnetClient *cd, unsigned int *net_buf, int *if_id, int n);
 int scePrintf(const char *, ...);
 int sceSifMCallRpc(void *cd, int fno, int mode, void *send, int ssize, void *recv, int rsize, void *end_func, void *end_para);
 
+int sceInetGetInterfaceList(LibnetClient *cd, unsigned int *net_buf, int *interface_id_list, int n);
+int sceInetInterfaceControl(LibnetClient *cd, unsigned int *net_buf, int interface_id, int code, void *ptr, int len);
 int MEDIUS_LIBNET_SECTION(CallRpc) CallRpc(LibnetClient *cd, int fno, void *buf, int ssize, int rsize)
 {
     int bs;
@@ -94,7 +93,28 @@ int MEDIUS_LIBNET_SECTION(sceInetClose) sceInetClose(LibnetClient *cd, unsigned 
     return net_buf[0];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", sceInetRecv);
+int MEDIUS_LIBNET_SECTION(sceInetRecv) sceInetRecv(LibnetClient *cd, unsigned int *net_buf, int cid, void *ptr, int count, int *pflags, int ms)
+{
+    int ret;
+    net_buf[0] = cid;
+    if (pflags)
+        net_buf[1] = *pflags;
+    else
+        net_buf[1] = 0;
+    net_buf[3] = ms;
+    net_buf[2] = count;
+    if (CallRpc(cd, 4, net_buf, 16, count + 8) < 0)
+        return -0x21E;
+    if ((ret = net_buf[0]) < 0)
+        return ret;
+    if (pflags) {
+        *pflags = net_buf[1];
+        ret = net_buf[0];
+    }
+    if ((ret = MemcpyS(cd, ptr, net_buf, 2, ret)) < 0)
+        return ret;
+    return net_buf[0];
+}
 
 int MEDIUS_LIBNET_SECTION(sceInetSend) sceInetSend(LibnetClient *cd, unsigned int *net_buf, int cid, void *ptr, int count, int *pflags, int ms)
 {
@@ -219,7 +239,22 @@ int MEDIUS_LIBNET_SECTION(WaitInterfaceStarted) WaitInterfaceStarted(LibnetClien
     return WaitInterface(cd, net_buf, if_id, n, 0x22);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", GetInterfaceID);
+int MEDIUS_LIBNET_SECTION(GetInterfaceID) GetInterfaceID(LibnetClient *cd, unsigned int *net_buf, int *if_id, int n)
+{
+    int list[256];
+    int flags;
+    int ret, i;
+    ret = sceInetGetInterfaceList(cd, net_buf, list, 256);
+    if (ret < 0) return -1;
+    if (ret == 0) return -2;
+    for (i = 0; i < ret; i++) {
+        if (sceInetInterfaceControl(cd, net_buf, list[i], 8, &flags, 4) < 0) return -1;
+        if (flags & 2) break;
+    }
+    if (i == ret) return -2;
+    *if_id = list[i];
+    return 0;
+}
 
 int MEDIUS_LIBNET_SECTION(GetMyAddress) GetMyAddress(LibnetClient *cd, unsigned int *net_buf, int if_id, void *addr)
 {

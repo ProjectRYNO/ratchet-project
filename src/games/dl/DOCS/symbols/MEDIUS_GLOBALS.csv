@@ -42,6 +42,7 @@ mediusBillingServerVersion,0x00169C48,code/medius/MediusClientLibrary/src/Medius
 mediusBillingLogoutEcho,0x00169C88,code/medius/MediusClientLibrary/src/MediusBilling.c,"core.data word, no debug-info name; user argument for the billing logout callback",MediusBilling
 mediusBillingLogoutCallback,0x00169C94,code/medius/MediusClientLibrary/src/MediusBilling.c,"core.data word, no debug-info name; billing logout completion callback set by MediusBillingAccountLogout",MediusBilling
 mediusBillingLoaded,0x001B7648,code/medius/MediusClientLibrary/src/MediusBilling.c,"core.bss word, no debug-info name; non-zero once the billing library is loaded (MediusBillingUpdate, MediusBillingIsLoaded)",MediusBilling
+mediusBillingLoginRequest,0x001B7878,code/medius/MediusClientLibrary/src/MediusClient.c,"core.bss MediusAccountLoginRequest (0x66), no debug-info name; copy of the last login request, sent by MediusAccountLoginInternal",MediusClient
 mediusBillingLogoutRequest,0x001B78E0,code/medius/MediusClientLibrary/src/MediusClient.c,"core.bss MediusAccountLogoutRequest (0x26), no debug-info name; copy of the last logout request, resent by MediusAccountLogoutInternal",MediusClient
 mediusPostDebugInfoFlag,0x00169CF4,code/medius/MediusClientLibrary/src/callback.c,"core.data word, no debug-info name; cleared when the server answers PostDebugInfo with status -950",callback
 mediusUniverseSvoURL,0x0016A080,code/medius/MediusClientLibrary/src/callback.c,"core.data 0x95 bytes, no debug-info name; MessageID (21 bytes) then the SVO URL string unpacked by MediusUniqueCallbackUniverseSvoURLHandler",callback
@@ -49,11 +50,20 @@ mediusFileUploadDataSize,0x0021D998,code/medius/MediusClientLibrary/src/callback
 MediusDType_I,0x001994D0,code/medius/MediusDList/src/MediusDList.c,"core.data MediusDTypeInterface (0x18); named like MediusMessage_I, the debug information has the type but no symbol",MediusDList
 mediusHeartbeatInterval,0x00167F54,code/medius/dme_client/src/DmeLocal.c,"core.data word, no debug-info name; heartbeat interval in milliseconds set by NetSetHeartbeatInterval",DmeLocal
 mediusNatServiceAddr,0x001AFD28,code/medius/dme_client/src/DmeLocal.c,"core.bss NetAddress (0x18), no debug-info name; local NAT service address",DmeLocal
+mediusMyAddressList,0x001AF8F8,code/medius/dme_client/src/DmeLocal.c,"core.bss NetIAddressList (0x20), no debug-info name; [0] external and [1] internal address cached by NetIGetMyExtIP/NetIGetMyIntIP",DmeLocal
 mediusConnInfoTable,0x001AF918,code/medius/dme_client/src/DmeLocal.c,"core.bss NetTypeConnectionInfo *[4], no debug-info name; connection info by connection ID",DmeLocal
 mediusClientPingInfo,0x001AF928,code/medius/dme_client/src/DmeLocal.c,"core.bss void *[256], no debug-info name; per-client ping info pointers",DmeLocal
 mediusNetUpdateErrors,0x001AFD80,code/medius/dme_client/src/DmeLocal.c,"core.bss 0x28 bytes, no debug-info name; accumulated NetUpdate connection errors",DmeLocal
 mediusParseResult,0x001B1E28,code/medius/dme_client/src/DmeLocal.c,"core.bss int[], no debug-info name; last parse result per DME connection",DmeLocal
-mediusCommMetrics,0x001B2148,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_METRICS (0x38), no debug-info name; copied out by rt_comm_get_metrics after rt_comm_metric_update",rt_comm
+mediusCommMetrics,0x001B2148,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_METRIC_DATA (0x38), no debug-info name; copied out by rt_comm_get_metrics after rt_comm_metric_update",rt_comm
+mediusCommMetricsResetTime,0x001B2180,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_TIME_STAMP, no debug-info name; copy of the metrics start time written only by rt_comm_metric_init",rt_comm
+mediusCommLookupTimeoutResponse,0x001B1E38,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_RESPONSE (0x88, prototype type), no debug-info name; cleared, given RT_COMM_LOOKUP_TIMEOUT and passed to the lookup callback by rt_comm_resend_lookup_query after 60 sends",rt_comm
+mediusCommLookupRecvBuffer,0x001B1EC0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_U1BYTE[512], no debug-info name; DNS response buffer filled by rt_comm_check_for_query_response through rt_comm_receive_from",rt_comm
+mediusCommLookupResponse,0x001B20C0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_RESPONSE (0x88, prototype type), no debug-info name; addresses parsed from a DNS answer and passed to the lookup callback; ends at mediusCommMetrics",rt_comm
+mediusCommLookupQueryId,0x00167F90,code/medius/rt_comm/src/rt_comm.c,"core.data u2byte, no debug-info name; next DNS query ID, post-incremented by rt_comm_generate_lookup_query",rt_comm
+mediusCommLookupData,0x001B2188,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_LOOKUP_DATA (0x224, prototype type), no debug-info name; pending non-blocking DNS lookup cleared by rt_comm_startup/shutdown and passed to the lookup query functions",rt_comm
+mediusCommEchoInfo,0x001B23B0,code/medius/rt_comm/src/rt_comm.c,"core.bss RT_COMM_CLIENT_ECHO_INFO (0xC, prototype type), no debug-info name; echo channel used by rt_comm_echo_send/update/shutdown",rt_comm
+mediusCommStartupCount,0x00167F8C,code/medius/rt_comm/src/rt_comm.c,"core.data word, 0 in retail, no debug-info name; rt_comm_startup reference count, decremented by rt_comm_shutdown and tested by rt_comm_update",rt_comm
 mediusDListInterestIds,0x001B7908,code/medius/MediusDList/src/MediusDList.c,"core.bss int[2], no debug-info name; interest id per list id",MediusDList
 mediusDListMetaTypes,0x001B7910,code/medius/MediusDList/src/MediusDList.c,"core.bss MediusDMetaType *[2], no debug-info name; per-list player list meta types filled by MediusDListInit",MediusDList
 mediusDListPlayerInterestCallback,0x001B7918,code/medius/MediusDList/src/MediusDList.c,"core.bss MediusDInterestCallback (0x14), no debug-info name; player interest callback record",MediusDList
@@ -89,3 +99,26 @@ mediusQueuedJoinGameRequest,0x001B76C0,code/medius/MediusClientLibrary/src/Mediu
 mediusQueuedCreateGameOnSelfRequest,0x001B7788,code/medius/MediusClientLibrary/src/MediusClient.c,"core.bss 0xEC bytes, no debug-info name; queued CreateGameOnSelf request (type 0x12)",MediusClient
 mediusUdpMgr,0x001B6898,code/medius/rt_udp/src/rt_udp_mgr.c,"core.bss RT_UDP_MGR (0x108), no debug-info name; shared channel handle, 16 channel references and their count",rt_udp_mgr
 mediusSSLAssertAlertMsgSize,0x0019A3B8,code/medius/rt_ssl/src/SSLLib.c,"rodata string, no symbol; assert text ""nMsgSize == 2"" (ParseAlertMsg)",SSLLib
+mediusNetOpen,0x00167F00,code/medius/dme_client/src/Dme.c,"core.data word, no debug-info name; NetClose clears it with mediusNetOpenCount once the last open is closed",Dme
+mediusNetOpenCount,0x00167F04,code/medius/dme_client/src/Dme.c,"core.data word, no debug-info name; NetClose returns early at 0, decrements it while it is 2 or more, and clears it on the last close",Dme
+mediusLANFindCallback,0x00167F1C,code/medius/dme_client/src/DmeGameFind.c,"core.data function pointer, no debug-info name; SendLANFindResultsOnExchange calls it with the request and reply when set",DmeGameFind
+mediusLANFindReplyValue,0x00167F20,code/medius/dme_client/src/DmeGameFind.c,"core.data word, no debug-info name; SendLANFindResultsOnExchange copies it into request+0xB4",DmeGameFind
+mediusPingEchoActive,0x00167F6C,code/medius/dme_client/src/DmeLocal.c,"core.data word, no debug-info name; NetDisablePingIPs stops the echo and clears it when set",DmeLocal
+mediusPingIPs,0x001AFDA8,code/medius/dme_client/src/DmeLocal.c,"core.bss NetTypePingIP[256] (0x20 each: u8 State, IP at 4, callback at 0x1C), no debug-info name; NetDisablePingIPs walks and clears it",DmeLocal
+mediusClientTable,0x001B6A50,code/medius/dme_object/src/ClientMgr.c,"core.bss pointer, no debug-info name; NetInitializeClients sets it to DMEmalloc(0x400) (256 client pointers), NetIGetClient/NetCreateClient index it, NetFreeClients frees it",ClientMgr
+mediusBillingLoginValue,0x00169D54,code/medius/MediusClientLibrary/src/MediusClient.c,"core.data word after mediusBillingEnabled, no debug-info name; MediusInitializeBare clears it, MediusAccountLogin passes it to sprintf when building the billing login string",MediusClient
+mediusLibnetbRecvPump,0x00167EF4,code/medius/rt_libnet/ee/src/libnetb.c,"core.bss DMA_PUMP pointer, no debug-info name; receive pump created by sceBLibnetInitialize, read by sceBInetUpdate",libnetb
+mediusLibnetbSendPump,0x00167EF8,code/medius/rt_libnet/ee/src/libnetb.c,"core.bss DMA_PUMP pointer, no debug-info name; send pump created by sceBLibnetInitialize",libnetb
+mediusClientMsgSourceFile,0x00199DF8,code/medius/rt_ssl/src/ClientMsg.c,"core.rdata __FILE__ string for rt_ssl/src/ClientMsg.c",ClientMsg
+mediusClientMsgAssertZero,0x00199E60,code/medius/rt_ssl/src/ClientMsg.c,"core.rdata assert string ""0""",ClientMsg
+mediusSSLAssertRootCertStatus,0x00199F70,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""eStatus == (CS_ROOT|CS_SELFSIGNED|CS_OK|CS_VERIFIED)""",SSLLib
+mediusSSLAssertMallocFunc,0x00199FA8,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""NULL != gMallocFunc""",SSLLib
+mediusSSLAssertChangeCipherSize,0x0019A198,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""nMsgSize == 1""",SSLLib
+mediusSSLAssertChangeCipherByte,0x0019A1A8,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""(*pMsg) == 0x01""",SSLLib
+mediusSSLAssertCertMsgSize,0x0019A2C8,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""(nParsed + nTotalSize) == nMsgSize""",SSLLib
+mediusSSLAssertCertParsed,0x0019A2F0,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""nCertParsed == nCurrentSize""",SSLLib
+mediusX509AssertRootCALen,0x0019A9E8,code/medius/rt_cert/src/x509.c,"core.rdata assert string ""nLen2 == sizeof(gScertSoftkeyRootCA)""",x509
+mediusX509AssertRootStatus,0x0019AA10,code/medius/rt_cert/src/x509.c,"core.rdata assert string ""eRootStatus == (CS_ROOT|CS_SELFSIGNED|CS_OK|CS_VERIFIED)""",x509
+mediusSSLAssertZero,0x0019A108,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""0""",SSLLib
+rtTimePlatformDateValid,0x00168BA2,code/medius/rt_util/ps2/rt_time_platform.c,"core.bss unsigned char, no debug-info name; rt_time_platform_get_date_time refreshes the date once and sets it to 1",rt_time_platform
+mediusMessageLastTransactionId,0x0016A078,code/medius/MediusMessage/src/MediusMessage.c,"core.data word, 0 in retail; _getTransactionId returns it pre-incremented for id 0xFFFFFFFF and wraps 0xFFFFFFFF to 0",MediusMessage

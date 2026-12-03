@@ -37,6 +37,12 @@ typedef struct CID {
 
 // head of the libnetb socket (CID) linked list
 extern CID *mediusLibnetbCidList;
+extern void *mediusLibnetbRecvPump;
+extern void *mediusLibnetbSendPump;
+int sceBInetUpdate(void *cd);
+int DelayThread(unsigned int usec);
+int CallRpc(void *cd, int fno, void *buf, int ssize, int rsize);
+int dma_pump_shutdown(void *pump);
 
 void *memset(void *, int, unsigned int);
 int init_vblock_trans(void *msg, int size, RT_DATA_VECTOR *vec);
@@ -152,7 +158,24 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libne
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBLibnetInitialize);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBLibnetTerminate);
+int MEDIUS_LIBNETB_SECTION(sceBLibnetTerminate) sceBLibnetTerminate(void *cd, unsigned int *buf)
+{
+    int i;
+    for (i = 999; i != -1; i--) {
+        sceBInetUpdate(cd);
+        DelayThread(100);
+    }
+    if (CallRpc(cd, 0x38, buf, 0, 4) < 0) return -0x21E;
+    for (i = 999; i != -1; i--) {
+        sceBInetUpdate(cd);
+        DelayThread(100);
+    }
+    if (dma_pump_shutdown(mediusLibnetbRecvPump) != 0) return -0x21C;
+    if (dma_pump_shutdown(mediusLibnetbSendPump) != 0) return -0x21C;
+    mediusLibnetbSendPump = 0;
+    mediusLibnetbRecvPump = 0;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", init_vblock_trans);
 

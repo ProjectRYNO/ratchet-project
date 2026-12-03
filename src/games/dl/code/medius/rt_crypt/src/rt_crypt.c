@@ -29,6 +29,12 @@ extern unsigned int randomMT(void);
 extern char rtCryptVersionString[];
 // Set once InitializePRNG has seeded the Mersenne Twister.
 extern unsigned char rtCryptPrngSeeded;
+unsigned int RSAEncrypt(RSA_KEY *pPublicKey, unsigned char *pPlainText, unsigned char *pCypherText, int cbBytes);
+unsigned int RSADecrypt(RSA_KEY *pPublicKey, RSA_KEY *pPrivateKey, unsigned char *pCypherText, unsigned char *pPlainText, int cbBytes);
+void RCSaltyInitialize(RCDATA *pData, RC_KEY *pKey, unsigned int nSalt);
+void RCEncrypt(RCDATA *pData, unsigned char *pBuffer, unsigned int nBytes);
+void RCDecrypt(RCDATA *pData, unsigned char *pBuffer, unsigned int nBytes);
+void GetSoftwareKeyPair(RSA_KEY *pPublicKey, RSA_KEY *pPrivateKey);
 
 int MEDIUS_CRYPT_SECTION(NetUseCrypt) NetUseCrypt(void)
 {
@@ -229,7 +235,19 @@ unsigned int MEDIUS_CRYPT_SECTION(KM_SetGameSessionKey) KM_SetGameSessionKey(uns
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", KM_GetGameSessionKey);
+unsigned int MEDIUS_CRYPT_SECTION(KM_GetGameSessionKey) KM_GetGameSessionKey(unsigned int nMasterID, unsigned int nGameID, RC_KEY *pKey)
+{
+    KEY_MASTER *pKeyMaster = GetKeyMaster(nMasterID);
+
+    if (pKey) {
+        if (pKeyMaster && !IsNullRCKey(pKeyMaster->pGameKey)) {
+            memcpy(pKey, pKeyMaster->pGameKey, sizeof(RC_KEY));
+            return 0;
+        }
+        memset(pKey, 0, sizeof(RC_KEY));
+    }
+    return 0xFFFFFFFF;
+}
 
 unsigned int MEDIUS_CRYPT_SECTION(KM_AddSymmetricKey) KM_AddSymmetricKey(unsigned int nMasterID, unsigned int nID, RC_KEY *pKey)
 {
@@ -287,9 +305,61 @@ int MEDIUS_CRYPT_SECTION(KM_DeleteSymmetricKey) KM_DeleteSymmetricKey(unsigned i
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", KM_CopyKeys);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", KM_DigiSign);
+unsigned int MEDIUS_CRYPT_SECTION(KM_DigiSign) KM_DigiSign(unsigned int nMasterID, unsigned int nID, RSA_KEY *pPublicKey, RSA_KEY *pPrivateKey, unsigned char *pSignature)
+{
+    KEY_MASTER *pKeyMaster;
+    KEY_CHAIN *pKeyChain;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", KM_DigiVerify);
+    if (!pSignature || IsNullRSAKey(pPublicKey) || IsNullRSAKey(pPrivateKey)) {
+        return 0xFFFFFFFF;
+    }
+    pKeyMaster = GetKeyMaster(nMasterID);
+    if (!pKeyMaster) {
+        return 0xFFFFFFFF;
+    }
+    pKeyChain = GetKeyChain(pKeyMaster, nID);
+    if (!pKeyChain) {
+        return 0xFFFFFFFF;
+    }
+    if (IsNullRCKey(pKeyChain->pPeerKey)) {
+        return 0xFFFFFFFF;
+    }
+    KM_SHA1((unsigned char *)pKeyChain->pPeerKey, 4, pSignature, 0x40);
+    RSADecrypt(pPublicKey, pPrivateKey, pSignature, pSignature, 0x40);
+    return 0;
+}
+
+unsigned int MEDIUS_CRYPT_SECTION(KM_DigiVerify) KM_DigiVerify(unsigned int nMasterID, unsigned int nID, RSA_KEY *pPublicKey, unsigned char *pSignature)
+{
+    KEY_MASTER *pKeyMaster;
+    KEY_CHAIN *pKeyChain;
+    unsigned int digest[16];
+    unsigned int plain[16];
+    unsigned int i;
+
+    if (!pSignature || IsNullRSAKey(pPublicKey)) {
+        return 0xFFFFFFFF;
+    }
+    pKeyMaster = GetKeyMaster(nMasterID);
+    if (!pKeyMaster) {
+        return 0xFFFFFFFF;
+    }
+    pKeyChain = GetKeyChain(pKeyMaster, nID);
+    if (!pKeyChain) {
+        return 0xFFFFFFFF;
+    }
+    if (IsNullRCKey(pKeyChain->pPeerKey)) {
+        return 0xFFFFFFFF;
+    }
+    KM_SHA1((unsigned char *)pKeyChain->pPeerKey, 4, (unsigned char *)digest, 0x40);
+    RSAEncrypt(pPublicKey, pSignature, (unsigned char *)plain, 0x40);
+    for (i = 0; i < 16; i++) {
+        if (digest[i] != plain[i]) {
+            return 0xFFFFFFFF;
+        }
+    }
+    return 0;
+}
 
 void MEDIUS_CRYPT_SECTION(KM_DeleteKeys) KM_DeleteKeys(unsigned int nMasterID, unsigned int nID)
 {
@@ -372,4 +442,8 @@ void MEDIUS_CRYPT_SECTION(KM_RSAAdjust) KM_RSAAdjust(unsigned char *pMessage, RS
     memcpy(pMessage, message, sizeof(RSA_KEY));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", GetSoftwareKeyPair);
+void MEDIUS_CRYPT_SECTION(GetSoftwareKeyPair) GetSoftwareKeyPair(RSA_KEY *pPublicKey, RSA_KEY *pPrivateKey)
+{
+    *pPublicKey = gCryptGlobals->gAppKeyPair.publicKey;
+    *pPrivateKey = gCryptGlobals->gAppKeyPair.privateKey;
+}

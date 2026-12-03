@@ -12,6 +12,8 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
+typedef int RT_RESULT;
+
 typedef struct {
     unsigned short id;
     unsigned short pad2;
@@ -28,6 +30,7 @@ typedef struct {
 
 // rt_udp channel manager state: shared channel and its channel references.
 extern RT_UDP_MGR mediusUdpMgr;
+RT_RESULT rt_udp_destroy(int hChannel);
 
 void *memset(void *, int, unsigned int);
 int rt_udp_create(void *pChannel, void *pParams);
@@ -48,7 +51,12 @@ int MEDIUS_UDPMGR_SECTION(rt_udp_mgr_create) rt_udp_mgr_create(int *pParams, int
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp_mgr", rt_udp_mgr_destroy);
+RT_RESULT MEDIUS_UDPMGR_SECTION(rt_udp_mgr_destroy) rt_udp_mgr_destroy(void)
+{
+    rt_udp_destroy(mediusUdpMgr.hChannel);
+    memset(&mediusUdpMgr, 0, sizeof(RT_UDP_MGR));
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp_mgr", rt_udp_mgr_get_channel_ref);
 

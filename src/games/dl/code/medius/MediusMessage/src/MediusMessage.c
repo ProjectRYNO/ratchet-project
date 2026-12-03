@@ -42,6 +42,21 @@ typedef struct MediusMessage_ { // 0x4C
     /* 0x40 */ MediusExceptionEvent exceptionEvent;
 } MediusMessage;
 
+typedef struct { // 0x20
+    /* 0x00 */ int (*constructIn)(MediusMessage *, void *);
+    /* 0x04 */ int (*constructOut)(MediusMessage *, unsigned int);
+    /* 0x08 */ char pad8[0x14];
+    /* 0x1C */ unsigned int (*getObjectSize)(unsigned int);
+} MediusMessageInterface;
+
+extern MediusMessageInterface MediusMessage_I;
+// Last transaction id handed out by _getTransactionId (0x0016A078).
+extern unsigned int mediusMessageLastTransactionId;
+
+void *memset(void *, int, unsigned int);
+int send(MediusMessage *msg, MediusMessageDest *dest);
+unsigned int _getTransactionId(unsigned int id);
+int _packMessage(int mode, RT_PACK_BUFFER *pBuffer, MediusMessage *pMsg);
 int _packTransaction(int mode, RT_PACK_BUFFER *pBuffer, MediusMessage *pMsg);
 
 MediusMessageDest MEDIUS_MMSG_SECTION(MediusMessageDestCreate) MediusMessageDestCreate(int worldId, int sourceClientIndex, int msgClass, int msgType, MediusTransactionId transactionId, unsigned int clientContextId)
@@ -56,7 +71,12 @@ MediusMessageDest MEDIUS_MMSG_SECTION(MediusMessageDestCreate) MediusMessageDest
     return dest;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", _getTransactionId);
+unsigned int MEDIUS_MMSG_SECTION(_getTransactionId) _getTransactionId(unsigned int id)
+{
+    if (id < 0xFFFFFFFF) return id;
+    if (mediusMessageLastTransactionId == 0xFFFFFFFF) mediusMessageLastTransactionId = 0;
+    return ++mediusMessageLastTransactionId;
+}
 
 int MEDIUS_MMSG_SECTION(_packTransaction) _packTransaction(int mode, RT_PACK_BUFFER *pBuffer, MediusMessage *pMsg)
 {
@@ -80,21 +100,95 @@ int MEDIUS_MMSG_SECTION(_packTransaction) _packTransaction(int mode, RT_PACK_BUF
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", _packMessage);
+int MEDIUS_MMSG_SECTION(_packMessage) _packMessage(int mode, RT_PACK_BUFFER *pBuffer, MediusMessage *pMsg)
+{
+    if (pBuffer == 0) return -0x15;
+    if (pMsg == 0) return -0x15;
+    if (!rt_pack_anything(mode, pBuffer, &pMsg->length, 4) || !rt_pack_1byte(mode, pBuffer, (char *)&pMsg->version)) return -0xA;
+    return _packTransaction(mode, pBuffer, pMsg);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", constructIn);
+int MEDIUS_MMSG_SECTION(constructIn) constructIn(MediusMessage *msg, void *data)
+{
+    if (msg == 0) return -0x15;
+    if (data == 0) return -0x15;
+    memset(msg, 0, 0x4C);
+    rt_init_pack_buffer(&msg->buffer, data, (char *)data + 0x4C);
+    msg->save = msg->buffer;
+    return _packMessage(2, &msg->buffer, msg);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", constructOut);
+int MEDIUS_MMSG_SECTION(constructOut) constructOut(MediusMessage *msg, unsigned int size)
+{
+    unsigned int rest = size - 0x4C;
+    char *p;
+    if (msg == 0) return -0x15;
+    if (size < 0x4C) return -0x15;
+    memset(msg, 0, 0x4C);
+    p = (char *)msg + 0x4C;
+    rt_init_pack_buffer(&msg->buffer, p, p + rest);
+    msg->buffer.cursor += 0x4C;
+    msg->save = msg->buffer;
+    msg->version = 1;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", send);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", sendResponse);
+int MEDIUS_MMSG_SECTION(sendResponse) sendResponse(MediusMessage *msg, MediusMessageDest *req)
+{
+    if (msg == 0) return -0x15;
+    if (req == 0) return -0x15;
+    msg->transactionId = req->transactionId;
+    msg->clientContextId = req->clientContextId;
+    msg->transactionState = 3;
+    return send(msg, req);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", sendRequest);
+int MEDIUS_MMSG_SECTION(sendRequest) sendRequest(MediusMessage *msg, MediusMessageDest *req)
+{
+    if (msg == 0) return -0x15;
+    if (req == 0) return -0x15;
+    msg->transactionId = _getTransactionId(-1);
+    msg->clientContextId = req->clientContextId;
+    msg->transactionState = 1;
+    return send(msg, req);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", sendResult);
+int MEDIUS_MMSG_SECTION(sendResult) sendResult(MediusMessageDest *dest, int status)
+{
+    MediusMessage *m;
+    unsigned int (*gos)(unsigned int);
+    if (dest == 0) return -0x15;
+    if (status < 0) return -0x15;
+    gos = MediusMessage_I.getObjectSize;
+    m = __builtin_alloca(gos(0));
+    MediusMessage_I.constructOut(m, gos(0));
+    m->transactionId = dest->transactionId;
+    m->clientContextId = dest->clientContextId;
+    m->status = status;
+    m->transactionState = 2;
+    return send(m, dest);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", sendException);
+int MEDIUS_MMSG_SECTION(sendException) sendException(MediusMessageDest *dest, int status, int extent, unsigned int retry)
+{
+    MediusMessage *m;
+    unsigned int (*gos)(unsigned int);
+    if (dest == 0) return -0x15;
+    if (status >= 0) return -0x15;
+    gos = MediusMessage_I.getObjectSize;
+    m = __builtin_alloca(gos(0));
+    MediusMessage_I.constructOut(m, gos(0));
+    m->transactionId = dest->transactionId;
+    m->clientContextId = dest->clientContextId;
+    m->status = status;
+    m->exceptionEvent.exceptExtent = extent;
+    m->exceptionEvent.status = status;
+    m->exceptionEvent.retryTimeout = retry;
+    m->transactionState = 4;
+    return send(m, dest);
+}
 
 unsigned int MEDIUS_MMSG_SECTION(getObjectSize___dupe3) getObjectSize___dupe3(unsigned int size)
 {
