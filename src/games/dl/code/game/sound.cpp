@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "guber/Hero.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
 #include "gameglobals.h"
@@ -104,7 +105,20 @@ struct CameraPosView {
 extern CameraPosView Camera __asm__("Camera");
 int sound_GetFade(SoundData *, s128 &, s128 *, bool) __asm__("sound_GetFade___dupe2");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_CreateHandle);
+
+extern Hero *g_Hero[10] __asm__("g_Hero");
+int sound_GetFreeChannel(MobyInstance *) __asm__("sound_GetFreeChannel");
+
+GAME_SECTION(sound_CreateHandle) short sound_CreateHandle(int channel)
+{
+	unsigned short id;
+	if (channel == -1) return -1;
+	id = sound_unique_id;
+	sound_unique_id++;
+	Sound.channels[channel].unique_id = id;
+	sound_unique_id = sound_unique_id % 0x3ff;
+	return channel | (id << 6);
+}
 
 GAME_SECTION(SOUND_PLAY_LOOP) void SOUND_PLAY_LOOP(int &handle, moby *pMoby, int sound_id)
 {
@@ -220,7 +234,26 @@ GAME_SECTION(sound_KillByChannel) void sound_KillByChannel(SoundData *channel)
 	if (status != 0 && status != 6) channel->status = 4;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_GetFreeChannel);
+GAME_SECTION(sound_GetFreeChannel) int sound_GetFreeChannel(MobyInstance *pMoby)
+{
+	int i;
+	int max_channel = 0x2a;
+	int iHeroLoopIndex;
+	Hero *pLoopHero;
+	if (pMoby) {
+		for (iHeroLoopIndex = 0, pLoopHero = g_Hero[0]; iHeroLoopIndex < 10; iHeroLoopIndex++, pLoopHero = g_Hero[iHeroLoopIndex]) {
+			if (!pLoopHero) continue;
+			if (pLoopHero->pMoby != pMoby) continue;
+			if (!pLoopHero->isLocal) continue;
+			max_channel = 0x34;
+			break;
+		}
+	}
+	for (i = 0; i < max_channel; i++) {
+		if (!Sound.channels[i].status) break;
+	}
+	return i == max_channel ? -1 : i;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", FUN_004e1c00);
 

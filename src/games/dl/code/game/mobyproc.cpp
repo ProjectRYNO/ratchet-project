@@ -11,6 +11,30 @@ void SetMobyAmbientLights(mobyLights_t *moby, unsigned int r, unsigned int g, un
 
 void SetMobyLights(mobyLights_t *moby, unsigned long ambient, unsigned long a, unsigned long b, unsigned long c) __asm__("SetMobyLights");
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyproc", SetMobyLights);
 
 GAME_SECTION(SetMobyAmbientLights) void SetMobyAmbientLights(mobyLights_t *moby, unsigned int r, unsigned int g, unsigned int b)

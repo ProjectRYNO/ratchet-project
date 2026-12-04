@@ -59,7 +59,7 @@ extern "C" int sceDNAS2InstExtractData_nohdd(int, unsigned int, unsigned char *)
 extern "C" int sceDNAS2InstShutdown_nohdd();
 int DNAS_ExtractPatch(unsigned char *, unsigned int, unsigned int *) __asm__("DNAS_ExtractPatch");
 extern unsigned char mc_levelprepbuff[] __asm__("mc_levelprepbuff");
-extern int HeroSave __asm__("HeroSave");
+extern _HeroSave HeroSave __asm__("HeroSave");
 extern int ElapsedTime __asm__("ElapsedTime");
 extern int TN_savedDifficultyLevel __asm__("TN_savedDifficultyLevel");
 int GetGameCompleted() __asm__("GetGameCompleted");

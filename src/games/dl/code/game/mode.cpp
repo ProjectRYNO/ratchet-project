@@ -41,6 +41,29 @@ inline unsigned char isModePauseDisabled(int mode)
 	return flag;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(RefreshPauseModeCoolDown) void RefreshPauseModeCoolDown(int frames)
 {
 	modePauseModeCoolDown = frames;
@@ -60,7 +83,44 @@ GAME_SECTION(IsThisGameModePending) bool IsThisGameModePending(int gameMode)
 	return pendingGameMode == gameMode;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mode", mode_requestChange);
+GAME_SECTION(mode_requestChange) int mode_requestChange(int newMode, int switchType, int arg0, int arg1, char *callback_flag)
+{
+	int ret;
+	int iHeroLoopIndex;
+	Hero *pLoopHero;
+	int deadPlayers;
+	if (callback_flag) *callback_flag = 0;
+	ret = -1;
+	if (pendingGameMode == -2) ret = 0;
+	if (switchType == 1 && modeStackIndex >= 8) ret = -2;
+	if (isModePauseDisabled(newMode)) ret = -3;
+	if (g_gameType != 1) {
+		deadPlayers = 0;
+		for (iHeroLoopIndex = 0, pLoopHero = g_Hero[0]; iHeroLoopIndex < 10; iHeroLoopIndex++, pLoopHero = g_Hero[iHeroLoopIndex]) {
+			if (!pLoopHero) continue;
+			if (pLoopHero->hitPoints != 0.0f) continue;
+			deadPlayers++;
+			if (gameMode == 0 && MCSTATE_GetState() == 3) continue;
+			if (g_gameType == 0 && g_gameRules == 1 && deadPlayers < 2 && InTheEndOfGameSequence) continue;
+			ret = -4;
+			break;
+		}
+	}
+	if (ret == 0) {
+		if (switchType == 1) {
+			int index = modeStackIndex;
+			modeStackIndex = index + 1;
+			modeStack[index].mode = gameMode;
+			modeStack[index].rmc0 = rmc_arg0;
+			modeStack[index].rmc1 = rmc_arg1;
+		}
+		pendingGameMode = newMode;
+		rmc_arg0 = arg0;
+		rmc_arg1 = arg1;
+		rmc_callback_flag = callback_flag;
+	}
+	return ret;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mode", mode_pop);
 

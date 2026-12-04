@@ -8,22 +8,22 @@
 #include "guber/LocalHero.h"
 
 
-struct Help_QueueEntry {
+/* id, flag and priority share one word: retail reads and writes them with lw/sw and masks */
+struct Help_QueueItem { // 0x18
 	/* 0x00 */ int id : 16;
-	/* 0x00 */ int flag : 14;
-	/* 0x00 */ int priority : 2;
-	/* 0x04 */ int unk04[5];
+	/* 0x02 */ int flag : 14;
+	/* 0x03 */ int priority : 2;
+	/* 0x04 */ void *pMoby;
+	/* 0x08 */ float min_volume;
+	/* 0x0c */ float max_volume;
+	/* 0x10 */ float min_range;
+	/* 0x14 */ float max_range;
 };
 struct Help_QueueData {
 	/* 0x00 */ short head;
 	/* 0x02 */ short tail;
 	/* 0x04 */ short count;
-	/* 0x06 */ short unk06;
-	/* 0x08 */ Help_QueueEntry queue[16];
-};
-struct PADtap {
-	/* 0x000 */ char unk000[0x550];
-	/* 0x550 */ unsigned char multi_tap_connected;
+	/* 0x08 */ Help_QueueItem queue[16];
 };
 extern HelpDef Help __asm__("Help");
 extern Help_QueueData HelpQueue __asm__("HelpQueue");
@@ -32,7 +32,7 @@ extern HelpDatum HelpDataMessages[] __asm__("HelpDataMessages");
 extern StreamInterface StreamSys __asm__("StreamSys");
 extern unsigned int Menu_voStream __asm__("Menu_voStream");
 extern MathUtilities MU __asm__("D_222010");
-extern PADtap *pPad0 __asm__("pPad0");
+extern PAD *pPad0 __asm__("pPad0");
 void Help_SetState(int) __asm__("Help_SetState");
 int Help_FindIndex(int) __asm__("Help_FindIndex");
 char *msg_string(int) __asm__("msg_string");
@@ -74,6 +74,34 @@ extern int HelpLogPos __asm__("HelpLogPos");
 bool Help_DontAddToHelpLogException(int) __asm__("FUN_0045df58");
 bool Help_AddToLog(int) __asm__("Help_AddToLog");
 
+extern int StreamInterface_m_num_open_streams __asm__("StreamInterface_m_num_open_streams");
+extern int GuiMain_UpdateTime __asm__("GuiMain_UpdateTime");
+int frameplayed_2613 __asm__("frameplayed_2613") GAME_GP_DATA = 0;
+bool Help_QueueMenuMessage(short, short) __asm__("Help_QueueMenuMessage");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_Reset);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_Update);
@@ -92,7 +120,17 @@ GAME_SECTION(Help_QueueMessage) bool Help_QueueMessage(short id, short flag, sho
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_IsMessageInQueue);
+GAME_SECTION(Help_IsMessageInQueue) bool Help_IsMessageInQueue(short id)
+{
+	int i;
+	if (Help.message_id == id) return true;
+	for (i = 0; i < HelpQueue.count;) {
+		int next = i + 1;
+		if (HelpQueue.queue[MU.WrapValue(HelpQueue.head + next, 0, 0xf)].id == id) return true;
+		i = next;
+	}
+	return false;
+}
 
 GAME_SECTION(Help_QueueMessageOnce) bool Help_QueueMessageOnce(short id, short flag, int priority)
 {
@@ -130,9 +168,47 @@ GAME_SECTION(Help_QueueMessageDelay) bool Help_QueueMessageDelay(short id, short
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_QueueMessageRepeatDelay);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_QueueMessageEveryNTimes);
+GAME_SECTION(Help_QueueMessageEveryNTimes) bool Help_QueueMessageEveryNTimes(short id, short flag, int ntimes, int priority)
+{
+	bool ret = false;
+	HelpDatum *msg = &HelpDataMessages[flag];
+	unsigned short timesUsed = msg->timesUsed;
+	if (timesUsed % ntimes == 0) {
+		ret = Help_QueueMessage(id, flag, priority, 0, 0.0f, 1.0f, 0.0f, 64.0f);
+	} else {
+		if (timesUsed < 0xffff) msg->timesUsed = timesUsed + 1;
+		unsigned int t = TotalPlayTime;
+		if (msg->lastTime < t) msg->lastTime = t;
+		msg->level_die = msg->level_die | (1 << ((Level - 1) % 0x14)) | 0x80000000;
+	}
+	return ret;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_QueueMenuMessage);
+GAME_SECTION(Help_QueueMenuMessage) bool Help_QueueMenuMessage(short id, short flag)
+{
+	int streamState;
+	int index = flag;
+	HelpDatum *pData;
+	unsigned short vag;
+	if (StreamInterface_m_num_open_streams > 0) {
+		if (StreamSys.GetState(Menu_voStream, &streamState)) return false;
+		if (GuiMain_UpdateTime - frameplayed_2613 < 0x3d) return false;
+		pData = &HelpDataMessages[index];
+		if (pData->timesUsed) return false;
+		vag = (unsigned short)HelpMsgs[Help_FindIndex(id)].vag & 0x7fff;
+		Menu_voStream = StreamSys.Play(vag, 2, 0, (unsigned short)HelpMsgs[Help_FindIndex(id)].vag >> 15);
+		if (StreamSys.GetState(Menu_voStream, &streamState)) {
+			frameplayed_2613 = GuiMain_UpdateTime;
+			if (index >= 0) {
+				if (pData->timesUsed < 0xffff) pData->timesUsed++;
+				if (TotalPlayTime > pData->lastTime) pData->lastTime = TotalPlayTime;
+				pData->level_die = pData->level_die | (1 << ((Level - 1) % 20)) | 0x80000000;
+			}
+			return true;
+		}
+	}
+	return false;
+}
 
 GAME_SECTION(Help_KillMenuMessage) bool Help_KillMenuMessage()
 {
@@ -236,7 +312,19 @@ GAME_SECTION(msg_string_mtap) char *msg_string_mtap(int tag)
 	return msg_string(tag);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_MessageCancelled);
+GAME_SECTION(Help_MessageCancelled) bool Help_MessageCancelled()
+{
+	int i;
+	Hero *pHero;
+	if (Help.display_index == -1) return false;
+	for (i = 0, pHero = g_Hero[0]; i < 10; i++, pHero = g_Hero[i]) {
+		if (!pHero) continue;
+		if (tri_mode[pHero->mpIndex].mode != 0x11) continue;
+		if (!(pHero->pPad->bitsOn & 0x10)) continue;
+		return true;
+	}
+	return false;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_MessageCompleted);
 
@@ -257,9 +345,49 @@ GAME_SECTION(Help_StopVoice) void Help_StopVoice()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_AddToLog);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_FindIndex);
+GAME_SECTION(Help_FindIndex) int Help_FindIndex(int id)
+{
+	int index = -1;
+	int i;
+	for (i = 0; i < Help.num_message; i++) {
+		if (HelpMsgs[i].id == id) {
+			index = i;
+			break;
+		}
+	}
+	return index;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", HelpQueue_Insert);
+GAME_SECTION(HelpQueue_Insert) void HelpQueue_Insert(short id, short flag, short priority, void *pMoby, float min_vol, float max_vol, float min_range, float max_range)
+{
+	int insertIndex;
+	int lastIndex;
+	int nextIndex;
+	int f = flag;
+	if (f < 0) f = -1;
+	HelpQueue.tail = MU.WrapValue(HelpQueue.tail + 1, 0, 0xf);
+	HelpQueue.count++;
+	insertIndex = HelpQueue_GetInsertIndex(HelpQueue.tail, priority);
+	for (lastIndex = HelpQueue.tail; lastIndex != insertIndex; lastIndex = nextIndex) {
+		nextIndex = MU.WrapValue(lastIndex - 1, 0, 0xf);
+		HelpQueue.queue[lastIndex].id = HelpQueue.queue[nextIndex].id;
+		HelpQueue.queue[lastIndex].flag = HelpQueue.queue[nextIndex].flag;
+		HelpQueue.queue[lastIndex].priority = HelpQueue.queue[nextIndex].priority;
+		HelpQueue.queue[lastIndex].pMoby = HelpQueue.queue[nextIndex].pMoby;
+		HelpQueue.queue[lastIndex].min_volume = HelpQueue.queue[nextIndex].min_volume;
+		HelpQueue.queue[lastIndex].max_volume = HelpQueue.queue[nextIndex].max_volume;
+		HelpQueue.queue[lastIndex].min_range = HelpQueue.queue[nextIndex].min_range;
+		HelpQueue.queue[lastIndex].max_range = HelpQueue.queue[nextIndex].max_range;
+	}
+	HelpQueue.queue[insertIndex].id = id;
+	HelpQueue.queue[insertIndex].flag = f;
+	HelpQueue.queue[insertIndex].priority = priority;
+	HelpQueue.queue[insertIndex].pMoby = pMoby;
+	HelpQueue.queue[insertIndex].min_volume = min_vol;
+	HelpQueue.queue[insertIndex].max_volume = max_vol;
+	HelpQueue.queue[insertIndex].min_range = min_range;
+	HelpQueue.queue[insertIndex].max_range = max_range;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", HelpQueue_GetInsertIndex);
 

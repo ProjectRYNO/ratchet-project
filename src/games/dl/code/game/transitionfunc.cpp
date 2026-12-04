@@ -118,11 +118,7 @@ extern int TransitionSpace_MovieIds[] __asm__("TransitionSpace_MovieIds");
 int Transition_GetMovieId() __asm__("Transition_GetMovieId");
 void Transition_SetupNextMovie(int) __asm__("Transition_SetupNextMovie");
 void TransitionPostUpdate_Space(bool) __asm__("TransitionPostUpdate_Space");
-struct Screen {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-};
-extern Screen Scrn __asm__("Scrn");
+extern SCRN Scrn __asm__("Scrn");
 extern int g_CurrentFontName __asm__("g_CurrentFontName");
 int FontStringLength(const char *, int, float) __asm__("FontStringLength");
 void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");

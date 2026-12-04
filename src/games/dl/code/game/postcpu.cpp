@@ -1,3 +1,61 @@
 #include "common.h"
+#include "game_section.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/postcpu", PipelinedCalcWorldSpaceUV);
+void PipelinedCalcWorldSpaceUV(void *pIn, void *pOut, int count) __asm__("PipelinedCalcWorldSpaceUV");
+
+
+GAME_SECTION(PipelinedCalcWorldSpaceUV) void PipelinedCalcWorldSpaceUV(void *pIn, void *pOut, int count)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	lqc2 $vf10, 0x0($4)\n"
+		"	lui $1, %%hi(D_0022597F + 0x4101)\n"
+		"	nop\n"
+		"	addiu $1, $1, %%lo(D_0022597F + 0x4101)\n"
+		"	lqc2 $vf23, 0x1c0($1)\n"
+		"	lqc2 $vf20, 0x190($1)\n"
+		"	lqc2 $vf21, 0x1a0($1)\n"
+		"	lqc2 $vf22, 0x1b0($1)\n"
+		"	vmulaw.xyzw ACC, $vf23, $vf0w\n"
+		"	vmaddax.xyzw ACC, $vf20, $vf10x\n"
+		"	vmadday.xyzw ACC, $vf21, $vf10y\n"
+		"	vmaddz.xyzw $vf1, $vf22, $vf10z\n"
+		"	lqc2 $vf11, 0x10($4)\n"
+		"	addiu $5, $5, -0x8\n"
+		"	vdiv Q, $vf0w, $vf1w\n"
+		"	vmulaw.xyzw ACC, $vf23, $vf0w\n"
+		"	vmaddax.xyzw ACC, $vf20, $vf11x\n"
+		"	vmadday.xyzw ACC, $vf21, $vf11y\n"
+		"	vmaddz.xyzw $vf2, $vf22, $vf11z\n"
+		"	vmulaw.xyzw ACC, $vf23, $vf0w\n"
+		".L00496418:\n"
+		"	lqc2 $vf10, 0x20($4)\n"
+		"	addiu $4, $4, 0x20\n"
+		"	vmulq.xyzw $vf12, $vf1, Q\n"
+		"	vdiv Q, $vf0w, $vf2w\n"
+		"	vmaddax.xyzw ACC, $vf20, $vf10x\n"
+		"	vmadday.xyzw ACC, $vf21, $vf10y\n"
+		"	qmfc2.ni $1, $vf12\n"
+		"	addiu $6, $6, -0x1\n"
+		"	vmaddz.xyzw $vf1, $vf22, $vf10z\n"
+		"	sd $1, 0x8($5)\n"
+		"	beqz $6, .L00496478\n"
+		"	vmulaw.xyzw ACC, $vf23, $vf0w\n"
+		"	lqc2 $vf11, 0x10($4)\n"
+		"	addiu $5, $5, 0x10\n"
+		"	vmulq.xyzw $vf13, $vf2, Q\n"
+		"	vdiv Q, $vf0w, $vf1w\n"
+		"	vmaddax.xyzw ACC, $vf20, $vf11x\n"
+		"	vmadday.xyzw ACC, $vf21, $vf11y\n"
+		"	qmfc2.ni $1, $vf13\n"
+		"	addiu $6, $6, -0x1\n"
+		"	vmaddz.xyzw $vf2, $vf22, $vf11z\n"
+		"	sd $1, 0x0($5)\n"
+		"	bnez $6, .L00496418\n"
+		"	vmulaw.xyzw ACC, $vf23, $vf0w\n"
+		".L00496478:\n"
+		"	jr $31\n"
+		"	nop\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(PipelinedCalcWorldSpaceUV) : : : "memory");
+}
+

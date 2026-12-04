@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "ubersound.h"
 #include "stream.h"
+#include "globals.h"
 
 
 
@@ -54,12 +55,7 @@ extern CreditPages g_CreditPages __asm__("g_CreditPages");
 bool Credit_PageForLine(int line, int *pPage, int *pLine) __asm__("Credit_PageForLine");
 
 
-struct MemSlotsChains {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ char *vu1_chain[2];
-	/* 0x14 */ int unk14[3];
-};
-extern MemSlotsChains MemSlots __asm__("D_0023AB00");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern int gsFrame __asm__("gsFrame");
 extern int vu1_bufSize __asm__("vu1_bufSize");
 extern int EngScratchPadSize __asm__("EngScratchPadSize");
@@ -84,8 +80,8 @@ GAME_SECTION(_mode_creditsInit) void _mode_creditsInit()
 	sceGsSyncV(0);
 	gsFrame++;
 	Credit.heapSize = vu1_bufSize - 0x60000;
-	Credit.pHeap[0] = MemSlots.vu1_chain[0] + 0x60000;
-	Credit.pHeap[1] = MemSlots.vu1_chain[1] + 0x60000;
+	Credit.pHeap[0] = (char *)MemSlots.vu1_chain[0] + 0x60000;
+	Credit.pHeap[1] = (char *)MemSlots.vu1_chain[1] + 0x60000;
 	Credit.pool = (unsigned int *)((char *)Credit.pHeap[0] + 0xd0800);
 	EngScratchPadSize = 0x2000;
 	vu1_bufSize = 0x60000;

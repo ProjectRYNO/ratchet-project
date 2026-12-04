@@ -1,30 +1,37 @@
 #include "common.h"
 #include "game_section.h"
+#include "vector.h"
 
 int lastFreezeDialogType __asm__("D_21ED20") GAME_GP_DATA = 0;
 int GetLastFreezeDialogType() __asm__("GetLastFreezeDialogType");
 
-struct FreezeDef {
-	/* 0x00 */ char unk00[0x40];
+struct freeze_t { // 0xb0
+	/* 0x00 */ vec4 oldCamPos;
+	/* 0x10 */ vec4f oldCamRot;
+	/* 0x20 */ vec4 interpCamPos;
+	/* 0x30 */ vec4f interpCamRot;
 	/* 0x40 */ int mode;
-	/* 0x44 */ char unk44[0x10];
+	/* 0x44 */ int countdown;
+	/* 0x48 */ char *query;
+	/* 0x4c */ char *ans1;
+	/* 0x50 */ char *ans2;
 	/* 0x54 */ int restorePage;
 	/* 0x58 */ int state;
-	/* 0x5c */ int unk5c[4];
-	/* 0x6c */ int unk6c[4];
+	/* 0x5c */ int updTimers[4];
+	/* 0x6c */ float updFloats[4];
 	/* 0x7c */ short nodraw;
 	/* 0x7e */ short noOverlay;
 	/* 0x80 */ int data0;
-	/* 0x84 */ short lastUserResponse;
-	/* 0x86 */ short unk86;
-	/* 0x88 */ int unk88;
-	/* 0x8c */ int unk8c[2];
-	/* 0x94 */ int occlusion;
+	/* 0x84 */ short userResponse;
+	/* 0x88 */ int freezeDrawMode;
+	/* 0x8c */ int dialogConfirmAction;
+	/* 0x90 */ int dialogCancelAction;
+	/* 0x94 */ int occlusionMode;
 	/* 0x98 */ int messageId;
 	/* 0x9c */ int messageType;
 	/* 0xa0 */ void (*messageCallBack)(void *);
 };
-extern FreezeDef Freeze __asm__("Freeze");
+extern freeze_t Freeze __asm__("Freeze");
 extern "C" {
 	int snd_ContinueAllSoundsInGroup(int);
 	int snd_FlushSoundCommands();
@@ -110,7 +117,7 @@ GAME_SECTION(mode_freezeUnInit) void mode_freezeUnInit()
 
 GAME_SECTION(Freeze_SetFreezeOcclusion) void Freeze_SetFreezeOcclusion(int occlusion)
 {
-	Freeze.occlusion = occlusion;
+	Freeze.occlusionMode = occlusion;
 }
 
 GAME_SECTION(mode_freezeInit) void mode_freezeInit(int dialog, int restorePage)
@@ -127,14 +134,14 @@ GAME_SECTION(mode_freezeInit) void mode_freezeInit(int dialog, int restorePage)
 	Freeze.mode = dialog;
 	Freeze.nodraw = 0;
 	Freeze.state = 0;
-	Freeze.unk88 = (mode_peek() == 3 || mode_peek() == 0x10) ? 0 : 1;
+	Freeze.freezeDrawMode = (mode_peek() == 3 || mode_peek() == 0x10) ? 0 : 1;
 	if (gameMode != 3) {
 		snd_PauseAllSoundsInGroup(1);
 		if (dialog != 0xb) music_Pause(0);
 	}
 	for (i = 0; i < 4; i++) {
-		Freeze.unk5c[i] = 0;
-		Freeze.unk6c[i] = 0;
+		Freeze.updTimers[i] = 0;
+		Freeze.updFloats[i] = 0;
 	}
 	pInterface = MobyGetInterface(0x2120, 0, 0xc);
 	if (pInterface && pInterface->func0) pInterface->func0();
@@ -165,7 +172,7 @@ JUNK_ASM(func_0045C578,
 
 GAME_SECTION(Freeze_ClearLastUserResponse) void Freeze_ClearLastUserResponse()
 {
-	Freeze.lastUserResponse = 0;
+	Freeze.userResponse = 0;
 }
 
 JUNK_ASM(func_0045C590,

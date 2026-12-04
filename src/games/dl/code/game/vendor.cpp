@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "vendor.h"
+#include "gameglobals.h"
 
 int Vendor_IsCheatOn() __asm__("Vendor_IsCheatOn");
 extern unsigned char VendorAvail[] __asm__("aaClearRegs");
@@ -15,11 +16,7 @@ extern unsigned char WrenchUpgradeLevel __asm__("D_21DAF1");
 int Vendor_GetPurchaseableWrenchUpgradeLevel() __asm__("Vendor_GetPurchaseableWrenchUpgradeLevel");
 
 
-struct HeroSaveData {
-	/* 0x00 */ int bolts;
-	/* 0x04 */ char unk04[0x20];
-};
-extern HeroSaveData HeroSave __asm__("HeroSave");
+extern _HeroSave HeroSave __asm__("HeroSave");
 int ST_GetNumRemainingDifficultyStars() __asm__("ST_GetNumRemainingDifficultyStars");
 int Vendor_CanPurchaseItem(VendorItem *) __asm__("Vendor_CanPurchaseItem");
 

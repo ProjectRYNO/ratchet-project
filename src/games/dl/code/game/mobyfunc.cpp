@@ -5,6 +5,7 @@
 #include "mobyupd.h"
 #include "mobyfunc.h"
 #include "sound.h"
+#include "gameglobals.h"
 
 
 
@@ -54,12 +55,7 @@ extern int MobySplitScreen __asm__("MobySplitScreen");
 extern MobyInstance *MobyInstances __asm__("MobyInstances");
 extern void *MobyAnimPtr __asm__("MobyAnimPtr");
 extern int MobyGroupFirstDynamic __asm__("MobyGroupFirstDynamic");
-struct ScrnDef {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-	/* 0x08 */ int unk08[2];
-};
-extern ScrnDef Scrn __asm__("Scrn");
+extern SCRN Scrn __asm__("Scrn");
 extern unsigned short *g_pLightCuboids __asm__("g_pLightCuboids");
 void MobyAnimProc(void *, void *) __asm__("MobyAnimProc");
 void DmaMobyTextures() __asm__("DmaMobyTextures");

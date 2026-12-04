@@ -1,8 +1,7 @@
 #ifndef GUBER_GADGET_H
 #define GUBER_GADGET_H
 
-// Recovered data layouts from dltypes.txt and the prototype sources.
-// Sizes/offsets use the PS2 ABI. See DOCS/types/RECOVERED_TYPES.md.
+#include "Hero.h"
 
 // dltypes.txt:2603; ghidra-layout.
 typedef struct { // 0x24
@@ -36,5 +35,53 @@ typedef struct { // 0x10
     /* 0x8 */ int levelUpExperienceBase;
     /* 0xc */ int ipadB;
 } GadgetMegaLevelInfo;
+
+struct GadgetDef { // 0xb0
+	/* 0x00 */ int level;
+	/* 0x04 */ short pickupTag;
+	/* 0x06 */ short uppercaseTag;
+	/* 0x08 */ short quickSelectTag;
+	/* 0x0a */ short description;
+	/* 0x0c */ short basicGotTag;
+	/* 0x0e */ short basicAmmoTag;
+	/* 0x10 */ short basicQSTag;
+	/* 0x12 */ short basicUCTag;
+	/* 0x14 */ short upgQSTag;
+	/* 0x16 */ short megaUpgQSTag;
+	/* 0x18 */ short upgUCTag;
+	/* 0x1a */ short megaUpgUCTag;
+	/* 0x1c */ short upgGotTag;
+	/* 0x1e */ short megaUpgGotTag;
+	/* 0x20 */ short mobyClass;
+	/* 0x22 */ short mobyClass2;
+	/* 0x24 */ short pvarSize1;
+	/* 0x26 */ short pvarSize2;
+	/* 0x28 */ unsigned char isWeapon;
+	/* 0x29 */ unsigned char plateID;
+	/* 0x2a */ unsigned char basicPlateID;
+	/* 0x2b */ unsigned char upgPlateID;
+	/* 0x2c */ signed char type;
+	/* 0x2d */ signed char joint;
+	/* 0x2e */ signed char handGadgetType;
+	/* 0x2f */ unsigned char knockback;
+	/* 0x30 */ short fullFireAnim;
+	/* 0x32 */ short armFireAnimDefault;
+	/* 0x34 */ short armFireAnimCrouch;
+	/* 0x36 */ unsigned short icon;
+	/* 0x38 */ short ammotag;
+	/* 0x3a */ short upgAmmotag;
+	/* 0x3c */ short ammoClass;
+	/* 0x3e */ short ammoAmount;
+	/* 0x40 */ unsigned short padButton;
+	/* 0x42 */ short maxAmmo;
+	/* 0x44 */ short mpMaxAmmo;
+	/* 0x46 */ unsigned char cycleFire;
+	/* 0x47 */ unsigned char rootID;
+	/* 0x48 */ float metersPerSec1;
+	/* 0x4c */ float shotsPerSec1;
+	/* 0x50 */ GadgetPrice gadgetPrices;
+	/* 0x80 */ GadgetFPSData gadgetFPSdata;
+	/* 0xa0 */ void (*gadgetTargetFunc)();
+};
 
 #endif

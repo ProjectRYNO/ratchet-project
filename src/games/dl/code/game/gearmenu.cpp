@@ -1,15 +1,12 @@
 #include "common.h"
 #include "game_section.h"
+#include "globals.h"
 
 
 extern int g_gameType __asm__("g_gameType");
 extern unsigned char InFrontEnd __asm__("InFrontEnd");
 extern int vu1_bufSize __asm__("vu1_bufSize");
-struct gearUnk {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ char *top;
-};
-extern gearUnk GearTop __asm__("D_0023AB00");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 int PM_Malloc(unsigned int, void **) __asm__("PM_Malloc");
 
 
@@ -24,7 +21,7 @@ GAME_SECTION(PM_Malloc) int PM_Malloc(unsigned int size, void **pt1)
 		*p1 = 0;
 		return -1;
 	}
-	if (g_gameType == 1 || InFrontEnd || !PmMemory) *p1 = GearTop.top + vu1_bufSize - size; else *p1 = PmMemory;
+	if (g_gameType == 1 || InFrontEnd || !PmMemory) *p1 = (char *)MemSlots.vu1_chain[0] + vu1_bufSize - size; else *p1 = PmMemory;
 	return 0;
 }
 

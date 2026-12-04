@@ -1,7 +1,9 @@
 #include "common.h"
 #include "game_section.h"
+#include "path.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
+#include "navsysglobal.h"
 
 
 typedef struct navgWp {
@@ -12,10 +14,6 @@ typedef struct navgWp {
 void NAVG_WpSetPos(void *, int, int) __asm__("NAVG_WpSetPos");
 int NAVG_WpGetNode(navgWp_t *wp) __asm__("NAVG_WpGetNode");
 void NAVG_ResetNavigationVars(char *vars, int a, int b) __asm__("NAVG_ResetNavigationVars");
-struct NavigationVars {
-	/* 0x00 */ char unk00[0x20];
-	/* 0x20 */ vec4 targetLoc;
-};
 /* A waypoint is a vec4 whose w word holds the node handle. */
 struct navgWaypoint {
 	/* 0x00 */ float x;
@@ -28,93 +26,6 @@ void NAVG_WpSet(vec4 &wp, vec4 &iPos, unsigned short node) __asm__("NAVG_WpSet")
 char *navg_AllocMemory(int size, char **ptr, char *end) __asm__("navg_AllocMemory");
 
 
-typedef struct navNode {
-	/* 0x00 */ unsigned short type;
-	/* 0x02 */ char unk02[8];
-	/* 0x0a */ unsigned short traversalFlags;
-	/* 0x0c */ int infolink;
-	/* 0x10 */ vec4 centroid;
-} navNode_t;
-typedef struct navEdge {
-	/* 0x00 */ unsigned short type;
-	/* 0x02 */ char unk02[6];
-} navEdge_t;
-typedef struct navElem4 {
-	/* 0x00 */ int data;
-} navElem4_t;
-typedef struct navElem8 {
-	/* 0x00 */ int data[2];
-} navElem8_t;
-typedef struct navCluster {
-	/* 0x00 */ int firstNode;
-	/* 0x04 */ int unk04;
-	/* 0x08 */ short sector;
-	/* 0x0a */ short unk0a;
-} navCluster_t;
-typedef struct navElem12 {
-	/* 0x00 */ int data[3];
-} navElem12_t;
-typedef struct navSector {
-	/* 0x00 */ short firstCluster;
-	/* 0x02 */ short numClusters;
-	/* 0x04 */ short firstPartition;
-	/* 0x06 */ short numPartitions;
-	/* 0x08 */ short flags;
-	/* 0x0a */ short pad;
-} navSector_t;
-typedef struct navgNode {
-	/* 0x00 */ char unk00[8];
-	/* 0x08 */ unsigned short cluster;
-	/* 0x0a */ char unk0a[0x16];
-} navgNodeAJ_t;
-typedef struct navgCluster {
-	/* 0x00 */ unsigned short firstNode;
-	/* 0x02 */ unsigned short numNodes;
-	/* 0x04 */ unsigned short firstPath;
-	/* 0x06 */ short unk06[3];
-} navgClusterAJ_t;
-typedef struct navgPathList {
-	/* 0x00 */ unsigned short firstPath;
-	/* 0x02 */ short numPaths;
-} navgPathListAJ_t;
-typedef struct navgPath {
-	/* 0x00 */ unsigned short nextNode;
-	/* 0x02 */ unsigned short nextEdge;
-	/* 0x04 */ unsigned short dist;
-	/* 0x06 */ unsigned short traversalFlags;
-} navgPathAJ_t;
-typedef struct navSys {
-	/* 0x0000 */ char unk00[0x3000];
-	/* 0x3000 */ int version;
-	/* 0x3004 */ navElem4_t *clusterPathLists;
-	/* 0x3008 */ navElem4_t *pathLists;
-	/* 0x300c */ int numClusters;
-	/* 0x3010 */ navCluster_t *clusters;
-	/* 0x3014 */ int nodeMax;
-	/* 0x3018 */ navNode_t *nodes;
-	/* 0x301c */ int numNeighbors;
-	/* 0x3020 */ navElem8_t *neighbors;
-	/* 0x3024 */ int edgeMax;
-	/* 0x3028 */ navEdge_t *edges;
-	/* 0x302c */ int numSectors;
-	/* 0x3030 */ navSector_t *sectors;
-	/* 0x3034 */ int numPartitions;
-	/* 0x3038 */ navElem4_t *partitions;
-	/* 0x303c */ int numClusterPaths;
-	/* 0x3040 */ navElem12_t *clusterPaths;
-	/* 0x3044 */ int numPaths;
-	/* 0x3048 */ navElem8_t *paths;
-	/* 0x304c */ int unk304c[4];
-	/* 0x305c */ int numCuboids;
-	/* 0x3060 */ navElem4_t *cuboids;
-	/* 0x3064 */ int numSpheres;
-	/* 0x3068 */ navElem4_t *spheres;
-	/* 0x306c */ int numCylinders;
-	/* 0x3070 */ navElem4_t *cylinders;
-	/* 0x3074 */ int numBoundPaths;
-	/* 0x3078 */ navElem4_t *boundPaths;
-} navSys_t;
-extern navSys_t *g_navSys __asm__("g_navSys");
 int NAVG_NodeGetType(unsigned short node) __asm__("NAVG_NodeGetType");
 int NAVG_EdgeGetType(unsigned short edge) __asm__("NAVG_EdgeGetType");
 
@@ -169,6 +80,36 @@ float navg_CollideLineSegmentBoxLocalZeroVec(vec4f &start) __asm__("navg_Collide
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+extern Path *Paths[] __asm__("Paths");
+int SegmentIntersect2D(vec4, vec4, vec4, vec4, float *) __asm__("SegmentIntersect2D");
+float navg_CollideLineSegmentPath(vec4, vec4, int, int) __asm__("navg_CollideLineSegmentPath");
+int NAVG_EdgeGetCliffSpline(unsigned short) __asm__("NAVG_EdgeGetCliffSpline");
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(navg_CollideLineSegmentBoxLocalZeroVec) float navg_CollideLineSegmentBoxLocalZeroVec(vec4f &start)
 {
 	float fst = 0.0f;
@@ -203,7 +144,17 @@ JUNK_ASM(func_0048B468,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_CollideLineSegmentPath);
+GAME_SECTION(navg_CollideLineSegmentPath) float navg_CollideLineSegmentPath(vec4 a, vec4 b, int path, int loop)
+{
+	Path *p = Paths[path];
+	float t;
+	int i;
+	for (i = 1; i < p->nNodes; i++) {
+		if (SegmentIntersect2D(a, b, p->nodes[i - 1], p->nodes[i], &t)) return t;
+	}
+	if (loop && SegmentIntersect2D(a, b, p->nodes[p->nNodes - 1], p->nodes[0], &t)) return t;
+	return -1.0f;
+}
 
 JUNK_ASM(func_0048B560,
 	"\taddiu $29, $29, 0x30\n"
@@ -241,16 +192,16 @@ GAME_SECTION(navg_LoadClusters) int navg_LoadClusters(char *fileData, char *&dat
 	int i;
 	FastMemCopy(&g_navSys->numClusters, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navCluster_t, clusters) = (navCluster_t *)navg_AllocMemory(g_navSys->numClusters * 12, &dataMem, (char *)endMemory);
-	if (g_navSys->clusters == 0) return 1;
+	NAVG_STORE(navg_cluster, clusterArray) = (navg_cluster *)navg_AllocMemory(g_navSys->numClusters * 12, &dataMem, (char *)endMemory);
+	if (g_navSys->clusterArray == 0) return 1;
 	for (i = 0; i < g_navSys->numClusters; i++) {
 		if (g_navSys->version >= 2) {
-			FastMemCopy(&g_navSys->clusters[i], fileData, 12);
+			FastMemCopy(&g_navSys->clusterArray[i], fileData, 12);
 			fileData += 12;
 		} else {
-			FastMemCopy(&g_navSys->clusters[i], fileData, 8);
+			FastMemCopy(&g_navSys->clusterArray[i], fileData, 8);
 			fileData += 8;
-			g_navSys->clusters[i].sector = 0;
+			g_navSys->clusterArray[i].sector = 0;
 		}
 	}
 	return 0;
@@ -259,12 +210,12 @@ GAME_SECTION(navg_LoadClusters) int navg_LoadClusters(char *fileData, char *&dat
 GAME_SECTION(navg_LoadNodes) int navg_LoadNodes(char *fileData, char *&dataMem, void *endMemory)
 {
 	int i;
-	FastMemCopy(&g_navSys->nodeMax, fileData, 4);
+	FastMemCopy(&g_navSys->numNodes, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navNode_t, nodes) = (navNode_t *)navg_AllocMemory(g_navSys->nodeMax << 5, &dataMem, (char *)endMemory);
-	if (g_navSys->nodes == 0) return 1;
-	for (i = 0; i < g_navSys->nodeMax; i++) {
-		FastMemCopy(&g_navSys->nodes[i], fileData, 32);
+	NAVG_STORE(navg_node, nodeArray) = (navg_node *)navg_AllocMemory(g_navSys->numNodes << 5, &dataMem, (char *)endMemory);
+	if (g_navSys->nodeArray == 0) return 1;
+	for (i = 0; i < g_navSys->numNodes; i++) {
+		FastMemCopy(&g_navSys->nodeArray[i], fileData, 32);
 		fileData += 32;
 	}
 	return 0;
@@ -275,10 +226,10 @@ GAME_SECTION(navg_LoadNeighbors) int navg_LoadNeighbors(char *fileData, char *&d
 	int i;
 	FastMemCopy(&g_navSys->numNeighbors, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem8_t, neighbors) = (navElem8_t *)navg_AllocMemory(g_navSys->numNeighbors << 3, &dataMem, (char *)endMemory);
-	if (g_navSys->neighbors == 0) return 1;
+	NAVG_STORE(navg_neighbor, neighborArray) = (navg_neighbor *)navg_AllocMemory(g_navSys->numNeighbors << 3, &dataMem, (char *)endMemory);
+	if (g_navSys->neighborArray == 0) return 1;
 	for (i = 0; i < g_navSys->numNeighbors; i++) {
-		FastMemCopy(&g_navSys->neighbors[i], fileData, 8);
+		FastMemCopy(&g_navSys->neighborArray[i], fileData, 8);
 		fileData += 8;
 	}
 	return 0;
@@ -287,12 +238,12 @@ GAME_SECTION(navg_LoadNeighbors) int navg_LoadNeighbors(char *fileData, char *&d
 GAME_SECTION(navg_LoadEdges) int navg_LoadEdges(char *fileData, char *&dataMem, void *endMemory)
 {
 	int i;
-	FastMemCopy(&g_navSys->edgeMax, fileData, 4);
+	FastMemCopy(&g_navSys->numEdges, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navEdge_t, edges) = (navEdge_t *)navg_AllocMemory(g_navSys->edgeMax << 3, &dataMem, (char *)endMemory);
-	if (g_navSys->edges == 0) return 1;
-	for (i = 0; i < g_navSys->edgeMax; i++) {
-		FastMemCopy(&g_navSys->edges[i], fileData, 8);
+	NAVG_STORE(navg_edge, edgeArray) = (navg_edge *)navg_AllocMemory(g_navSys->numEdges << 3, &dataMem, (char *)endMemory);
+	if (g_navSys->edgeArray == 0) return 1;
+	for (i = 0; i < g_navSys->numEdges; i++) {
+		FastMemCopy(&g_navSys->edgeArray[i], fileData, 8);
 		fileData += 8;
 	}
 	return 0;
@@ -303,10 +254,10 @@ GAME_SECTION(navg_LoadClusterPaths) int navg_LoadClusterPaths(char *fileData, ch
 	int i;
 	FastMemCopy(&g_navSys->numClusterPaths, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem12_t, clusterPaths) = (navElem12_t *)navg_AllocMemory(g_navSys->numClusterPaths * 12, &dataMem, (char *)endMemory);
-	if (g_navSys->clusterPaths == 0) return 1;
+	NAVG_STORE(navg_clusterPath, clusterPathArray) = (navg_clusterPath *)navg_AllocMemory(g_navSys->numClusterPaths * 12, &dataMem, (char *)endMemory);
+	if (g_navSys->clusterPathArray == 0) return 1;
 	for (i = 0; i < g_navSys->numClusterPaths; i++) {
-		FastMemCopy(&g_navSys->clusterPaths[i], fileData, 12);
+		FastMemCopy(&g_navSys->clusterPathArray[i], fileData, 12);
 		fileData += 12;
 	}
 	return 0;
@@ -315,12 +266,12 @@ GAME_SECTION(navg_LoadClusterPaths) int navg_LoadClusterPaths(char *fileData, ch
 GAME_SECTION(navg_LoadPaths) int navg_LoadPaths(char *fileData, char *&dataMem, void *endMemory)
 {
 	int i;
-	FastMemCopy(&g_navSys->numPaths, fileData, 4);
+	FastMemCopy(&g_navSys->numPaths2, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem8_t, paths) = (navElem8_t *)navg_AllocMemory(g_navSys->numPaths << 3, &dataMem, (char *)endMemory);
-	if (g_navSys->paths == 0) return 1;
-	for (i = 0; i < g_navSys->numPaths; i++) {
-		FastMemCopy(&g_navSys->paths[i], fileData, 8);
+	NAVG_STORE(navg_path, pathArray2) = (navg_path *)navg_AllocMemory(g_navSys->numPaths2 << 3, &dataMem, (char *)endMemory);
+	if (g_navSys->pathArray2 == 0) return 1;
+	for (i = 0; i < g_navSys->numPaths2; i++) {
+		FastMemCopy(&g_navSys->pathArray2[i], fileData, 8);
 		fileData += 8;
 	}
 	return 0;
@@ -332,10 +283,10 @@ GAME_SECTION(navg_LoadClusterPathLists) int navg_LoadClusterPathLists(char *file
 	int i;
 	FastMemCopy(&count, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, clusterPathLists) = (navElem4_t *)navg_AllocMemory(count << 2, &dataMem, (char *)endMemory);
-	if (g_navSys->clusterPathLists == 0) return 1;
+	NAVG_STORE(navg_clusterPathList, clusterPaths) = (navg_clusterPathList *)navg_AllocMemory(count << 2, &dataMem, (char *)endMemory);
+	if (g_navSys->clusterPaths == 0) return 1;
 	for (i = 0; i < count; i++) {
-		FastMemCopy(&g_navSys->clusterPathLists[i], fileData, 4);
+		FastMemCopy(&g_navSys->clusterPaths[i], fileData, 4);
 		fileData += 4;
 	}
 	return 0;
@@ -347,10 +298,10 @@ GAME_SECTION(navg_LoadPathLists) int navg_LoadPathLists(char *fileData, char *&d
 	int i;
 	FastMemCopy(&count, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, pathLists) = (navElem4_t *)navg_AllocMemory(count << 2, &dataMem, (char *)endMemory);
-	if (g_navSys->pathLists == 0) return 1;
+	NAVG_STORE(navg_pathList, nodePaths2) = (navg_pathList *)navg_AllocMemory(count << 2, &dataMem, (char *)endMemory);
+	if (g_navSys->nodePaths2 == 0) return 1;
 	for (i = 0; i < count; i++) {
-		FastMemCopy(&g_navSys->pathLists[i], fileData, 4);
+		FastMemCopy(&g_navSys->nodePaths2[i], fileData, 4);
 		fileData += 4;
 	}
 	return 0;
@@ -361,7 +312,7 @@ GAME_SECTION(navg_LoadCuboids) int navg_LoadCuboids(char *fileData, char *&dataM
 	int i;
 	FastMemCopy(&g_navSys->numCuboids, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, cuboids) = (navElem4_t *)navg_AllocMemory(g_navSys->numCuboids << 2, &dataMem, (char *)endMemory);
+	NAVG_STORE(int, cuboids) = (int *)navg_AllocMemory(g_navSys->numCuboids << 2, &dataMem, (char *)endMemory);
 	if (g_navSys->cuboids == 0) return 1;
 	for (i = 0; i < g_navSys->numCuboids; i++) {
 		FastMemCopy(&g_navSys->cuboids[i], fileData, 4);
@@ -375,7 +326,7 @@ GAME_SECTION(navg_LoadSpheres) int navg_LoadSpheres(char *fileData, char *&dataM
 	int i;
 	FastMemCopy(&g_navSys->numSpheres, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, spheres) = (navElem4_t *)navg_AllocMemory(g_navSys->numSpheres << 2, &dataMem, (char *)endMemory);
+	NAVG_STORE(int, spheres) = (int *)navg_AllocMemory(g_navSys->numSpheres << 2, &dataMem, (char *)endMemory);
 	if (g_navSys->spheres == 0) return 1;
 	for (i = 0; i < g_navSys->numSpheres; i++) {
 		FastMemCopy(&g_navSys->spheres[i], fileData, 4);
@@ -389,7 +340,7 @@ GAME_SECTION(navg_LoadCylinders) int navg_LoadCylinders(char *fileData, char *&d
 	int i;
 	FastMemCopy(&g_navSys->numCylinders, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, cylinders) = (navElem4_t *)navg_AllocMemory(g_navSys->numCylinders << 2, &dataMem, (char *)endMemory);
+	NAVG_STORE(int, cylinders) = (int *)navg_AllocMemory(g_navSys->numCylinders << 2, &dataMem, (char *)endMemory);
 	if (g_navSys->cylinders == 0) return 1;
 	for (i = 0; i < g_navSys->numCylinders; i++) {
 		FastMemCopy(&g_navSys->cylinders[i], fileData, 4);
@@ -403,7 +354,7 @@ GAME_SECTION(navg_LoadBoundPaths) int navg_LoadBoundPaths(char *fileData, char *
 	int i;
 	FastMemCopy(&g_navSys->numBoundPaths, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, boundPaths) = (navElem4_t *)navg_AllocMemory(g_navSys->numBoundPaths << 2, &dataMem, (char *)endMemory);
+	NAVG_STORE(int, boundPaths) = (int *)navg_AllocMemory(g_navSys->numBoundPaths << 2, &dataMem, (char *)endMemory);
 	if (g_navSys->boundPaths == 0) return 1;
 	for (i = 0; i < g_navSys->numBoundPaths; i++) {
 		FastMemCopy(&g_navSys->boundPaths[i], fileData, 4);
@@ -416,16 +367,16 @@ GAME_SECTION(navg_LoadPartitions) int navg_LoadPartitions(char *fileData, char *
 {
 	int i;
 	if (g_navSys->version < 2) {
-		NAVG_STORE(navElem4_t, partitions) = 0;
+		NAVG_STORE(navg_partition, partitionArray) = 0;
 		g_navSys->numPartitions = 0;
 		return 0;
 	}
 	FastMemCopy(&g_navSys->numPartitions, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navElem4_t, partitions) = (navElem4_t *)navg_AllocMemory(g_navSys->numPartitions << 2, &dataMem, (char *)endMemory);
-	if (g_navSys->partitions == 0) return 1;
+	NAVG_STORE(navg_partition, partitionArray) = (navg_partition *)navg_AllocMemory(g_navSys->numPartitions << 2, &dataMem, (char *)endMemory);
+	if (g_navSys->partitionArray == 0) return 1;
 	for (i = 0; i < g_navSys->numPartitions; i++) {
-		FastMemCopy(&g_navSys->partitions[i], fileData, 4);
+		FastMemCopy(&g_navSys->partitionArray[i], fileData, 4);
 		fileData += 4;
 	}
 	return 0;
@@ -435,22 +386,22 @@ GAME_SECTION(navg_LoadSectors) int navg_LoadSectors(char *fileData, char *&dataM
 {
 	int i;
 	if (g_navSys->version < 2) {
-		NAVG_STORE(navSector_t, sectors) = (navSector_t *)navg_AllocMemory(0xc, &dataMem, (char *)endMemory);
-		if (g_navSys->sectors == 0) return 1;
+		NAVG_STORE(navg_sector, sectorArray) = (navg_sector *)navg_AllocMemory(0xc, &dataMem, (char *)endMemory);
+		if (g_navSys->sectorArray == 0) return 1;
 		NAVG_VSET(int, g_navSys->numSectors, 1);
-		NAVG_VSET(short, g_navSys->sectors->firstCluster, 0);
-		NAVG_VSET(short, g_navSys->sectors->numClusters, g_navSys->numClusters);
-		NAVG_VSET(short, g_navSys->sectors->firstPartition, 0);
-		NAVG_VSET(short, g_navSys->sectors->numPartitions, 0);
-		g_navSys->sectors->flags = 0;
+		NAVG_VSET(short, g_navSys->sectorArray->firstCluster, 0);
+		NAVG_VSET(short, g_navSys->sectorArray->numClusters, g_navSys->numClusters);
+		NAVG_VSET(short, g_navSys->sectorArray->firstPartition, 0);
+		NAVG_VSET(short, g_navSys->sectorArray->numPartitions, 0);
+		g_navSys->sectorArray->flags = 0;
 		return 0;
 	}
 	FastMemCopy(&g_navSys->numSectors, fileData, 4);
 	fileData += 4;
-	NAVG_STORE(navSector_t, sectors) = (navSector_t *)navg_AllocMemory(g_navSys->numSectors * 12, &dataMem, (char *)endMemory);
-	if (g_navSys->sectors == 0) return 1;
+	NAVG_STORE(navg_sector, sectorArray) = (navg_sector *)navg_AllocMemory(g_navSys->numSectors * 12, &dataMem, (char *)endMemory);
+	if (g_navSys->sectorArray == 0) return 1;
 	for (i = 0; i < g_navSys->numSectors; i++) {
-		FastMemCopy(&g_navSys->sectors[i], fileData, 12);
+		FastMemCopy(&g_navSys->sectorArray[i], fileData, 12);
 		fileData += 12;
 	}
 	return 0;
@@ -481,17 +432,17 @@ JUNK_ASM(func_0048D220,
 
 GAME_SECTION(navg_FindBestIntraClusterPath) void navg_FindBestIntraClusterPath(unsigned short source, unsigned short destination, int traversalFlags, unsigned short &bestPath, unsigned short &bestEdge, int &shortestDist)
 {
-	navgClusterAJ_t *cl;
-	navgPathListAJ_t *pl;
-	navgPathAJ_t *path;
-	navgPathAJ_t *end;
+	navg_cluster *cl;
+	navg_pathList *pl;
+	navg_path *path;
+	navg_path *end;
 	bestPath = 0xffff;
 	bestEdge = 0xffff;
 	shortestDist = 0xffffff;
-	navgNodeAJ_t *n = &((navgNodeAJ_t *)g_navSys->nodes)[source];
-	cl = (navgClusterAJ_t *)(n->cluster * 12 + (int)g_navSys->clusters);
-	pl = &((navgPathListAJ_t *)g_navSys->pathLists)[cl->firstPath + (source - cl->firstNode) * cl->numNodes + (destination - cl->firstNode)];
-	path = &((navgPathAJ_t *)g_navSys->paths)[pl->firstPath];
+	navg_node *n = &((navg_node *)g_navSys->nodeArray)[source];
+	cl = (navg_cluster *)(n->cluster * 12 + (int)g_navSys->clusterArray);
+	pl = &((navg_pathList *)g_navSys->nodePaths2)[cl->firstPath + (source - cl->firstNode) * cl->numNodes + (destination - cl->firstNode)];
+	path = &((navg_path *)g_navSys->pathArray2)[pl->firstPath];
 	end = path + pl->numPaths;
 	for (; path < end; path++) {
 		if (path->dist < shortestDist && path->nextNode != 0xffff && (path->traversalFlags & traversalFlags) == path->traversalFlags) {
@@ -534,19 +485,19 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_Node
 
 GAME_SECTION(NAVG_NodeGetType) int NAVG_NodeGetType(unsigned short node)
 {
-	if (!g_navSys || g_navSys->nodeMax < node) return -1;
-	return g_navSys->nodes[node].type;
+	if (!g_navSys || g_navSys->numNodes < node) return -1;
+	return g_navSys->nodeArray[node].type;
 }
 
 GAME_SECTION(NAVG_NodeGetTraversalFlags) int NAVG_NodeGetTraversalFlags(unsigned short node)
 {
-	if (!g_navSys || g_navSys->nodeMax < node) return -1;
-	return g_navSys->nodes[node].traversalFlags;
+	if (!g_navSys || g_navSys->numNodes < node) return -1;
+	return g_navSys->nodeArray[node].traversalFlags;
 }
 
 GAME_SECTION(NAVG_NodeGetCenter) void NAVG_NodeGetCenter(unsigned short node, vec4 &oPos)
 {
-	if (g_navSys && node <= g_navSys->nodeMax) oPos = g_navSys->nodes[node].centroid;
+	if (g_navSys && node <= g_navSys->numNodes) oPos = g_navSys->nodeArray[node].centroid;
 }
 
 JUNK_ASM(func_0048EAB0,
@@ -555,15 +506,28 @@ JUNK_ASM(func_0048EAB0,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_NodeGet3DSpline);
+GAME_SECTION(NAVG_NodeGet3DSpline) int NAVG_NodeGet3DSpline(unsigned short node)
+{
+	navg_node *n;
+	if (!g_navSys || g_navSys->numNodes < node) return -1;
+	n = &g_navSys->nodeArray[node];
+	if (n->type != 5) return -1;
+	return n->infolink;
+}
 
 GAME_SECTION(NAVG_EdgeGetType) int NAVG_EdgeGetType(unsigned short edge)
 {
-	if (!g_navSys || g_navSys->edgeMax < edge) return -1;
-	return g_navSys->edges[edge].type;
+	if (!g_navSys || g_navSys->numEdges < edge) return -1;
+	return g_navSys->edgeArray[edge].type;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_EdgeGetCliffSpline);
+GAME_SECTION(NAVG_EdgeGetCliffSpline) int NAVG_EdgeGetCliffSpline(unsigned short edge)
+{
+	navg_edge *n;
+	if (!g_navSys || g_navSys->numEdges < edge) return -1;
+	if (g_navSys->edgeArray[edge].type != 0x100) return -1;
+	return g_navSys->edgeArray[edge].infolink;
+}
 
 GAME_SECTION(NAVG_WpSet) void NAVG_WpSet(vec4 &wp, vec4 &iPos, unsigned short node)
 {

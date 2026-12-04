@@ -2,52 +2,8 @@
 #include "game_section.h"
 #include "wad.h"
 #include "sound.h"
+#include "gameglobals.h"
 
-
-/* Music state at D_00203E2D + 0x2b1b; only the volume fields used here are named. */
-
-
-/* Music state at D_00203E2D + 0x2b1b; only the volume fields used here are named. */
-typedef struct musicVolume {
-	/* 0x00 */ char unk00[0x24];
-	/* 0x24 */ int nextspeech_track;
-	/* 0x28 */ void *nextspeech_moby;
-	/* 0x2c */ short transition;
-	/* 0x2e */ short pad0;
-	/* 0x30 */ int transition_length;
-	/* 0x34 */ int transition_fade_time;
-	/* 0x38 */ int transition_delay;
-	/* 0x3c */ short transition_track;
-	/* 0x3e */ short transition_transition;
-	/* 0x40 */ unsigned char cdTrycount;
-	/* 0x41 */ unsigned char cdSpindlctrl;
-	/* 0x42 */ unsigned char cdDatapattern;
-	/* 0x43 */ unsigned char cdPad;
-	/* 0x44 */ unsigned int playHandle;
-	/* 0x48 */ short playTrack;
-	/* 0x4a */ short playVolume;
-	/* 0x4c */ short playFlags;
-	/* 0x4e */ short playStatus;
-	/* 0x50 */ short vol0;
-	/* 0x52 */ short vol0Rate;
-	/* 0x54 */ short playTransition;
-	/* 0x56 */ char unk56[2];
-	/* 0x58 */ int playQueuelen;
-	/* 0x5c */ int playRemain;
-	/* 0x60 */ char unk60[0x6c - 0x60];
-	/* 0x6c */ unsigned int speechHandle;
-	/* 0x70 */ char unk70[6];
-	/* 0x76 */ short speechStatus;
-	/* 0x78 */ short vol1;
-	/* 0x7a */ short vol1Rate;
-	/* 0x7c */ char unk7c[0xbc - 0x7c];
-	/* 0xbc */ unsigned int transHandle;
-	/* 0xc0 */ char unkc0[6];
-	/* 0xc6 */ short transStatus;
-	/* 0xc8 */ short vol2;
-	/* 0xca */ short vol2Rate;
-	/* 0xcc */ char unkcc[0x100];
-} musicVolume_t;
 void Sync(int) __asm__("Sync");
 int snd_FlushSoundCommands() __asm__("snd_FlushSoundCommands");
 void music_Update() __asm__("music_Update");
@@ -58,25 +14,10 @@ void music_LoadBankCB(unsigned int handle, unsigned long user) __asm__("music_Lo
 void music_QueueLengthCB(int length, unsigned long user) __asm__("music_QueueLengthCB");
 int music_Sync(int wait) __asm__("music_Sync");
 
-extern musicVolume_t musicVolume __asm__("Music");
+extern music_Globals Music __asm__("Music");
 
-typedef struct musicTrack {
-	/* 0x00 */ int handle;
-	/* 0x04 */ char unk04[6];
-	/* 0x0a */ short state;
-	/* 0x0c */ char unk0c[4];
-	/* 0x10 */ short startPending;
-	/* 0x12 */ short fade;
-	/* 0x14 */ int queuelen;
-	/* 0x18 */ int remain;
-	/* 0x1c */ char unk1c[0xc];
-} musicTrack_t;
-typedef struct musicStart {
-	/* 0x00 */ short value;
-	/* 0x02 */ char unk02[0x100];
-} musicStart_t;
 extern SoundGlobals Sound __asm__("Sound");
-extern musicStart_t musicStart __asm__("musicStart");
+extern musicStartView musicStart __asm__("musicStart");
 extern int g_stream_handle __asm__("g_stream_handle");
 unsigned int snd_BankLoadFromEE(void *) __asm__("snd_BankLoadFromEE");
 void music_ResetQueue(void *) __asm__("Reset___dupe3");
@@ -101,6 +42,8 @@ void music_LoadCoreBank() __asm__("music_LoadCoreBank");
 void music_PreseekTrackCB(unsigned int, unsigned long) __asm__("music_PreseekTrackCB");
 void music_TimeRemainingCB(unsigned int, unsigned long) __asm__("music_TimeRemainingCB");
 
+
+void music_StartTrackBody(int, int, int) __asm__("music_StartTrackBody");
 
 GAME_SECTION(music_LoadBankCB) void music_LoadBankCB(unsigned int handle, unsigned long user)
 {
@@ -132,27 +75,56 @@ GAME_SECTION(music_PreseekTrack) void music_PreseekTrack(int track, int flags, i
 	unsigned long sector_l;
 	unsigned long sector_r;
 	int offset;
-	if (musicVolume.playHandle == 0) {
+	if (Music.play.handle == 0) {
 		offset = g_wad.levelaudio.bindata[track].offset;
 		if (offset) {
-			musicVolume.playHandle = 0xffffffff;
-			musicVolume.playStatus = 1;
-			musicVolume.playQueuelen = 10;
-			musicVolume.playRemain = 48000;
-			musicVolume.playFlags = flags;
-			musicVolume.playTrack = track;
-			musicVolume.playVolume = vol;
-			musicVolume.playTransition = 0;
+			Music.play.handle = 0xffffffff;
+			Music.play.status = 1;
+			Music.play.queuelen = 10;
+			Music.play.remain = 48000;
+			Music.play.flags = flags;
+			Music.play.track = track;
+			Music.play.volume = vol;
+			Music.play.transition = 0;
 			sector_l = offset + g_wad.levelaudio.sector;
 			sector_r = g_wad.levelaudio.bindata[track + 1].offset + g_wad.levelaudio.sector;
-			snd_PlayVAGStreamByLocEx_CB(sector_l, sector_r, 0, 0, musicVolume.playVolume, 0, 1, 0, 0, 1, music_PreseekTrackCB, (unsigned long)(unsigned int)&musicVolume.playHandle);
+			snd_PlayVAGStreamByLocEx_CB(sector_l, sector_r, 0, 0, Music.play.volume, 0, 1, 0, 0, 1, music_PreseekTrackCB, (unsigned long)(unsigned int)&Music.play.handle);
 		}
 	}
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_StartTrack);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_StartTrackBody);
+GAME_SECTION(music_StartTrackBody) void music_StartTrackBody(int track, int flags, int vol)
+{
+	unsigned long sector_l;
+	unsigned long sector_r;
+	int offset;
+	unsigned int handle;
+	if (Music.play.status != 9) {
+		handle = Music.play.handle;
+		if (handle != 0 && handle != 0xffffffff) {
+			offset = g_wad.levelaudio.bindata[track + 1].offset;
+			if (offset) {
+				Music.play.status = 9;
+				Music.play.volume = vol;
+				Music.play.queuelen = 10;
+				Music.play.remain = 48000;
+				Music.play.track = track;
+				Music.play.flags = flags;
+				Music.play.transition = 0;
+				if (g_gameType == 1) {
+					sector_l = offset + g_wad.levelaudio.sector;
+					sector_r = g_wad.levelaudio.bindata[track].offset + g_wad.levelaudio.sector;
+				} else {
+					sector_r = g_wad.levelaudio.bindata[track + 2].offset + g_wad.levelaudio.sector;
+					sector_l = g_wad.levelaudio.bindata[track + 3].offset + g_wad.levelaudio.sector;
+				}
+				snd_PlayVAGStreamByLocEx_CB(sector_l, sector_r, 0, 0, Music.play.volume, 0, 1, handle, 0, (flags & 1) << 2, music_StartBodyCB, (unsigned long)(unsigned int)&Music.play.handle);
+			}
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Transition);
 
@@ -160,24 +132,24 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Stop);
 
 GAME_SECTION(music_Pause) void music_Pause(int immediate)
 {
-	musicVolume.vol0 = -0x8000;
-	musicVolume.vol0Rate = 0;
-	musicVolume.vol2 = -0x8000;
-	musicVolume.vol2Rate = 0;
+	Music.play.pause = -0x8000;
+	Music.play.unpause = 0;
+	Music.trans.pause = -0x8000;
+	Music.trans.unpause = 0;
 }
 
 GAME_SECTION(music_Unpause) void music_Unpause()
 {
-	musicVolume.vol0 = 4;
-	musicVolume.vol2 = 4;
-	musicVolume.vol1 = 4;
+	Music.play.pause = 4;
+	Music.trans.pause = 4;
+	Music.speech.pause = 4;
 }
 
 GAME_SECTION(music_UnpauseDelay) void music_UnpauseDelay(int time)
 {
-	if (musicVolume.vol0 & 0x8000) musicVolume.vol0Rate = time;
-	if (musicVolume.vol2 & 0x8000) musicVolume.vol2Rate = time;
-	if (musicVolume.vol1 & 0x8000) musicVolume.vol1Rate = time;
+	if (Music.play.pause & 0x8000) Music.play.unpause = time;
+	if (Music.trans.pause & 0x8000) Music.trans.unpause = time;
+	if (Music.speech.pause & 0x8000) Music.speech.unpause = time;
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_UpdateStream);
@@ -203,76 +175,76 @@ JUNK_ASM(func_00489C88,
 
 GAME_SECTION(music_PreseekCB) void music_PreseekCB(int result, unsigned long user)
 {
-	musicTrack_t *t = (musicTrack_t *)(long)(int)user;
-	if (t && result && t->state == 2) t->state = 3;
+	music_Playing *t = (music_Playing *)(long)(int)user;
+	if (t && result && t->status == 2) t->status = 3;
 }
 
 GAME_SECTION(music_PreseekTrackCB) void music_PreseekTrackCB(unsigned int ret_val, unsigned long p_data)
 {
-	musicTrack_t *mp = (musicTrack_t *)(int)p_data;
+	music_Playing *mp = (music_Playing *)(int)p_data;
 	if (mp) {
 		mp->handle = ret_val;
 		if (ret_val) {
-			if (mp->state == 1) mp->state = 2;
+			if (mp->status == 1) mp->status = 2;
 		} else if (!gMusicStopping) {
-			music_PreseekTrack(musicVolume.playTrack, musicVolume.playFlags, musicVolume.playVolume);
+			music_PreseekTrack(Music.play.track, Music.play.flags, Music.play.volume);
 		} else {
-			mp->state = 0;
+			mp->status = 0;
 		}
 	}
 }
 
 GAME_SECTION(music_StartCB) void music_StartCB(int handle, unsigned long user)
 {
-	musicTrack_t *t = (musicTrack_t *)(long)(int)user;
+	music_Playing *t = (music_Playing *)(long)(int)user;
 	if (t) {
 		t->handle = handle;
 		if (handle) {
-			short state = t->state;
+			short state = t->status;
 			if (state == 1) {
-				t->state = 4;
-				if (t->startPending) musicStart.value = state;
+				t->status = 4;
+				if (t->transition) musicStart.transition = state;
 			}
 		} else {
-			t->state = 0;
+			t->status = 0;
 		}
 	}
 }
 
 GAME_SECTION(music_StartBodyCB) void music_StartBodyCB(unsigned int ret_val, unsigned long p_data)
 {
-	musicTrack_t *mp = (musicTrack_t *)(int)p_data;
+	music_Playing *mp = (music_Playing *)(int)p_data;
 	if (mp) {
 		if ((int)ret_val < 0) mp->handle = ret_val;
 		if (ret_val != 0) {
-			if (mp->state == 9) {
-				mp->state = 4;
-				if (mp->startPending) {
-					musicStart.value = 1;
+			if (mp->status == 9) {
+				mp->status = 4;
+				if (mp->transition) {
+					musicStart.transition = 1;
 					return;
 				}
 			}
 		} else {
-			mp->state = 0;
+			mp->status = 0;
 		}
 	}
 }
 
 GAME_SECTION(music_StartHeadCB) void music_StartHeadCB(unsigned int ret_val, unsigned long p_data)
 {
-	musicTrack_t *mp = (musicTrack_t *)(int)p_data;
+	music_Playing *mp = (music_Playing *)(int)p_data;
 	if (mp) {
 		mp->handle = ret_val;
 		if (ret_val != 0) {
-			if (mp->state == 1) {
+			if (mp->status == 1) {
 				if (g_gameType == 1) {
-					mp->state = 4;
+					mp->status = 4;
 					return;
 				}
-				mp->state = 8;
+				mp->status = 8;
 			}
 		} else {
-			mp->state = 0;
+			mp->status = 0;
 		}
 	}
 }
@@ -287,13 +259,13 @@ GAME_SECTION(music_QueueLengthCB) void music_QueueLengthCB(int length, unsigned 
 
 GAME_SECTION(music_TimeRemainingCB) void music_TimeRemainingCB(unsigned int ret_val, unsigned long data)
 {
-	musicTrack_t *mp = (musicTrack_t *)(int)data;
+	music_Playing *mp = (music_Playing *)(int)data;
 	if (mp) {
 		mp->remain = ret_val;
-		if (mp->startPending && musicVolume.transition == 1 && ret_val) {
-			musicVolume.transition = 2;
-			musicVolume.transition_length = mp->remain;
-			musicVolume.transition_fade_time = mp->remain / 4;
+		if (mp->transition && Music.transition == 1 && ret_val) {
+			Music.transition = 2;
+			Music.transition_length = mp->remain;
+			Music.transition_fade_time = mp->remain / 4;
 		}
 	}
 }

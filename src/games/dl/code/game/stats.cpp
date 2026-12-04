@@ -50,7 +50,6 @@ struct ST_MissionData {
 	/* 0x20 */ int unk20[21];
 };
 extern ST_MissionData ST_MissionStatistics __asm__("D_MISSIONSTATS");
-extern MF_LevelSave mf_levelStats[] __asm__("mf_levelStats");
 extern int mf_missionStatus __asm__("mf_missionStatus");
 extern int worldUpdateTime __asm__("worldUpdateTime");
 int FUN_004fce78(int, int *, int *) __asm__("FUN_004fce78");
@@ -65,14 +64,50 @@ void ST_GetMissionStatistics(ST_MissionData *) __asm__("ST_GetMissionStatistics"
 
 
 
+
+extern int mf_activeMissionIndex __asm__("mf_activeMissionIndex");
+int ST_GetMissionRewards(ST_MissionRewardData *, int, int, bool) __asm__("ST_GetMissionRewards");
+
 GAME_SECTION(ST_GetMissionRewardData) ST_MissionRewardData *ST_GetMissionRewardData(int iReward)
 {
 	return &ST_Rewards[iReward];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_GetMissionRewardData___dupe2);
+GAME_SECTION(ST_GetMissionRewardData___dupe2) ST_MissionRewardData *ST_GetMissionRewardData(int type, int subtype)
+{
+	int i;
+	for (i = 0; i < 30; i++) {
+		if (ST_Rewards[i].type == type && ST_Rewards[i].subtype == subtype) return &ST_Rewards[i];
+	}
+	return ST_Rewards;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_GetMissionRewards);
+GAME_SECTION(ST_GetMissionRewards) int ST_GetMissionRewards(ST_MissionRewardData *pRewards, int iLevel, int iMission, bool bForce)
+{
+	int iItems = 0;
+	MissionDef *pMissionDef;
+	int i;
+	if (iLevel < 0 || iMission < 0) {
+		iLevel = Level;
+		iMission = mf_activeMissionIndex;
+	}
+	if (bForce || !MF_GetMissionStat(iLevel, iMission)->completes) {
+		pMissionDef = GetMissionDef(ConvertMissionIndex(iLevel, iMission));
+		for (i = 0; i < 9 && iItems < 2; i++) {
+			if (i == 0 && pMissionDef->badge_reward) {
+				pRewards[iItems] = *ST_GetMissionRewardData(0, pMissionDef->badge_reward);
+				iItems++;
+			} else if (i == 1 && pMissionDef->postReward[0]) {
+				pRewards[iItems] = *ST_GetMissionRewardData(1, pMissionDef->postReward[0]);
+				iItems++;
+			} else if (i == 5 && pMissionDef->armor_level_reward) {
+				pRewards[iItems] = *ST_GetMissionRewardData(5, pMissionDef->armor_level_reward);
+				iItems++;
+			}
+		}
+	}
+	return iItems;
+}
 
 GAME_SECTION(ST_GetMissionStatistics) void ST_GetMissionStatistics(ST_MissionData *pData)
 {

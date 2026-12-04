@@ -1,6 +1,8 @@
 #ifndef MISSIONFUNC_H
 #define MISSIONFUNC_H
 
+#include "vector.h"
+
 struct MF_MissionSave { // 0xc
 	/* 0x00 */ int xp;
 	/* 0x04 */ int bolts;
@@ -51,6 +53,31 @@ struct MF_MissionRewards { // 0x418
 	/* 0x400 */ MF_MissionDepreciationData xpDecay;
 	/* 0x408 */ MF_MissionDepreciationData boltDecay;
 	/* 0x410 */ MF_MissionDepreciationData rewardDecay;
+};
+
+extern MF_LevelSave mf_levelStats[] __asm__("mf_levelStats");
+
+static inline MF_MissionSave *MF_GetMissionStat(int level, int missionIndex)
+{
+	int l = (level - 1) % 20;
+	return (MF_MissionSave *)((missionIndex * sizeof(MF_MissionSave) + l * sizeof(MF_LevelSave)) + (char *)mf_levelStats);
+}
+
+struct MissionData;
+
+struct SpawnPointData { // 0x20
+	/* 0x00 */ vec4 pos;
+	/* 0x10 */ vec4f rot;
+};
+
+struct LevelControllerInterface { // 0x1c
+	/* 0x00 */ MissionData *(*GetMissionData)();
+	/* 0x04 */ void (*SetupSwitchMissionIndex)(int);
+	/* 0x08 */ int (*GetMissionIndex)();
+	/* 0x0c */ int (*GetDefaultMission)();
+	/* 0x10 */ void (*ExitPostMissionScreen)(void *);
+	/* 0x14 */ unsigned char (*IsSwitchingMissions)();
+	/* 0x18 */ void (*ResetLevel1Flags)();
 };
 
 #endif

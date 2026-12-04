@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
+#include "globals.h"
 
 
 int CS_RodType_Move(moby *pMoby) __asm__("CS_RodType_Move");
@@ -18,12 +19,7 @@ struct ChunkVars {
 	/* 0x59 */ unsigned char pivots[3];
 	/* 0x5c */ unsigned char numPivots;
 };
-struct CollOutputDef {
-	/* 0x00 */ char unk00[0x30];
-	/* 0x30 */ s128 push;
-	/* 0x40 */ char unk40[0x40];
-};
-extern CollOutputDef CollOutput __asm__("CollOutput");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
 /* CollOutput.push, addressed directly (lui/addiu of CollOutput + 0x30). */
 extern s128 CollOutputPush __asm__("CollOutputPush");
 int CollSphere_Fix(s128 *pos, int type, int flags, float radius) __asm__("CollSphere_Fix");

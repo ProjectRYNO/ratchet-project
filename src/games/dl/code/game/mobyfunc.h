@@ -51,4 +51,13 @@ struct Manipulator { // 0x40
 	/* 0x30 */ vec4 trans;
 };
 
+struct MobyLoadStack { // 0x324
+	/* 0x000 */ int in_use;
+	/* 0x004 */ int oclass[40];
+	/* 0x0a4 */ int mclass[40];
+	/* 0x144 */ int texcnt[40];
+	/* 0x1e4 */ int gsbase[40];
+	/* 0x284 */ void *rambase[40];
+};
+
 #endif

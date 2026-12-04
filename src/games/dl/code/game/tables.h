@@ -10,4 +10,11 @@ typedef struct { // 0x18
 	/* 0x10 */ short int barWidths[4];
 } EnemyTypeTag;
 
+struct vec4a { // 0x10
+	/* 0x0 */ float x;
+	/* 0x4 */ float y;
+	/* 0x8 */ float z;
+	/* 0xc */ float w;
+} __attribute__((aligned(16)));
+
 #endif

@@ -1164,7 +1164,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1541,7 +1541,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1593,7 +1593,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1625,7 +1625,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1667,7 +1667,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1761,7 +1761,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1833,7 +1833,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1870,7 +1870,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1922,7 +1922,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -1944,7 +1944,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -15820,7 +15820,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -15991,7 +15991,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16043,7 +16043,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16160,7 +16160,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16192,7 +16192,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16329,7 +16329,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16356,7 +16356,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16460,7 +16460,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16507,7 +16507,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16534,7 +16534,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16791,7 +16791,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16918,7 +16918,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -16990,7 +16990,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17247,7 +17247,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17404,7 +17404,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17441,7 +17441,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17458,7 +17458,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17530,7 +17530,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17787,7 +17787,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17849,7 +17849,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17946,7 +17946,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -17973,7 +17973,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18060,7 +18060,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18097,7 +18097,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18164,7 +18164,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18281,7 +18281,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18388,7 +18388,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18410,7 +18410,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18462,7 +18462,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18494,7 +18494,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18531,7 +18531,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18603,7 +18603,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18665,7 +18665,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18707,7 +18707,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18729,7 +18729,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -18766,7 +18766,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -19209,7 +19209,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -19251,7 +19251,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -21363,7 +21363,7 @@
     "owners": [
       "game_dl\\guber\\RemoteHero.h"
     ],
-    "header": "code/game/guber/RemoteHero.h",
+    "header": "code/game/guber/Hero.h",
     "evidence": "prototype-layout",
     "fields": [
       {
@@ -21566,6 +21566,3658 @@
       {
         "name": "syncFrameOffset",
         "offset": 15012,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "vec4a",
+    "size": "0x10",
+    "line": 170,
+    "owners": [
+      "game_dl\\tables.h"
+    ],
+    "header": "code/game/tables.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "x",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "y",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "z",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "w",
+        "offset": 12,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GadgetFPSData",
+    "size": "0x20",
+    "line": 2618,
+    "owners": [
+      "game_dl\\guber\\Hero.h"
+    ],
+    "header": "code/game/guber/Hero.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "posOffset",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "rotOffset",
+        "offset": 16,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GadgetDef",
+    "size": "0xb0",
+    "line": 2629,
+    "owners": [
+      "game_dl\\guber\\Gadget.h"
+    ],
+    "header": "code/game/guber/Gadget.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "level",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "pickupTag",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "uppercaseTag",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "quickSelectTag",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "description",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "basicGotTag",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "basicAmmoTag",
+        "offset": 14,
+        "bitfield": false
+      },
+      {
+        "name": "basicQSTag",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "basicUCTag",
+        "offset": 18,
+        "bitfield": false
+      },
+      {
+        "name": "upgQSTag",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "megaUpgQSTag",
+        "offset": 22,
+        "bitfield": false
+      },
+      {
+        "name": "upgUCTag",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "megaUpgUCTag",
+        "offset": 26,
+        "bitfield": false
+      },
+      {
+        "name": "upgGotTag",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "megaUpgGotTag",
+        "offset": 30,
+        "bitfield": false
+      },
+      {
+        "name": "mobyClass",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "mobyClass2",
+        "offset": 34,
+        "bitfield": false
+      },
+      {
+        "name": "pvarSize1",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "pvarSize2",
+        "offset": 38,
+        "bitfield": false
+      },
+      {
+        "name": "isWeapon",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "plateID",
+        "offset": 41,
+        "bitfield": false
+      },
+      {
+        "name": "basicPlateID",
+        "offset": 42,
+        "bitfield": false
+      },
+      {
+        "name": "upgPlateID",
+        "offset": 43,
+        "bitfield": false
+      },
+      {
+        "name": "type",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "joint",
+        "offset": 45,
+        "bitfield": false
+      },
+      {
+        "name": "handGadgetType",
+        "offset": 46,
+        "bitfield": false
+      },
+      {
+        "name": "knockback",
+        "offset": 47,
+        "bitfield": false
+      },
+      {
+        "name": "fullFireAnim",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "armFireAnimDefault",
+        "offset": 50,
+        "bitfield": false
+      },
+      {
+        "name": "armFireAnimCrouch",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "icon",
+        "offset": 54,
+        "bitfield": false
+      },
+      {
+        "name": "ammotag",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "upgAmmotag",
+        "offset": 58,
+        "bitfield": false
+      },
+      {
+        "name": "ammoClass",
+        "offset": 60,
+        "bitfield": false
+      },
+      {
+        "name": "ammoAmount",
+        "offset": 62,
+        "bitfield": false
+      },
+      {
+        "name": "padButton",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "maxAmmo",
+        "offset": 66,
+        "bitfield": false
+      },
+      {
+        "name": "mpMaxAmmo",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "cycleFire",
+        "offset": 70,
+        "bitfield": false
+      },
+      {
+        "name": "rootID",
+        "offset": 71,
+        "bitfield": false
+      },
+      {
+        "name": "metersPerSec1",
+        "offset": 72,
+        "bitfield": false
+      },
+      {
+        "name": "shotsPerSec1",
+        "offset": 76,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetPrices",
+        "offset": 80,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetFPSdata",
+        "offset": 128,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetTargetFunc",
+        "offset": 160,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "tNW_GadgetEventMessage",
+    "size": "0x28",
+    "line": 3022,
+    "owners": [
+      "game_dl\\update\\moby4244.h"
+    ],
+    "header": "code/game/update/moby4244.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "gadgetId",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "playerIndex",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetEventType",
+        "offset": 3,
+        "bitfield": false
+      },
+      {
+        "name": "extraData",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "activeTime",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "targetUID",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "firingLoc",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "targetDir",
+        "offset": 28,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ModBasicDef",
+    "size": "0x38",
+    "line": 2767,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "modType",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "sLevel",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "mobyClass",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "pvarSize",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "rootID",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "supportedRootID",
+        "offset": 13,
+        "bitfield": false
+      },
+      {
+        "name": "fModifier",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "icon",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "sUCNameTag",
+        "offset": 30,
+        "bitfield": false
+      },
+      {
+        "name": "sModTag",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "sWpnTag",
+        "offset": 34,
+        "bitfield": false
+      },
+      {
+        "name": "sQuickSelectTag",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "sAmmoTag",
+        "offset": 38,
+        "bitfield": false
+      },
+      {
+        "name": "sUpgradeMsg",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "description",
+        "offset": 42,
+        "bitfield": false
+      },
+      {
+        "name": "plateID",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "modPrices",
+        "offset": 48,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ModBasicEntry",
+    "size": "0x4",
+    "line": 2732,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ID",
+        "offset": 0,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ModPostFXEntry",
+    "size": "0x4",
+    "line": 2736,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ID",
+        "offset": 0,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ModWeaponEntry",
+    "size": "0x4",
+    "line": 2740,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ID",
+        "offset": 0,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GadgetEntry",
+    "size": "0x44",
+    "line": 3045,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "level",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "sAmmo",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "sXP",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "iActionFrame",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "modActivePostFX",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "modActiveWeapon",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "modActiveBasic",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "modWeapon",
+        "offset": 60,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GadgetEvent",
+    "size": "0x50",
+    "line": 3033,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "gadgetID",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "cPlayerIndex",
+        "offset": 1,
+        "bitfield": false
+      },
+      {
+        "name": "cGadgetType",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetEventType",
+        "offset": 3,
+        "bitfield": false
+      },
+      {
+        "name": "iActiveTime",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "targetUID",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "targetOffsetQuat",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "pNextGadgetEvent",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetEventMsg",
+        "offset": 36,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GadgetBox",
+    "size": "0x12b0",
+    "line": 3056,
+    "owners": [
+      "game_dl\\guber\\GadgetBox.h"
+    ],
+    "header": "code/game/guber/GadgetBox.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "initialized",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "level",
+        "offset": 1,
+        "bitfield": false
+      },
+      {
+        "name": "bButtonDown",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "sButtonUpFrames",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "cNumGadgetEvents",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "modBasic",
+        "offset": 33,
+        "bitfield": false
+      },
+      {
+        "name": "modPostFX",
+        "offset": 42,
+        "bitfield": false
+      },
+      {
+        "name": "pNextGadgetEvent",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "gadgetEventSlots",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "gadgets",
+        "offset": 2608,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "CameraControlActivation",
+    "size": "0x10",
+    "line": 4041,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "activationType",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "blendSpeed",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "priority",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "activate",
+        "offset": 9,
+        "bitfield": false
+      },
+      {
+        "name": "deactivate",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "repCam",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "orgCam",
+        "offset": 14,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "UpdateCam",
+    "size": "0xb0",
+    "line": 4066,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "mtx",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "pos",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "rot",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "pol",
+        "offset": 80,
+        "bitfield": false
+      },
+      {
+        "name": "lPos",
+        "offset": 100,
+        "bitfield": false
+      },
+      {
+        "name": "control",
+        "offset": 112,
+        "bitfield": false
+      },
+      {
+        "name": "activation",
+        "offset": 116,
+        "bitfield": false
+      },
+      {
+        "name": "importCameraIdx",
+        "offset": 132,
+        "bitfield": false
+      },
+      {
+        "name": "type",
+        "offset": 134,
+        "bitfield": false
+      },
+      {
+        "name": "subType",
+        "offset": 136,
+        "bitfield": false
+      },
+      {
+        "name": "bumped",
+        "offset": 137,
+        "bitfield": false
+      },
+      {
+        "name": "bumpOff",
+        "offset": 138,
+        "bitfield": false
+      },
+      {
+        "name": "funcIdx",
+        "offset": 140,
+        "bitfield": false
+      },
+      {
+        "name": "active",
+        "offset": 142,
+        "bitfield": false
+      },
+      {
+        "name": "fov",
+        "offset": 144,
+        "bitfield": false
+      },
+      {
+        "name": "gameCamIdx",
+        "offset": 148,
+        "bitfield": false
+      },
+      {
+        "name": "prevExternalMoveZ",
+        "offset": 152,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 156,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "SUB_RETICULE",
+    "size": "0x40",
+    "line": 9565,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "targetPos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "scale",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "rgba",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "fxTex",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "rotAmt",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "pMoby",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "type",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "cameraIndex",
+        "offset": 37,
+        "bitfield": false
+      },
+      {
+        "name": "segments",
+        "offset": 38,
+        "bitfield": false
+      },
+      {
+        "name": "segment_rot",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "draw_style",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "retX",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "retY",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "retWidth",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "retHeight",
+        "offset": 60,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "RETICULE",
+    "size": "0x390",
+    "line": 9583,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "instance",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "numActive",
+        "offset": 896,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 900,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "sceCdRMode",
+    "size": "0x4",
+    "line": 0,
+    "owners": [
+      "game_dl\\wad.h"
+    ],
+    "header": "code/game/wad.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "trycount",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "spindlctrl",
+        "offset": 1,
+        "bitfield": false
+      },
+      {
+        "name": "datapattern",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 3,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "music_Playing",
+    "size": "0x28",
+    "line": 3355,
+    "owners": [
+      "game_dl\\music.h"
+    ],
+    "header": "code/game/music.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "handle",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "track",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "volume",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "status",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "pause",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "unpause",
+        "offset": 14,
+        "bitfield": false
+      },
+      {
+        "name": "transition",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "fade",
+        "offset": 18,
+        "bitfield": false
+      },
+      {
+        "name": "queuelen",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "remain",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "pMoby",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "channel",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "timer",
+        "offset": 36,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "SCRN",
+    "size": "0x50",
+    "line": 1799,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "size_x",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "size_y",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "center_x",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "center_y",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "ofs_x",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "ofs_y",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "lim_x",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "lim_y",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "oneOverSize_x",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "oneOverSize_y",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "vHalfSize",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "vOneOverSize",
+        "offset": 64,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "music_Loc",
+    "size": "0x8",
+    "line": 3346,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "sector",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "offset",
+        "offset": 4,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "music_Track",
+    "size": "0x8",
+    "line": 3351,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "left",
+        "offset": 0,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "music_Globals",
+    "size": "0xe4",
+    "line": 3372,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "trackPos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "loading",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "stop",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "off",
+        "offset": 7,
+        "bitfield": false
+      },
+      {
+        "name": "lsn",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "pCallbackFlag",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "len",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "buff",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "load_cb",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "load_cb_data",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "pause",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "nextspeech_track",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "nextspeech_moby",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "transition",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "pad0",
+        "offset": 46,
+        "bitfield": false
+      },
+      {
+        "name": "transition_length",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "transition_fade_time",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "transition_delay",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "transition_track",
+        "offset": 60,
+        "bitfield": false
+      },
+      {
+        "name": "transition_transition",
+        "offset": 62,
+        "bitfield": false
+      },
+      {
+        "name": "CdRMode",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "play",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "speech",
+        "offset": 108,
+        "bitfield": false
+      },
+      {
+        "name": "queued_speech",
+        "offset": 148,
+        "bitfield": false
+      },
+      {
+        "name": "trans",
+        "offset": 188,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "EffectTex",
+    "size": "0x10",
+    "line": 9796,
+    "owners": [
+      "game_dl\\draw.h"
+    ],
+    "header": "code/game/draw.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "tex0",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "ptex",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "ppal",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "uLog",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "vLog",
+        "offset": 13,
+        "bitfield": false
+      },
+      {
+        "name": "format",
+        "offset": 14,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GifLoad",
+    "size": "0x10",
+    "line": 9785,
+    "owners": [
+      "game_dl\\draw.h"
+    ],
+    "header": "code/game/draw.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "pal",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "palFmt",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "texFmt",
+        "offset": 5,
+        "bitfield": false
+      },
+      {
+        "name": "ploc",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "tex",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "uLog",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "vLog",
+        "offset": 13,
+        "bitfield": false
+      },
+      {
+        "name": "tloc",
+        "offset": 14,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "hud_header_t",
+    "size": "0xb4",
+    "line": 11082,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "icon_count",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "frame_count",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "icon_list_ofs",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "frame_list_ofs",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "pal_list_ofs",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "tex_list_ofs",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "pal_count",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "tex_count",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "bank_size",
+        "offset": 84,
+        "bitfield": false
+      },
+      {
+        "name": "bank_load",
+        "offset": 116,
+        "bitfield": false
+      },
+      {
+        "name": "bank_handle",
+        "offset": 148,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "icon_t",
+    "size": "0x8",
+    "line": 11096,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "id",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "len",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "start",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "animType",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "speed",
+        "offset": 7,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "frame_t",
+    "size": "0x4",
+    "line": 11104,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "hPal",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "hTex",
+        "offset": 2,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "frameTex_t",
+    "size": "0x8",
+    "line": 11109,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ram",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "gsram",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "uLog",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "vLog",
+        "offset": 7,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "framePal_t",
+    "size": "0x8",
+    "line": 11116,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ram",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "gsram",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 6,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "hudGlobals",
+    "size": "0x24",
+    "line": 11122,
+    "owners": [
+      "game_dl\\hud.h"
+    ],
+    "header": "code/game/hud.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "zDraw",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "heap",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "heap_end",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "header",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "iconTable",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "frames",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "texs",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "pals",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "noDraw",
+        "offset": 32,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "COLLOUTPUT",
+    "size": "0x80",
+    "line": 10446,
+    "owners": [
+      "game_dl\\globals.h"
+    ],
+    "header": "code/game/globals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "grid",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "call_cnt",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "damage_next",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "pMoby",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "poly",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "ip",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "push",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "normal",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "v0",
+        "offset": 80,
+        "bitfield": false
+      },
+      {
+        "name": "v1",
+        "offset": 96,
+        "bitfield": false
+      },
+      {
+        "name": "v2",
+        "offset": 112,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "CAMERA",
+    "size": "0x1d0",
+    "line": 9541,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "rMtx",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "fMtx",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "nfMtx",
+        "offset": 128,
+        "bitfield": false
+      },
+      {
+        "name": "hMtx",
+        "offset": 192,
+        "bitfield": false
+      },
+      {
+        "name": "hsMtx",
+        "offset": 256,
+        "bitfield": false
+      },
+      {
+        "name": "pos",
+        "offset": 320,
+        "bitfield": false
+      },
+      {
+        "name": "rot",
+        "offset": 336,
+        "bitfield": false
+      },
+      {
+        "name": "uMtx",
+        "offset": 352,
+        "bitfield": false
+      },
+      {
+        "name": "uvMtx",
+        "offset": 400,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ArmorLoadDef",
+    "size": "0x90",
+    "line": 726,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "armor_index",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "armor_ram_base",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "armor_tex_cnt",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "armor_ratchet_class",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "armor_tex0",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "armor2_index",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "armor2_ram_base",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "armor2_tex_cnt",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "armor2_ratchet_class",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "armor2_tex0",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "bot_tex_index",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "bot_tex_cnt",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "bot_tex0",
+        "offset": 72,
+        "bitfield": false
+      },
+      {
+        "name": "landstalker_tex_index",
+        "offset": 88,
+        "bitfield": false
+      },
+      {
+        "name": "landstalker_tex_cnt",
+        "offset": 92,
+        "bitfield": false
+      },
+      {
+        "name": "landstalker_tex0",
+        "offset": 96,
+        "bitfield": false
+      },
+      {
+        "name": "dropship_tex_index",
+        "offset": 112,
+        "bitfield": false
+      },
+      {
+        "name": "dropship_tex_cnt",
+        "offset": 116,
+        "bitfield": false
+      },
+      {
+        "name": "dropship_tex0",
+        "offset": 120,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "MobyLoadStack",
+    "size": "0x324",
+    "line": 11744,
+    "owners": [
+      "game_dl\\mobyfunc.h"
+    ],
+    "header": "code/game/mobyfunc.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "in_use",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "oclass",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "mclass",
+        "offset": 164,
+        "bitfield": false
+      },
+      {
+        "name": "texcnt",
+        "offset": 324,
+        "bitfield": false
+      },
+      {
+        "name": "gsbase",
+        "offset": 484,
+        "bitfield": false
+      },
+      {
+        "name": "rambase",
+        "offset": 644,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "_BotSave",
+    "size": "0x28",
+    "line": 3338,
+    "owners": [
+      "game_dl\\gameglobals.h"
+    ],
+    "header": "code/game/gameglobals.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "botUpgrades",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "botPaintjobs",
+        "offset": 17,
+        "bitfield": false
+      },
+      {
+        "name": "botHeads",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "curBotPaintJob",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "curBotHead",
+        "offset": 38,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "COLL_DAM_OUT",
+    "size": "0x40",
+    "line": 3740,
+    "owners": [
+      "game_dl\\mobyutil.h"
+    ],
+    "header": "code/game/mobyutil.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "ip",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "momentum",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "pDamager",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "damageFlags",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "damageClass",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "damageStrength",
+        "offset": 41,
+        "bitfield": false
+      },
+      {
+        "name": "damageIndex",
+        "offset": 42,
+        "bitfield": false
+      },
+      {
+        "name": "damageHp",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "damageHeroHp",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "shotUID",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "pMoby",
+        "offset": 60,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "Bot_Communication",
+    "size": "0x210",
+    "line": 10664,
+    "owners": [
+      "game_dl\\mobyutil.h"
+    ],
+    "header": "code/game/mobyutil.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "initialized",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "isLocked",
+        "offset": 1,
+        "bitfield": false
+      },
+      {
+        "name": "ignoreVehicles",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "botActive",
+        "offset": 3,
+        "bitfield": false
+      },
+      {
+        "name": "lastRoleUpdate",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "nextIndex",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "dbgHitPoints",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "dbgAttackDamage",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "lastAttackMsg",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "lastVO",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "numAttacking",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "numSighted",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "pBehaviourOverride",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "numEffectors",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "empCnt",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "nextSpeaker",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "lastMission",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "killVOTime",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "empVOTime",
+        "offset": 60,
+        "bitfield": false
+      },
+      {
+        "name": "victoryVOTime",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "reviveVOTime",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "attackedVOTime",
+        "offset": 72,
+        "bitfield": false
+      },
+      {
+        "name": "completeVOTime",
+        "offset": 76,
+        "bitfield": false
+      },
+      {
+        "name": "damagedVOTime",
+        "offset": 80,
+        "bitfield": false
+      },
+      {
+        "name": "deathVOTime",
+        "offset": 84,
+        "bitfield": false
+      },
+      {
+        "name": "attackingVOTime",
+        "offset": 88,
+        "bitfield": false
+      },
+      {
+        "name": "affirmVOTime",
+        "offset": 92,
+        "bitfield": false
+      },
+      {
+        "name": "avgAttackPos",
+        "offset": 96,
+        "bitfield": false
+      },
+      {
+        "name": "formationOverride",
+        "offset": 112,
+        "bitfield": false
+      },
+      {
+        "name": "movementOverride",
+        "offset": 128,
+        "bitfield": false
+      },
+      {
+        "name": "heroMovement",
+        "offset": 144,
+        "bitfield": false
+      },
+      {
+        "name": "heroProjection",
+        "offset": 160,
+        "bitfield": false
+      },
+      {
+        "name": "formationPos",
+        "offset": 176,
+        "bitfield": false
+      },
+      {
+        "name": "teleportPos",
+        "offset": 240,
+        "bitfield": false
+      },
+      {
+        "name": "pEffectorList",
+        "offset": 256,
+        "bitfield": false
+      },
+      {
+        "name": "botCommands",
+        "offset": 448,
+        "bitfield": false
+      },
+      {
+        "name": "pBot",
+        "offset": 464,
+        "bitfield": false
+      },
+      {
+        "name": "botFlags",
+        "offset": 480,
+        "bitfield": false
+      },
+      {
+        "name": "heroOnElevator",
+        "offset": 496,
+        "bitfield": false
+      },
+      {
+        "name": "botAbilities",
+        "offset": 500,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "BogeyVars",
+    "size": "0x90",
+    "line": 3896,
+    "owners": [
+      "game_dl\\mobyutil.h"
+    ],
+    "header": "code/game/mobyutil.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "targetPos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "pTarget",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "targetType",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "targetStatus",
+        "offset": 22,
+        "bitfield": false
+      },
+      {
+        "name": "targetTimer",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "lookForTypes",
+        "offset": 26,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "targetOverrideTimer",
+        "offset": 30,
+        "bitfield": false
+      },
+      {
+        "name": "shotSpeed",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "bestPotentialIndex",
+        "offset": 36,
+        "bitfield": false
+      },
+      {
+        "name": "lastTargetTime",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "allAwareTimer",
+        "offset": 44,
+        "bitfield": false
+      },
+      {
+        "name": "padA",
+        "offset": 46,
+        "bitfield": false
+      },
+      {
+        "name": "alertArea",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "alertRadius",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "alertZDiff",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "curLookIndex",
+        "offset": 60,
+        "bitfield": false
+      },
+      {
+        "name": "curTargetIndex",
+        "offset": 61,
+        "bitfield": false
+      },
+      {
+        "name": "lookFrames",
+        "offset": 62,
+        "bitfield": false
+      },
+      {
+        "name": "shotIsClear",
+        "offset": 63,
+        "bitfield": false
+      },
+      {
+        "name": "difficultyRating",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "lookHeight",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "lookAcquireThreshold",
+        "offset": 72,
+        "bitfield": false
+      },
+      {
+        "name": "lookLoseThreshold",
+        "offset": 76,
+        "bitfield": false
+      },
+      {
+        "name": "pPotentialTargets",
+        "offset": 80,
+        "bitfield": false
+      },
+      {
+        "name": "potentialLookAccum",
+        "offset": 112,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "FragMsg",
+    "size": "0x14",
+    "line": 21383,
+    "owners": [
+      "game_dl\\guber\\GameController.h"
+    ],
+    "header": "code/game/guber/GameController.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "killer",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "killee",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "killType",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "displayFramesLeft",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "delayFrames",
+        "offset": 16,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "PlayerStats",
+    "size": "0x4d8",
+    "line": 21391,
+    "owners": [
+      "game_dl\\guber\\GameController.h"
+    ],
+    "header": "code/game/guber/GameController.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "weaponKills",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "weaponDeaths",
+        "offset": 180,
+        "bitfield": false
+      },
+      {
+        "name": "weaponShotsFired",
+        "offset": 360,
+        "bitfield": false
+      },
+      {
+        "name": "weaponShotsHit",
+        "offset": 540,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleTime",
+        "offset": 720,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleWeaponKills",
+        "offset": 760,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleWeaponDeaths",
+        "offset": 780,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleRoadKills",
+        "offset": 800,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleRoadDeaths",
+        "offset": 820,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleShotsFired",
+        "offset": 840,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleShotsHit",
+        "offset": 860,
+        "bitfield": false
+      },
+      {
+        "name": "playerKills",
+        "offset": 880,
+        "bitfield": false
+      },
+      {
+        "name": "playerDeaths",
+        "offset": 900,
+        "bitfield": false
+      },
+      {
+        "name": "suicides",
+        "offset": 920,
+        "bitfield": false
+      },
+      {
+        "name": "multiKills",
+        "offset": 940,
+        "bitfield": false
+      },
+      {
+        "name": "sniperKills",
+        "offset": 960,
+        "bitfield": false
+      },
+      {
+        "name": "wrenchKills",
+        "offset": 980,
+        "bitfield": false
+      },
+      {
+        "name": "conquestNodesCaptured",
+        "offset": 1000,
+        "bitfield": false
+      },
+      {
+        "name": "conquestNodeSaves",
+        "offset": 1010,
+        "bitfield": false
+      },
+      {
+        "name": "conquestDefensiveKills",
+        "offset": 1020,
+        "bitfield": false
+      },
+      {
+        "name": "conquestPoints",
+        "offset": 1030,
+        "bitfield": false
+      },
+      {
+        "name": "ctfFlagCaptures",
+        "offset": 1040,
+        "bitfield": false
+      },
+      {
+        "name": "ctfFlagSaves",
+        "offset": 1050,
+        "bitfield": false
+      },
+      {
+        "name": "kingHillHoldTime",
+        "offset": 1060,
+        "bitfield": false
+      },
+      {
+        "name": "internalKingHillHoldTime",
+        "offset": 1100,
+        "bitfield": false
+      },
+      {
+        "name": "juggernautTime",
+        "offset": 1140,
+        "bitfield": false
+      },
+      {
+        "name": "squats",
+        "offset": 1180,
+        "bitfield": false
+      },
+      {
+        "name": "vehicleSquats",
+        "offset": 1200,
+        "bitfield": false
+      },
+      {
+        "name": "ticketScore",
+        "offset": 1220,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "TeamStats",
+    "size": "0xd8",
+    "line": 21423,
+    "owners": [
+      "game_dl\\guber\\GameController.h"
+    ],
+    "header": "code/game/guber/GameController.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "teamTicketScore",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "teamUpgradesLevel1",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "teamUpgradesLevel2",
+        "offset": 30,
+        "bitfield": false
+      },
+      {
+        "name": "teamUpgradesLevel3",
+        "offset": 40,
+        "bitfield": false
+      },
+      {
+        "name": "teamCaptureTimer",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "teamCaptureTimerSettings",
+        "offset": 92,
+        "bitfield": false
+      },
+      {
+        "name": "numNodesOwned",
+        "offset": 112,
+        "bitfield": false
+      },
+      {
+        "name": "percentNodesCaptured",
+        "offset": 124,
+        "bitfield": false
+      },
+      {
+        "name": "nodeHoldTime",
+        "offset": 164,
+        "bitfield": false
+      },
+      {
+        "name": "flagCaptureCounts",
+        "offset": 204,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "GameData",
+    "size": "0x664",
+    "line": 21436,
+    "owners": [
+      "game_dl\\guber\\GameController.h"
+    ],
+    "header": "code/game/guber/GameController.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "timeEnd",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "timeStart",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "gameState",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "numTeams",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "winningTeam",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "winningPlayer",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "baseHoldTime",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "fragDisplayCount",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "fragMsg",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "gameEndReceived",
+        "offset": 92,
+        "bitfield": false
+      },
+      {
+        "name": "gameEndReason",
+        "offset": 96,
+        "bitfield": false
+      },
+      {
+        "name": "gameIsOver",
+        "offset": 100,
+        "bitfield": false
+      },
+      {
+        "name": "numNodes",
+        "offset": 104,
+        "bitfield": false
+      },
+      {
+        "name": "numStartPlayers",
+        "offset": 108,
+        "bitfield": false
+      },
+      {
+        "name": "numStartTeams",
+        "offset": 112,
+        "bitfield": false
+      },
+      {
+        "name": "MyTotalSquats",
+        "offset": 116,
+        "bitfield": false
+      },
+      {
+        "name": "MyTotalTimesSquatted",
+        "offset": 120,
+        "bitfield": false
+      },
+      {
+        "name": "MyTotalGangSquats",
+        "offset": 124,
+        "bitfield": false
+      },
+      {
+        "name": "teamCaptain",
+        "offset": 128,
+        "bitfield": false
+      },
+      {
+        "name": "playerStats",
+        "offset": 168,
+        "bitfield": false
+      },
+      {
+        "name": "teamStats",
+        "offset": 1408,
+        "bitfield": false
+      },
+      {
+        "name": "allYourBaseGameData",
+        "offset": 1624,
+        "bitfield": false
+      },
+      {
+        "name": "ctfGameData",
+        "offset": 1628,
+        "bitfield": false
+      },
+      {
+        "name": "deathMatchGameData",
+        "offset": 1632,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "Cuboid",
+    "size": "0x80",
+    "line": 2328,
+    "owners": [
+      "game_dl\\group_control.h"
+    ],
+    "header": "code/game/group_control.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "matrix",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "pos",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "imatrix",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "rot",
+        "offset": 112,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "ImportCamera",
+    "size": "0x20",
+    "line": 9502,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "pos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "type",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "rot",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "pVar",
+        "offset": 28,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "CamCtrl",
+    "size": "0x280",
+    "line": 9537,
+    "owners": [
+      "game_dl\\camera.h"
+    ],
+    "header": "code/game/camera.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "data",
+        "offset": 0,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_edge",
+    "size": "0x8",
+    "line": 12484,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "type",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "infolink",
+        "offset": 4,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_path",
+    "size": "0x8",
+    "line": 12490,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "nextNode",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "nextEdge",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "dist",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "traversalFlags",
+        "offset": 6,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_clusterPath",
+    "size": "0xc",
+    "line": 12497,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "exitNode",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "entryNode",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "nextNode",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "nextEdge",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "dist",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "traversalFlags",
+        "offset": 10,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_neighbor",
+    "size": "0x8",
+    "line": 12506,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "node",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "edge",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "dist",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "traversalFlags",
+        "offset": 6,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_node",
+    "size": "0x20",
+    "line": 12513,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "type",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "firstNeighbor",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "numNeighbors",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "cluster",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "traversalFlags",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "infolink",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "centroid",
+        "offset": 16,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_cluster",
+    "size": "0xc",
+    "line": 12524,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "firstNode",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "numNodes",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "firstPath",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "sector",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 10,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_pathList",
+    "size": "0x4",
+    "line": 12533,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "firstPath",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "numPaths",
+        "offset": 2,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_clusterPathList",
+    "size": "0x4",
+    "line": 12538,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "firstPath",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "numPaths",
+        "offset": 2,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_sector",
+    "size": "0xc",
+    "line": 12543,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "firstCluster",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "numClusters",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "firstPartition",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "numPartitions",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 10,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_partition",
+    "size": "0x4",
+    "line": 12552,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "nodeA",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "nodeB",
+        "offset": 2,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_newPathElement",
+    "size": "0x10",
+    "line": 12557,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "dest",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "through",
+        "offset": 2,
+        "bitfield": false
+      },
+      {
+        "name": "source",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "edge",
+        "offset": 6,
+        "bitfield": false
+      },
+      {
+        "name": "dist",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 10,
+        "bitfield": false
+      },
+      {
+        "name": "entryNode",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "index",
+        "offset": 14,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_newPathElement2",
+    "size": "0x20",
+    "line": 12568,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "dest",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "through",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "source",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "edge",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "dist",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "flags",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "entryNode",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "index",
+        "offset": 28,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "navg_system",
+    "size": "0x307c",
+    "line": 12579,
+    "owners": [
+      "game_dl\navsysglobal.cpp"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "repathStack",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "repathStack2",
+        "offset": 4096,
+        "bitfield": false
+      },
+      {
+        "name": "version",
+        "offset": 12288,
+        "bitfield": false
+      },
+      {
+        "name": "clusterPaths",
+        "offset": 12292,
+        "bitfield": false
+      },
+      {
+        "name": "nodePaths2",
+        "offset": 12296,
+        "bitfield": false
+      },
+      {
+        "name": "numClusters",
+        "offset": 12300,
+        "bitfield": false
+      },
+      {
+        "name": "clusterArray",
+        "offset": 12304,
+        "bitfield": false
+      },
+      {
+        "name": "numNodes",
+        "offset": 12308,
+        "bitfield": false
+      },
+      {
+        "name": "nodeArray",
+        "offset": 12312,
+        "bitfield": false
+      },
+      {
+        "name": "numNeighbors",
+        "offset": 12316,
+        "bitfield": false
+      },
+      {
+        "name": "neighborArray",
+        "offset": 12320,
+        "bitfield": false
+      },
+      {
+        "name": "numEdges",
+        "offset": 12324,
+        "bitfield": false
+      },
+      {
+        "name": "edgeArray",
+        "offset": 12328,
+        "bitfield": false
+      },
+      {
+        "name": "numSectors",
+        "offset": 12332,
+        "bitfield": false
+      },
+      {
+        "name": "sectorArray",
+        "offset": 12336,
+        "bitfield": false
+      },
+      {
+        "name": "numPartitions",
+        "offset": 12340,
+        "bitfield": false
+      },
+      {
+        "name": "partitionArray",
+        "offset": 12344,
+        "bitfield": false
+      },
+      {
+        "name": "numClusterPaths",
+        "offset": 12348,
+        "bitfield": false
+      },
+      {
+        "name": "clusterPathArray",
+        "offset": 12352,
+        "bitfield": false
+      },
+      {
+        "name": "numPaths2",
+        "offset": 12356,
+        "bitfield": false
+      },
+      {
+        "name": "pathArray2",
+        "offset": 12360,
+        "bitfield": false
+      },
+      {
+        "name": "isStarted",
+        "offset": 12364,
+        "bitfield": false
+      },
+      {
+        "name": "isLive",
+        "offset": 12368,
+        "bitfield": false
+      },
+      {
+        "name": "repathStackSize",
+        "offset": 12372,
+        "bitfield": false
+      },
+      {
+        "name": "repathCurrentNode",
+        "offset": 12376,
+        "bitfield": false
+      },
+      {
+        "name": "numCuboids",
+        "offset": 12380,
+        "bitfield": false
+      },
+      {
+        "name": "cuboids",
+        "offset": 12384,
+        "bitfield": false
+      },
+      {
+        "name": "numSpheres",
+        "offset": 12388,
+        "bitfield": false
+      },
+      {
+        "name": "spheres",
+        "offset": 12392,
+        "bitfield": false
+      },
+      {
+        "name": "numCylinders",
+        "offset": 12396,
+        "bitfield": false
+      },
+      {
+        "name": "cylinders",
+        "offset": 12400,
+        "bitfield": false
+      },
+      {
+        "name": "numBoundPaths",
+        "offset": 12404,
+        "bitfield": false
+      },
+      {
+        "name": "boundPaths",
+        "offset": 12408,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "NavigationVars",
+    "size": "0x50",
+    "line": 7495,
+    "owners": [
+      "game_dl\navsysglobal.h"
+    ],
+    "header": "code/game/navsysglobal.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "waypointPos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "location",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "targetLoc",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "command",
+        "offset": 48,
+        "bitfield": false
+      },
+      {
+        "name": "traversalFlags",
+        "offset": 52,
+        "bitfield": false
+      },
+      {
+        "name": "toleranceSqr",
+        "offset": 56,
+        "bitfield": false
+      },
+      {
+        "name": "edge",
+        "offset": 60,
+        "bitfield": false
+      },
+      {
+        "name": "nextNode",
+        "offset": 62,
+        "bitfield": false
+      },
+      {
+        "name": "pathCurIndex",
+        "offset": 64,
+        "bitfield": false
+      },
+      {
+        "name": "pathDestIndex",
+        "offset": 66,
+        "bitfield": false
+      },
+      {
+        "name": "jumpDistance",
+        "offset": 68,
+        "bitfield": false
+      },
+      {
+        "name": "pad",
+        "offset": 72,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "SpawnPointData",
+    "size": "0x20",
+    "line": 11691,
+    "owners": [
+      "game_dl\\missionfunc.h"
+    ],
+    "header": "code/game/missionfunc.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "pos",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "rot",
+        "offset": 16,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "LevelControllerInterface",
+    "size": "0x1c",
+    "line": 10622,
+    "owners": [
+      "game_dl\\missionfunc.h"
+    ],
+    "header": "code/game/missionfunc.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "GetMissionData",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "SetupSwitchMissionIndex",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "GetMissionIndex",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "GetDefaultMission",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "ExitPostMissionScreen",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "IsSwitchingMissions",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "ResetLevel1Flags",
+        "offset": 24,
+        "bitfield": false
+      }
+    ]
+  },
+  {
+    "name": "LevelChunkDef",
+    "size": "0x60",
+    "line": 11435,
+    "owners": [
+      "game_dl\\loaders.h"
+    ],
+    "header": "code/game/loaders.h",
+    "evidence": "prototype-layout",
+    "fields": [
+      {
+        "name": "active_id",
+        "offset": 0,
+        "bitfield": false
+      },
+      {
+        "name": "coll_data",
+        "offset": 4,
+        "bitfield": false
+      },
+      {
+        "name": "tfrag_data",
+        "offset": 8,
+        "bitfield": false
+      },
+      {
+        "name": "valid_cnt",
+        "offset": 12,
+        "bitfield": false
+      },
+      {
+        "name": "tfrag_tex_ofs",
+        "offset": 16,
+        "bitfield": false
+      },
+      {
+        "name": "tfrag_clusters",
+        "offset": 20,
+        "bitfield": false
+      },
+      {
+        "name": "tfrag_total_cnt",
+        "offset": 24,
+        "bitfield": false
+      },
+      {
+        "name": "tfrag_occl_valid",
+        "offset": 28,
+        "bitfield": false
+      },
+      {
+        "name": "plane_pos",
+        "offset": 32,
+        "bitfield": false
+      },
+      {
+        "name": "plane_nrm",
+        "offset": 64,
         "bitfield": false
       }
     ]

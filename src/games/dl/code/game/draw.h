@@ -119,4 +119,24 @@ struct ViewContext { // 0x270
 	/* 0x268 */ int splitScreenMode;
 };
 
+struct EffectTex { // 0x10
+	/* 0x0 */ unsigned long tex0;
+	/* 0x8 */ unsigned short ptex;
+	/* 0xa */ unsigned short ppal;
+	/* 0xc */ unsigned char uLog;
+	/* 0xd */ unsigned char vLog;
+	/* 0xe */ short format;
+};
+
+struct GifLoad { // 0x10
+	/* 0x0 */ void *pal;
+	/* 0x4 */ unsigned char palFmt;
+	/* 0x5 */ unsigned char texFmt;
+	/* 0x6 */ short ploc;
+	/* 0x8 */ void *tex;
+	/* 0xc */ unsigned char uLog;
+	/* 0xd */ unsigned char vLog;
+	/* 0xe */ short tloc;
+};
+
 #endif

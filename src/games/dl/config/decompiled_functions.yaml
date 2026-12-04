@@ -94,6 +94,53 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  WPN_AttachVelOrientExternal: 0x004EA7C0
+  SpawnPart_034: 0x00492B90
+  WPN_AddHeroExternal_Pos: 0x004EDD90
+  SpawnPart_046: 0x004931B8
+  WPN_CacheTarget: 0x004EA5F0
+  LoadSinglePlayerIOPModules: 0x00460CA0
+  UnloadIOPModuleQueue: 0x004609E8
+  LoadIOPModuleQueueSet: 0x004608E8
+  DmaToIop: 0x0045FF78
+  EZNetCnfUnloadCallback: 0x00460210
+  InitNoNetHeap: 0x0045FEE0
+  HelpQueue_Insert: 0x0045E3D0
+  Help_QueueMenuMessage: 0x0045DC60
+  MF_SetupSwitchMissionIndex: 0x0046A290
+  NAVG_EdgeGetCliffSpline: 0x0048EB48
+  NAVG_NodeGet3DSpline: 0x0048EAC0
+  navg_CollideLineSegmentPath: 0x0048B470
+  DrawWidget2DFlatPrim_asm: 0x004EE5C0
+  ProcessWidgetVerts2D_asm___dupe3: 0x004EE4A8
+  ProcessWidgetVerts2D_asm___dupe2: 0x004EE3F0
+  ProcessWidgetVerts2D_asm: 0x004EE370
+  PipelinedCalcWorldSpaceUV: 0x004963C8
+  FUN_0044cec8: 0x0044CEC8
+  FastNearestPointOnLine3: 0x0044BF48
+  UpdateAllCameras: 0x0043AF40
+  Transition_SetupMovieIds: 0x004F4E00
+  LoadFrontData: 0x004635C8
+  MB_GadgetDamageIndex: 0x00478900
+  sound_GetFreeChannel: 0x004E1B58
+  Help_MessageCancelled: 0x0045E0D0
+  Camera_HandleScreenFlash: 0x0043D250
+  Camera_HandleScreenFade: 0x0043D160
+  Camera_BlendCams: 0x0043C790
+  ExecuteCamPostUpdFuncs: 0x0043A470
+  ST_GetMissionRewards: 0x004FBFD0
+  mode_requestChange: 0x0047F568
+  PostEffects_DofCreate_new: 0x004FAFE8
+  BackupCurrentCam: 0x0043A3D8
+  sound_CreateHandle: 0x004DFEC8
+  music_StartTrackBody: 0x00489130
+  ST_GetMissionRewardData___dupe2: 0x004FBF90
+  MF_UpdateMissionProgress: 0x0046A9E8
+  Help_FindIndex: 0x0045E360
+  Help_QueueMessageEveryNTimes: 0x0045DB78
+  Help_IsMessageInQueue: 0x0045D888
+  Camera_handleCollWithHero: 0x0043A908
+  Camera_SetFov: 0x0043A118
   SkyUpdateNightSprites: 0x004DEAE0
   music_PreseekTrack: 0x00488F30
   MF_AllocatePointReward: 0x0046B330
@@ -5834,6 +5881,24 @@ objects:
       - {object: game/shadowproc, section: .game_ShadowDrawVolumeClipped, start: 0x004DE210, end: 0x004DE3B0}
       - {object: game/shadowproc, section: .game_ShadowCapVolume, start: 0x004DE3B0, end: 0x004DE628}
       - {object: game/shadowproc, section: .game_ShadowClipPolyNoNear, start: 0x004DE628, end: 0x004DE768}
+  game/postcpu:
+    text_start: 0x004963C8
+    text_end: 0x00496480
+    slots:
+      - {object: game/postcpu, section: .game_PipelinedCalcWorldSpaceUV, start: 0x004963C8, end: 0x00496480}
+  game/widgetasm:
+    text_start: 0x004EE370
+    text_end: 0x004EE6E8
+    slots:
+      - {object: game/widgetasm, section: .game_ProcessWidgetVerts2D_asm, start: 0x004EE370, end: 0x004EE3F0}
+      - {object: game/widgetasm, section: .game_ProcessWidgetVerts2D_asm___dupe2, start: 0x004EE3F0, end: 0x004EE4A8}
+      - {object: game/widgetasm, section: .game_ProcessWidgetVerts2D_asm___dupe3, start: 0x004EE4A8, end: 0x004EE5C0}
+      - {object: game/widgetasm, section: .game_DrawWidget2DFlatPrim_asm, start: 0x004EE5C0, end: 0x004EE6E8}
+  game/not_labeled:
+    text_start: 0x0044CEC8
+    text_end: 0x0044CFE8
+    slots:
+      - {object: game/not_labeled, section: .game_FUN_0044cec8, start: 0x0044CEC8, end: 0x0044CFE8}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

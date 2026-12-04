@@ -1,58 +1,8 @@
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
+#include "move.h"
 
-
-
-struct MoveVars_V2 {
-	/* 0x000 */ unsigned int flagsA;
-	/* 0x004 */ unsigned int flags;
-	/* 0x008 */ int unk008;
-	/* 0x00c */ int dirty;
-	/* 0x010 */ char unk010[0x20];
-	/* 0x030 */ unsigned char elevation;
-	/* 0x031 */ unsigned char unk031;
-	/* 0x032 */ unsigned char reaction;
-	/* 0x033 */ unsigned char action;
-	/* 0x034 */ unsigned char unk034;
-	/* 0x035 */ unsigned char lockAnim;
-	/* 0x036 */ short numColl;
-	/* 0x038 */ struct MoveVarsAnimCache *pAnimCache;
-	/* 0x03c */ struct MoveVarsAnimCache *pAttachAnimCache;
-	/* 0x040 */ char unk040[0x48 - 0x40];
-	/* 0x048 */ int boundArea;
-	/* 0x04c */ char unk04c[0x5c - 0x4c];
-	/* 0x05c */ moby *pAttach;
-	/* 0x060 */ char unk060[0x68 - 0x60];
-	/* 0x068 */ float actionStartFrame;
-	/* 0x06c */ void (*pActionCallback)(moby *, int);
-	/* 0x070 */ char unk070[0x78 - 0x70];
-	/* 0x078 */ float collRadius;
-	/* 0x07c */ char unk07c[0x90 - 0x7c];
-	/* 0x090 */ float stopDist;
-	/* 0x094 */ float walkDist;
-	/* 0x098 */ float runDist;
-	/* 0x09c */ float walkSpeed;
-	/* 0x0a0 */ float runSpeed;
-	/* 0x0a4 */ float strafeSpeed;
-	/* 0x0a8 */ float backSpeed;
-	/* 0x0ac */ float flySpeed;
-	/* 0x0b0 */ float linearAccel;
-	/* 0x0b4 */ float linearDecel;
-	/* 0x0b8 */ char unk0b8[0xc0 - 0xb8];
-	/* 0x0c0 */ float angularAccel;
-	/* 0x0c4 */ float angularDecel;
-	/* 0x0c8 */ float angularLimit;
-	/* 0x0cc */ float hitGroundSpeed;
-	/* 0x0d0 */ char unk0d0[0xd4 - 0xd0];
-	/* 0x0d4 */ float standSpeed;
-	/* 0x0d8 */ char unk0d8[0xf8 - 0xd8];
-	/* 0x0f8 */ float passThruSurface;
-	/* 0x0fc */ int passThruSurfaceType;
-	/* 0x100 */ char unk100[0x104 - 0x100];
-	/* 0x104 */ float damper;
-	/* 0x108 */ short moveDamperTimer;
-};
 struct COLL_DAM_OUT;
 MoveVars_V2 *MB_GetMoveVars(moby *) __asm__("MB_GetMoveVars_2");
 float MobyMayaFrame(moby *) __asm__("MobyMayaFrame");
@@ -164,6 +114,7 @@ typedef GroupSpawnData *(*getSpawnData_t)(moby *);
 typedef GroupSpawnData *(*getSpawnData_t)(moby *);
 
 
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_Move_2);
 
 JUNK_ASM(func_00480EB8,
@@ -178,7 +129,7 @@ GAME_SECTION(MB_Stand_2) int MB_Stand_2(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	int ret;
-	if (pVars) ret = MB_Move_2(pMoby, pMoby->pos.v, 0.0f, pVars->standSpeed, 0);
+	if (pVars) ret = MB_Move_2(pMoby, pMoby->pos.v, 0.0f, pVars->bodyFacing, 0);
 	else ret = 0;
 	return ret;
 }
@@ -199,19 +150,19 @@ GAME_SECTION(MB_Action_2) int MB_Action_2(moby *pMoby, int actionId, ActionCallb
 {
 	MoveVars_V2 *pMoveVars = MB_GetMoveVars(pMoby);
 	if (!pMoveVars) return 0;
-	if (pMoveVars->flags & 0x80) return 0;
-	if (pMoveVars->action == actionId) return 1;
-	if (!doNotInterrupt && pMoveVars->reaction) return 0;
+	if (pMoveVars->internalFlags & 0x80) return 0;
+	if (pMoveVars->action_state == actionId) return 1;
+	if (!doNotInterrupt && pMoveVars->reaction_state) return 0;
 	if (actionId >= 0x21) return 0;
-	if (pMoveVars->action) MB_StopAction_2(pMoby, pMoveVars->action, 0);
-	pMoveVars->action = actionId;
+	if (pMoveVars->action_state) MB_StopAction_2(pMoby, pMoveVars->action_state, 0);
+	pMoveVars->action_state = actionId;
 	pMoveVars->pActionCallback = pCallback;
 	pMoveVars->actionStartFrame = startFrame;
-	pMoveVars->flags &= 0xfffbffff;
+	pMoveVars->internalFlags &= 0xfffbffff;
 	pMoveVars->dirty = 1;
 	if (forceImmediate) pMoveVars->lockAnim = 0;
-	if (doNotInterrupt) pMoveVars->flags |= 0x80;
-	if (customMoveOverride) pMoveVars->flags |= 0x20000;
+	if (doNotInterrupt) pMoveVars->internalFlags |= 0x80;
+	if (customMoveOverride) pMoveVars->internalFlags |= 0x20000;
 	if (pMoveVars->pActionCallback) pMoveVars->pActionCallback(pMoby, 0);
 	return 1;
 }
@@ -220,21 +171,21 @@ GAME_SECTION(MB_StopAction_2) int MB_StopAction_2(moby *pMoby, int actionId, int
 {
 	MoveVars_V2 *pMoveVars = MB_GetMoveVars(pMoby);
 	if (!pMoveVars) return 0;
-	if (pMoveVars->action != actionId) return 1;
+	if (pMoveVars->action_state != actionId) return 1;
 	if (actionId <= 0) return 1;
 	ActionCallback pOldCallback = pMoveVars->pActionCallback;
-	pMoveVars->flags = (int)pMoveVars->flags & ~0x80;
-	pMoveVars->flags &= 0xfffdffff;
-	pMoveVars->flags = (int)pMoveVars->flags & ~0x1000;
+	pMoveVars->internalFlags = (int)pMoveVars->internalFlags & ~0x80;
+	pMoveVars->internalFlags &= 0xfffdffff;
+	pMoveVars->internalFlags = (int)pMoveVars->internalFlags & ~0x1000;
 	pMoveVars->dirty = 1;
-	pMoveVars->action = 0;
+	pMoveVars->action_state = 0;
 	pMoveVars->pActionCallback = 0;
 	MoveAnimData *pData = MB_GetAnimData(pMoby);
 	if (pData->act && pMoveVars->pAttach) pData = MB_GetAnimData(pMoveVars->pAttach);
-	if (pData->flags & 2) pMoveVars->flags |= 0x800;
-	if (noActEndActions) pMoveVars->flags |= 0x80;
+	if (pData->flags & 2) pMoveVars->internalFlags |= 0x800;
+	if (noActEndActions) pMoveVars->internalFlags |= 0x80;
 	if (pOldCallback) pOldCallback(pMoby, 4);
-	if (noActEndActions) pMoveVars->flags = (int)pMoveVars->flags & ~0x80;
+	if (noActEndActions) pMoveVars->internalFlags = (int)pMoveVars->internalFlags & ~0x80;
 	return 1;
 }
 
@@ -242,10 +193,10 @@ GAME_SECTION(MB_StopReaction_2) int MB_StopReaction_2(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	if (!pVars) return 0;
-	if (pVars->reaction >= 5) return 0;
+	if (pVars->reaction_state >= 5) return 0;
 	pVars->dirty = 1;
-	pVars->flags |= 0x800;
-	pVars->reaction = 0;
+	pVars->internalFlags |= 0x800;
+	pVars->reaction_state = 0;
 	return 1;
 }
 
@@ -271,14 +222,14 @@ GAME_SECTION(MB_GetMoveAction) int MB_GetMoveAction(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	if (!pVars) return 0;
-	return pVars->action;
+	return pVars->action_state;
 }
 
 GAME_SECTION(MB_GetMoveReaction) int MB_GetMoveReaction(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	if (!pVars) return 0;
-	return pVars->reaction;
+	return pVars->reaction_state;
 }
 
 JUNK_ASM(func_00483390,
@@ -376,6 +327,7 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", FUN_00484710);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_MoveSystemUpdateAction);
 
+
 JUNK_ASM(func_00485198,
 	"\taddiu $29, $29, 0x150\n"
 	"\tnop\n");
@@ -408,7 +360,7 @@ GAME_SECTION(MB_UpdateMoveEffects) void MB_UpdateMoveEffects(moby *pMoby)
 	if (!pMoveVars) return;
 	if (pMoby->modeBits & 1) return;
 	if (!MB_GetMoveVars(pMoby)) return;
-	if (MB_GetMoveVars(pMoby)->flags & 0x100) return;
+	if (MB_GetMoveVars(pMoby)->internalFlags & 0x100) return;
 	if (0.0f < pMoveVars->passThruSurface) {
 		switch (pMoveVars->passThruSurfaceType) {
 		case 0:
@@ -757,9 +709,9 @@ GAME_SECTION(MB_SetMoveElevation) int MB_SetMoveElevation(moby *pMoby, int elev)
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	int old;
 	if (!pVars) return 0;
-	old = pVars->elevation;
+	old = pVars->elv_state;
 	if (old != elev) {
-		pVars->elevation = elev;
+		pVars->elv_state = elev;
 		pVars->dirty = 1;
 	}
 	return old;
@@ -769,7 +721,7 @@ GAME_SECTION(MB_GetMoveElevation) int MB_GetMoveElevation(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	if (!pVars) return -1;
-	return pVars->elevation;
+	return pVars->elv_state;
 }
 
 JUNK_ASM(func_00488850,
@@ -821,12 +773,12 @@ GAME_SECTION(MB_SetMoveDamper) int MB_SetMoveDamper(moby *pMoby, float amount, i
 {
 	MoveVars_V2 *pMoveVars = MB_GetMoveVars(pMoby);
 	if (!pMoveVars) return 0;
-	if ((pMoveVars->flagsA & 0x20) && ticks > 0) {
-		pMoveVars->damper = amount;
+	if ((pMoveVars->flags & 0x20) && ticks > 0) {
+		pMoveVars->moveDamper = amount;
 		pMoveVars->moveDamperTimer = ticks;
 		pMoveVars->dirty = 1;
 	} else {
-		pMoveVars->damper = 1.0f;
+		pMoveVars->moveDamper = 1.0f;
 		pMoveVars->moveDamperTimer = 0;
 	}
 	return 1;
@@ -836,6 +788,6 @@ GAME_SECTION(MB_GetMoveDamper) float MB_GetMoveDamper(moby *pMoby)
 {
 	MoveVars_V2 *pVars = MB_GetMoveVars(pMoby);
 	float ret = 1.0f;
-	if (pVars && (pVars->flagsA & 0x20)) ret = pVars->damper;
+	if (pVars && (pVars->flags & 0x20)) ret = pVars->moveDamper;
 	return ret;
 }

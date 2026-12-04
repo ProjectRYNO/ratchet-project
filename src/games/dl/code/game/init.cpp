@@ -4,6 +4,7 @@
 #include "ubersound.h"
 #include "gameglobals.h"
 #include "stream.h"
+#include "iopload.h"
 
 extern "C" {
 	int sceSifStopModule(int, int, const char *, int *);
@@ -36,16 +37,11 @@ void EndLoadSound_CB(void *ud, int status) __asm__("EndLoadSound_CB");
 
 
 /* init: BootElf */
-struct ezNetCtlStatus_t {
-	/* 0x00 */ int unk00[12];
-	/* 0x30 */ int state;
-	/* 0x34 */ int unk34[3];
-};
 extern int g_gameType __asm__("g_gameType");
-extern unsigned char bNetInitialized[] __asm__("D_1723C4");
+extern tNW_Info g_nwInfo __asm__("g_nwInfo");
 extern const char sdkModuleName[] __asm__("D_21EF00");
 extern "C" {
-	int ezNetCtlGetStatus(ezNetCtlStatus_t *, char *, int);
+	int ezNetCtlGetStatus(ezNetCtlStatus *, char *, int);
 	int ezNetCtlDownInterface();
 	int ezNetCtlExit(int);
 	int ezNetCnfExit();
@@ -92,7 +88,7 @@ GAME_SECTION(UnloadModuleByName) int UnloadModuleByName(const char *name)
 GAME_SECTION(BootElf) void BootElf(char *elf, int argc, char **argv)
 {
 	int Delay;
-	ezNetCtlStatus_t status;
+	ezNetCtlStatus status;
 	char status_message[64];
 	int i;
 
@@ -101,7 +97,7 @@ GAME_SECTION(BootElf) void BootElf(char *elf, int argc, char **argv)
 	UberSound::Stop(1);
 	Fs::Abort();
 	Fs::Sync(1);
-	if (g_gameType == 1 && bNetInitialized[0]) {
+	if (g_gameType == 1 && g_nwInfo.m_bHardwarePresent) {
 		ezNetCtlGetStatus(&status, status_message, 0x40);
 		Delay = 5000;
 		if (status.state != 5 && status.state != 0) {

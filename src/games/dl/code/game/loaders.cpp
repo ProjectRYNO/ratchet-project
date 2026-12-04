@@ -4,37 +4,15 @@
 #include "draw.h"
 #include "wad.h"
 #include "gameglobals.h"
+#include "globals.h"
+#include "hud.h"
+#include "mobyfunc.h"
 
 
 struct MobyClass;
-struct ArmorLoadDef {
-	/* 0x00 */ int armor_index;
-	/* 0x04 */ MobyClass *armor_ram_base;
-	/* 0x08 */ int unk08;
-	/* 0x0c */ MobyClass *armor_ratchet_class;
-	/* 0x10 */ int unk10[4];
-	/* 0x20 */ int armor2_index;
-	/* 0x24 */ MobyClass *armor2_ram_base;
-	/* 0x28 */ int unk28;
-	/* 0x2c */ MobyClass *armor2_ratchet_class;
-	/* 0x30 */ int unk30[4];
-	/* 0x40 */ int bot_tex_index;
-	/* 0x44 */ int bot_tex_cnt;
-	/* 0x48 */ unsigned long bot_tex0[2];
-	/* 0x58 */ int landstalker_tex_index;
-	/* 0x5c */ int landstalker_tex_cnt;
-	/* 0x60 */ unsigned long landstalker_tex0[2];
-	/* 0x70 */ int dropship_tex_index;
-	/* 0x74 */ int dropship_tex_cnt;
-	/* 0x78 */ unsigned long dropship_tex0[3];
-};
 extern ArmorLoadDef ArmorLoad __asm__("ArmorLoad");
 extern SceneDef Scene __asm__("Scene");
-struct MemSlotsVu1 {
-	/* 0x00 */ char *vu1_chain1;
-	/* 0x04 */ int unk04[3];
-};
-extern MemSlotsVu1 MemSlotsChain __asm__("D_0023AB10");
+extern MemSlotsUpper MemSlotsUpperView __asm__("D_0023AB10");
 extern int vu1_bufSize __asm__("vu1_bufSize");
 struct LevelBankEntry {
 	/* 0x00 */ int offset;
@@ -44,21 +22,7 @@ struct LevelDataHeader {
 	/* 0x00 */ int unk00[8];
 	/* 0x20 */ LevelBankEntry banks[1];
 };
-struct LevelLoadDef {
-	/* 0x00 */ char *level_data;
-	/* 0x04 */ int unk04[3];
-};
-extern LevelLoadDef LevelLoad __asm__("LevelLoad");
-struct HudHeader {
-	/* 0x00 */ char unk00[0x74];
-	/* 0x74 */ char *bank_load[16];
-};
-struct HudDef {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ HudHeader *header;
-	/* 0x10 */ int unk10[4];
-};
-extern HudDef Hud __asm__("Hud");
+extern hudGlobals Hud __asm__("Hud");
 void LoadArmor(int, int) __asm__("LoadArmor");
 void RemapArmor(MobyClass *, MobyClass *) __asm__("RemapArmor");
 void PopMobyStack() __asm__("PopMobyStack");
@@ -95,13 +59,7 @@ void LoadBotTextures(int) __asm__("LoadBotTextures");
 void LoadLandStalkerTextures(int) __asm__("LoadLandStalkerTextures");
 void LoadDropshipTextures(int) __asm__("LoadDropshipTextures");
 
-struct LdCollOutput {
-	/* 0x00 */ int unk00[4];
-	/* 0x10 */ int call_cnt;
-	/* 0x14 */ int damage_next;
-	/* 0x18 */ int unk18[2];
-};
-extern LdCollOutput CollOutput __asm__("CollOutput");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
 extern char g_HeroArr[] __asm__("g_Hero");
 extern char ResetLevelBlock_229A80[] __asm__("D_229A80");
 extern char MobyGrids[] __asm__("MobyGrids");
@@ -115,21 +73,10 @@ void InitMobyJointCache() __asm__("InitMobyJointCache");
 extern "C" void srand(unsigned int);
 void SetNtscPalTiming(int) __asm__("SetNtscPalTiming");
 void ResetLevelData() __asm__("ResetLevelData");
-struct LdMemSlots {
-	/* 0x00 */ char unk00[0xac];
-	/* 0xac */ char *perm_patch;
-	/* 0xb0 */ int unkb0[4];
-};
-extern LdMemSlots LdMemSlotsV __asm__("D_0023AB10");
 extern wadinfo g_wadMisc __asm__("D_001C2040");
 extern char LevelDataTop[] __asm__("D_1E99F80");
-extern volatile LevelLoadDef LevelLoadV __asm__("LevelLoad");
 int LoadFrontData() __asm__("LoadFrontData");
-struct MobyStackDef {
-	/* 0x00 */ int in_use;
-	/* 0x04 */ int unk04[3];
-};
-extern MobyStackDef MobyStack __asm__("MobyStack");
+extern MobyLoadStack MobyStack __asm__("MobyStack");
 void FastMemCopyReverse16(void *, void *, int) __asm__("FastMemCopyReverse16");
 void PushMobyStack(int, void *, void *, int, bool) __asm__("PushMobyStack");
 void ParseNpcMobys() __asm__("ParseNpcMobys");
@@ -174,6 +121,26 @@ extern LevelLoadHead LevelLoadHeadView __asm__("LevelLoad");
 extern unsigned long ViewerGsRegs[] __asm__("ViewerGsRegs");
 extern unsigned long GlassGsRegs[] __asm__("GlassGsRegs");
 extern unsigned long ChromeGsRegs[] __asm__("D_00241CE0");
+
+/* declared with a small-data size so GCC emits whole-address accesses (assembler macros), as retail does */
+extern volatile LevelLoadHead LevelLoadLa __asm__("LevelLoad");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 GAME_SECTION(IsSceneLevel) bool IsSceneLevel()
 {
@@ -273,7 +240,7 @@ GAME_SECTION(SwitchArmor) void SwitchArmor(int armor_index)
 {
 	if (armor_index != ArmorLoad.armor_index) {
 		LoadArmor(armor_index, 0);
-		RemapArmor(ArmorLoad.armor_ram_base, ArmorLoad.armor_ratchet_class);
+		RemapArmor((MobyClass *)ArmorLoad.armor_ram_base, (MobyClass *)ArmorLoad.armor_ratchet_class);
 	}
 }
 
@@ -281,13 +248,13 @@ GAME_SECTION(SwitchArmor2) void SwitchArmor2(int armor_index)
 {
 	if (armor_index != ArmorLoad.armor2_index) {
 		LoadArmor(armor_index, 1);
-		RemapArmor(ArmorLoad.armor2_ram_base, ArmorLoad.armor2_ratchet_class);
+		RemapArmor((MobyClass *)ArmorLoad.armor2_ram_base, (MobyClass *)ArmorLoad.armor2_ratchet_class);
 	}
 }
 
 GAME_SECTION(SwitchMobyToCoOpArmor) void SwitchMobyToCoOpArmor(MobyInstance *pMoby)
 {
-	pMoby->pClass = ArmorLoad.armor2_ram_base;
+	pMoby->pClass = (MobyClass *)ArmorLoad.armor2_ram_base;
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", AttachPaintJobTextures);
@@ -387,7 +354,24 @@ GAME_SECTION(ParseMoby) void ParseMoby(char *data, short *tex_defs, char *tex_re
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseTfrag);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadFrontData);
+GAME_SECTION(LoadFrontData) int LoadFrontData()
+{
+	unsigned int data_length = (g_wad.misc.frontbin.length * 0x800 + 0x106f) & 0xfffff000;
+	char *addr;
+	char *data;
+	if (MemSlotsUpperView.perm_patch) {
+		char *top = (char *)MemSlotsUpperView.perm_patch - 0x80;
+		LevelLoadLa.level_data = (char *)((unsigned int)(top - data_length) & 0xfffffff0);
+	} else {
+		LevelLoadLa.level_data = (char *)((unsigned int)(LevelDataTop - data_length) & 0xfffffff0);
+	}
+	*(int *)((char *)LevelLoadLa.level_data + 8) = 0x80;
+	data = (char *)LevelLoadLa.level_data;
+	addr = data + *(int *)(data + 8);
+	Sync(1);
+	Load(0, addr, g_wad.misc.frontbin.offset + g_wad.misc.sector, g_wad.misc.frontbin.length, 0, 0, 0);
+	return 1;
+}
 
 JUNK_ASM(func_004636B8,
 	"\taddiu $29, $29, 0x20\n"
@@ -459,7 +443,7 @@ GAME_SECTION(ParseSpaceSceneChunk) void ParseSpaceSceneChunk(int chunk_id)
 {
 	Scene.mem_chunk_comp = Scene.chunks[chunk_id];
 	ParseNpcChunk();
-	Scene.mem_chunk_comp = MemSlotsChain.vu1_chain1 + vu1_bufSize;
+	Scene.mem_chunk_comp = (char *)MemSlotsUpperView.vu1_chain1 + vu1_bufSize;
 }
 
 GAME_SECTION(ResetGadgetBank) void ResetGadgetBank()

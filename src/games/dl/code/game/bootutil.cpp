@@ -1,12 +1,11 @@
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
+#include "mathutil.h"
+#include "group_control.h"
 
 
 
-struct Cuboid {
-	/* 0x00 */ char unk00[0x80];
-};
 extern Cuboid *Cuboids __asm__("Cuboids");
 int FastPointInCuboid(Cuboid *, vec4 &, vec4 *) __asm__("FastPointInCuboid");
 int MB_IsPntInCuboid(vec4 &, int, vec4 *) __asm__("MB_IsPntInCuboid");
@@ -16,8 +15,7 @@ int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
 float MB_randRange(float, float) __asm__("MB_randRange");
 float MB_randRange2(float, float) __asm__("MB_randRange2");
 float MB_randRot() __asm__("MB_randRot");
-extern char RandSphereTemp __asm__("D_222010");
-s128 GetVectorSphere(vec4 *, float, float, float) __asm__("GetVectorSphere");
+extern MathUtilities MU __asm__("D_222010");
 void MB_randSphere(vec4 &, float, float) __asm__("MB_randSphere");
 
 struct MobyInterface {
@@ -75,7 +73,7 @@ GAME_SECTION(MB_randSphere) void MB_randSphere(vec4 &v, float minRad, float maxR
 	float a = MB_randRot();
 	float b = MB_randRot();
 	float r = MB_randRange(minRad, maxRad);
-	v.v = GetVectorSphere((vec4 *)&RandSphereTemp, r, a, b);
+	v.v = MU.GetVectorSphere(r, a, b);
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/bootutil", FUN_00472818);

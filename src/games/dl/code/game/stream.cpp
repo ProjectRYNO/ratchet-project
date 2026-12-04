@@ -28,7 +28,7 @@ struct Stream {
 	/* 0x30 */ float m_sd[8];
 };
 extern Stream m_streams[3] __asm__("StreamInterface_m_streams");
-int m_num_open_streams __asm__("D_21F358") GAME_GP_DATA = 0;
+int m_num_open_streams __asm__("StreamInterface_m_num_open_streams") GAME_GP_DATA = 0;
 unsigned short ms_unique_id __asm__("D_21F35C") GAME_GP_DATA = 0;
 extern "C" {
 	int snd_ContinueVAGStream(unsigned int);
@@ -62,6 +62,32 @@ SoundChannelHandle *sound_GetChannelFromHandle(short) __asm__("sound_GetChannelF
 
 extern "C" void *memset(void *, int, unsigned int);
 extern "C" int sceGsSyncV(int);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

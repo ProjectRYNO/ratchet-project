@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "mobyutil.h"
 #include "mobyanim_c.h"
+#include "globals.h"
 
 
 
@@ -16,15 +17,9 @@ struct MobyAnimLayerCommon {
 	/* 0x00 */ char unk00[0xe];
 	/* 0x0e */ short poseIndex;
 };
-struct MemSlotData {
-	/* 0x00 */ int unk00[6];
-	/* 0x18 */ void *jointCache;
-	/* 0x1c */ void *jointEntries;
-	/* 0x20 */ int unk20[4];
-};
 extern PoseCacheEntry PoseCacheEntryList[] __asm__("PoseCacheEntryList");
 extern unsigned char MobyAnimLayerCacheUsed[] __asm__("D_266F00");
-extern MemSlotData MemSlotsAnim __asm__("D_0023AB00");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern void *JointCacheEntryList __asm__("JointCacheEntryList");
 extern void *MobyJointCache __asm__("MobyJointCache");
 extern void *MobyJointCacheNextAvailableJoint __asm__("MobyJointCacheNextAvailableJoint");
@@ -394,8 +389,8 @@ GAME_SECTION(ResetMobyJointCache) void ResetMobyJointCache()
 
 GAME_SECTION(InitMobyJointCache) void InitMobyJointCache()
 {
-	MobyJointCache = MemSlotsAnim.jointCache;
-	JointCacheEntryList = MemSlotsAnim.jointEntries;
+	MobyJointCache = MemSlots.moby_joint_cache;
+	JointCacheEntryList = MemSlots.joint_cache_entry_list;
 	ResetMobyJointCache();
 	ResetPoseCache();
 }

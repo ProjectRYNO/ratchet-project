@@ -151,6 +151,8 @@ struct TargetVars { // 0x90
 	/* 0x8c */ float lastDamage;
 };
 
+typedef int arealink;
+
 struct FlashVars { // 0x10
 	/* 0x00 */ short timer;
 	/* 0x02 */ short type;
@@ -202,6 +204,102 @@ struct SubVars { // 0x50
 	/* 0x3c */ void *navVars;
 	/* 0x40 */ void *oVars;
 	/* 0x44 */ int pad[3];
+};
+
+struct IssuedCommand { // 0x18
+	/* 0x00 */ int commandType;
+	/* 0x04 */ moby *pMoby;
+	/* 0x08 */ int playerNum;
+	/* 0x0c */ int timeIssued;
+	/* 0x10 */ moby *pTaker;
+	/* 0x14 */ int spot;
+};
+
+struct COLL_DAM_OUT { // 0x40
+	/* 0x00 */ vec4 ip;
+	/* 0x10 */ vec4 momentum;
+	/* 0x20 */ MobyInstance *pDamager;
+	/* 0x24 */ int damageFlags;
+	/* 0x28 */ unsigned char damageClass;
+	/* 0x29 */ unsigned char damageStrength;
+	/* 0x2a */ unsigned short damageIndex;
+	/* 0x2c */ float damageHp;
+	/* 0x30 */ int flags;
+	/* 0x34 */ float damageHeroHp;
+	/* 0x38 */ int shotUID;
+	/* 0x3c */ MobyInstance *pMoby;
+};
+
+struct Bot_Communication { // 0x210
+	/* 0x000 */ unsigned char initialized;
+	/* 0x001 */ unsigned char isLocked;
+	/* 0x002 */ unsigned char ignoreVehicles;
+	/* 0x003 */ unsigned char botActive;
+	/* 0x004 */ int lastRoleUpdate;
+	/* 0x008 */ int nextIndex;
+	/* 0x00c */ float dbgHitPoints;
+	/* 0x010 */ unsigned char dbgAttackDamage[4];
+	/* 0x014 */ int lastAttackMsg;
+	/* 0x018 */ int lastVO;
+	/* 0x01c */ int numAttacking;
+	/* 0x020 */ int numSighted;
+	/* 0x024 */ moby *pBehaviourOverride;
+	/* 0x028 */ int numEffectors;
+	/* 0x02c */ int empCnt;
+	/* 0x030 */ int nextSpeaker;
+	/* 0x034 */ int lastMission;
+	/* 0x038 */ int killVOTime;
+	/* 0x03c */ int empVOTime;
+	/* 0x040 */ int victoryVOTime;
+	/* 0x044 */ int reviveVOTime;
+	/* 0x048 */ int attackedVOTime;
+	/* 0x04c */ int completeVOTime;
+	/* 0x050 */ int damagedVOTime;
+	/* 0x054 */ int deathVOTime;
+	/* 0x058 */ int attackingVOTime;
+	/* 0x05c */ int affirmVOTime;
+	/* 0x060 */ vec4 avgAttackPos;
+	/* 0x070 */ vec4 formationOverride;
+	/* 0x080 */ vec4 movementOverride;
+	/* 0x090 */ vec4 heroMovement;
+	/* 0x0a0 */ vec4 heroProjection;
+	/* 0x0b0 */ vec4 formationPos[4];
+	/* 0x0f0 */ vec4 teleportPos;
+	/* 0x100 */ moby *pEffectorList[48];
+	/* 0x1c0 */ IssuedCommand *botCommands[4];
+	/* 0x1d0 */ moby *pBot[4];
+	/* 0x1e0 */ unsigned int botFlags[4];
+	/* 0x1f0 */ int heroOnElevator;
+	/* 0x1f4 */ unsigned char botAbilities[17];
+};
+
+struct BogeyVars { // 0x90
+	/* 0x00 */ vec4 targetPos;
+	/* 0x10 */ moby *pTarget;
+	/* 0x14 */ short targetType;
+	/* 0x16 */ short targetStatus;
+	/* 0x18 */ short targetTimer;
+	/* 0x1a */ short lookForTypes;
+	/* 0x1c */ short flags;
+	/* 0x1e */ short targetOverrideTimer;
+	/* 0x20 */ float shotSpeed;
+	/* 0x24 */ int bestPotentialIndex;
+	/* 0x28 */ int lastTargetTime;
+	/* 0x2c */ short allAwareTimer;
+	/* 0x2e */ short padA;
+	/* 0x30 */ int alertArea;
+	/* 0x34 */ float alertRadius;
+	/* 0x38 */ float alertZDiff;
+	/* 0x3c */ unsigned char curLookIndex;
+	/* 0x3d */ unsigned char curTargetIndex;
+	/* 0x3e */ unsigned char lookFrames;
+	/* 0x3f */ unsigned char shotIsClear;
+	/* 0x40 */ int difficultyRating;
+	/* 0x44 */ float lookHeight;
+	/* 0x48 */ float lookAcquireThreshold;
+	/* 0x4c */ float lookLoseThreshold;
+	/* 0x50 */ moby *pPotentialTargets[8];
+	/* 0x70 */ float potentialLookAccum[8];
 };
 
 #endif

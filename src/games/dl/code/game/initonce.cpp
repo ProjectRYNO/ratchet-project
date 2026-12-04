@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "gameglobals.h"
+#include "globals.h"
 
 
 
@@ -16,34 +17,7 @@ void SetMediaMode() __asm__("SetMediaMode");
 extern int Level __asm__("Level");
 extern char D_C2900[] __asm__("D_C2900");
 extern "C" void *malloc(unsigned int);
-/* Memory map at D_0023AB00; names come from the prototype's debug data. */
-typedef struct memSlots {
-	/* 0x00 */ void *os;
-	/* 0x04 */ void *code;
-	/* 0x08 */ char *base;
-	/* 0x0c */ char *vu1_chain[2];
-	/* 0x14 */ char *tie_cache;
-	/* 0x18 */ void *moby_joint_cache;
-	/* 0x1c */ char *joint_cache_entry_list;
-	/* 0x20 */ char *level_base;
-	/* 0x24 */ char unk24[0x84];
-	/* 0xa8 */ char *level_end;
-	/* 0xac */ char *perm_base;
-	/* 0xb0 */ char *perm_armor;
-	/* 0xb4 */ char *perm_armor2;
-	/* 0xb8 */ char *perm_skin;
-	/* 0xbc */ char *perm_patch;
-	/* 0xc0 */ char *hud;
-	/* 0xc4 */ char *gui;
-	/* 0xc8 */ char *net_overlay;
-	/* 0xcc */ char *heap;
-	/* 0xd0 */ char *stack;
-	/* 0xd4 */ void *occl_points;
-	/* 0xd8 */ void *occl_grids;
-	/* 0xdc */ void *profile;
-	/* 0xe0 */ void *debug;
-} memSlots_t;
-extern memSlots_t MemSlots __asm__("D_0023AB00");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern tNW_Info g_nwInfo __asm__("g_nwInfo");
 extern int vu1_bufSize __asm__("vu1_bufSize");
 extern char D_5566FF[] __asm__("D_5566FF");
@@ -56,11 +30,10 @@ extern void *g_PatchData __asm__("g_PatchData");
 extern "C" void *memset(void *, int, unsigned int);
 void InitMemSlots() __asm__("InitMemSlots");
 void InitNoNetHeap() __asm__("InitNoNetHeap");
-inline int isNoNetLevel()
+static inline int isNoNetLevel(int level)
 {
 	int r = 0;
-	if (Level == 0) r = 1;
-	else if (Level >= 0x28) r = 1;
+	if (level == 0 || level >= 0x28) r = 1;
 	return r;
 }
 
@@ -79,7 +52,13 @@ GAME_SECTION(LoadFont) void *LoadFont(void *addr)
 	return addr;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/initonce", InitNoNetHeap);
+GAME_SECTION(InitNoNetHeap) void InitNoNetHeap()
+{
+	long noNet = isNoNetLevel(Level);
+	if (!noNet && (int)D_C2900 > 0xc24ff) {
+		g_pNoNetHeapAlloc = malloc(0xc2500);
+	}
+}
 
 GAME_SECTION(DeinitNoNetHeap) void DeinitNoNetHeap()
 {

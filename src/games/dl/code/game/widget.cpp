@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "gameglobals.h"
 
 
 struct Widget2D {
@@ -15,14 +16,6 @@ struct Widget2D {
 	/* 0x18 */ int ipad[2];
 };
 void GetWidget2DScreenSize(Widget2D *, float, float, float, float &, float &, float) __asm__("GetWidget2DScreenSize");
-struct SCRN {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-	/* 0x08 */ int center_x;
-	/* 0x0c */ int center_y;
-	/* 0x10 */ int ofs_x;
-	/* 0x14 */ int ofs_y;
-};
 extern SCRN Scrn __asm__("Scrn");
 void DrawWidget2D(Widget2D *, int, int, float, float, float, unsigned int, float) __asm__("DrawWidget2D");
 void ProcessWidgetVerts2D_asm(short *, int, int, int) __asm__("ProcessWidgetVerts2D_asm");

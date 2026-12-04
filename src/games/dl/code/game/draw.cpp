@@ -3,6 +3,8 @@
 #include "mobyutil.h"
 #include "gameglobals.h"
 #include "draw.h"
+#include "hud.h"
+#include "guber/RemoteHero.h"
 
 
 struct RegisteredDrawRoutine_t {
@@ -52,19 +54,7 @@ struct DisplayEnv {
 	/* 0x18 */ unsigned long bgcolor;
 };
 extern DisplayEnv aaBuffDisp __asm__("aaBuffDisp");
-struct CamStatics {
-	/* 0x00 */ char unk00[0xc8];
-	/* 0xc8 */ float fadeSpeed;
-	/* 0xcc */ char unkcc[0x34];
-};
-struct CameraDef {
-	/* 0x000 */ char unk000[0x60];
-	/* 0x060 */ CamStatics camStatics;
-	/* 0x160 */ char unk160[0x300];
-	/* 0x460 */ int CamUnderWater;
-	/* 0x464 */ char unk464[0xc];
-};
-extern CameraDef GameCamera[4] __asm__("GameCamera");
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
 extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
 extern float ScreenFade[4] __asm__("ScreenFade");
 void BuildOcclVisibility() __asm__("BuildOcclVisibility");
@@ -87,14 +77,7 @@ void VU1_texFlush() __asm__("VU1_texFlush");
 char *ParseOcclGrid(int, int, int) __asm__("ParseOcclGrid");
 char *GetOcclGridFromPair(int, int, int, int, int, int, float) __asm__("GetOcclGridFromPair");
 int LoadPalToGs(void *, int) __asm__("LoadPalToGs");
-struct alScrn {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-	/* 0x08 */ int unk08[2];
-	/* 0x10 */ int ofs_x;
-	/* 0x14 */ int ofs_y;
-};
-extern alScrn alScrnVar __asm__("Scrn");
+extern SCRN Scrn __asm__("Scrn");
 void DrawScreenGQuad(long *, int *) __asm__("DrawScreenGQuad");
 void DrawScreenGQuad2(int, int, int, int, int, int *) __asm__("DrawScreenGQuad___dupe2");
 extern unsigned int *OcclGrid __asm__("OcclGrid");
@@ -126,38 +109,11 @@ extern alQword *gif_page_markerB __asm__("gif_page_markerB");
 extern int GSbase __asm__("GSbase");
 extern int GifLoadCnt __asm__("GifLoadCnt");
 extern int EffectTexCnt __asm__("EffectTexCnt");
-struct alEffectTex {
-	/* 0x00 */ unsigned long tex0;
-	/* 0x08 */ unsigned short ptex;
-	/* 0x0a */ unsigned short ppal;
-	/* 0x0c */ unsigned char uLog;
-	/* 0x0d */ unsigned char vLog;
-	/* 0x0e */ short format;
-};
-extern alEffectTex EffectTexs[] __asm__("EffectTexs");
+extern EffectTex EffectTexs[128] __asm__("EffectTexs");
 unsigned long BackBufferTex __asm__("BackBufferTex") GAME_GP_DATA = 0;
 unsigned long BackBufferTex64 __asm__("BackBufferTex64") GAME_GP_DATA = 0;
 int AlphaPalAdr __asm__("AlphaPalAdr") GAME_GP_DATA = 0;
-struct alHudHeader {
-	/* 0x00 */ int unk00[4];
-	/* 0x10 */ int unk10;
-	/* 0x14 */ int pal_count[5];
-	/* 0x28 */ int unk28[7];
-	/* 0x44 */ int tex_count4;
-};
-struct alHudTex {
-	/* 0x00 */ int unk00;
-	/* 0x04 */ unsigned short gsram;
-	/* 0x06 */ short unk06;
-};
-struct alHudDef {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ alHudHeader *header;
-	/* 0x10 */ int unk10[2];
-	/* 0x18 */ alHudTex *texs;
-	/* 0x1c */ alHudTex *pals;
-};
-extern alHudDef alHud __asm__("Hud");
+extern hudGlobals Hud __asm__("Hud");
 extern GSMEM GSmem __asm__("GSmem");
 void FontForceInitialize() __asm__("FontForceInitialize");
 void BuildGifTextureDma() __asm__("BuildGifTextureDma");
@@ -168,17 +124,7 @@ int LoadTexToGs(void *, int, int, int) __asm__("LoadTexToGs");
 
 void DrawRectOverlay(int, int, int, int, unsigned long) __asm__("DrawRectOverlay");
 void DrawTextShadow(int, int, int, int, int, int) __asm__("DrawTextShadow");
-struct alGifLoad {
-	/* 0x0 */ void *pal;
-	/* 0x4 */ unsigned char palFmt;
-	/* 0x5 */ unsigned char texFmt;
-	/* 0x6 */ short ploc;
-	/* 0x8 */ void *tex;
-	/* 0xc */ unsigned char uLog;
-	/* 0xd */ unsigned char vLog;
-	/* 0xe */ short tloc;
-};
-extern alGifLoad GifLoads[] __asm__("GifLoads");
+extern GifLoad GifLoads[64] __asm__("GifLoads");
 extern char *EffectTexBase __asm__("EffectTexBase");
 extern int g_BloomTexOffset __asm__("g_BloomTexOffset");
 unsigned long PostEffects_GetFbTex(int) __asm__("PostEffects_GetFbTex");
@@ -413,13 +359,13 @@ GAME_SECTION(SetupGifPaging) void SetupGifPaging(int no_hud)
 	BackBufferTex64 = 0;
 	AlphaPalAdr = 0;
 	if (no_hud == 0) {
-		for (int i = 0; i < alHud.header->tex_count4; i++) {
-			if (alHud.texs[i].gsram >= GSmem.draw >> 8) {
-				alHud.texs[i].gsram = 0;
+		for (int i = 0; i < Hud.header->tex_count[4]; i++) {
+			if (Hud.texs[i].gsram >= GSmem.draw >> 8) {
+				Hud.texs[i].gsram = 0;
 			}
 		}
-		for (int i = 0; i < alHud.header->pal_count[4]; i++) {
-			alHud.pals[i].gsram = 0;
+		for (int i = 0; i < Hud.header->pal_count[4]; i++) {
+			Hud.pals[i].gsram = 0;
 		}
 	}
 	FontForceInitialize();
@@ -589,10 +535,10 @@ GAME_SECTION(DrawSpriteFont) bool DrawSpriteFont(float sc_x, float sc_y, float s
 	int sc_top;
 	int sc_bot;
 	unsigned long *reg;
-	sc_left = (int)(sc_x * 16.0f) + alScrnVar.ofs_x - 8;
-	sc_right = (int)((sc_x + sc_w) * 16.0f) + alScrnVar.ofs_x - 8;
-	sc_top = (int)(sc_y * 16.0f) + alScrnVar.ofs_y - 8;
-	sc_bot = (int)((sc_y + sc_h) * 16.0f) + alScrnVar.ofs_y - 8;
+	sc_left = (int)(sc_x * 16.0f) + Scrn.ofs_x - 8;
+	sc_right = (int)((sc_x + sc_w) * 16.0f) + Scrn.ofs_x - 8;
+	sc_top = (int)(sc_y * 16.0f) + Scrn.ofs_y - 8;
+	sc_bot = (int)((sc_y + sc_h) * 16.0f) + Scrn.ofs_y - 8;
 	if (sc_left > 0x9000 || sc_right < 0x7000 || sc_top > 0x9000 || sc_bot < 0x7000) return false;
 	if (one_to_one) {
 		sc_left = (sc_left & 0xfff0) + 8;
@@ -631,10 +577,10 @@ GAME_SECTION(DrawScreenGQuad___dupe2) void DrawScreenGQuad2(int x0, int y0, int 
 {
 	long xys[4];
 
-	x0 = x0 * 16 + alScrnVar.ofs_x - 8;
-	y0 = y0 * 16 + alScrnVar.ofs_y - 8;
-	x1 = x1 * 16 + alScrnVar.ofs_x - 8;
-	y1 = y1 * 16 + alScrnVar.ofs_y - 8;
+	x0 = x0 * 16 + Scrn.ofs_x - 8;
+	y0 = y0 * 16 + Scrn.ofs_y - 8;
+	x1 = x1 * 16 + Scrn.ofs_x - 8;
+	y1 = y1 * 16 + Scrn.ofs_y - 8;
 	xys[0] = x0 | ((long)y0 << 16) | ((long)z << 32);
 	xys[1] = x1 | ((long)y0 << 16) | ((long)z << 32);
 	xys[2] = x0 | ((long)y1 << 16) | ((long)z << 32);

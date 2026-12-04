@@ -1,38 +1,16 @@
 #ifndef GAMEGLOBALS_H
 #define GAMEGLOBALS_H
 
+#include "network/nw.h"
 #include "../include/types.h"
+
+#include "vector.h"
+#include "wad.h"
+#include "music.h"
 
 #ifndef __cplusplus
 #include <stdbool.h>
 #endif
-
-typedef struct { // 0x3c
-	/* 0x00 */ int bolts;
-	/* 0x04 */ int boltDeficit;
-	/* 0x08 */ int xp;
-	/* 0x0c */ int points;
-	/* 0x10 */ short int HeroMaxHp;
-	/* 0x12 */ short int ArmorLevel;
-	/* 0x14 */ float limitBreak;
-	/* 0x18 */ int purchasedSkins;
-	/* 0x1c */ short int spentDiffStars;
-	/* 0x1e */ char boltMultLevel;
-	/* 0x1f */ char boltMultSubLevel;
-	/* 0x20 */ char OldGameSaveData;
-	/* 0x21 */ char blueBadges;
-	/* 0x22 */ char redBadges;
-	/* 0x23 */ char greenBadges;
-	/* 0x24 */ char goldBadges;
-	/* 0x25 */ char blackBadges;
-	/* 0x26 */ char Completes;
-	/* 0x27 */ char lastEquippedGadget[2];
-	/* 0x29 */ char tempWeapons[4];
-	/* 0x30 */ int currentMaxLimitBreak;
-	/* 0x34 */ short int ArmorLevel2;
-	/* 0x36 */ short int progressionArmorLevel;
-	/* 0x38 */ int startLimitBreakDiff;
-} _HeroSave;
 
 typedef struct { // 0x4
 	/* 0x0 */ short int second;
@@ -234,8 +212,8 @@ struct MISSIONLOAD { // 0x28
 };
 
 struct GadgetCache { // 0x1
-	static void Initialize() __asm__("Initialize___dupe2");
-	static void UnInitialize() __asm__("UnInitialize");
+	static unsigned int Initialize() __asm__("Initialize___dupe2");
+	static unsigned int UnInitialize() __asm__("UnInitialize");
 	static void Reset() __asm__("Reset___dupe2");
 };
 
@@ -261,10 +239,130 @@ extern unsigned int displayY;
 }
 #endif
 
-struct tNW_Info { // 0x1684
-	/* 0x0000 */ char unk0000[0x258];
-	/* 0x0258 */ int onlyLocalPlayers;
-	/* 0x025c */ char unk025c[0x1684 - 0x25c];
+
+struct SCRN { // 0x50
+	/* 0x00 */ int size_x;
+	/* 0x04 */ int size_y;
+	/* 0x08 */ int center_x;
+	/* 0x0c */ int center_y;
+	/* 0x10 */ int ofs_x;
+	/* 0x14 */ int ofs_y;
+	/* 0x18 */ int lim_x;
+	/* 0x1c */ int lim_y;
+	/* 0x20 */ float oneOverSize_x;
+	/* 0x24 */ float oneOverSize_y;
+	/* 0x30 */ vec4 vHalfSize;
+	/* 0x40 */ vec4 vOneOverSize;
+};
+
+struct music_Loc { // 0x8
+	/* 0x0 */ unsigned int sector;
+	/* 0x4 */ unsigned int offset;
+};
+
+struct music_Track { // 0x8
+	/* 0x0 */ music_Loc left;
+};
+
+struct music_Globals { // 0xe4
+	/* 0x00 */ music_Track *trackPos;
+	/* 0x04 */ short loading;
+	/* 0x06 */ unsigned char stop;
+	/* 0x07 */ unsigned char off;
+	/* 0x08 */ int lsn;
+	/* 0x0c */ int *pCallbackFlag;
+	/* 0x10 */ int len;
+	/* 0x14 */ void *buff;
+	/* 0x18 */ void (*load_cb)();
+	/* 0x1c */ void *load_cb_data;
+	/* 0x20 */ int pause;
+	/* 0x24 */ int nextspeech_track;
+	/* 0x28 */ MobyInstance *nextspeech_moby;
+	/* 0x2c */ short transition;
+	/* 0x2e */ short pad0;
+	/* 0x30 */ int transition_length;
+	/* 0x34 */ int transition_fade_time;
+	/* 0x38 */ int transition_delay;
+	/* 0x3c */ short transition_track;
+	/* 0x3e */ short transition_transition;
+	/* 0x40 */ sceCdRMode CdRMode;
+	/* 0x44 */ music_Playing play;
+	/* 0x6c */ music_Playing speech;
+	/* 0x94 */ music_Playing queued_speech;
+	/* 0xbc */ music_Playing trans;
+};
+
+/* retail code reaches the tail of Music through its musicStart label (Music + 0x2c) */
+struct musicStartView { // 0xb8
+	/* 0x00 */ short transition;
+	/* 0x02 */ short pad0;
+	/* 0x04 */ int transition_length;
+	/* 0x08 */ int transition_fade_time;
+	/* 0x0c */ int transition_delay;
+	/* 0x10 */ short transition_track;
+	/* 0x12 */ short transition_transition;
+	/* 0x14 */ sceCdRMode CdRMode;
+	/* 0x18 */ music_Playing play;
+	/* 0x40 */ music_Playing speech;
+	/* 0x68 */ music_Playing queued_speech;
+	/* 0x90 */ music_Playing trans;
+};
+
+struct ArmorLoadDef { // 0x90
+	/* 0x00 */ int armor_index;
+	/* 0x04 */ int *armor_ram_base;
+	/* 0x08 */ int armor_tex_cnt;
+	/* 0x0c */ void *armor_ratchet_class;
+	/* 0x10 */ unsigned long armor_tex0[2];
+	/* 0x20 */ int armor2_index;
+	/* 0x24 */ int *armor2_ram_base;
+	/* 0x28 */ int armor2_tex_cnt;
+	/* 0x2c */ void *armor2_ratchet_class;
+	/* 0x30 */ unsigned long armor2_tex0[2];
+	/* 0x40 */ int bot_tex_index;
+	/* 0x44 */ int bot_tex_cnt;
+	/* 0x48 */ unsigned long bot_tex0[2];
+	/* 0x58 */ int landstalker_tex_index;
+	/* 0x5c */ int landstalker_tex_cnt;
+	/* 0x60 */ unsigned long landstalker_tex0[2];
+	/* 0x70 */ int dropship_tex_index;
+	/* 0x74 */ int dropship_tex_cnt;
+	/* 0x78 */ unsigned long dropship_tex0[3];
+};
+
+struct _HeroSave { // 0x3c
+	/* 0x00 */ int bolts;
+	/* 0x04 */ int boltDeficit;
+	/* 0x08 */ int xp;
+	/* 0x0c */ int points;
+	/* 0x10 */ short HeroMaxHp;
+	/* 0x12 */ short ArmorLevel;
+	/* 0x14 */ float limitBreak;
+	/* 0x18 */ int purchasedSkins;
+	/* 0x1c */ short spentDiffStars;
+	/* 0x1e */ unsigned char boltMultLevel;
+	/* 0x1f */ unsigned char boltMultSubLevel;
+	/* 0x20 */ unsigned char OldGameSaveData;
+	/* 0x21 */ unsigned char blueBadges;
+	/* 0x22 */ unsigned char redBadges;
+	/* 0x23 */ unsigned char greenBadges;
+	/* 0x24 */ unsigned char goldBadges;
+	/* 0x25 */ unsigned char blackBadges;
+	/* 0x26 */ unsigned char Completes;
+	/* 0x27 */ unsigned char lastEquippedGadget[2];
+	/* 0x29 */ unsigned char tempWeapons[4];
+	/* 0x30 */ int currentMaxLimitBreak;
+	/* 0x34 */ short ArmorLevel2;
+	/* 0x36 */ short progressionArmorLevel;
+	/* 0x38 */ int startLimitBreakDiff;
+};
+
+struct _BotSave { // 0x28
+	/* 0x00 */ unsigned char botUpgrades[17];
+	/* 0x11 */ unsigned char botPaintjobs[11];
+	/* 0x1c */ unsigned char botHeads[8];
+	/* 0x24 */ unsigned char curBotPaintJob[2];
+	/* 0x26 */ unsigned char curBotHead[2];
 };
 
 #endif

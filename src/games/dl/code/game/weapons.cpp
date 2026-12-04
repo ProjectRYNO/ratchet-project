@@ -3,83 +3,98 @@
 #include "mobyutil.h"
 #include "vector.h"
 #include "gameglobals.h"
+#include "guber/LocalHero.h"
+#include "guber/GadgetBox.h"
 
+struct WPN_VelOrientationCache { // 0x20
+	/* 0x00 */ vec4 curGravity;
+	/* 0x10 */ float sphericalAccuracy;
+	/* 0x14 */ float cylindricalAccuracy;
+	/* 0x18 */ float magneticAccuracy;
+	/* 0x1c */ MobyInstance *pParent;
+};
 
+struct WPN_TargetCache { // 0x10
+	/* 0x0 */ MobyInstance *pTarget;
+	/* 0x4 */ MobyInstance *pParent;
+	/* 0x8 */ int timer;
+	/* 0xc */ int pad[1];
+};
 
-
-typedef struct wpnTarget {
-	/* 0x00 */ void *pTarget;
-	/* 0x04 */ void *target;
-	/* 0x08 */ int timer;
-	/* 0x0c */ int unk0c;
-} wpnTarget_t;
-extern wpnTarget_t WPN_targetCache[32] __asm__("WPN_targetCache");
-void WPN_ClearCachedTargets(void *target) __asm__("WPN_ClearCachedTargets");
-
-
-typedef struct wpnUpgradeVars {
+struct WPN_UpgradeModeVars { // 0xe0
 	/* 0x00 */ short state;
 	/* 0x02 */ short transTimer;
 	/* 0x04 */ float transTimerInv;
-	/* 0x08 */ short gadget;
-	/* 0x0a */ short mode;
-	/* 0x0c */ char unk0c[0x40 - 0xc];
+	/* 0x08 */ short weaponId;
+	/* 0x0a */ short curLevel;
+	/* 0x0c */ unsigned char updateHero;
+	/* 0x0d */ unsigned char updateCamera;
+	/* 0x0e */ short drawEnv;
+	/* 0x10 */ vec4 heroPos;
+	/* 0x20 */ vec4 heroRot;
+	/* 0x30 */ unsigned char rot;
+	/* 0x31 */ unsigned char aligned;
+	/* 0x32 */ unsigned char bGlowUp;
+	/* 0x33 */ unsigned char cpad[1];
+	/* 0x34 */ short scanTimer;
+	/* 0x36 */ short glowTimer;
+	/* 0x38 */ float fStep[2];
 	/* 0x40 */ unsigned char blackOverlayAlpha;
-	/* 0x41 */ char unk41[0xb8 - 0x41];
-	/* 0xb8 */ void *mobys[4];
-} wpnUpgradeVars_t;
-extern wpnUpgradeVars_t _WPN_umv __asm__("_WPN_umv");
+	/* 0x50 */ vec4 camSavedPos;
+	/* 0x60 */ mtx3 camSaveduMtx;
+	/* 0x90 */ vec4f camSavedRot;
+	/* 0xa0 */ unsigned char doZoom;
+	/* 0xa4 */ int weatherSavedState;
+	/* 0xa8 */ moby *pGadget[4];
+	/* 0xb8 */ moby *pReserveMoby[4];
+	/* 0xc8 */ int savedFadeVolumes[2];
+	/* 0xd0 */ float savedScreenFade;
+};
+
+struct M9787_HoloshieldCoverInterface_t { // 0xc
+	/* 0x0 */ void (*InitHoloshieldCover)();
+	/* 0x4 */ void (*TurnOffHoloshieldCover)();
+	/* 0x8 */ void (*TurnOnHoloshieldCover)();
+};
+
+struct M9819_Interface_t { // 0x14
+	/* 0x00 */ void (*InitHoloShields)();
+	/* 0x04 */ unsigned char (*AddHoloShield)();
+	/* 0x08 */ unsigned char (*RemoveHoloShield)();
+	/* 0x0c */ void (*TurnOnHoloShields)(int);
+	/* 0x10 */ void (*TurnOffHoloShields)(int);
+};
+
+extern WPN_TargetCache WPN_targetCache[32] __asm__("WPN_targetCache");
+void WPN_ClearCachedTargets(void *target) __asm__("WPN_ClearCachedTargets");
+extern WPN_UpgradeModeVars _WPN_umv __asm__("_WPN_umv");
 extern int WPN_UpdateCountDown __asm__("WPN_UpdateCountDown");
 int WPN_IsUpgradeMoby(void *moby) __asm__("WPN_IsUpgradeMoby");
 void WPN_SetUpgradeGadgetMode(int gadget, int mode) __asm__("WPN_SetUpgradeGadgetMode");
-
-struct WPN_VelOrientCache {
-	/* 0x00 */ int unk00[7];
-	/* 0x1c */ moby *pParent;
-};
-struct WpnMoby {
-	/* 0x00 */ char unk00[0x34];
-	/* 0x34 */ unsigned short modeBits;
-	/* 0x36 */ char unk36[0x76];
-	/* 0xac */ void *pVar;
-	/* 0xb0 */ char unkb0[0xc];
-	/* 0xbc */ short unkbc;
-};
-struct WpnHero {
-	/* 0x000 */ char unk000[0x2ec];
-	/* 0x2ec */ WpnMoby *groundMoby;
-};
-extern WPN_VelOrientCache WPN_velOrientationCache[] __asm__("WPN_velOrientationCache");
+extern WPN_VelOrientationCache WPN_velOrientationCache[] __asm__("WPN_velOrientationCache");
 int WPN_OnMovingTrainUntil __asm__("D_2208D4") GAME_GP_DATA = 0;
-WpnMoby *WPN_TrackMoby __asm__("WPN_TrackMoby") GAME_GP_DATA = 0;
+moby *WPN_TrackMoby __asm__("WPN_TrackMoby") GAME_GP_DATA = 0;
 extern int gameMode __asm__("gameMode");
 extern int worldUpdateTime __asm__("worldUpdateTime");
-WpnHero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
-int HandGadgetID(WpnHero *) __asm__("HandGadgetID");
+LocalHero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
 void Camera_SetFov(int, float, int, int, float, float, float) __asm__("Camera_SetFov");
 void SetTfragDistsByFOV(int) __asm__("SetTfragDistsByFOV");
-void InitMobyInstance(WpnMoby *, int, bool) __asm__("InitMobyInstance");
-void PostUpdateMoby(WpnMoby *) __asm__("PostUpdateMoby");
+void InitMobyInstance(MobyInstance *, int, bool) __asm__("InitMobyInstance");
+void PostUpdateMoby(moby *) __asm__("PostUpdateMoby");
 void WPN_CacheTarget(MobyInstance *, MobyInstance *, int) __asm__("WPN_CacheTarget");
 int WPN_CheckCacheForTargetable(MobyInstance *, MobyInstance *) __asm__("WPN_CheckCacheForTargetable");
 void WPN_RemoveVelOrientExternal(int) __asm__("WPN_RemoveVelOrientExternal");
-void WPN_KillAllSoundsForPendingScene(WpnHero *) __asm__("WPN_KillAllSoundsForPendingScene");
-void WPN_SetOClass(WpnMoby *, int) __asm__("WPN_SetOClass");
-int WPN_RC3InitWeaponsOnMovingTrain(WpnHero *) __asm__("WPN_RC3InitWeaponsOnMovingTrain");
+void WPN_KillAllSoundsForPendingScene(Hero *) __asm__("WPN_KillAllSoundsForPendingScene");
+void WPN_SetOClass(moby *, int) __asm__("WPN_SetOClass");
+int WPN_RC3InitWeaponsOnMovingTrain(Hero *) __asm__("WPN_RC3InitWeaponsOnMovingTrain");
 
-struct WpnTargetMoby {
-	/* 0x00 */ char unk00[0x20];
-	/* 0x20 */ unsigned char state;
-	/* 0x21 */ char unk21[0x34 - 0x21];
-	/* 0x34 */ unsigned short modeBits;
-};
 int FastDecTimer(int &) __asm__("FastDecTimer");
 void WPN_UpdateCachedTargets(void *) __asm__("WPN_UpdateCachedTargets");
 void WPN_UpgradeDrawFx(void *) __asm__("WPN_UpgradeDrawFx");
 
 extern HelpDatum HelpDataMessages[] __asm__("HelpDataMessages");
 extern int g_gameType __asm__("g_gameType");
-extern int *WPN_HoloShields[10][4] __asm__("WPN_HoloShields");
+extern moby *WPN_HoloShields[10][4] __asm__("WPN_HoloShields");
 extern "C" {
 	void snd_ContinueAllSoundsInGroup(int);
 	void snd_FlushSoundCommands();
@@ -90,54 +105,12 @@ void *MobyGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
 void WPN_UpgradeModeUnInit() __asm__("WPN_UpgradeModeUnInit");
 void WPN_TurnOffHoloShields() __asm__("WPN_TurnOffHoloShields");
 
-struct BangleMoby {
-	/* 0x00 */ char unk00[0x74];
-	/* 0x74 */ short bangles;
-	/* 0x76 */ char unk76[0xbc - 0x76];
-	/* 0xbc */ short oClass;
-	/* 0xbe */ char unkbe[2];
-};
-struct WpnGadgetDef {
-	/* 0x00 */ char unk00[0x3c];
-	/* 0x3c */ short ammoClass;
-	/* 0x3e */ char unk3e[2];
-};
-WpnGadgetDef *GetGadgetDef(int, int) __asm__("GetGadgetDef");
-void WPN_BangelizeWeapons(BangleMoby *, int, int) __asm__("WPN_BangelizeWeapons");
-struct HoloClass {
-	/* 0x00 */ char unk00[0x10];
-	/* 0x10 */ int collision;
-};
-struct HoloMoby {
-	/* 0x00 */ char unk00[0x24];
-	/* 0x24 */ HoloClass *pClass;
-	/* 0x28 */ char unk28[0x98 - 0x28];
-	/* 0x98 */ int collData;
-};
-struct HoloHero {
-	/* 0x0000 */ char unk0000[0x2f14];
-	/* 0x2f14 */ int teamIndex;
-};
-struct HoloInterface {
-	/* 0x00 */ void *unk00[2];
-	/* 0x08 */ void (*turnOn)();
-	/* 0x0c */ void (*turnOnTeam)(int);
-};
-extern HoloHero *g_HoloHero[10] __asm__("g_Hero");
+void WPN_BangelizeWeapons(moby *, int, int) __asm__("WPN_BangelizeWeapons");
+extern LocalHero *g_Hero[10] __asm__("g_Hero");
 extern volatile int g_gameRulesVol __asm__("g_gameRules");
 void WPN_TurnOnHoloShields(int) __asm__("WPN_TurnOnHoloShields");
 
 /* FXRegistrySystemInterface has no data members so &FXReg is emitted as an la macro (lui/addiu same reg, not delay-slot fillable) */
-struct ModBasicDef {
-	/* 0x00 */ int unk00[7];
-	/* 0x1c */ unsigned short icon;
-	/* 0x1e */ short unk1e;
-	/* 0x20 */ int unk20[6];
-};
-struct GadgetBox {
-	static int GetDefaultBasicMod(int, int) __asm__("GetDefaultBasicMod");
-	static ModBasicDef *GetModBasicDefDirectly(int) __asm__("GetModBasicDefDirectly");
-};
 struct FXRegistrySystemInterface {
 	void SetBlendMode(int, int, int) __asm__("SetBlendMode");
 };
@@ -147,6 +120,9 @@ unsigned long GetFrameTex(int) __asm__("GetFrameTex");
 void DrawQuadTex(vec2 *, unsigned int, unsigned long) __asm__("DrawQuad___dupe2");
 void PackQuadLTRB(vec2 *, float, float, float, float) __asm__("PackQuadLTRB");
 void WPN_drawIcon(void *) __asm__("WPN_drawIcon");
+
+
+
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
@@ -172,14 +148,31 @@ JUNK_ASM(func_004EA5E0,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CacheTarget);
+GAME_SECTION(WPN_CacheTarget) void WPN_CacheTarget(MobyInstance *pParent, MobyInstance *pTarget, int timer)
+{
+	// The goto loop and the mixed element forms keep retail's unrotated loop and its addressing.
+	int i = 0;
+	if (WPN_targetCache[0].pParent == 0) {
+		WPN_targetCache[0].pTarget = pTarget;
+		WPN_targetCache[0].pParent = pParent;
+		WPN_targetCache[0].timer = timer;
+		return;
+	}
+next:
+	i++;
+	if (i >= 0x20) return;
+	if (WPN_targetCache[i].pParent != 0) goto next;
+	(WPN_targetCache + i)->pParent = pParent;
+	(WPN_targetCache + i)->pTarget = pTarget;
+	(WPN_targetCache + i)->timer = timer;
+}
 
 GAME_SECTION(WPN_CheckCacheForTargetable) int WPN_CheckCacheForTargetable(MobyInstance *pParent, MobyInstance *pTarget)
 {
 	int i;
 	int targetable = 1;
 	for (i = 0; i < 0x20; i++) {
-		if (WPN_targetCache[i].target == pParent && WPN_targetCache[i].pTarget == pTarget) {
+		if (WPN_targetCache[i].pParent == pParent && WPN_targetCache[i].pTarget == pTarget) {
 			targetable = 0;
 			break;
 		}
@@ -199,16 +192,38 @@ GAME_SECTION(WPN_ClearCachedTargets) void WPN_ClearCachedTargets(void *target)
 {
 	int i;
 	for (i = 0; i < 32; i++) {
-		if (WPN_targetCache[i].target == target) WPN_targetCache[i].target = 0;
+		if (WPN_targetCache[i].pParent == target) WPN_targetCache[i].pParent = 0;
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_AttachVelOrientExternal);
+s128 MB_FindGravity(vec4 pos, int) __asm__("MB_FindGravity");
+int WPN_AttachVelOrientExternal(moby *pParent, vec4 *pPos, Hero *pHero, float sphericalAccuracy, float cylindricalAccuracy, float magneticAccuracy) __asm__("WPN_AttachVelOrientExternal");
+GAME_SECTION(WPN_AttachVelOrientExternal) int WPN_AttachVelOrientExternal(moby *pParent, vec4 *pPos, Hero *pHero, float sphericalAccuracy, float cylindricalAccuracy, float magneticAccuracy)
+{
+	int i;
+	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
+	for (i = 0; i < 0x80; i++) {
+		if (WPN_velOrientationCache[i].pParent == 0) {
+			vec4 pos;
+			if (pPos) pos = *pPos;
+			else pos = pParent->pos;
+			WPN_VelOrientationCache *c = &WPN_velOrientationCache[i];
+			c->pParent = pParent;
+			c->sphericalAccuracy = sphericalAccuracy;
+			c->cylindricalAccuracy = cylindricalAccuracy;
+			c->magneticAccuracy = magneticAccuracy;
+			if (g_gameType == 0 && pHero->ground.magnetic) c->curGravity = pHero->pMoby->rMtx.m_v2;
+			else c->curGravity.v = MB_FindGravity(pos, 1);
+			return i;
+		}
+	}
+	return -1;
+}
 
 GAME_SECTION(WPN_RemoveVelOrientExternal) void WPN_RemoveVelOrientExternal(int index)
 {
 	if (index < 0) return;
-	WPN_VelOrientCache *c = &WPN_velOrientationCache[index];
+	WPN_VelOrientationCache *c = &WPN_velOrientationCache[index];
 	c->pParent = 0;
 }
 
@@ -218,10 +233,10 @@ JUNK_ASM(func_004EAAD8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-GAME_SECTION(WPN_KillAllSoundsForPendingScene) void WPN_KillAllSoundsForPendingScene(WpnHero *pHero)
+GAME_SECTION(WPN_KillAllSoundsForPendingScene) void WPN_KillAllSoundsForPendingScene(Hero *pHero)
 {
 	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
-	if (HandGadgetID(pHero) == 5 && gameMode == 8) {
+	if (pHero->HandGadgetID() == 5 && gameMode == 8) {
 		Camera_SetFov(0, 1.1100293f, 0, 3, 0.005f, 0.2f, 0.0f);
 		SetTfragDistsByFOV(1);
 	}
@@ -238,9 +253,9 @@ JUNK_ASM(func_004EAB68,
 GAME_SECTION(WPN_SetUpgradeGadgetMode) void WPN_SetUpgradeGadgetMode(int gadget, int mode)
 {
 	if (WPN_UpdateCountDown == 0) {
-		if (_WPN_umv.gadget != gadget || _WPN_umv.mode != mode) {
-			_WPN_umv.gadget = gadget;
-			_WPN_umv.mode = mode;
+		if (_WPN_umv.weaponId != gadget || _WPN_umv.curLevel != mode) {
+			_WPN_umv.weaponId = gadget;
+			_WPN_umv.curLevel = mode;
 			WPN_UpdateCountDown = 0x2d;
 		}
 	}
@@ -257,11 +272,11 @@ GAME_SECTION(WPN_UpgradeModeUnInit) void WPN_UpgradeModeUnInit()
 		if (HelpDataMessages[0x680].timesUsed == 0) Help_QueueMessage(0x2fab, 0x680, 2, 0, 0.0f, 1.0f, 0.0f, 64.0f);
 		else if (HelpDataMessages[0x681].timesUsed == 0) Help_QueueMessage(0x2fac, 0x681, 2, 0, 0.0f, 1.0f, 0.0f, 64.0f);
 	}
-	_WPN_umv.gadget = -1;
-	_WPN_umv.mode = -1;
+	_WPN_umv.weaponId = -1;
+	_WPN_umv.curLevel = -1;
 }
 
-GAME_SECTION(WPN_SetOClass) void WPN_SetOClass(WpnMoby *pMoby, int oClass)
+GAME_SECTION(WPN_SetOClass) void WPN_SetOClass(moby *pMoby, int oClass)
 {
 	void *pVar = pMoby->pVar;
 	InitMobyInstance(pMoby, oClass, false);
@@ -290,7 +305,7 @@ GAME_SECTION(WPN_drawIcon) void WPN_drawIcon(void *pMoby)
 	ModBasicDef pMod;
 	unsigned long iTex0;
 	int index;
-	pMod = *GadgetBox::GetModBasicDefDirectly(GadgetBox::GetDefaultBasicMod(_WPN_umv.gadget, _WPN_umv.mode + 1));
+	pMod = GadgetBox::GetModBasicDefDirectly(GadgetBox::GetDefaultBasicMod(_WPN_umv.weaponId, _WPN_umv.curLevel + 1));
 	PackQuadLTRB(vPoints, 390.0f, 345.0f, 430.0f, 385.0f);
 	index = GetIconFrame(pMod.icon, 0);
 	iTex0 = GetFrameTex(index);
@@ -303,7 +318,7 @@ GAME_SECTION(WPN_IsUpgradeMoby) int WPN_IsUpgradeMoby(void *moby)
 	int i;
 	if (!moby) return 0;
 	for (i = 0; i < 4; i++) {
-		if (_WPN_umv.mobys[i] == moby) return 1;
+		if (_WPN_umv.pReserveMoby[i] == moby) return 1;
 	}
 	return 0;
 }
@@ -336,7 +351,24 @@ JUNK_ASM(func_004EDD80,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_AddHeroExternal_Pos);
+void MB_TrackMoby_OneFrame(moby *, moby *, vec4, vec4f &, vec4 &, vec4f &) __asm__("MB_TrackMoby_OneFrame");
+void WPN_AddHeroExternal_Pos(vec4 &, vec4 &, Hero *) __asm__("WPN_AddHeroExternal_Pos");
+GAME_SECTION(WPN_AddHeroExternal_Pos) void WPN_AddHeroExternal_Pos(vec4 &res, vec4 &vec, Hero *pHero)
+{
+	/* Retail stores $0 as a quadword. */
+	register s128 zero __asm__("$0");
+	vec4f oldRot;
+	vec4f crapRot;
+	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
+	if (WPN_TrackMoby != 0) {
+		if (g_gameType != 1) {
+			*(s128 *)&crapRot = zero;
+			MB_TrackMoby_OneFrame(pHero->pMoby, WPN_TrackMoby, vec, crapRot, res, oldRot);
+		}
+	} else {
+		res = vec;
+	}
+}
 
 JUNK_ASM(func_004EDE10,
 	"\taddiu $29, $29, 0x40\n"
@@ -352,14 +384,14 @@ JUNK_ASM(func_004EDE10,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-GAME_SECTION(WPN_RC3InitWeaponsOnMovingTrain) int WPN_RC3InitWeaponsOnMovingTrain(WpnHero *pHero)
+GAME_SECTION(WPN_RC3InitWeaponsOnMovingTrain) int WPN_RC3InitWeaponsOnMovingTrain(Hero *pHero)
 {
 	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
 	int ret;
 	if (WPN_OnMovingTrainUntil >= worldUpdateTime) {
-		WPN_TrackMoby = pHero->groundMoby;
+		WPN_TrackMoby = pHero->ground.pMoby;
 		if (WPN_TrackMoby) {
-			ret = WPN_TrackMoby->unkbc;
+			ret = WPN_TrackMoby->oClass;
 		} else {
 			ret = 1;
 		}
@@ -374,9 +406,9 @@ JUNK_ASM(func_004EDEA0,
 	"\tsw $2, -0x4000($28)\n"
 	"\tnop\n");
 
-GAME_SECTION(WPN_BangelizeWeapons) void WPN_BangelizeWeapons(BangleMoby *pMoby, int rootID, int wpnLvl)
+GAME_SECTION(WPN_BangelizeWeapons) void WPN_BangelizeWeapons(moby *pMoby, int rootID, int wpnLvl)
 {
-	WpnGadgetDef *pGadget = GetGadgetDef(rootID, 0);
+	GadgetDef *pGadget = &GadgetBox::GetGadgetDef(rootID, 0);
 	switch (rootID) {
 	case 2:
 		if (wpnLvl != 9) {
@@ -463,32 +495,32 @@ GAME_SECTION(WPN_BangelizeWeapons) void WPN_BangelizeWeapons(BangleMoby *pMoby, 
 }
 
 extern volatile int g_gameTypeVol __asm__("g_gameType");
-HoloInterface *HoloGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
 GAME_SECTION(WPN_TurnOnHoloShields) void WPN_TurnOnHoloShields(int teamIndex)
 {
 	int i;
 	int j;
-	HoloInterface *pInterface;
+	M9787_HoloshieldCoverInterface_t *pCover;
+	M9819_Interface_t *pShields;
 	for (i = 0; i < 10; i++) {
-		if (g_HoloHero[i] == 0 || (g_HoloHero[i]->teamIndex != teamIndex && (g_gameTypeVol != 0 || g_gameRulesVol != 1 || teamIndex < 0))) {
+		if (g_Hero[i] == 0 || (g_Hero[i]->mpTeam != teamIndex && (g_gameTypeVol != 0 || g_gameRulesVol != 1 || teamIndex < 0))) {
 			for (j = 0; j < 4; j++) {
-				HoloMoby *pMoby = (HoloMoby *)WPN_HoloShields[i][j];
+				moby *pMoby = WPN_HoloShields[i][j];
 				if (pMoby) {
-					pMoby->collData = pMoby->pClass->collision;
+					pMoby->collData = (int *)pMoby->pClass->collision;
 				}
 			}
 		}
 	}
 	if (g_gameType == 0 && teamIndex == -1) {
-		pInterface = HoloGetInterface(0x263b, 0, 0xc);
-		if (pInterface && pInterface->turnOn) {
-			pInterface->turnOn();
+		pCover = (M9787_HoloshieldCoverInterface_t *)MobyGetInterface(0x263b, 0, 0xc);
+		if (pCover && pCover->TurnOnHoloshieldCover) {
+			pCover->TurnOnHoloshieldCover();
 		}
 	}
 	if (g_gameType == 1) {
-		pInterface = HoloGetInterface(0x265b, 0, 0x14);
-		if (pInterface && pInterface->turnOnTeam) {
-			pInterface->turnOnTeam(teamIndex);
+		pShields = (M9819_Interface_t *)MobyGetInterface(0x265b, 0, 0x14);
+		if (pShields && pShields->TurnOnHoloShields) {
+			pShields->TurnOnHoloShields(teamIndex);
 		}
 	}
 }
@@ -499,16 +531,16 @@ GAME_SECTION(WPN_TurnOffHoloShields) void WPN_TurnOffHoloShields()
 	int j;
 	for (i = 0; i < 10; i++) {
 		for (j = 0; j < 4; j++) {
-			if (WPN_HoloShields[i][j]) WPN_HoloShields[i][j][0x26] = 0;
+			if (WPN_HoloShields[i][j]) WPN_HoloShields[i][j]->collData = 0;
 		}
 	}
 	if (g_gameType == 0) {
-		void *pInterface = MobyGetInterface(0x263b, 0, 0xc);
-		if (pInterface && ((void (**)())pInterface)[1]) ((void (**)())pInterface)[1]();
+		M9787_HoloshieldCoverInterface_t *pCover = (M9787_HoloshieldCoverInterface_t *)MobyGetInterface(0x263b, 0, 0xc);
+		if (pCover && pCover->TurnOffHoloshieldCover) pCover->TurnOffHoloshieldCover();
 	}
 	if (g_gameType == 1) {
-		void *pInterface = MobyGetInterface(0x265b, 0, 0x14);
-		if (pInterface && ((void (**)(int))pInterface)[4]) ((void (**)(int))pInterface)[4](-1);
+		M9819_Interface_t *pShields = (M9819_Interface_t *)MobyGetInterface(0x265b, 0, 0x14);
+		if (pShields && pShields->TurnOffHoloShields) pShields->TurnOffHoloShields(-1);
 	}
 }
 

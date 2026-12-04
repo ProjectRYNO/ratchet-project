@@ -3,13 +3,23 @@
 #include "guber/LocalHero.h"
 
 
-typedef struct tnDifficulty {
+struct TN_Info { // 0x24
+	/* 0x00 */ float heroDamageFactor;
+	/* 0x04 */ float enemyDamageFactor;
+	/* 0x08 */ float botThreatFactor;
+	/* 0x0c */ float crateHealthFactor;
+	/* 0x10 */ float crateAmmoPercent;
+	/* 0x14 */ float ammoFromEnemyFactor;
+	/* 0x18 */ float speedFactor;
+	/* 0x1c */ float accuracyFactor;
+	/* 0x20 */ float vehicleDamageFactor;
+};
+
+struct TN_Data { // 0xb8
 	/* 0x00 */ float killedHp;
-	/* 0x04 */ char unk04[0x14];
-	/* 0x18 */ float ammoFactor;
-	/* 0x1c */ char unk1c[8];
-} tnDifficulty_t;
-extern tnDifficulty_t TN_difficultyTuning[] __asm__("TN_difficultyTuning");
+	/* 0x04 */ TN_Info info[5];
+};
+extern TN_Data TN_difficultyTuning __asm__("TN_difficultyTuning");
 extern int TN_difficultyLevel __asm__("TN_difficultyLevel");
 extern Hero *g_Hero[10] __asm__("g_Hero");
 extern int Level __asm__("Level");
@@ -27,7 +37,7 @@ GAME_SECTION(TN_CalculateAmmoFromEnemies) int TN_CalculateAmmoFromEnemies(int ki
 	int ammoToSpawn;
 	float spawnAmmoVariable;
 	if (GB_VehicleHasPlayerLockedIn()) return 0;
-	TN_difficultyTuning[0].killedHp += (float)killedHp;
+	TN_difficultyTuning.killedHp += (float)killedHp;
 	heroMaxHp = 0.0f;
 	{
 		Hero *pHero = g_Hero[0];
@@ -40,13 +50,13 @@ GAME_SECTION(TN_CalculateAmmoFromEnemies) int TN_CalculateAmmoFromEnemies(int ki
 	}
 	ammoToSpawn = 0;
 	{
-		float factor = TN_difficultyTuning[TN_difficultyLevel].ammoFactor;
+		float factor = TN_difficultyTuning.info[TN_difficultyLevel].ammoFromEnemyFactor;
 		float rnd = MB_randRange(1.0f, 2.0f);
 		spawnAmmoVariable = heroMaxHp * factor * rnd;
 	}
 	if (Level == 0xf && mf_activeMissionIndex == 3 && MB_rand(4) == 0) spawnAmmoVariable = 0.0f;
-	while (spawnAmmoVariable < TN_difficultyTuning[0].killedHp) {
-		TN_difficultyTuning[0].killedHp -= spawnAmmoVariable;
+	while (spawnAmmoVariable < TN_difficultyTuning.killedHp) {
+		TN_difficultyTuning.killedHp -= spawnAmmoVariable;
 		ammoToSpawn++;
 		if (spawnAmmoVariable <= 0.0f) break;
 	}

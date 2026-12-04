@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "globals.h"
 #include "gameglobals.h"
+#include "sound.h"
 struct binblock;
 struct UberSound;
 
@@ -9,11 +10,6 @@ typedef struct restartData {
 	/* 0x00 */ int flag;
 	/* 0x04 */ char unk04[0x100];
 } restartData_t;
-typedef struct soundDataView {
-	/* 0x00 */ char unk00[0x43];
-	/* 0x43 */ unsigned char reverb_changed;
-	/* 0x44 */ char unk44[0x100];
-} soundDataView_t;
 
 extern restartData_t restartData __asm__("D_171B2C");
 void *mpeg_malloc(unsigned int size, unsigned int align) __asm__("mpeg_malloc");
@@ -33,7 +29,7 @@ unsigned int mpeg_b_allocated __asm__("D_2206DC") GAME_GP_DATA = 0;
 unsigned int mpeg_c_allocated __asm__("D_2206E0") GAME_GP_DATA = 0;
 void FastMemZero(void *, int) __asm__("FastMemZero");
 void mpeg_malloc_reset(void *a, unsigned int size_a, void *b, unsigned int size_b, void *c, unsigned int size_c) __asm__("mpeg_malloc_reset");
-extern soundDataView_t Sound __asm__("Sound");
+extern SoundGlobals Sound __asm__("Sound");
 extern MovieQueue gMovieQueue __asm__("gMovieQueue");
 extern int gFadeVolumes[6] __asm__("gFadeVolumes");
 extern int pendingGameMode __asm__("pendingGameMode");
@@ -47,11 +43,6 @@ void VU1_initChain() __asm__("VU1_initChain");
 void mode_movieUnInit() __asm__("mode_movieUnInit");
 
 
-struct musicStartView {
-	/* 0x00 */ char unk00[0x1c];
-	/* 0x1c */ short track;
-	/* 0x1e */ char unk1e[0x100];
-};
 extern musicStartView musicStart __asm__("musicStart");
 extern int g_movie_lsn __asm__("g_movie_lsn");
 extern int g_movie_size __asm__("g_movie_size");
@@ -95,7 +86,7 @@ GAME_SECTION(mode_movieInit___dupe2) void mode_movieInit(int lsn, int size, binb
 	g_movie_language = language;
 	g_fullscreen = fullscreen;
 	FadeToBlack(4, 1);
-	movie_track = musicStart.track;
+	movie_track = musicStart.play.track;
 	UberSound_Stop(1);
 	FastMemSet(gFadeVolumes, 0x400, 0x18);
 	Help_Kill();

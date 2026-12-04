@@ -202,4 +202,11 @@ struct wadinfo { // 0x101a8
 	/* 0x0dab8 */ levelscenewad levelscene;
 };
 
+struct sceCdRMode { // 0x4
+	/* 0x0 */ unsigned char trycount;
+	/* 0x1 */ unsigned char spindlctrl;
+	/* 0x2 */ unsigned char datapattern;
+	/* 0x3 */ unsigned char pad;
+};
+
 #endif

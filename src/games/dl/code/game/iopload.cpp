@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "fs.h"
 #include "gameglobals.h"
+#include "iopload.h"
 
 
 extern int iopInitialized __asm__("D_21DD38");
@@ -29,23 +30,12 @@ typedef struct iopLoadEntry {
 	/* 0x08 */ void *load;
 	/* 0x0c */ void *unload;
 } iopLoadEntry_t;
-typedef struct nwInfoFlags {
-	/* 0x000 */ int state;
-	/* 0x004 */ char unk04[0x260];
-	/* 0x264 */ unsigned char useNet;
-	/* 0x265 */ char unk265[0x100];
-} nwInfoFlags_t;
-typedef struct nwInfoCnf {
-	/* 0x00 */ unsigned char useCnf;
-	/* 0x01 */ char unk01[0x100];
-} nwInfoCnf_t;
 extern iopLoadEntry_t g_iopload_function_table[] __asm__("g_iopload_function_table");
 int g_iopload_function_table_size __asm__("g_iopload_function_table_size") GAME_GP_DATA = 0;
 extern unsigned char g_iopload_core_modules_initialized __asm__("g_iopload_core_modules_initialized");
 extern unsigned char g_iopload_singleplayer_modules_loaded __asm__("g_iopload_singleplayer_modules_loaded");
 extern unsigned char g_iopload_multiplayer_modules_loaded __asm__("g_iopload_multiplayer_modules_loaded");
-extern nwInfoFlags_t g_nwInfo __asm__("g_nwInfo");
-extern nwInfoCnf_t g_nwInfoCnf __asm__("D_1723C4");
+extern tNW_Info g_nwInfo __asm__("g_nwInfo");
 int UnloadIOPModule(int) __asm__("UnloadIOPModule");
 extern "C" void ezNetCnfInit();
 extern "C" void ezNetCtlInit();
@@ -62,42 +52,23 @@ int LgKbmCallback() __asm__("LgKbmCallback");
 void UninitializeCoreIOPModules() __asm__("UninitializeCoreIOPModules");
 void InitializeCoreIOPModules() __asm__("InitializeCoreIOPModules");
 
-struct IopDataBlock {
-	/* 0x0 */ int offset;
-	/* 0x4 */ int length;
-};
-struct IOPMODULELOAD {
-	/* 0x000 */ int module_id;
-	/* 0x004 */ int unk004;
-	/* 0x008 */ int load_size;
-	/* 0x00c */ int unload_size;
-	/* 0x010 */ int size_diff;
-	/* 0x014 */ int argument_size;
-	/* 0x018 */ char arguments[256];
-	/* 0x118 */ char name[64];
-	/* 0x158 */ unsigned char loaded;
-	/* 0x159 */ char unk159[3];
-	/* 0x15c */ void *irx_data;
-	/* 0x160 */ IopDataBlock *irx_module;
-	/* 0x164 */ int function_set;
-};
-struct IOPMODULELOADQUEUE {
-	/* 0x0000 */ int num_iop_modules;
-	/* 0x0004 */ int max_size;
-	/* 0x0008 */ int actual_load_size;
-	/* 0x000c */ int expected_load_size;
-	/* 0x0010 */ IOPMODULELOAD iop_modules[25];
-};
 extern int g_iopload_single_gadgetcache_size __asm__("D_21DD4C");
 extern int g_iopload_single_astrm_size __asm__("D_21DD48");
 extern int g_iopload_multi_size __asm__("D_21DD44");
+extern "C" {
+	int sprintf(char *, const char *, ...);
+	void *memset(void *, int, unsigned int);
+	void *sceSifAllocIopHeap(int);
+	int sceSifFreeIopHeap(void *);
+	unsigned int sceSifQueryMaxFreeMemSize();
+}
 extern IOPMODULELOADQUEUE g_iopload_multiplayer_queues[1] __asm__("g_iopload_multiplayer_queues");
 extern char g_iopload_multiplayer_unload_message[] __asm__("D_3D08A8");
 extern "C" {
 	int sceSifStopModule(int, int, const char *, int *);
 	int sceSifUnloadModule(int);
 	int snd_InitVAGStreamingEx(int, int, int, int);
-	int ezNetCnfExit(void *);
+	int ezNetCnfExit();
 	int lgKbMResumeThread(void *);
 	int lgKbMUnloadIopModule();
 }
@@ -111,11 +82,6 @@ void LoadSinglePlayerIOPModules(void *) __asm__("LoadSinglePlayerIOPModules");
 void UnloadSinglePlayerIOPModules() __asm__("UnloadSinglePlayerIOPModules");
 void UnloadMultiPlayerIOPModules() __asm__("UnloadMultiPlayerIOPModules");
 
-struct ezNetCtlStatus {
-	/* 0x00 */ int unk00[12];
-	/* 0x30 */ int state;
-	/* 0x34 */ int unk34[3];
-};
 typedef int (*IOPLOAD_UNLOAD_CALLBACK)(IOPMODULELOAD *);
 extern "C" {
 	int sceSifSearchModuleByName(const char *);
@@ -142,7 +108,7 @@ struct sceSifDmaData {
 	/* 0xc */ unsigned int mode;
 };
 extern "C" unsigned int sceSifSetDma(sceSifDmaData *, int);
-static void DmaToIop(void *, void *, int) __asm__("DmaToIop");
+void DmaToIop(void *, void *, int) __asm__("DmaToIop");
 
 void LoadIOPModuleQueueSet(IOPMODULELOADQUEUE *, int, char *) __asm__("LoadIOPModuleQueueSet");
 extern IOPMODULELOADQUEUE g_core_iop_module_queue[1] __asm__("g_core_iop_module_queue");
@@ -156,31 +122,31 @@ extern char g_irxname_989snd[] __asm__("D_21EF58");
 extern char g_irxname_astrm[] __asm__("D_21EF68");
 extern char g_core_iop_message[] __asm__("D_3D0768");
 struct irxwad {
-	/* 0x00 */ IopDataBlock unk00;
-	/* 0x08 */ IopDataBlock sio2man;
-	/* 0x10 */ IopDataBlock mcman;
-	/* 0x18 */ IopDataBlock mcserv;
-	/* 0x20 */ IopDataBlock padman;
-	/* 0x28 */ IopDataBlock mtapman;
-	/* 0x30 */ IopDataBlock libsd;
-	/* 0x38 */ IopDataBlock _989snd;
-	/* 0x40 */ IopDataBlock unk40;
-	/* 0x48 */ IopDataBlock inet;
-	/* 0x50 */ IopDataBlock netcnf;
-	/* 0x58 */ IopDataBlock inetctl;
-	/* 0x60 */ IopDataBlock msifrpc;
-	/* 0x68 */ IopDataBlock dev9;
-	/* 0x70 */ IopDataBlock smap;
-	/* 0x78 */ IopDataBlock libnetb;
-	/* 0x80 */ IopDataBlock ppp;
-	/* 0x88 */ IopDataBlock pppoe;
-	/* 0x90 */ IopDataBlock usbd;
-	/* 0x98 */ IopDataBlock lgaud;
-	/* 0xa0 */ IopDataBlock eznetcnf;
-	/* 0xa8 */ IopDataBlock eznetctl;
-	/* 0xb0 */ IopDataBlock lgkbm;
-	/* 0xb8 */ IopDataBlock unkb8;
-	/* 0xc0 */ IopDataBlock astrm;
+	/* 0x00 */ datablock unk00;
+	/* 0x08 */ datablock sio2man;
+	/* 0x10 */ datablock mcman;
+	/* 0x18 */ datablock mcserv;
+	/* 0x20 */ datablock padman;
+	/* 0x28 */ datablock mtapman;
+	/* 0x30 */ datablock libsd;
+	/* 0x38 */ datablock _989snd;
+	/* 0x40 */ datablock unk40;
+	/* 0x48 */ datablock inet;
+	/* 0x50 */ datablock netcnf;
+	/* 0x58 */ datablock inetctl;
+	/* 0x60 */ datablock msifrpc;
+	/* 0x68 */ datablock dev9;
+	/* 0x70 */ datablock smap;
+	/* 0x78 */ datablock libnetb;
+	/* 0x80 */ datablock ppp;
+	/* 0x88 */ datablock pppoe;
+	/* 0x90 */ datablock usbd;
+	/* 0x98 */ datablock lgaud;
+	/* 0xa0 */ datablock eznetcnf;
+	/* 0xa8 */ datablock eznetctl;
+	/* 0xb0 */ datablock lgkbm;
+	/* 0xb8 */ datablock unkb8;
+	/* 0xc0 */ datablock astrm;
 };
 void LoadCoreIOPModules(irxwad *irx_data) __asm__("LoadCoreIOPModules");
 
@@ -207,7 +173,36 @@ extern char g_multiplayer_iop_message[] __asm__("D_3D0888");
 void LoadMultiPlayerIOPModules(irxwad *irx_data) __asm__("LoadMultiPlayerIOPModules");
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", DmaToIop);
+
+
+extern char g_iopload_default_message[] __asm__("D_21EF28");
+void LoadIOPModuleQueue(IOPMODULELOADQUEUE *, void *) __asm__("LoadIOPModuleQueue");
+
+
+
+
+
+
+
+
+GAME_SECTION(DmaToIop) void DmaToIop(void *p_src_address, void *p_iop_address, int size)
+{
+	unsigned int offset;
+	unsigned int bytes_to_dma;
+	sceSifDmaData dma_data;
+
+	offset = 0;
+	do {
+		bytes_to_dma = size > 0xffff0 ? 0xffff0 : size;
+		dma_data.data = (unsigned int)p_src_address + offset;
+		dma_data.addr = (unsigned int)p_iop_address + offset;
+		dma_data.size = bytes_to_dma;
+		dma_data.mode = 0;
+		sceSifSetDma(&dma_data, 1);
+		size -= bytes_to_dma;
+		offset += bytes_to_dma;
+	} while (size != 0);
+}
 
 GAME_SECTION(DisplayIOPInfo) void DisplayIOPInfo()
 {
@@ -279,21 +274,25 @@ GAME_SECTION(StreamerLoadCallback) int StreamerLoadCallback()
 GAME_SECTION(Dev9Callback) unsigned char Dev9Callback()
 {
 	if (sceSifSearchModuleByName(g_dev9ModuleName) >= 0) {
-		g_nwInfo.useNet = 1;
+		g_nwInfo.m_bHardwarePresent = 1;
 		PreparePowerOff();
 	} else {
-		g_nwInfo.useNet = 0;
+		g_nwInfo.m_bHardwarePresent = 0;
 	}
-	return g_nwInfo.useNet;
+	return g_nwInfo.m_bHardwarePresent;
 }
 
 GAME_SECTION(EZNetCnfCallback) int EZNetCnfCallback()
 {
-	if (g_nwInfoCnf.useCnf) ezNetCnfInit();
+	if (g_nwInfo.m_bHardwarePresent) ezNetCnfInit();
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", EZNetCnfUnloadCallback);
+GAME_SECTION(EZNetCnfUnloadCallback) bool EZNetCnfUnloadCallback(void *)
+{
+	if (g_nwInfo.m_bHardwarePresent) ezNetCnfExit();
+	return true;
+}
 
 GAME_SECTION(LibNetBCallback) int LibNetBCallback()
 {
@@ -323,8 +322,8 @@ GAME_SECTION(LgKbmUnloadCallback) bool LgKbmUnloadCallback(void *module_info)
 
 GAME_SECTION(EZNetCtlCallback) int EZNetCtlCallback()
 {
-	g_nwInfo.state = 2;
-	if (g_nwInfo.useNet) ezNetCtlInit();
+	g_nwInfo.State = 2;
+	if (g_nwInfo.m_bHardwarePresent) ezNetCtlInit();
 	return 1;
 }
 
@@ -333,7 +332,7 @@ GAME_SECTION(EZNetCtlUnloadCallback) bool EZNetCtlUnloadCallback(void *module_in
 	int iterations = 5000;
 	char status_message[64];
 	ezNetCtlStatus status;
-	if (g_nwInfo.useNet) {
+	if (g_nwInfo.m_bHardwarePresent) {
 		ezNetCtlGetStatus(&status, status_message, 0x40);
 		if (status.state != 5 && status.state != 0) ezNetCtlDownInterface();
 		do {
@@ -388,10 +387,10 @@ GAME_SECTION(QueueIOPModuleLoad) void QueueIOPModuleLoad(IOPMODULELOADQUEUE *que
 	int max;
 	int len;
 	queue->iop_modules[queue->num_iop_modules].irx_data = irx_data;
-	queue->iop_modules[queue->num_iop_modules].irx_module = (IopDataBlock *)irx_module;
-	queue->iop_modules[queue->num_iop_modules].unk004 = expected_size;
+	queue->iop_modules[queue->num_iop_modules].irx_module = (datablock *)irx_module;
+	queue->iop_modules[queue->num_iop_modules].module_expected_size = expected_size;
 	queue->iop_modules[queue->num_iop_modules].argument_size = argc;
-	queue->iop_modules[queue->num_iop_modules].function_set = function_set;
+	queue->iop_modules[queue->num_iop_modules].function_set = (IOPMODULEFUNCTIONSET)function_set;
 	if (module_name) {
 		strncpy(queue->iop_modules[queue->num_iop_modules].name, module_name, 0x40);
 	} else {
@@ -408,16 +407,58 @@ GAME_SECTION(QueueIOPModuleLoad) void QueueIOPModuleLoad(IOPMODULELOADQUEUE *que
 		max = queue->iop_modules[n].irx_module->length;
 	}
 	queue->max_size = max;
-	len = queue->iop_modules[n].unk004;
+	len = queue->iop_modules[n].module_expected_size;
 	queue->num_iop_modules = n + 1;
 	queue->expected_load_size = queue->expected_load_size + len;
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", LoadIOPModuleQueue);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", LoadIOPModuleQueueSet);
+GAME_SECTION(LoadIOPModuleQueueSet) void LoadIOPModuleQueueSet(IOPMODULELOADQUEUE *queues, int num_queues, char *message)
+{
+	int i;
+	int iop_load_buffer_size;
+	int expected_load_size;
+	char warning[128];
+	void *load_address;
+	void *iop_address;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", UnloadIOPModuleQueue);
+	memset(warning, 0, sizeof(warning));
+	sprintf(warning, message ? message : g_iopload_default_message);
+	for (i = 0; i < num_queues; i++) {
+		iop_load_buffer_size = sceSifQueryMaxFreeMemSize();
+		expected_load_size = queues[i].expected_load_size;
+		iop_load_buffer_size -= expected_load_size;
+		DisplayIOPInfo();
+		iop_address = sceSifAllocIopHeap(expected_load_size + 0x800);
+		DisplayIOPInfo();
+		load_address = sceSifAllocIopHeap(iop_load_buffer_size - 0x800);
+		DisplayIOPInfo();
+		if (iop_address) sceSifFreeIopHeap(iop_address);
+		DisplayIOPInfo();
+		LoadIOPModuleQueue(&queues[i], load_address);
+		if (load_address) sceSifFreeIopHeap(load_address);
+		DisplayIOPInfo();
+	}
+}
+
+GAME_SECTION(UnloadIOPModuleQueue) void UnloadIOPModuleQueue(IOPMODULELOADQUEUE *queue)
+{
+	int free_memory_before_unload;
+	int i;
+	IOPLOAD_UNLOAD_CALLBACK unload_callback;
+
+	for (i = queue->num_iop_modules - 1; i >= 0; i--) {
+		free_memory_before_unload = sceSifQueryTotalFreeMemSize();
+		unload_callback = (IOPLOAD_UNLOAD_CALLBACK)GetModuleUnloadCallback(queue->iop_modules[i].function_set);
+		if (queue->iop_modules[i].loaded && unload_callback) {
+			unload_callback(&queue->iop_modules[i]);
+			DisplayIOPInfo();
+		}
+		queue->iop_modules[i].module_unload_size = sceSifQueryTotalFreeMemSize() - free_memory_before_unload;
+		queue->iop_modules[i].module_memory_leak = queue->iop_modules[i].module_load_size - queue->iop_modules[i].module_unload_size;
+	}
+}
 
 GAME_SECTION(UnloadIOPModuleQueueSet) void UnloadIOPModuleQueueSet(IOPMODULELOADQUEUE *queues, int num_queues, char *message)
 {
@@ -442,7 +483,14 @@ GAME_SECTION(LoadCoreIOPModules) void LoadCoreIOPModules(irxwad *irx_data)
 	LoadIOPModuleQueueSet(g_core_iop_module_queue, 1, g_core_iop_message);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", LoadSinglePlayerIOPModules);
+GAME_SECTION(LoadSinglePlayerIOPModules) void LoadSinglePlayerIOPModules(void *irx_data)
+{
+	if (!g_iopload_core_modules_initialized && !g_iopload_singleplayer_modules_loaded && !g_iopload_multiplayer_modules_loaded) {
+		AstrmCreateStreams(0x8000, 7);
+		GadgetCache::Initialize();
+		g_iopload_singleplayer_modules_loaded = 1;
+	}
+}
 
 GAME_SECTION(UnloadSinglePlayerIOPModules) void UnloadSinglePlayerIOPModules()
 {

@@ -42,12 +42,7 @@ void UpdateMobyAnim(void *) __asm__("UpdateMobyAnim");
 void AnimEvaluateResolve(void *) __asm__("AnimEvaluateResolve");
 void PostUpdateMoby(void *) __asm__("PostUpdateMoby");
 void TransitionMP_UpdateMoby() __asm__("TransitionMP_UpdateMoby");
-typedef struct scrnData {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-	/* 0x08 */ char unk08[0x100];
-} scrnData_t;
-extern scrnData_t Scrn __asm__("Scrn");
+extern SCRN Scrn __asm__("Scrn");
 float D_220FEC __asm__("D_220FEC") GAME_GP_DATA = 0;
 float D_220FF0 __asm__("D_220FF0") GAME_GP_DATA = 0;
 float D_220FF4 __asm__("D_220FF4") GAME_GP_DATA = 0;
@@ -120,6 +115,7 @@ void VU1_addGSregister(unsigned int, unsigned long, bool) __asm__("VU1_addGSregi
 unsigned long GetEffectTex(int, int) __asm__("GetEffectTex");
 void DrawSprite(float, float, float, float, int, int, int, int, unsigned long, unsigned long) __asm__("DrawSprite___dupe2");
 void TransitionMP_DrawSplashArt() __asm__("TransitionMP_DrawSplashArt");
+
 
 GAME_SECTION(TransitionPre_Lobby) int TransitionPre_Lobby(int arg)
 {

@@ -1,6 +1,8 @@
 #ifndef LOADERS_H
 #define LOADERS_H
 
+#include "vector.h"
+
 typedef struct { // 0x20
 	/* 0x00 */ int pifID;
 	/* 0x04 */ int fileSize;
@@ -11,5 +13,18 @@ typedef struct { // 0x20
 	/* 0x18 */ int clutOrder;
 	/* 0x1c */ int mipLevels;
 } PifHeader;
+
+struct LevelChunkDef { // 0x60
+	/* 0x00 */ int active_id;
+	/* 0x04 */ void *coll_data;
+	/* 0x08 */ void *tfrag_data;
+	/* 0x0c */ int valid_cnt;
+	/* 0x10 */ short *tfrag_tex_ofs;
+	/* 0x14 */ short *tfrag_clusters;
+	/* 0x18 */ int tfrag_total_cnt;
+	/* 0x1c */ int tfrag_occl_valid;
+	/* 0x20 */ vec4 plane_pos[2];
+	/* 0x40 */ vec4 plane_nrm[2];
+};
 
 #endif

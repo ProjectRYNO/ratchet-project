@@ -16,6 +16,8 @@ float FastCos(float) __asm__("FastCos");
 void RotatePoints(vec2 *, int, float) __asm__("RotatePoints");
 
 
+float FastNearestPointOnLine3(vec4 *pOut, vec4 *pPoint, vec4 *pA, vec4 *pB) __asm__("FastNearestPointOnLine3");
+
 GAME_SECTION(SetZ) void SetZ(unsigned int iZ)
 {
 	Draw2DZ = iZ & 0xffffff;
@@ -189,7 +191,36 @@ GAME_SECTION(FastIntersectVert) void FastIntersectVert(void)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", FastGenerateVert);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", FastNearestPointOnLine3);
+GAME_SECTION(FastNearestPointOnLine3) float FastNearestPointOnLine3(vec4 *pOut, vec4 *pPoint, vec4 *pA, vec4 *pB)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	vaddw.xyz $vf24, $vf0, $vf0w\n"
+		"	lqc2 $vf1, 0x0($5)\n"
+		"	lqc2 $vf2, 0x0($6)\n"
+		"	lqc2 $vf3, 0x0($7)\n"
+		"	vsub.xyz $vf4, $vf2, $vf1\n"
+		"	vsub.xyz $vf5, $vf3, $vf1\n"
+		"	vmul.xyz $vf6, $vf4, $vf4\n"
+		"	vmul.xyz $vf7, $vf4, $vf5\n"
+		"	vadday.x ACC, $vf6, $vf6y\n"
+		"	vmaddz.x $vf6, $vf24, $vf6z\n"
+		"	vadday.x ACC, $vf7, $vf7y\n"
+		"	vmaddz.x $vf7, $vf24, $vf7z\n"
+		"	vdiv Q, $vf7x, $vf6x\n"
+		"	vwaitq\n"
+		"	vaddq.x $vf8, $vf0, Q\n"
+		"	vminiw.x $vf7, $vf8, $vf0w\n"
+		"	qmfc2.ni $8, $vf8\n"
+		"	nop\n"
+		"	vmaxx.x $vf7, $vf7, $vf0x\n"
+		"	mtc1 $8, $f0\n"
+		"	vmulax.xyz ACC, $vf4, $vf7x\n"
+		"	vmaddw.xyz $vf1, $vf1, $vf0w\n"
+		"	jr $31\n"
+		"	sqc2 $vf1, 0x0($4)\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(FastNearestPointOnLine3) : : : "memory");
+}
 
 void FastDrawQuadReal(void) __asm__("FastDrawQuadReal");
 GAME_SECTION(FastDrawQuadReal) void FastDrawQuadReal(void)

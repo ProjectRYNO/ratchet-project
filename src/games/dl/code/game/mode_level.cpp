@@ -2,6 +2,8 @@
 #include "game_section.h"
 #include "wad.h"
 #include "draw.h"
+#include "gameglobals.h"
+#include "globals.h"
 
 
 extern int pendingGameMode __asm__("pendingGameMode");
@@ -28,20 +30,10 @@ extern float ScreenFade[2] __asm__("ScreenFade");
 extern int gFadeVolumes[6] __asm__("gFadeVolumes");
 extern void *pPuzzleMaster __asm__("D_21FC90");
 extern int vu1_bufSize __asm__("vu1_bufSize");
-typedef struct musicData {
-	/* 0x00 */ char unk00[4];
-	/* 0x04 */ short loading;
-	/* 0x06 */ char unk06[0x100];
-} musicData_t;
-typedef struct memSlotsView {
-	/* 0x00 */ char unk00[0xc];
-	/* 0x0c */ char *vu1_chain;
-	/* 0x10 */ char unk10[0x100];
-} memSlotsView_t;
 extern SceneDef Scene __asm__("Scene");
 extern ViewContext VC __asm__("VC");
-extern musicData_t Music __asm__("Music");
-extern memSlotsView_t MemSlots __asm__("D_0023AB00");
+extern music_Globals Music __asm__("Music");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern wadinfo g_wad __asm__("D_001C2040");
 void WPN_KillAllSoundsForPendingScene(void *) __asm__("WPN_KillAllSoundsForPendingScene");
 int MCSTATE_GetState() __asm__("MCSTATE_GetState");

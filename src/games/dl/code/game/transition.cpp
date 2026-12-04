@@ -6,6 +6,7 @@
 #include "globals.h"
 #include "fs.h"
 #include "memcard.h"
+#include "sound.h"
 struct FXRegistrySystemInternal;
 
 
@@ -53,14 +54,7 @@ extern int g_TransitionSoundIds[16] __asm__("g_TransitionSoundIds");
 extern void *g_TransitionSoundBanks[16] __asm__("g_TransitionSoundBanks");
 extern int g_TransitionSoundHandles[16] __asm__("g_TransitionSoundHandles");
 extern int g_TransitionMovieIds[16] __asm__("g_TransitionMovieIds");
-struct MusicGlobals {
-	/* 0x00 */ void *trackPos;
-	/* 0x04 */ short loading;
-	/* 0x06 */ char stop;
-	/* 0x07 */ char off;
-	/* 0x08 */ char unk08[0xdc];
-};
-extern MusicGlobals Music __asm__("Music");
+extern music_Globals Music __asm__("Music");
 extern SceneDef Scene __asm__("Scene");
 extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern GSMEM GSmem __asm__("GSmem");
@@ -115,13 +109,6 @@ extern int PlanetTexLookup[36] __asm__("D_3DBF10");
 int FastDecompress(void *, void *) __asm__("FastDecompress");
 void Transition_UpdateScreenFade(int, int, int, int) __asm__("Transition_UpdateScreenFade");
 void Transition_LoadPlanetTex(int, int &, void *) __asm__("Transition_LoadPlanetTex");
-struct MemSlotsFullDef {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ char *vu1_chain[2];
-	/* 0x14 */ int unk14[3];
-	/* 0x20 */ char *level_base;
-};
-extern MemSlotsFullDef MemSlotsFull __asm__("D_0023AB00");
 extern int vu1_bufSize __asm__("vu1_bufSize");
 void FastMemSet(void *, int, int) __asm__("FastMemSet");
 
@@ -146,12 +133,7 @@ int LoadLevelData() __asm__("LoadLevelData");
 void DMAC_VIF1_Disable() __asm__("DMAC_VIF1_Disable");
 void ResetDrawGlobals() __asm__("ResetDrawGlobals");
 void Transition_Post() __asm__("Transition_Post");
-struct TrSoundGlobals {
-	/* 0x000 */ char unk000[0x29c];
-	/* 0x29c */ unsigned int transBankHandle;
-	/* 0x2a0 */ char unk2a0[0x20];
-};
-extern TrSoundGlobals TrSound __asm__("Sound");
+extern SoundGlobals Sound __asm__("Sound");
 struct TrSFXHeader {
 	/* 0x00 */ char unk00[0x2c];
 	/* 0x2c */ int sram_size;
@@ -166,19 +148,7 @@ struct TrHdr {
 	/* 0x0c */ int unk0c[0x2a];
 	/* 0xb4 */ int sound_offsets[16];
 };
-struct TrHeroSave {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ int points;
-	/* 0x10 */ char unk10[0x11];
-	/* 0x21 */ unsigned char blueBadges;
-	/* 0x22 */ unsigned char unk22;
-	/* 0x23 */ unsigned char greenBadges;
-	/* 0x24 */ unsigned char goldBadges;
-	/* 0x25 */ unsigned char blackBadges;
-	/* 0x26 */ char unk26[0x10];
-	/* 0x36 */ short progressionArmorLevel;
-};
-extern TrHeroSave HeroSave __asm__("HeroSave");
+extern _HeroSave HeroSave __asm__("HeroSave");
 static inline int GetPoints() { return HeroSave.points; }
 static inline int GetGreenBadges() { return HeroSave.greenBadges; }
 static inline int GetBlueBadges() { return HeroSave.blueBadges; }
@@ -219,20 +189,10 @@ extern qword_t *vu1_bufPtr __asm__("vu1_bufPtr");
 extern qword_t gs_regs_blur_copy[] __asm__("D_3DBFA0");
 extern qword_t aaDisplayRegs[] __asm__("aaDisplayRegs");
 extern qword_t gs_regs_normal[] __asm__("gs_regs_normal");
-struct TrCollOutput {
-	/* 0x00 */ int unk00[4];
-	/* 0x10 */ unsigned int call_cnt;
-	/* 0x14 */ int unk14[3];
-};
-extern TrCollOutput CollOutput __asm__("CollOutput");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
 extern char OcclVisibility[] __asm__("OcclVisibility");
 extern void *LevelSounds __asm__("LevelSounds");
 extern int Level __asm__("Level");
-struct TrSoundHandles {
-	/* 0x00 */ char unk00[0x90];
-	/* 0x90 */ void *handles[0x84];
-};
-extern TrSoundHandles TrSoundH __asm__("Sound");
 void mode_requestChange(int, int, int, int, char *) __asm__("mode_requestChange");
 void mode_doChange() __asm__("mode_doChange");
 void MobyResetAnimLayerCache() __asm__("MobyResetAnimLayerCache");
@@ -286,6 +246,26 @@ void PostEffects_BloomApply_new() __asm__("PostEffects_BloomApply_new");
 void PostEffects_DofCreate_new() __asm__("PostEffects_DofCreate_new");
 void PostEffects_RegisterEngineCleanup() __asm__("PostEffects_RegisterEngineCleanup");
 void Transition_DefaultDraw(bool) __asm__("Transition_DefaultDraw");
+
+/* declared with a small-data size so GCC materializes the address whole (la), as retail does; the array has 16 entries */
+extern unsigned char g_TransitionMoviePlayedLa[1] __asm__("g_TransitionMoviePlayed");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 GAME_SECTION(Transition_GetDropshipTexture) int Transition_GetDropshipTexture(int level)
 {
@@ -581,11 +561,11 @@ GAME_SECTION(Transition_SetupForFrontend) void Transition_SetupForFrontend()
 	music_Stop();
 	Music.off = 1;
 	for (i = 0; i < 0x84; i++) {
-		if (TrSoundH.handles[i]) {
-			snd_UnloadBank(TrSoundH.handles[i]);
+		if (Sound.handles[i]) {
+			snd_UnloadBank((void *)Sound.handles[i]);
 			snd_ResolveBankXREFS();
 			LevelSounds = 0;
-			TrSoundH.handles[i] = 0;
+			Sound.handles[i] = 0;
 		}
 	}
 	while (g_memcard.stage > 2 || g_memcard.nextstage >= 0) {
@@ -755,7 +735,20 @@ GAME_SECTION(Transition_UpdateMovie) bool Transition_UpdateMovie()
 	return done;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_SetupMovieIds);
+GAME_SECTION(Transition_SetupMovieIds) void Transition_SetupMovieIds(int NumMovies_, int *pMovieIds_, int FinalMovieId_)
+{
+	int i;
+	for (i = 0; i < 0x10; i++) {
+		if (i < NumMovies_) {
+			g_TransitionMovieIds[i] = pMovieIds_[i];
+		} else {
+			g_TransitionMovieIds[i] = -1;
+		}
+		g_TransitionMoviePlayedLa[i] = 0;
+	}
+	g_TransitionFinalMovieId = FinalMovieId_;
+	g_TransitionNumMovieIds = NumMovies_;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_ResetPlayedMovies);
 

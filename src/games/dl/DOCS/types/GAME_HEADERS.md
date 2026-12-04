@@ -13,58 +13,62 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `actuator.h` | `actuatorWave` |
 | `boot.h` | `GameBootOptions`, `blockhdr` |
 | `bootutil.h` | `ArmorVars` |
-| `camera.h` | `Polar`, `PolarSm`, `CameraShake` |
-| `draw.h` | `SceneDef`, `ViewContext`, `Subtitle`, `FrustumDef` |
+| `camera.h` | `CameraControlActivation`, `UpdateCam`, `SUB_RETICULE`, `RETICULE`, `CAMERA`, `ImportCamera`, `Polar`, `PolarSm`, `CameraShake` |
+| `draw.h` | `SceneDef`, `ViewContext`, `EffectTex`, `GifLoad`, `Subtitle`, `FrustumDef` |
 | `fonts.h` | `FontWindow`, `fontLetter` |
 | `fs.h` | `Fs` |
-| `gameglobals.h` | `fsAABuff`, `GSMEM`, `SpaceDef`, `sceCdCLOCK`, `HelpDatum`, `MISSIONLOAD`, `GadgetCache`, `StashInfo`, `tNW_Info`, `_HeroSave`, `FontKerning`, `FontFileHeader`, `GameSettings`, `generalStatStruct`, `siegeMatchStatStruct`, `deadMatchStatStruct`, `cameraMode`, `tTeamStats`, `LobbyControllerSetup` |
-| `globals.h` | `QueueNode`, `MovieQueue`, `tTriMode`, `MEMSLOTS` |
-| `group_control.h` | `GC_EnemyAttackInformation` |
-| `guber/Gadget.h` | `GadgetPrice`, `GadgetLevelDef`, `GadgetMegaLevelInfo` |
-| `guber/GadgetBox.h` | `ModPrices` |
-| `guber/GameController.h` | `DeathMatchGameData`, `tNW_GameStateMessage` |
+| `gameglobals.h` | `fsAABuff`, `GSMEM`, `SpaceDef`, `sceCdCLOCK`, `HelpDatum`, `MISSIONLOAD`, `GadgetCache`, `StashInfo`, `SCRN`, `music_Loc`, `music_Track`, `music_Globals`, `musicStartView`, `ArmorLoadDef`, `_HeroSave`, `_BotSave`, `FontKerning`, `FontFileHeader`, `GameSettings`, `generalStatStruct`, `siegeMatchStatStruct`, `deadMatchStatStruct`, `cameraMode`, `tTeamStats`, `LobbyControllerSetup` |
+| `globals.h` | `QueueNode`, `MovieQueue`, `tTriMode`, `MEMSLOTS`, `MemSlotsUpper`, `COLLOUTPUT` |
+| `group_control.h` | `Cuboid`, `GC_EnemyAttackInformation` |
+| `guber/Gadget.h` | `GadgetDef`, `GadgetPrice`, `GadgetLevelDef`, `GadgetMegaLevelInfo` |
+| `guber/GadgetBox.h` | `ModBasicDef`, `ModBasicEntry`, `ModPostFXEntry`, `ModWeaponEntry`, `GadgetEntry`, `GadgetEvent`, `GadgetBox`, `ModPrices` |
+| `guber/GameController.h` | `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `DeathMatchGameData`, `tNW_GameStateMessage` |
 | `guber/GuberMoby.h` | `Gid`, `Guber` |
-| `guber/Hero.h` | `tNW_GetHitMessage`, `HeroAttackDef`, `HeroPlayerConstants`, `tNW_KillDeathMessage` |
+| `guber/Hero.h` | `tNW_GetHitMessage`, `GadgetFPSData`, `Gadget`, `HeroAnim`, `HeroAnimLayers`, `HeroAttack`, `HeroCharge`, `HeroColl`, `HeroCommand`, `HeroDust`, `HeroDynamo`, `HeroEyes`, `HeroFall`, `HeroFireDir`, `FpsCamVars`, `HeroFps`, `HeroGrapple`, `HeroGrind`, `HeroGround`, `HeroHeadIdle`, `HeroHotspots`, `HeroJoints`, `HeroJumpNonParab`, `HeroJump`, `HeroLedge`, `HeroLockOn`, `HeroMobys`, `HeroMove`, `HeroPullShot`, `HeroQueuedSound`, `HeroQuickSand`, `HeroShadow`, `HeroSpecialIdleDef`, `HeroSurf`, `HeroSwim`, `HeroSwing`, `HeroTailIdle`, `HeroThrust`, `HeroTimers`, `HeroTrack`, `HeroTractorBeam`, `HeroTurn`, `HeroTweaker`, `HeroWalk`, `HeroWalkToPos`, `HeroWeaponPosRec`, `HeroWind`, `HeroZip`, `tNW_PlayerStateMessage`, `HeroAttackDef`, `HeroPlayerConstants`, `tNW_KillDeathMessage` |
 | `guber/LevelBox.h` | `UnlockData`, `RewardData`, `VendorData` |
 | `guber/LocalHero.h` | `tDR_Profile` |
 | `guber/PadStream.h` | `PadStream`, `pad_frame` |
-| `guber/RemoteHero.h` | `Gadget`, `HeroAnim`, `HeroAnimLayers`, `HeroAttack`, `HeroCharge`, `HeroColl`, `HeroCommand`, `HeroDust`, `HeroDynamo`, `HeroEyes`, `HeroFall`, `HeroFireDir`, `FpsCamVars`, `HeroFps`, `HeroGrapple`, `HeroGrind`, `HeroGround`, `HeroHeadIdle`, `HeroHotspots`, `HeroJoints`, `HeroJumpNonParab`, `HeroJump`, `HeroLedge`, `HeroLockOn`, `HeroMobys`, `HeroMove`, `HeroPullShot`, `HeroQueuedSound`, `HeroQuickSand`, `HeroShadow`, `HeroSpecialIdleDef`, `HeroSurf`, `HeroSwim`, `HeroSwing`, `HeroTailIdle`, `HeroThrust`, `HeroTimers`, `HeroTrack`, `HeroTractorBeam`, `HeroTurn`, `HeroTweaker`, `HeroWalk`, `HeroWalkToPos`, `HeroWeaponPosRec`, `HeroWind`, `HeroZip`, `tNW_PlayerStateMessage`, `CamBlenderPolarQuat`, `CamBlenderPosQuat`, `CamBlenderData`, `CamBlender`, `CameraExternal`, `CameraFov`, `CameraHeroData`, `CameraStatics`, `CameraWidget`, `GAMECAMERA` |
+| `guber/RemoteHero.h` | `CamBlenderPolarQuat`, `CamBlenderPosQuat`, `CamBlenderData`, `CamBlender`, `CameraExternal`, `CameraFov`, `CameraHeroData`, `CameraStatics`, `CameraWidget`, `GAMECAMERA` |
 | `guber/Vehicle.h` | `tNW_VehiclePosRotUpdateMessage` |
 | `gui/graphicObjects.h` | `Channel4f` |
 | `help.h` | `HelpMsg`, `HelpDef` |
+| `hud.h` | `hud_header_t`, `icon_t`, `frame_t`, `frameTex_t`, `framePal_t`, `hudGlobals` |
 | `influence.h` | `IM_LoadBalancer`, `IM_PointList`, `IM_SectorCover` |
-| `iopload.h` | `datablock` |
+| `iopload.h` | `IOPMODULELOAD`, `IOPMODULELOADQUEUE`, `datablock` |
 | `lights.h` | `PointLight`, `PL_Data` |
-| `loaders.h` | `PifHeader` |
+| `loaders.h` | `LevelChunkDef`, `PifHeader` |
 | `mathutil.h` | `MathUtilities` |
 | `memcard.h` | `memcard_saveinfo`, `memcard_data`, `memcard_globals` |
-| `missionfunc.h` | `MF_MissionSave`, `MF_LevelSave`, `MissionDef`, `MF_MissionRewardData`, `MF_MissionDepreciationData`, `MF_MissionRewards` |
+| `missionfunc.h` | `MF_MissionSave`, `MF_LevelSave`, `MissionDef`, `MF_MissionRewardData`, `MF_MissionDepreciationData`, `MF_MissionRewards`, `SpawnPointData`, `LevelControllerInterface` |
 | `mobyanim_c.h` | `MobySeq` |
-| `mobyfunc.h` | `MobyClass`, `Manipulator` |
+| `mobyfunc.h` | `MobyClass`, `Manipulator`, `MobyLoadStack` |
 | `mobyupd.h` | `mobyfuncs`, `mobyVtblEntry` |
-| `mobyutil.h` | `MobyInstance`, `MotionBlur`, `TargetVars`, `FlashVars`, `_2legAnim`, `BotAbility`, `SubVars`, `moby` |
+| `mobyutil.h` | `MobyInstance`, `MotionBlur`, `TargetVars`, `FlashVars`, `_2legAnim`, `BotAbility`, `SubVars`, `IssuedCommand`, `COLL_DAM_OUT`, `Bot_Communication`, `BogeyVars`, `moby` |
+| `music.h` | `music_Playing` |
+| `navsysglobal.h` | `navg_edge`, `navg_path`, `navg_clusterPath`, `navg_neighbor`, `navg_node`, `navg_cluster`, `navg_pathList`, `navg_clusterPathList`, `navg_sector`, `navg_partition`, `navg_newPathElement`, `navg_newPathElement2`, `navg_system`, `NavigationVars`, `navg_hnode`, `navg_hedge`, `navg_hpath`, `navg_hcluster`, `navg_hclusterPath`, `navg_hsector` |
 | `navsyslocal.h` | `EffectorVars` |
-| `network/nw.h` | `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations` |
+| `network/nw.h` | `tNW_Info`, `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations`, `NetTypeSystemMessageData`, `MediusSystemMessageEntry`, `MediusGameInfoResponse`, `TourneyRoundInfo`, `HDME` |
 | `network/nwObjects.h` | `tGadgetConstants`, `tChecksumConstants` |
 | `npc.h` | `npcStep` |
 | `pad.h` | `PAD` |
 | `path.h` | `Path` |
 | `projectgui/guimain.h` | `MPTeamData_s` |
 | `projectgui/projectgui.h` | `HudState_State` |
+| `quad.h` | `QuadDef` |
 | `sound.h` | `SoundDef`, `SoundData`, `SoundGlobals` |
 | `stash.h` | `StashBlock` |
 | `stats.h` | `ST_SkillPointInfo` |
 | `stream.h` | `StreamInterface` |
-| `tables.h` | `EnemyTypeTag` |
+| `tables.h` | `vec4a`, `EnemyTypeTag` |
 | `tfragfunc.h` | `TfragPatch` |
 | `tiefunc.h` | `TieInstance`, `TieLod` |
 | `ubersound.h` | `UberSound` |
 | `update/moby167.h` | `Part074_fixed` |
-| `update/moby4244.h` | `Weapon_ThirdPerson` |
+| `update/moby4244.h` | `tNW_GadgetEventMessage`, `Weapon_ThirdPerson` |
 | `update/moby4249.h` | `tNW_ShotSpawnMessage` |
 | `update/moby8454.h` | `M8454_WhipParameters` |
 | `update/moby9738.h` | `FXU_DistortionShellStyle_t` |
 | `update_core.h` | `binblock` |
 | `vector.h` | `vec4`, `vec2`, `vec3`, `quat`, `vec4f`, `mtx4`, `mtx3`, `BSphere`, `qword` |
 | `vendor.h` | `VendorItem` |
-| `wad.h` | `fileblock`, `mpegwad`, `miscwad`, `bonuswad`, `spacewad`, `armordata`, `armorwad`, `chunkblock`, `audiowad`, `hudwad`, `onlinewad`, `levelinfo`, `_reverb`, `_mms`, `levelwad`, `levelaudiowad`, `sceneblock`, `levelscenewad`, `wadinfo` |
+| `wad.h` | `fileblock`, `mpegwad`, `miscwad`, `bonuswad`, `spacewad`, `armordata`, `armorwad`, `chunkblock`, `audiowad`, `hudwad`, `onlinewad`, `levelinfo`, `_reverb`, `_mms`, `levelwad`, `levelaudiowad`, `sceneblock`, `levelscenewad`, `wadinfo`, `sceCdRMode` |

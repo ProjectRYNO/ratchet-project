@@ -51,15 +51,28 @@ extern int g_PostEffectsFlags __asm__("g_PostEffectsFlags");
 extern GSMEM GSmem __asm__("GSmem");
 extern unsigned int g_DofPalette[2][256] __asm__("g_DofPalette");
 extern fsAABuff aaBuff __asm__("aaBuff");
-struct PEInfo {
-	/* 0x00 */ int unk00[2];
+struct t_PostEffectsInfo { // 0x4c
+	/* 0x00 */ int m_iPane;
+	/* 0x04 */ int m_iFrustum;
 	/* 0x08 */ int m_PrevScreenW;
 	/* 0x0c */ int m_PrevScreenH;
 	/* 0x10 */ float m_PrevPane_sx;
 	/* 0x14 */ float m_PrevPane_sy;
-	/* 0x18 */ int unk18[2];
+	/* 0x18 */ int m_ScreenW;
+	/* 0x1c */ int m_ScreenH;
+	/* 0x20 */ int m_ScreenW_log2;
+	/* 0x24 */ int m_ScreenH_log2;
+	/* 0x28 */ int m_ScreenW_d64;
+	/* 0x2c */ int m_PaneW;
+	/* 0x30 */ int m_PaneH;
+	/* 0x34 */ int m_Pane_x1;
+	/* 0x38 */ int m_Pane_y1;
+	/* 0x3c */ int m_Pane_x2;
+	/* 0x40 */ int m_Pane_y2;
+	/* 0x44 */ float m_Pane_sx;
+	/* 0x48 */ float m_Pane_sy;
 };
-extern PEInfo g_PeInfo __asm__("g_PeInfo");
+extern t_PostEffectsInfo g_PeInfo __asm__("g_PeInfo");
 extern int g_PostEffectsSrcH __asm__("g_PostEffectsSrcH");
 extern int g_PostEffectsSrcW __asm__("g_PostEffectsSrcW");
 extern unsigned long g_PostEffects_Common_new[10] __asm__("g_PostEffects_Common_new");
@@ -125,27 +138,7 @@ void PostEffects_RegisterEngine_BloomInitCreateC_new(unsigned long *&, int &) __
 void PostEffects_BloomInit_new() __asm__("PostEffects_BloomInit_new");
 void PostEffects_BloomCreateB_new(unsigned long *&, int &) __asm__("PostEffects_BloomCreateB_new");
 void PostEffects_BloomCreate_new() __asm__("PostEffects_BloomCreate_new");
-struct alPEInfo {
-	/* 0x00 */ int unk00[6];
-	/* 0x18 */ int m_ScreenW;
-	/* 0x1c */ int m_ScreenH;
-	/* 0x20 */ int unk20[3];
-	/* 0x2c */ int m_PaneW;
-	/* 0x30 */ int m_PaneH;
-	/* 0x34 */ int m_Pane_x1;
-	/* 0x38 */ int m_Pane_y1;
-	/* 0x3c */ int m_Pane_x2;
-	/* 0x40 */ int m_Pane_y2;
-};
-extern alPEInfo alPeInfo __asm__("g_PeInfo");
-struct alScrnDef {
-	/* 0x00 */ int size_x;
-	/* 0x04 */ int size_y;
-	/* 0x08 */ int unk08[2];
-	/* 0x10 */ int ofs_x;
-	/* 0x14 */ int ofs_y;
-};
-extern alScrnDef alScrn __asm__("Scrn");
+extern SCRN Scrn __asm__("Scrn");
 unsigned char bTemp_ShowDestAlpha_2866 __asm__("bTemp_ShowDestAlpha_2866") GAME_GP_DATA = 0;
 void PostEffects_DofCreateA_new() __asm__("PostEffects_DofCreateA_new");
 void PostEffects_CreateFrameBufferAlphaFromDepth_imm() __asm__("PostEffects_CreateFrameBufferAlphaFromDepth_imm");
@@ -158,6 +151,32 @@ extern unsigned long g_SandStormCreate[] __asm__("g_SandStormCreate");
 extern int g_SandStormCreateSize __asm__("g_SandStormCreateSize");
 extern int g_pSandStormTexOrTemp1 __asm__("g_pSandStormTexOrTemp1");
 void PostEffects_BlurOnce256(unsigned long **, int, int) __asm__("PostEffects_BlurOnce256");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -575,7 +594,34 @@ GAME_SECTION(PostEffects_DofInitCreateB_new) void PostEffects_DofInitCreateB_new
 	g_DofCreateSizeB_new = (char *)pCurrent - (char *)g_DofCreateB_new;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_DofCreate_new);
+GAME_SECTION(PostEffects_DofCreate_new) void PostEffects_DofCreate_new()
+{
+	int y2;
+	int x2;
+
+	PostEffects_DofCreateA_new();
+	(*alVu1)[0] = g_DofCreateSizeB_new >> 4 | 0x30000000;
+	(*alVu1)[1] = (unsigned int)g_DofCreateB_new;
+	(*alVu1)[2] = 0;
+	(*alVu1)[3] = g_DofCreateSizeB_new >> 4 | 0x50000000;
+	alVu1 = alVu1 + 1;
+	PostEffects_CreateFrameBufferAlphaFromDepth_imm();
+	PostEffects_LoadPalToGs_imm(g_pDofPal, g_DofPalette[g_iDofPalette]);
+	PostEffects_AddRemapAlpha_imm(g_pBloomSrc, g_PeInfo.m_ScreenW, g_PeInfo.m_ScreenH, g_PeInfo.m_Pane_x1 << 4,
+		g_PeInfo.m_Pane_y1 << 4, g_PeInfo.m_Pane_x2 << 4, g_PeInfo.m_Pane_y2 << 4, 0xffff, g_pDofPal);
+	PostEffects_AddPutToScreen_imm(g_pDofTex, 0x100, 0x100, false, true, 0x80, 0x808080, 0xffff);
+	if (bTemp_ShowDestAlpha_2866) {
+		VU1_addGSregister(0x47, 0x70000, false);
+		VU1_addGSregister(1, 0x3f80000080808080, false);
+		VU1_addGSregister(0x42, 0x8000000098, false);
+		VU1_addGSregister(0x42, 0x8000000098, false);
+		VU1_addGSregister(0, 0x146, false);
+		x2 = g_PeInfo.m_PaneW * 0x10 + Scrn.ofs_x - 8;
+		y2 = g_PeInfo.m_PaneH * 0x10 + Scrn.ofs_y - 8;
+		VU1_addGSregister(5, (long)(Scrn.ofs_x - 8) | (long)(Scrn.ofs_y - 8) << 16 | 0xffff00000000, false);
+		VU1_addGSregister(5, (long)x2 | (long)y2 << 16 | 0xffff00000000, false);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_FbCopyInit);
 

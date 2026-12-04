@@ -2,20 +2,16 @@
 #include "game_section.h"
 #include "vector.h"
 #include "gameglobals.h"
+#include "globals.h"
 
 
-struct MemSlotsVu {
-	/* 0x00 */ int unk00[3];
-	/* 0x0c */ void *vu1_chain[2];
-	/* 0x14 */ int unk14[0x40];
-};
 extern qword *vu1_bufPtr __asm__("vu1_bufPtr");
 /* vu1_DmaBuffers declared with unknown size so it is not treated as small data (split lui/addiu) */
 extern qword *vu1_DmaBuffers[] __asm__("vu1_DmaBuffers");
 extern int vu1_maxUseBeforeMobys __asm__("vu1_maxUseBeforeMobys");
 extern int vu1_bufId __asm__("vu1_bufId");
 extern int _dmacHandle[2] __asm__("_dmacHandle");
-extern MemSlotsVu MemSlots __asm__("D_0023AB00");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
 extern char Gif_Tex_Flush[] __asm__("Gif_Tex_Flush");
 int VifChainFlags __asm__("VifChainFlags") GAME_GP_DATA = 0;
 extern "C" {

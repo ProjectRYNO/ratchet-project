@@ -3,12 +3,6 @@
 #include "wad.h"
 
 
-struct sceCdRMode {
-	/* 0x00 */ unsigned char trycount;
-	/* 0x01 */ unsigned char spindlctrl;
-	/* 0x02 */ unsigned char datapattern;
-	/* 0x03 */ unsigned char pad;
-};
 extern unsigned char g_spinSpeed __asm__("g_spinSpeed");
 int snd_StreamSafeCdRead(unsigned int, unsigned int, void *, sceCdRMode *) __asm__("snd_StreamSafeCdRead");
 void snd_SendCache() __asm__("snd_SendCache");

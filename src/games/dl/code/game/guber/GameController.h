@@ -1,8 +1,7 @@
 #ifndef GUBER_GAMECONTROLLER_H
 #define GUBER_GAMECONTROLLER_H
 
-// Recovered data layouts from dltypes.txt and the prototype sources.
-// Sizes/offsets use the PS2 ABI. See DOCS/types/RECOVERED_TYPES.md.
+#include "../vector.h"
 
 // dltypes.txt:20938; prototype-layout.
 typedef struct { // 0x140
@@ -54,5 +53,88 @@ typedef struct { // 0x4e8
     /* 0x4c0 */ short int vehicleSquats[10];
     /* 0x4d4 */ short int ticketScore[10];
 } tNW_GameStateMessage;
+
+struct CTFGameData;
+struct LocalPlayerYourBaseGameData;
+
+struct FragMsg { // 0x14
+	/* 0x00 */ int killer;
+	/* 0x04 */ int killee;
+	/* 0x08 */ int killType;
+	/* 0x0c */ int displayFramesLeft;
+	/* 0x10 */ int delayFrames;
+};
+
+struct PlayerStats { // 0x4d8
+	/* 0x000 */ short weaponKills[10][9];
+	/* 0x0b4 */ short weaponDeaths[10][9];
+	/* 0x168 */ short weaponShotsFired[10][9];
+	/* 0x21c */ short weaponShotsHit[10][9];
+	/* 0x2d0 */ float vehicleTime[10];
+	/* 0x2f8 */ short vehicleWeaponKills[10];
+	/* 0x30c */ short vehicleWeaponDeaths[10];
+	/* 0x320 */ short vehicleRoadKills[10];
+	/* 0x334 */ short vehicleRoadDeaths[10];
+	/* 0x348 */ short vehicleShotsFired[10];
+	/* 0x35c */ short vehicleShotsHit[10];
+	/* 0x370 */ short playerKills[10];
+	/* 0x384 */ short playerDeaths[10];
+	/* 0x398 */ short suicides[10];
+	/* 0x3ac */ short multiKills[10];
+	/* 0x3c0 */ short sniperKills[10];
+	/* 0x3d4 */ short wrenchKills[10];
+	/* 0x3e8 */ unsigned char conquestNodesCaptured[10];
+	/* 0x3f2 */ unsigned char conquestNodeSaves[10];
+	/* 0x3fc */ unsigned char conquestDefensiveKills[10];
+	/* 0x406 */ unsigned char conquestPoints[10];
+	/* 0x410 */ unsigned char ctfFlagCaptures[10];
+	/* 0x41a */ unsigned char ctfFlagSaves[10];
+	/* 0x424 */ float kingHillHoldTime[10];
+	/* 0x44c */ float internalKingHillHoldTime[10];
+	/* 0x474 */ float juggernautTime[10];
+	/* 0x49c */ short squats[10];
+	/* 0x4b0 */ short vehicleSquats[10];
+	/* 0x4c4 */ short ticketScore[10];
+};
+
+struct TeamStats { // 0xd8
+	/* 0x00 */ short teamTicketScore[10];
+	/* 0x14 */ unsigned char teamUpgradesLevel1[10];
+	/* 0x1e */ unsigned char teamUpgradesLevel2[10];
+	/* 0x28 */ unsigned char teamUpgradesLevel3[10];
+	/* 0x34 */ float teamCaptureTimer[10];
+	/* 0x5c */ short teamCaptureTimerSettings[10];
+	/* 0x70 */ unsigned char numNodesOwned[10];
+	/* 0x7c */ float percentNodesCaptured[10];
+	/* 0xa4 */ float nodeHoldTime[10];
+	/* 0xcc */ unsigned char flagCaptureCounts[10];
+};
+
+struct GameData { // 0x664
+	/* 0x000 */ int timeEnd;
+	/* 0x004 */ int timeStart;
+	/* 0x008 */ int gameState;
+	/* 0x00c */ int numTeams;
+	/* 0x010 */ int winningTeam;
+	/* 0x014 */ int winningPlayer;
+	/* 0x018 */ int baseHoldTime;
+	/* 0x01c */ int fragDisplayCount;
+	/* 0x020 */ FragMsg fragMsg[3];
+	/* 0x05c */ int gameEndReceived;
+	/* 0x060 */ int gameEndReason;
+	/* 0x064 */ int gameIsOver;
+	/* 0x068 */ int numNodes;
+	/* 0x06c */ int numStartPlayers;
+	/* 0x070 */ int numStartTeams;
+	/* 0x074 */ int MyTotalSquats;
+	/* 0x078 */ int MyTotalTimesSquatted;
+	/* 0x07c */ int MyTotalGangSquats;
+	/* 0x080 */ int teamCaptain[10];
+	/* 0x0a8 */ PlayerStats playerStats;
+	/* 0x580 */ TeamStats teamStats;
+	/* 0x658 */ LocalPlayerYourBaseGameData *allYourBaseGameData;
+	/* 0x65c */ CTFGameData *ctfGameData;
+	/* 0x660 */ DeathMatchGameData *deathMatchGameData;
+};
 
 #endif

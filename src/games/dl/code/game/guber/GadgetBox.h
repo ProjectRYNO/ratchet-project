@@ -1,13 +1,86 @@
 #ifndef GUBER_GADGETBOX_H
 #define GUBER_GADGETBOX_H
 
-// Recovered data layouts from dltypes.txt and the prototype sources.
-// Sizes/offsets use the PS2 ABI. See DOCS/types/RECOVERED_TYPES.md.
+#include "../vector.h"
+#include "../update/moby4244.h"
+#include "Gadget.h"
 
 // dltypes.txt:2758; ghidra-layout.
 typedef struct { // 0x8
     /* 0x0 */ unsigned int purchase_price;
     /* 0x4 */ unsigned int discount_price;
 } ModPrices;
+
+struct ModBasicDef { // 0x38
+	/* 0x00 */ int modType;
+	/* 0x04 */ int sLevel;
+	/* 0x08 */ short mobyClass;
+	/* 0x0a */ short pvarSize;
+	/* 0x0c */ unsigned char rootID;
+	/* 0x0d */ unsigned char supportedRootID[10];
+	/* 0x18 */ float fModifier;
+	/* 0x1c */ unsigned short icon;
+	/* 0x1e */ short sUCNameTag;
+	/* 0x20 */ short sModTag;
+	/* 0x22 */ short sWpnTag;
+	/* 0x24 */ short sQuickSelectTag;
+	/* 0x26 */ short sAmmoTag;
+	/* 0x28 */ short sUpgradeMsg;
+	/* 0x2a */ short description;
+	/* 0x2c */ short plateID;
+	/* 0x30 */ ModPrices modPrices;
+};
+
+struct ModBasicEntry { // 0x4
+	/* 0x0 */ int ID;
+};
+
+struct ModPostFXEntry { // 0x4
+	/* 0x0 */ int ID;
+};
+
+struct ModWeaponEntry { // 0x4
+	/* 0x0 */ int ID;
+};
+
+struct GadgetEntry { // 0x44
+	/* 0x00 */ short level;
+	/* 0x02 */ short sAmmo;
+	/* 0x04 */ unsigned int sXP;
+	/* 0x08 */ int iActionFrame;
+	/* 0x0c */ ModPostFXEntry modActivePostFX;
+	/* 0x10 */ ModWeaponEntry modActiveWeapon;
+	/* 0x14 */ ModBasicEntry modActiveBasic[10];
+	/* 0x3c */ ModWeaponEntry modWeapon[2];
+};
+
+struct GadgetEvent { // 0x50
+	/* 0x00 */ unsigned char gadgetID;
+	/* 0x01 */ unsigned char cPlayerIndex;
+	/* 0x02 */ unsigned char cGadgetType;
+	/* 0x03 */ unsigned char gadgetEventType;
+	/* 0x04 */ int iActiveTime;
+	/* 0x08 */ unsigned int targetUID;
+	/* 0x10 */ vec4 targetOffsetQuat;
+	/* 0x20 */ GadgetEvent *pNextGadgetEvent;
+	/* 0x24 */ tNW_GadgetEventMessage gadgetEventMsg;
+};
+
+struct GadgetBox { // 0x12b0
+	/* 0x0000 */ unsigned char initialized;
+	/* 0x0001 */ unsigned char level;
+	/* 0x0002 */ unsigned char bButtonDown[10];
+	/* 0x000c */ short sButtonUpFrames[10];
+	/* 0x0020 */ unsigned char cNumGadgetEvents;
+	/* 0x0021 */ unsigned char modBasic[8];
+	/* 0x002a */ short modPostFX;
+	/* 0x002c */ GadgetEvent *pNextGadgetEvent;
+	/* 0x0030 */ GadgetEvent gadgetEventSlots[32];
+	/* 0x0a30 */ GadgetEntry gadgets[32];
+
+	static GadgetDef &GetGadgetDef(int gadgetID, int gadgetType) __asm__("GetGadgetDef");
+	static ModBasicDef &GetModBasicDefDirectly(int modID) __asm__("GetModBasicDefDirectly");
+	static int GetDefaultBasicMod(int rootID, int level) __asm__("GetDefaultBasicMod");
+};
 
 #endif

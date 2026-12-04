@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "missionfunc.h"
 #include "guber/LocalHero.h"
+#include "loaders.h"
 
 int mf_NewLevels __asm__("mf_NewLevels") GAME_GP_DATA = 0;
 int MF_GetNewLevelMask() __asm__("MF_GetNewLevelMask");
@@ -14,42 +15,27 @@ int mf_midMissionMobySaveIndex __asm__("mf_midMissionMobySaveIndex") GAME_GP_DAT
 extern char mf_midMissionMobySave[] __asm__("mf_midMissionMobySave");
 void FastMemSet(void *, int, int) __asm__("FastMemSet");
 
-struct LevelControllerInterface {
-	/* 0x00 */ int unk00;
-	/* 0x04 */ void (*SetupSwitchMissionIndex)(int);
-	/* 0x08 */ int unk08[2];
-	/* 0x10 */ void (*ExitPostMissionScreen)(void *);
-};
 LevelControllerInterface *mf_levelControllerInterface __asm__("mf_levelControllerInterface") GAME_GP_DATA = 0;
 void *mf_levelController __asm__("mf_levelController") GAME_GP_DATA = 0;
 void MF_ExitPostMissionScreen() __asm__("MF_ExitPostMissionScreen");
 
-struct LevelChunkDef {
-	/* 0x00 */ int active_id;
-	/* 0x04 */ int unk04[4];
-};
 int mf_activeMissionIndex __asm__("mf_activeMissionIndex") GAME_GP_DATA = 0;
 unsigned char mf_switchMissionsInLevel1WithMenu __asm__("mf_switchMissionsInLevel1WithMenu") GAME_GP_DATA = 0;
 extern int Level __asm__("Level");
 extern LevelChunkDef LevelChunk __asm__("LevelChunk");
-extern MF_LevelSave mf_levelStats[] __asm__("mf_levelStats");
 int ConvertMissionIndex(int, int) __asm__("ConvertMissionIndex");
 MissionDef *GetMissionDef(int) __asm__("GetMissionDef");
 void MF_SetupSwitchMissionIndex(int) __asm__("MF_SetupSwitchMissionIndex");
 int MF_AllocatePointReward(int, int) __asm__("MF_AllocatePointReward");
-unsigned char CheckUnlockMission(int) __asm__("CheckUnlockMission");
+bool CheckUnlockMission(int) __asm__("CheckUnlockMission");
 void MF_UpdateMissionProgress(int, int) __asm__("MF_UpdateMissionProgress");
 
-struct SpawnPointData {
-	/* 0x00 */ char unk00[0x20];
-};
-struct SpawnPointList {
+struct SpawnPointList { // 0x110
 	/* 0x000 */ SpawnPointData spawnPoint[8];
-	/* 0x100 */ int index;
+	/* 0x100 */ int activeIndex;
 	/* 0x104 */ int size;
-	/* 0x108 */ int unk108[2];
 };
-extern SpawnPointList mf_spawnPointList[] __asm__("mf_spawnPointList");
+extern SpawnPointList mf_spawnPointList[2] __asm__("mf_spawnPointList");
 extern int g_gameType __asm__("g_gameType");
 extern int g_gameRules __asm__("g_gameRules");
 Hero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
@@ -60,19 +46,9 @@ extern float boltMultiplierPerLevel[] __asm__("boltMultiplierPerLevel");
 int IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
 int MF_AllocateMissionBoltReward(int, int) __asm__("MF_AllocateMissionBoltReward");
 int MF_GetDepreciatedValue(int, float, float, float, float) __asm__("MF_GetDepreciatedValue");
-static inline MF_MissionSave *MF_GetMissionStat(int level, int missionIndex)
-{
-	int l = (level - 1) % 20;
-	return (MF_MissionSave *)((missionIndex * sizeof(MF_MissionSave) + l * sizeof(MF_LevelSave)) + (char *)mf_levelStats);
-}
-struct RewardMoby {
-	/* 0x00 */ char unk00[0xb4];
-	/* 0xb4 */ short bolts;
-	/* 0xb6 */ unsigned short xp;
-};
 extern MF_MissionRewards mf_rewardData __asm__("mf_rewardData");
-int MF_AllocateXPReward(RewardMoby *) __asm__("MF_AllocateXPReward");
-int MF_AllocateBoltReward(RewardMoby *) __asm__("MF_AllocateBoltReward");
+int MF_AllocateXPReward(moby *) __asm__("MF_AllocateXPReward");
+int MF_AllocateBoltReward(moby *) __asm__("MF_AllocateBoltReward");
 static inline int *MF_GetMissionBolts(int level, int missionIndex)
 {
 	int l = (level - 1) % 20;
@@ -116,7 +92,37 @@ bool MF_IsMissionIndexVisibleToMenu(int, int) __asm__("MF_IsMissionIndexVisibleT
 
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_SetupSwitchMissionIndex);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+GAME_SECTION(MF_SetupSwitchMissionIndex) void MF_SetupSwitchMissionIndex(int missionIndex)
+{
+	MF_ClearMissionSpecificData();
+	if ((Level == 1 || Level == 0x15) && mf_activeMissionIndex < 8 && LevelChunk.active_id == 0) mf_switchMissionsInLevel1WithMenu = 1;
+	/* a plain-pointer store keeps the interface load after it, as retail does */
+	*(int *)&mf_activeMissionIndex = missionIndex;
+	mf_levelControllerInterface->SetupSwitchMissionIndex(missionIndex);
+}
 
 JUNK_ASM(func_0046A300,
 	"\taddiu $29, $29, 0x20\n"
@@ -176,7 +182,15 @@ GAME_SECTION(MF_UpdateProgress) void MF_UpdateProgress()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_UpdateLevelProgress);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_UpdateMissionProgress);
+GAME_SECTION(MF_UpdateMissionProgress) void MF_UpdateMissionProgress(int level, int missionIndex)
+{
+	if (MF_GetMissionDef(level, missionIndex)->visibility_type != 1) {
+		MF_GetMissionStat(level, missionIndex)->status |= 1;
+	}
+	if (CheckUnlockMission(ConvertMissionIndex(level, missionIndex)) & 0xff) {
+		MF_GetMissionStat(level, missionIndex)->status |= 2;
+	}
+}
 
 GAME_SECTION(MF_IsMissionIndexVisibleToMenu) bool MF_IsMissionIndexVisibleToMenu(int level, int missionIndex)
 {
@@ -222,7 +236,7 @@ JUNK_ASM(func_0046B048,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-GAME_SECTION(MF_AllocateXPReward) int MF_AllocateXPReward(RewardMoby *pMoby)
+GAME_SECTION(MF_AllocateXPReward) int MF_AllocateXPReward(moby *pMoby)
 {
 	int xpReward;
 	if (IsGameInChallengeMode()) return pMoby->xp;
@@ -316,7 +330,7 @@ GAME_SECTION(MF_GetBestSpawnPoint) SpawnPointData *MF_GetBestSpawnPoint(Hero *pH
 	if (MF_GetBestSpawnPointByOther(&pSpawnPoint, pOtherHero, &mf_spawnPointList[pHero->mpIndex])) return pSpawnPoint;
 	{
 		SpawnPointList *pCP = &mf_spawnPointList[pHero->mpIndex];
-		if (pCP->size > 0) return &pCP->spawnPoint[pCP->index];
+		if (pCP->size > 0) return &pCP->spawnPoint[pCP->activeIndex];
 	}
 	return 0;
 }

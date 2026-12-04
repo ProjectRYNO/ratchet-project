@@ -134,14 +134,26 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
     `vecSetLength` (cage-match) form. Its only open item is this same zero.
   - **`CS_RemoveUnusedPivots` is out for another reason:** it also contains inline delay loops (nops), so
     it falls outside D20.
-- **Not converted:** hand-written assembly, meaning split asm marked `handwritten` and modules outside
-  `GAME_SN_NAMES` such as `fastfunc`, `shadowproc`, `mathfunc_asm`, `collproc` and `skyproc`. It stays
-  `INCLUDE_ASM`.
+- **Hand-written assembly is D22, not D20:** split asm marked `handwritten` (and the hand-written
+  modules such as `fastfunc`, `shadowproc`, `mathfunc_asm`, `miscproc`, `widgetasm`, `postcpu` and
+  `not_labeled`) is written as `GAME_SECTION` functions whose body is the retail instructions; see D22.
+  A module joins `GAME_SN_NAMES` through `game_register.py` while it is still `INCLUDE_ASM`; when one
+  function branches into the next, merge their slots into one and make the later function a `.globl`
+  label inside the first (`not_labeled`, `miscproc`).
 - **Listing candidates:** `python build/game-work/vu_list.py [MAXSIZE]` (from the dl directory) lists the
   remaining root functions that use VU0/MMI instructions, with their size and the share of VU/MMI
   instructions.
 - **Comparing:** `game_test.py` reads the VU0 instructions that splat left as `.byte` lines, so the compare
   stays aligned.
+- **Open question: `sq`/`lq` callee saves.** SN GCC saves a callee-saved register with `sq`/`lq` (instead of
+  `sd`/`ld`) only when a 128-bit (TImode) value lives in it across a call: an `s128`/`u128` local, a `vec4`
+  parameter, or a `u128` call result. Only that register gets `sq`; the others stay `sd`. Retail functions
+  whose prologue saves `$16`-`$19` with `sq` therefore kept a 128-bit value there, probably from the original
+  inline DMA/GS/vector helpers, and plain-C versions miss the save width (PostEffects_AddRemapAlpha_imm is
+  9 words off only in its prologue/epilogue). The tiny tests are in `build/game-work/sqp/`. Still-unmatched
+  root functions with such a prologue: posteffects 10, partupd 7, mobyutil 6, move 4, FXSpawn 3, weapons 3,
+  FXUtil 2, transition 2, bmain 1, camera 1 (the library modules `lib` and `lib_after_mpeg`, which are not
+  counted in the root, have 165 more).
 
 ## VU0 microprogram entry points
 

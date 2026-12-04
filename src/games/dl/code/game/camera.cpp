@@ -3,64 +3,19 @@
 #include "game_vu0.h"
 #include "mobyutil.h"
 #include "draw.h"
+#include "camera.h"
+#include "guber/RemoteHero.h"
 
+/* camera function table; its dltypes type is unknown */
 
-
-struct UpdateCam {
-	/* 0x00 */ char unk00[0x7d];
-	/* 0x7d */ unsigned char active;
-	/* 0x7e */ short deactivated;
-	/* 0x80 */ char unk80[6];
-	/* 0x86 */ short type;
-	/* 0x88 */ char unk88[4];
-	/* 0x8c */ short camClass;
-	/* 0x8e */ char unk8e[0xb0 - 0x8e];
-};
-struct CameraPolar {
-	/* 0x00 */ char unk00[2];
-	/* 0x02 */ unsigned char valid;
-	/* 0x03 */ unsigned char reqType;
-	/* 0x04 */ char unk04[0x4c];
-	/* 0x50 */ vec4 quat[2];
-	/* 0x70 */ char unk70[0x50];
-	/* 0xc0 */ vec4 lastPolar[2];
-	/* 0xe0 */ char unke0[0x180 - 0xe0];
-	/* 0x180 */ float fovSpeed;
-	/* 0x184 */ float fovIdeal;
-	/* 0x188 */ float fovActual;
-	/* 0x18c */ float fovGain;
-	/* 0x190 */ float fovDamp;
-	/* 0x194 */ float fovLimit;
-	/* 0x198 */ char fovChangeType;
-	/* 0x199 */ char fovState;
-	/* 0x19a */ short fovTimer;
-	/* 0x19c */ float fovTimerInv;
-	/* 0x1a0 */ float fovInit;
-	/* 0x1a4 */ char unk1a4[0x1b0 - 0x1a4];
-	/* 0x1b0 */ int underwater;
-	/* 0x1b4 */ char unk1b4[0x470 - 0x2b0 - 0x1b4];
-};
-struct GameCameraData {
-	/* 0x000 */ char unk000[0x50];
-	/* 0x050 */ UpdateCam *pCurrent;
-	/* 0x054 */ char unk054[0x124 - 0x54];
-	/* 0x124 */ moby *pCamColl;
-	/* 0x128 */ char unk128[0x1c0 - 0x128];
-	/* 0x1c0 */ vec4 moveActualFromExternal;
-	/* 0x1d0 */ char unk1d0[0x2b0 - 0x1d0];
-	/* 0x2b0 */ CameraPolar polar;
-};
+/* camera function table; its dltypes type is unknown */
 struct CamClassDef {
 	/* 0x00 */ void *unk00[2];
 	/* 0x08 */ void (*setup)(UpdateCam *);
-	/* 0x0c */ void *unk0c;
+	/* 0x0c */ void (*update)(UpdateCam *);
 	/* 0x10 */ void (*exit)(UpdateCam *);
 };
-struct CameraSystem {
-	/* 0x0000 */ char unk0000[0x1850];
-	/* 0x1850 */ UpdateCam cams[][0x30];
-};
-extern GameCameraData GameCamera[] __asm__("GameCamera");
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
 extern CamClassDef CamClassDefs[] __asm__("D_003F0F00");
 void Camera_UpdateFog(vec4 &) __asm__("Camera_UpdateFog");
 void Camera_DestroyReticule(moby *) __asm__("Camera_DestroyReticule");
@@ -71,16 +26,6 @@ UpdateCam *Camera_FindCameraOfType(int, int) __asm__("Camera_FindCameraOfType");
 void Camera_Exit(UpdateCam *) __asm__("Camera_Exit");
 void Camera_runSetupToNewCam(UpdateCam *) __asm__("Camera_runSetupToNewCam");
 
-
-extern CameraSystem GameCameraSystem __asm__("GameCamera");
-
-
-struct RETICULE {
-	/* 0x000 */ char unk000[0x380];
-	/* 0x380 */ int numActive;
-	/* 0x384 */ int unk384[3];
-};
-extern RETICULE Reticule __asm__("Reticule");
 extern ViewContext VC __asm__("VC");
 float FastSin(float) __asm__("FastSin");
 float FastCos(float) __asm__("FastCos");
@@ -114,57 +59,129 @@ void Camera_UpdateFov(int) __asm__("Camera_UpdateFov");
 
 void Camera_CopyLastQuatToPolar(int) __asm__("Camera_CopyLastQuatToPolar");
 
+void Camera_SetFov(int, float, int, int, float, float, float) __asm__("Camera_SetFov");
+
+void FastMemCopy16(void *, void *, int) __asm__("FastMemCopy16");
+void BackupCurrentCam(int) __asm__("BackupCurrentCam");
+void ExecuteCamPostUpdFuncs(int) __asm__("ExecuteCamPostUpdFuncs");
+
+/* declared with a small-data size so GCC materializes the address whole (la), as retail does; the array has 4 entries */
+extern int CamPostUpdRoutineCntLa[1] __asm__("CamPostUpdRoutineCnt");
+int Camera_BlendCamsPosQuat(UpdateCam *, CamBlenderPosQuat *) __asm__("Camera_BlendCamsPosQuat");
+int Camera_BlendCamsPolQuat(UpdateCam *, CamBlenderPolarQuat *) __asm__("Camera_BlendCamsPolQuat");
+void Camera_BlendCams(UpdateCam *) __asm__("Camera_BlendCams");
+/* declared with a small-data size so GCC materializes their addresses whole (la), as retail does; each has 4 entries */
+extern float ScreenFade[1] __asm__("ScreenFade");
+extern float ScreenFlash[1] __asm__("ScreenFlash");
+float Delt(float &, float, float) __asm__("Delt");
+int FastDecTimer(int &) __asm__("FastDecTimer");
+void Camera_HandleScreenFade(int) __asm__("Camera_HandleScreenFade");
+void Camera_HandleScreenFlash(int) __asm__("Camera_HandleScreenFlash");
+
+
+
+int Camera_ActivationCheckPriority(int, UpdateCam *, UpdateCam *) __asm__("Camera_ActivationCheckPriority");
+void Camera_switchToNewCam(UpdateCam *, bool) __asm__("Camera_switchToNewCam");
+int UpdateAllCameras(int) __asm__("UpdateAllCameras");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(Camera_InitFovSystem) void Camera_InitFovSystem(int cameraIndex)
 {
-	GameCameraData *gameCam = &GameCamera[cameraIndex];
-	gameCam->polar.fovState = 0;
-	gameCam->polar.fovIdeal = 1.1100293f;
-	gameCam->polar.fovActual = 1.1100293f;
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	gameCam->fov.state = 0;
+	gameCam->fov.ideal = 1.1100293f;
+	gameCam->fov.actual = 1.1100293f;
 	float hTheta = 0.55501467f;
 	VC.xratio = FastSin(hTheta) / FastCos(hTheta);
 	UpdateViewContext();
-	gameCam->polar.fovGain = 0.005f;
-	gameCam->polar.fovDamp = 0.2f;
-	gameCam->polar.fovSpeed = 0.0f;
-	gameCam->polar.fovLimit = 0.0f;
+	gameCam->fov.gain = 0.005f;
+	gameCam->fov.damp = 0.2f;
+	gameCam->fov.speed = 0.0f;
+	gameCam->fov.limit = 0.0f;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_SetFov);
+GAME_SECTION(Camera_SetFov) void Camera_SetFov(int cameraIndex, float fov, int frames, int type, float gain, float damp, float limit)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	switch (type) {
+	case 0:
+		gameCam->fov.ideal = fov;
+		gameCam->fov.state = 1;
+		gameCam->fov.changeType = 0;
+		break;
+	case 1:
+	case 2:
+		if (frames == 0) {
+			gameCam->fov.ideal = fov;
+			gameCam->fov.changeType = 0;
+		} else {
+			gameCam->fov.changeType = type;
+			gameCam->fov.init = gameCam->fov.actual;
+			gameCam->fov.timer = frames;
+			gameCam->fov.timerInv = 1.0f / (float)frames;
+		}
+		gameCam->fov.state = 1;
+		break;
+	case 3:
+		gameCam->fov.changeType = type;
+		gameCam->fov.ideal = fov;
+		gameCam->fov.state = 1;
+		gameCam->fov.gain = gain;
+		gameCam->fov.damp = damp;
+		gameCam->fov.limit = limit;
+		break;
+	}
+}
 
 /* fovActual store must not be moved into the bc1f delay slot: volatile store */
 GAME_SECTION(Camera_UpdateFov) void Camera_UpdateFov(int cameraIndex)
 {
-	GameCameraData *gameCam = &GameCamera[cameraIndex];
-	if ((unsigned char)gameCam->polar.fovState == 1) {
-		switch ((unsigned char)gameCam->polar.fovChangeType) {
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	if (gameCam->fov.state == 1) {
+		switch (gameCam->fov.changeType) {
 		case 0:
-			if (g_nwInfoFov.NumLocalPlayers == 1) gameCam->polar.fovState = 0;
-			gameCam->polar.fovActual = gameCam->polar.fovIdeal;
+			if (g_nwInfoFov.NumLocalPlayers == 1) gameCam->fov.state = 0;
+			gameCam->fov.actual = gameCam->fov.ideal;
 			break;
 		case 3: {
-			float res = Cam_InterpAngles(gameCam->polar.fovActual, gameCam->polar.fovIdeal, &gameCam->polar.fovSpeed, gameCam->polar.fovGain, gameCam->polar.fovDamp, gameCam->polar.fovLimit);
-			float ideal = gameCam->polar.fovIdeal;
-			*(volatile float *)&gameCam->polar.fovActual = res;
+			float res = Cam_InterpAngles(gameCam->fov.actual, gameCam->fov.ideal, &gameCam->fov.speed, gameCam->fov.gain, gameCam->fov.damp, gameCam->fov.limit);
+			float ideal = gameCam->fov.ideal;
+			*(volatile float *)&gameCam->fov.actual = res;
 			if (__builtin_fabsf(res - ideal) < 0.0001f) {
 				if (g_nwInfoFov.NumLocalPlayers != 1) return;
-				gameCam->polar.fovState = 0;
+				gameCam->fov.state = 0;
 			}
 			break;
 		}
 		case 1: {
 			float fac;
-			if (FastDecTimer(gameCam->polar.fovTimer)) gameCam->polar.fovState = 0;
-			fac = (float)gameCam->polar.fovTimer * gameCam->polar.fovTimerInv;
-			gameCam->polar.fovActual = gameCam->polar.fovIdeal + (gameCam->polar.fovInit - gameCam->polar.fovIdeal) * fac;
+			if (FastDecTimer(gameCam->fov.timer)) gameCam->fov.state = 0;
+			fac = (float)gameCam->fov.timer * gameCam->fov.timerInv;
+			gameCam->fov.actual = gameCam->fov.ideal + (gameCam->fov.init - gameCam->fov.ideal) * fac;
 			break;
 		}
 		case 2:
-			if (FastDecTimer(gameCam->polar.fovTimer)) gameCam->polar.fovState = 0;
-			gameCam->polar.fovActual = MB_CosineInterpolate(gameCam->polar.fovIdeal, gameCam->polar.fovInit, (float)gameCam->polar.fovTimer * gameCam->polar.fovTimerInv);
+			if (FastDecTimer(gameCam->fov.timer)) gameCam->fov.state = 0;
+			gameCam->fov.actual = MB_CosineInterpolate(gameCam->fov.ideal, gameCam->fov.init, (float)gameCam->fov.timer * gameCam->fov.timerInv);
 			break;
 		}
 		if (g_nwInfoFov.NumLocalPlayers == 1) {
-			float hTheta = gameCam->polar.fovActual * 0.5f;
+			float hTheta = gameCam->fov.actual * 0.5f;
 			VC.xratio = FastSin(hTheta) / FastCos(hTheta);
 			UpdateViewContext();
 		}
@@ -177,13 +194,27 @@ JUNK_ASM(func_0043A3C8,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", BackupCurrentCam);
+GAME_SECTION(BackupCurrentCam) void BackupCurrentCam(int cameraIndex)
+{
+	UpdateCam *pBackup = &BackupCam[cameraIndex];
+	FastMemCopy16(pBackup, GameCamera[cameraIndex].pCurrentUpdCam, sizeof(UpdateCam));
+	CamCtrl *pCtrl = &CamControls[cameraIndex][2];
+	FastMemCopy16(pCtrl, CamControls[cameraIndex], sizeof(CamCtrl));
+	pBackup->control = pCtrl;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", ExecuteCamPostUpdFuncs);
+GAME_SECTION(ExecuteCamPostUpdFuncs) void ExecuteCamPostUpdFuncs(int cameraIndex)
+{
+	int i;
+	for (i = 0; i < CamPostUpdRoutineCntLa[cameraIndex]; i++) {
+		((void (*)(int))CamPostUpdRoutines[cameraIndex][i])(cameraIndex);
+	}
+	CamPostUpdRoutineCntLa[cameraIndex] = 0;
+}
 
 GAME_SECTION(Camera_FindCameraOfType) UpdateCam *Camera_FindCameraOfType(int cameraIndex, int type)
 {
-	UpdateCam *pCam = GameCameraSystem.cams[cameraIndex];
+	UpdateCam *pCam = UpdateCams[cameraIndex];
 	int i;
 	for (i = 0; i < 0x30; i++, pCam++) {
 		if (pCam->type == type) return pCam;
@@ -220,15 +251,40 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Cam_InterpAngle
 
 GAME_SECTION(Camera_DeactivateCurrent) void Camera_DeactivateCurrent(int cameraIndex)
 {
-	GameCamera[cameraIndex].pCurrent->deactivated = 1;
-	GameCamera[cameraIndex].pCurrent->active = 0;
+	GameCamera[cameraIndex].pCurrentUpdCam->activation.deactivate = 1;
+	GameCamera[cameraIndex].pCurrentUpdCam->activation.activate = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_handleCollWithHero);
+/* fovActual store must not be moved into the bc1f delay slot: volatile store */
+
+
+
+
+
+
+
+
+
+
+GAME_SECTION(Camera_handleCollWithHero) void Camera_handleCollWithHero(int cameraIndex, UpdateCam *pCam)
+{
+	CameraStatics *pCs = &GameCamera[cameraIndex].camStatics;
+	if (pCam->type == 0) {
+		if (pCs->pCamColl == 0) {
+			pCs->pCamColl = Spawn_Moby1007(GameCamera[cameraIndex].pos, cameraIndex);
+		}
+	} else {
+		moby *pMoby = pCs->pCamColl;
+		if (pMoby) {
+			DeleteMoby(pMoby);
+			pCs->pCamColl = 0;
+		}
+	}
+}
 
 GAME_SECTION(Camera_runSetupToNewCam) void Camera_runSetupToNewCam(UpdateCam *pCam)
 {
-	void (*func)(UpdateCam *) = CamClassDefs[pCam->camClass].setup;
+	void (*func)(UpdateCam *) = CamClassDefs[pCam->funcIdx].setup;
 	if (func) func(pCam);
 }
 
@@ -238,11 +294,52 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_Activati
 
 GAME_SECTION(Camera_Exit) void Camera_Exit(UpdateCam *pCam)
 {
-	void (*func)(UpdateCam *) = CamClassDefs[pCam->camClass].exit;
+	void (*func)(UpdateCam *) = CamClassDefs[pCam->funcIdx].exit;
 	if (func) func(pCam);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", UpdateAllCameras);
+GAME_SECTION(UpdateAllCameras) int UpdateAllCameras(int cameraIndex)
+{
+	void (*pf)(UpdateCam *);
+	int newCam = 0;
+	UpdateCam *pNew = GameCamera[cameraIndex].pCurrentUpdCam;
+	int i;
+	Camera_Exit(pNew);
+	for (i = 0; i < 48; i++) {
+		unsigned char used = UpdateCamsUsed[cameraIndex][i];
+		UpdateCam *pCam = &UpdateCams[cameraIndex][i];
+		if (used && pCam != pNew && Camera_ActivationCheckPriority(cameraIndex, pCam, pNew)) {
+			pNew = pCam;
+			newCam = 1;
+		}
+	}
+	UpdateCam *pCurr = pNew;
+	if (newCam) Camera_switchToNewCam(pCurr, false);
+	pf = CamClassDefs[pCurr->funcIdx].update;
+	Camera_handleCollWithHero(cameraIndex, pCurr);
+	if (pf) pf(pCurr);
+	{
+		s128 p = pCurr->pos.v;
+		s128 t;
+		float x;
+		/* y lives in $f2 in retail, alongside x and z */
+		register float y __asm__("$f2");
+		float z;
+		vec3 *v;
+		__asm__("pextuw %0, $0, %1" : "=r"(t) : "r"(p));
+		v = &pCurr->lPos;
+		__asm__ __volatile__("mtc1 %1, %0" : "=f"(z) : "r"(t));
+		__asm__ __volatile__("mtc1 %1, %0
+	nop" : "=f"(x) : "r"(p));
+		v->x = x;
+		__asm__ __volatile__("prot3w %0, %1" : "=r"(t) : "r"(p));
+		__asm__ __volatile__("mtc1 %1, %0" : "=f"(y) : "r"(t));
+		v->y = y;
+		v->z = z;
+	}
+	ExecuteCamPostUpdFuncs(cameraIndex);
+	return -1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_Pos2Polar3d);
 
@@ -250,25 +347,25 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_InitBlen
 
 GAME_SECTION(Camera_CopyLastQuatToPolar) void Camera_CopyLastQuatToPolar(int cameraIndex)
 {
-	CameraPolar *polar = (CameraPolar *)((char *)GameCamera + 0x2b0 + cameraIndex * 0x470);
-	if (polar->valid == 0) {
-		s128 pos = polar->quat[0].v;
-		polar->lastPolar[0].v = pos;
-		if (polar->reqType == 2) {
-			s128 m = GameCamera[cameraIndex].moveActualFromExternal.v;
+	CamBlender *pBlender = &GameCamera[cameraIndex].blender;
+	if (pBlender->type == 0) {
+		s128 pos = pBlender->blendData.posData.pos.v;
+		pBlender->blendData.polarData.pos.v = pos;
+		if (pBlender->reqType == 2) {
+			s128 m = GameCamera[cameraIndex].camHeroData.moveActualFromExternal.v;
 			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(m) : "j"(pos));
-			polar->lastPolar[0].v = m;
+			pBlender->blendData.polarData.pos.v = m;
 		}
-		polar->lastPolar[1] = polar->quat[1];
+		pBlender->blendData.polarData.q = pBlender->blendData.posData.q;
 	}
 }
 
 GAME_SECTION(Camera_CopyLastPolarToQuat) void Camera_CopyLastPolarToQuat(int cameraIndex)
 {
-	CameraPolar *polar = (CameraPolar *)((char *)GameCamera + 0x2b0 + cameraIndex * 0x470);
-	if (polar->valid) {
-		polar->quat[0] = polar->lastPolar[0];
-		polar->quat[1] = polar->lastPolar[1];
+	CamBlender *pBlender = &GameCamera[cameraIndex].blender;
+	if (pBlender->type) {
+		pBlender->blendData.posData.pos = pBlender->blendData.polarData.pos;
+		pBlender->blendData.posData.q = pBlender->blendData.polarData.q;
 	}
 }
 
@@ -278,7 +375,22 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCam
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCamsPolQuat);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCams);
+GAME_SECTION(Camera_BlendCams) void Camera_BlendCams(UpdateCam *pCurr)
+{
+	CamBlender *pBlend = &GameCamera[pCurr->gameCamIdx].blender;
+	int done;
+	if (pBlend->type == 0) done = Camera_BlendCamsPosQuat(pCurr, &pBlend->blendData.posData);
+	else done = Camera_BlendCamsPolQuat(pCurr, &pBlend->blendData.polarData);
+	if (done) {
+		GAMECAMERA *gameCam = &GameCamera[pCurr->gameCamIdx];
+		gameCam->uMtx.m_v0.v = pCurr->mtx.m_v0.v;
+		gameCam->uMtx.m_v1.v = pCurr->mtx.m_v1.v;
+		gameCam->uMtx.m_v2.v = pCurr->mtx.m_v2.v;
+		gameCam->pos.v = pCurr->pos.v;
+		pBlend->state = 0;
+		pBlend->type = 0;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", HandleCameraShake);
 
@@ -286,14 +398,35 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_UpdateHe
 
 GAME_SECTION(HandleCameraUnderWaterOverlay) void HandleCameraUnderWaterOverlay(int cameraIndex)
 {
-	GameCamera[cameraIndex].polar.underwater = 0;
+	GameCamera[cameraIndex].CamUnderWater = 0;
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Cam_HandleHotspots);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_HandleScreenFade);
+GAME_SECTION(Camera_HandleScreenFade) void Camera_HandleScreenFade(int cameraIndex)
+{
+	CameraStatics *camStat = &GameCamera[cameraIndex].camStatics;
+	if (camStat->fadeSpeed != 0.0f) {
+		Delt(ScreenFade[cameraIndex], camStat->fadeIdeal, camStat->fadeSpeed);
+		if (ScreenFade[cameraIndex] == camStat->fadeIdeal) {
+			if (FastDecTimer(camStat->fadeTimer) == 1) camStat->fadeIdeal = 0.0f;
+		}
+		if (camStat->fadeIdeal <= 0.0f && ScreenFade[cameraIndex] <= 0.0f) camStat->fadeSpeed = 0.0f;
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_HandleScreenFlash);
+GAME_SECTION(Camera_HandleScreenFlash) void Camera_HandleScreenFlash(int cameraIndex)
+{
+	CameraStatics *camStat = &GameCamera[cameraIndex].camStatics;
+	if (camStat->flashInSpeed != 0.0f) {
+		if (camStat->flashIdeal != 0.0f) Delt(ScreenFlash[cameraIndex], camStat->flashIdeal, camStat->flashInSpeed);
+		else Delt(ScreenFlash[cameraIndex], camStat->flashIdeal, camStat->flashOutSpeed);
+		if (ScreenFlash[cameraIndex] == camStat->flashIdeal) {
+			if (FastDecTimer(camStat->flashTimer) == 1) camStat->flashIdeal = 0.0f;
+		}
+		if (camStat->flashIdeal <= 0.0f && ScreenFlash[cameraIndex] <= 0.0f) camStat->flashInSpeed = 0.0f;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_CopyGameCameraToRenderCamera);
 

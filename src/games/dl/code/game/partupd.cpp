@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
+#include "guber/Hero.h"
 
 struct part;
 part *CreatePart(int) __asm__("CreatePart");
@@ -65,6 +66,9 @@ struct Part035 {
 };
 float MB_randRange(float, float) __asm__("MB_randRange");
 part *SpawnPart_035(vec4 &pos, vec4 &vel, int type, int lifespan) __asm__("SpawnPart_035");
+
+
+
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002_Main);
 
@@ -205,7 +209,62 @@ JUNK_ASM(func_00492B70,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_034);
+struct Part034 {
+	/* 0x00 */ vec3 vel;
+	/* 0x0c */ float scale;
+	/* 0x10 */ float waterHeight;
+	/* 0x14 */ float rot;
+	/* 0x18 */ float rotSpeed;
+	/* 0x1c */ float rate;
+};
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+float MB_randRot() __asm__("MB_randRot");
+float CollWaterHeight(vec4 pos, moby *) __asm__("CollWaterHeight");
+extern int g_gameType __asm__("g_gameType");
+extern Hero *g_Hero[10] __asm__("g_Hero");
+part *SpawnPart_034(vec4 &pos, vec3 &vel, int rgba, float scale, float waterHeight) __asm__("SpawnPart_034");
+GAME_SECTION(SpawnPart_034) part *SpawnPart_034(vec4 &pos, vec3 &vel, int rgba, float scale, float waterHeight)
+{
+	Part *pPart = (Part *)CreatePart(0x22);
+	if (pPart) {
+		Part034 *pVar = (Part034 *)pPart->update;
+		pPart->rgba = rgba;
+		pPart->type = 0;
+		pPart->draw_dist = 0x44;
+		pPart->gs_alpha = 0x44;
+		pVar->scale = MB_randRange(0.75f, 1.25f) * scale;
+		pPart->scale = 5250.0f;
+		pPart->rot = MB_randRangeInt(-10, 10) - 0x80;
+		pPart->tex = *PartClassTexs[0x22];
+		pPart->timer = MB_randRangeInt(70, 140);
+		if (waterHeight == -1.0f) {
+			if (g_gameType == 0) {
+				// Retail loads the next slot at the loop bottom, including g_Hero[10] on the last pass.
+				int i = 0;
+				Hero *pHero = g_Hero[0];
+				do {
+					if (pHero) {
+						if (pHero->state == 0x30) pVar->waterHeight = ((vec4f *)&pHero->pos)->z + 0.4f;
+						else pVar->waterHeight = pHero->ground.waterHeight;
+					}
+					pHero = g_Hero[++i];
+				} while (i < 10);
+			} else {
+				pVar->waterHeight = CollWaterHeight(pos, 0);
+			}
+		} else {
+			pVar->waterHeight = waterHeight;
+		}
+		pVar->rot = MB_randRot();
+		pVar->rotSpeed = MB_randRange(0.029088823f, 0.11635529f);
+		pVar->rate = MB_randRange(0.008333334f, 0.023333333f);
+		pVar->vel.x = vel.x;
+		pVar->vel.y = vel.y;
+		pVar->vel.z = vel.z;
+		pPart->pos = pos.v;
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00492D78,
 	"\taddiu $29, $29, 0x70\n"
@@ -261,7 +320,35 @@ JUNK_ASM(func_00493038,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_045);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_046);
+struct Part046 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float rot;
+	/* 0x14 */ float rotSpeed;
+	/* 0x18 */ int lifespan;
+};
+int MB_rand(int) __asm__("MB_rand");
+part *SpawnPart_046(vec4 &pos, vec4 &vel, int lifespan, float scale, float rotSpeed) __asm__("SpawnPart_046");
+GAME_SECTION(SpawnPart_046) part *SpawnPart_046(vec4 &pos, vec4 &vel, int lifespan, float scale, float rotSpeed)
+{
+	Part *pPart = (Part *)CreatePart(0x2e);
+	if (pPart) {
+		Part046 *pVar = (Part046 *)pPart->update;
+		pPart->pos = pos.v;
+		pPart->rgba = ((MB_rand(10) + 0x26) << 24) | 0x808080;
+		pPart->draw_dist = 0x21;
+		pPart->gs_alpha = 0x48;
+		pPart->type = 1;
+		pPart->tex = *PartClassTexs[0x2e];
+		pPart->timer = 5;
+		pPart->scale = scale * 210000.0f;
+		pVar->vel = vel.v;
+		pVar->rot = MB_randRange(0.0f, 256.0f);
+		pPart->rot = (int)pVar->rot;
+		pVar->rotSpeed = rotSpeed;
+		pVar->lifespan = lifespan;
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_004932C8,
 	"\taddiu $29, $29, 0x10\n"

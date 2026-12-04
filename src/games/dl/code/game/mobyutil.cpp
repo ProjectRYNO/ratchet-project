@@ -9,23 +9,11 @@
 #include "path.h"
 #include "gameglobals.h"
 #include "guber/LocalHero.h"
+#include "guber/GameController.h"
 
 
 struct MobyClass;
-struct BotSaveDef {
-	/* 0x00 */ unsigned char botUpgrades[0x11];
-	/* 0x11 */ unsigned char botPaintjobs[0xb];
-	/* 0x1c */ unsigned char botHeads[8];
-	/* 0x24 */ unsigned char curBotPaintJob[2];
-	/* 0x26 */ unsigned char curBotHead[2];
-	/* 0x28 */ char unk28[0x40];
-};
-struct Bot_Communication {
-	/* 0x000 */ unsigned char initialized;
-	/* 0x001 */ char unk001[0x1f3];
-	/* 0x1f4 */ unsigned char botAbilities[0x11];
-};
-extern BotSaveDef BotSave __asm__("BotSave");
+extern _BotSave BotSave __asm__("BotSave");
 extern BotAbility Bot_AbilityDefinitions[] __asm__("D_3D8B60");
 extern Bot_Communication Bot_Comm_Instance __asm__("Bot_Comm_Instance");
 extern unsigned char CheatsActivated[] __asm__("CheatsActivated");
@@ -63,19 +51,22 @@ void Bot_GrantHead(unsigned int, int) __asm__("Bot_GrantHead");
 float MB_WrapRot(float) __asm__("MB_WrapRot");
 
 
-struct CollDamOut {
-	/* 0x00 */ char unk00[0x24];
-	/* 0x24 */ int damageFlags;
-	/* 0x28 */ char unk28[0x18];
-};
-struct CommandData {
-	/* 0x00 */ char unk00[0x14];
+struct CommandData { // 0x20
+	/* 0x00 */ int icon;
+	/* 0x04 */ unsigned int color;
+	/* 0x08 */ unsigned char targetMobyRequired;
+	/* 0x09 */ unsigned char isSingleton;
+	/* 0x0a */ unsigned char canBeOnDPad;
+	/* 0x0c */ int timeLimit;
+	/* 0x10 */ int soundId;
 	/* 0x14 */ int msgTag;
-	/* 0x18 */ char unk18[8];
+	/* 0x18 */ short position;
+	/* 0x1a */ short priority;
+	/* 0x1c */ float maxDist;
 };
 extern short MB_UpgradeSceneQueue[8] __asm__("MB_UpgradeSceneQueue");
-extern CollDamOut CollDamage[] __asm__("CollDamage");
-extern CommandData CMD_CommandData[] __asm__("CMD_CommandData");
+extern COLL_DAM_OUT CollDamage[64] __asm__("CollDamage");
+extern CommandData CMD_CommandData[13] __asm__("CMD_CommandData");
 int FastTweenColor(int, int, float) __asm__("FastTweenColor");
 float FastCos(float) __asm__("FastCos");
 char *msg_string(int) __asm__("msg_string");
@@ -96,7 +87,7 @@ float MB_CosineInterpolateUnit(float) __asm__("MB_CosineInterpolateUnit");
 void MB_setState(moby *, int, int) __asm__("MB_setState");
 bool MB_QueueUpgradeScene(int) __asm__("MB_QueueUpgradeScene");
 bool MB_CheckQueuedUpgradeScene(int) __asm__("MB_CheckQueuedUpgradeScene");
-CollDamOut *_MB_damage(MobyInstance *, int, int) __asm__("_MB_damage");
+COLL_DAM_OUT *_MB_damage(MobyInstance *, int, int) __asm__("_MB_damage");
 void MB_SetDefaultLights(moby *) __asm__("MB_SetDefaultLights");
 int MB_isMorph(MobyInstance *) __asm__("MB_isMorph");
 char *MB_GetCommandName(unsigned int) __asm__("MB_GetCommandName");
@@ -105,19 +96,9 @@ void MB_SelectRespawnNode(int, MobyInstance *, void *) __asm__("MB_SelectRespawn
 void MB_GhostMe(moby *) __asm__("MB_GhostMe");
 
 
-struct HeroSaveDef {
-	/* 0x00 */ char unk00[0x1e];
-	/* 0x1e */ unsigned char boltMultLevel;
-	/* 0x1f */ unsigned char boltMultSubLevel;
-	/* 0x20 */ char unk20[0x1c];
-};
-struct GameControllerData {
-	/* 0x000 */ char unk000[0x5f0];
-	/* 0x5f0 */ unsigned char numNodesOwned[10];
-};
-extern HeroSaveDef HeroSave __asm__("HeroSave");
+extern _HeroSave HeroSave __asm__("HeroSave");
 extern LocalHero *g_Hero[10] __asm__("g_Hero");
-extern GameControllerData g_GameControllerData __asm__("g_GameControllerData");
+extern GameData g_GameControllerData __asm__("g_GameControllerData");
 bool IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
 void LoadBotTextures(int) __asm__("LoadBotTextures");
 void MB_HandleBoltMultiplier() __asm__("MB_HandleBoltMultiplier");
@@ -131,15 +112,6 @@ int MB_NumValidRespawnNodes(int) __asm__("MB_NumValidRespawnNodes");
 
 static inline void agClamp(float &f, float lim) { float n = -lim; f = f <? lim; f = f >? n; }
 
-struct BogeyVars {
-	/* 0x00 */ float targetPos[4];
-	/* 0x10 */ moby *pTarget;
-	/* 0x14 */ short targetType;
-	/* 0x16 */ short targetStatus;
-	/* 0x18 */ char unk18[0x40 - 0x18];
-	/* 0x40 */ int difficultyRating;
-	/* 0x44 */ char unk44[0x90 - 0x44];
-};
 extern MobyInstance *MobyInstances __asm__("MobyInstances");
 void MobyTransitionSequence(MobyInstance *, MobySeq *, int, float, int) __asm__("MobyTransitionSequence");
 float SubRots(float, float, int) __asm__("SubRots");
@@ -243,23 +215,20 @@ extern int g_gameRules __asm__("g_gameRules");
 MobyInstance *CreateMoby(int, int) __asm__("CreateMoby");
 void SwitchMobyToCoOpArmor(MobyInstance *) __asm__("SwitchMobyToCoOpArmor");
 void AddMotionBlurElem(MotionBlur &blur, int alpha, int stepsBehindTarget, float gapReductionFactor) __asm__("AddMotionBlurElem");
+/* the Hero vtable slot GUI prompts call; dltypes records no vtable layout */
 struct HeroVtbl {
-	/* 0x00 */ char unk00[0x4c];
-	/* 0x4c */ int (*getPrompt)(struct TriHero *);
-};
-struct TriHero {
-	/* 0x0000 */ char unk0000[0x14];
-	/* 0x0014 */ HeroVtbl *vtbl;
-	/* 0x0018 */ char unk0018[0x266d - 0x18];
-	/* 0x266d */ unsigned char promptOk;
+	/* 0x00 */ void *slots[19];
+	/* 0x4c */ int (*getPrompt)(Hero *);
 };
 extern tTriMode tri_mode[10] __asm__("tri_mode");
-TriHero *GB_GetHeroFromPlayerIndex(int) __asm__("GB_GetHeroFromPlayerIndex");
+Hero *GB_GetHeroFromPlayerIndex(int) __asm__("GB_GetHeroFromPlayerIndex");
 void GUI_PrintPrompt(int, char *) __asm__("GUI_PrintPrompt");
 int FUN_0047b7f8(int iPlayer, int mode, int msg) __asm__("FUN_0047b7f8");
 
+/* retail addresses MB_UpgradeSceneQueue gp-relative, so it is reached through a small-data view */
 struct UQ { };
 extern UQ MB_UQ __asm__("MB_UpgradeSceneQueue");
+
 
 
 float MB_getJumpPeak(vec4 pos, vec4 vel, float gravity, int *ticks) __asm__("MB_getJumpPeak");
@@ -286,6 +255,47 @@ void MB_SpawnInit(moby *pMoby, moby *pParent) __asm__("MB_SpawnInit");
 s128 MB_GetWorldSpaceVector(moby *pMoby) __asm__("MB_GetWorldSpaceVector");
 void MB_AlignWithNormal(mtx3 &, s128, mtx3 *) __asm__("MB_AlignWithNormal");
 void MB_AlignWithGravity(mtx3 &, s128, mtx3 *) __asm__("MB_AlignWithGravity");
+
+static inline moby *RootParentL7(moby *p)
+{
+	if (p->pParent) return p->pParent;
+	return p;
+}
+static inline moby *RootParentL6(moby *p)
+{
+	if (p->pParent) return RootParentL7(p->pParent);
+	return p;
+}
+static inline moby *RootParentL5(moby *p)
+{
+	if (p->pParent) return RootParentL6(p->pParent);
+	return p;
+}
+static inline moby *RootParentL4(moby *p)
+{
+	if (p->pParent) return RootParentL5(p->pParent);
+	return p;
+}
+static inline moby *RootParentL3(moby *p)
+{
+	if (p->pParent) return RootParentL4(p->pParent);
+	return p;
+}
+static inline moby *RootParentL2(moby *p)
+{
+	if (p->pParent) return RootParentL3(p->pParent);
+	return p;
+}
+static inline moby *RootParentL1(moby *p)
+{
+	if (p->pParent) return RootParentL2(p->pParent);
+	return p;
+}
+static inline moby *RootParentL0(moby *p)
+{
+	if (p->pParent) return RootParentL1(p->pParent);
+	return p;
+}
 
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
@@ -628,9 +638,9 @@ GAME_SECTION(TweenColor) int TweenColor(int col0, int col1, float step)
 	return FastTweenColor(col0, col1, step);
 }
 
-GAME_SECTION(_MB_damage) CollDamOut *_MB_damage(MobyInstance *pMoby, int damageMask, int noClearDamage)
+GAME_SECTION(_MB_damage) COLL_DAM_OUT *_MB_damage(MobyInstance *pMoby, int damageMask, int noClearDamage)
 {
-	CollDamOut *d = &CollDamage[pMoby->collDamage];
+	COLL_DAM_OUT *d = &CollDamage[pMoby->collDamage];
 	if (d->damageFlags & damageMask) return d;
 	if (noClearDamage == 0) pMoby->collDamage = 0xff;
 	return 0;
@@ -1124,7 +1134,66 @@ JUNK_ASM(func_004788E8,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GadgetDamageIndex);
+GAME_SECTION(MB_GadgetDamageIndex) int MB_GadgetDamageIndex(MobyInstance *pMoby, int hero_index)
+{
+	if (!pMoby) return 0xff;
+	LocalHero *pHero = g_Hero[hero_index];
+	if (pMoby->oClass == 0x1c9e) return 200;
+	if (RootParentL0(pMoby)->oClass == 0x268b) return pHero->gadgets[0].id;
+	switch (pMoby->oClass) {
+	case 0x1096:
+	case 0x1097:
+		return 5;
+	case 0x210b:
+	case 0x2106:
+		return 0xf;
+	case 0x1094:
+	case 0x1095:
+		return 2;
+	case 0x1087:
+	case 0x262b:
+		return 3;
+	case 0x1099:
+	case 0x2094:
+		return 6;
+	case 0x108e:
+	case 0x108f:
+		return 7;
+	case 0x108c:
+	case 0x1864:
+		return 4;
+	case 0x10a5:
+	case 0x10a9:
+		return 8;
+	case 0x24f8:
+	case 0x24f2:
+		return 9;
+	case 0x2613:
+	case 0x26ea:
+		return 0xa;
+	case 0x1b35:
+		if (!FUN_00472818(pMoby->pParent)) {
+			if (pMoby->pParent->oClass == 0x24f8) return 9;
+		}
+		return 200;
+	case 0x1897:
+		if (pMoby->pVar) return ((short *)pMoby->pVar)[5];
+	case 0x20ab:
+	case 0x20e3: {
+		int gadgetID = -1;
+		if (pMoby->oClass == 0x20e3 && pMoby->pVar) gadgetID = ((int *)pMoby->pVar)[0x68 / 4];
+		if (pMoby->oClass == 0x20ab && pMoby->pVar) gadgetID = ((int *)pMoby->pVar)[0x98 / 4];
+		if ((unsigned int)(gadgetID - 2) < 0x12 && GadgetIsModSupported(gadgetID, 1)) return gadgetID;
+		for (gadgetID = 2; gadgetID < 20; gadgetID++) {
+			if (GetActivePostFXMod(pHero->pGadgetBox, gadgetID) == 1) return gadgetID;
+		}
+		break;
+	}
+	case 0x23f7:
+		return pHero->gadgets[0].id;
+	}
+	return 0xff;
+}
 
 GAME_SECTION(MB_MP_GadgetDamageIndex) int MB_MP_GadgetDamageIndex(moby *pMoby)
 {
@@ -1418,8 +1487,8 @@ GAME_SECTION(FUN_0047b7f8) int FUN_0047b7f8(int iPlayer, int mode, int msg)
 	int state = 2;
 	if (pEntry->mode == mode && pEntry->tag == msg) {
 		if (msg) {
-			TriHero *pHero = GB_GetHeroFromPlayerIndex(iPlayer);
-			if (pHero && pHero->promptOk) GUI_PrintPrompt(pHero->vtbl->getPrompt(pHero), msg_string(msg));
+			Hero *pHero = GB_GetHeroFromPlayerIndex(iPlayer);
+			if (pHero && pHero->isLocal) GUI_PrintPrompt(((HeroVtbl *)pHero->__vtable)->getPrompt(pHero), msg_string(msg));
 		}
 		pEntry->activeTimer = state;
 		pEntry->tag = msg;
@@ -1434,8 +1503,8 @@ GAME_SECTION(FUN_0047b7f8) int FUN_0047b7f8(int iPlayer, int mode, int msg)
 	}
 	if (!pEntry->mode) {
 		if (msg) {
-			TriHero *pHero = GB_GetHeroFromPlayerIndex(iPlayer);
-			if (pHero && pHero->promptOk) GUI_PrintPrompt(pHero->vtbl->getPrompt(pHero), msg_string(msg));
+			Hero *pHero = GB_GetHeroFromPlayerIndex(iPlayer);
+			if (pHero && pHero->isLocal) GUI_PrintPrompt(((HeroVtbl *)pHero->__vtable)->getPrompt(pHero), msg_string(msg));
 		}
 		pEntry->activeTimer = state;
 		pEntry->mode = mode;
@@ -1837,7 +1906,7 @@ GAME_SECTION(MB_NumValidRespawnNodes) int MB_NumValidRespawnNodes(int iPlayer)
 	int n = 0;
 	LocalHero *pLocalHero = GB_GetLocalHeroFromSlot(iPlayer);
 	if (!pLocalHero) return 0;
-	if ((unsigned int)pLocalHero->mpTeam < 10) n = g_GameControllerData.numNodesOwned[pLocalHero->mpTeam];
+	if ((unsigned int)pLocalHero->mpTeam < 10) n = g_GameControllerData.teamStats.numNodesOwned[pLocalHero->mpTeam];
 	return n;
 }
 
