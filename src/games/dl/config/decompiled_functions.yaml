@@ -94,6 +94,51 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  JointCacheMarkDeleted: 0x0046F8C8
+  AllocJointCache: 0x0046F7A8
+  Help_AddToLog: 0x0045E250
+  MF_AllocateBoltReward: 0x0046B170
+  Help_QueueMessageRepeatDelay: 0x0045DAC0
+  ParseNpcMobys: 0x00463B78
+  DetachManipulator: 0x0046C7D0
+  GetMobyShadowVolumesAndJoints: 0x0046C690
+  ExecuteDrawFunctions: 0x00449448
+  Credit_AdvancePage: 0x00446A70
+  ConfigUtil_ReadWord: 0x004FDB48
+  VU1_syncChain: 0x004E7830
+  VU0_loadMicroProgram: 0x004E7450
+  sound_MobyPlay: 0x004E1F90
+  MB_getTrackVars: 0x00477FE0
+  MB_getReactVars: 0x00476660
+  PostUpdateMobyBsphere: 0x00470870
+  GetMobyAmbientLights: 0x004700C8
+  SetMobyLights: 0x00470090
+  ValidateMobyGrids: 0x0046D600
+  CountMobyGridUsage: 0x0046D5C0
+  Vif1ChainCmd: 0x004E8298
+  VU1_swapChain: 0x004E7688
+  VU1_resetScratch: 0x004E75D0
+  Vendor_CanPurchaseItem: 0x004E6FA0
+  mpeg_malloc: 0x004E4D38
+  mpIsWeaponEnabled: 0x0054D5A8
+  TransitionUpdate_ShuttleInterior: 0x004F6328
+  TransitionSpace_InitMoby: 0x004F5AA8
+  Transition_ResetPlayedMovies: 0x004F4E58
+  SetGain: 0x0048A368
+  PostEffects_CommonInit_new: 0x004F9CC0
+  StepPathNode: 0x004954C0
+  music_FreshenCB: 0x00489E28
+  MB_GetCommandVars: 0x0047C018
+  MB_GetFlashVars: 0x00476F50
+  SubLerp: 0x00475710
+  MCSTATE_LoadGame: 0x00465AE8
+  Hud_GetIconIndex: 0x0045EB08
+  FUN_00454298: 0x00454298
+  ConstructEffectTex0: 0x00449350
+  SetFromMat3: 0x004FDE18
+  music_Init: 0x00488EB8
+  SolveQuad: 0x00473F28
+  HelpQueue_GetInsertIndex: 0x0045E658
   WPN_AttachVelOrientExternal: 0x004EA7C0
   SpawnPart_034: 0x00492B90
   WPN_AddHeroExternal_Pos: 0x004EDD90
@@ -5899,6 +5944,23 @@ objects:
     text_end: 0x0044CFE8
     slots:
       - {object: game/not_labeled, section: .game_FUN_0044cec8, start: 0x0044CEC8, end: 0x0044CFE8}
+  game/mathfunc:
+    text_start: 0x004FDD10
+    text_end: 0x004FE028
+    slots:
+      - {object: game/mathfunc, section: .game_NormalizeColumns, start: 0x004FDD10, end: 0x004FDE18}
+      - {object: game/mathfunc, section: .game_SetFromMat3, start: 0x004FDE18, end: 0x004FDFF8}
+      - {object: game/mathfunc, section: .game_func_004FDFF8, start: 0x004FDFF8, end: 0x004FE028}
+  game/path:
+    text_start: 0x004954C0
+    text_end: 0x004962D8
+    slots:
+      - {object: game/path, section: .game_StepPathNode, start: 0x004954C0, end: 0x00495518}
+      - {object: game/path, section: .game_GetPathPoint, start: 0x00495518, end: 0x00495778}
+      - {object: game/path, section: .game_DistBetweenPoints, start: 0x00495778, end: 0x00495840}
+      - {object: game/path, section: .game_ClosestPointOnSegment2D, start: 0x00495840, end: 0x00495B90}
+      - {object: game/path, section: .game_ClosestPointOnSegment, start: 0x00495B90, end: 0x00495FB8}
+      - {object: game/path, section: .game_NearestPointOnPath, start: 0x00495FB8, end: 0x004962D8}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

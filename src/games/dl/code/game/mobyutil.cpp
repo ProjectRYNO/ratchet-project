@@ -6,6 +6,7 @@
 #include "globals.h"
 #include "mobyfunc.h"
 #include "mobyanim_c.h"
+#include "fastfunc.h"
 #include "path.h"
 #include "gameglobals.h"
 #include "guber/LocalHero.h"
@@ -297,6 +298,21 @@ static inline moby *RootParentL0(moby *p)
 	return p;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
 	int i;
@@ -547,7 +563,25 @@ JUNK_ASM(func_00473F20,
 	"\tsqc2 $vf1, 0x0($4)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", SolveQuad);
+GAME_SECTION(SolveQuad) int SolveQuad(float a, float b, float c, float &r1, float &r2)
+{
+	float b2m4ac = b * b - a * 4.0f * c;
+	if (b2m4ac == 0.0f) {
+		r1 = -b / (a + a);
+		return 1;
+	}
+	float f = fastSqrt(__builtin_fabsf(b2m4ac));
+	r1 = (-b + f) / (a + a);
+	r2 = (-b - f) / (a + a);
+	if (r1 < r2) {
+		float res = r2;
+		r2 = r1;
+		r1 = res;
+	}
+	int n = 0;
+	if (b2m4ac > 0.0f) n = 2;
+	return n;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", GetGroundZ);
 
@@ -682,7 +716,11 @@ JUNK_ASM(func_00475708,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", SubLerp);
+GAME_SECTION(SubLerp) float SubLerp(float val, float min, float max)
+{
+	float f = (val - min) / (max - min);
+	return f <? 1.0f >? 0.0f;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", GainDampLimit);
 
@@ -899,7 +937,10 @@ GAME_SECTION(MB_GetNavigationVars) void *MB_GetNavigationVars(moby *pMoby)
 	return r;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_getReactVars);
+GAME_SECTION(MB_getReactVars) void *MB_getReactVars(MobyInstance *pMoby)
+{
+	if (pMoby == 0) return 0; if (pMoby->modeBits & 0x20) return ((SubVars *)pMoby->pVar)->rVars; return 0;
+}
 
 GAME_SECTION(MB_getTargetVars) TargetVars *MB_getTargetVars(MobyInstance *pMoby)
 {
@@ -938,7 +979,12 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollLineValid
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", DecomposeMtx4ToAng);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetFlashVars);
+GAME_SECTION(MB_GetFlashVars) void *MB_GetFlashVars(moby *pMoby)
+{
+	if (pMoby == 0 || pMoby->pVar == 0) return 0;
+	if (!(pMoby->modeBits & 0x20)) return 0;
+	return ((SubVars *)pMoby->pVar)->flashVars;
+}
 
 GAME_SECTION(MB_StartColorFlash) void MB_StartColorFlash(moby *pMoby, int ft, int color, FlashVars *fVars)
 {
@@ -1120,7 +1166,17 @@ JUNK_ASM(func_00477FB8,
 	"\taddiu $29, $29, 0xe0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_getTrackVars);
+GAME_SECTION(MB_getTrackVars) void *MB_getTrackVars(MobyInstance *pMoby)
+{
+	if (pMoby == 0) {
+	ret0:
+		return 0;
+	}
+	if (!(pMoby->modeBits & 0x20)) goto ret0;
+	SubVars *v = (SubVars *)pMoby->pVar;
+	if (v == 0) goto ret0;
+	return v->trVars;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_TrackMoby_OneFrame);
 
@@ -1667,7 +1723,12 @@ GAME_SECTION(MB_PlaySoundsInSeq) void MB_PlaySoundsInSeq(moby *pMoby, int seq, u
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetCommandVars);
+GAME_SECTION(MB_GetCommandVars) void *MB_GetCommandVars(moby *pMoby)
+{
+	if (pMoby == 0 || pMoby->pVar == 0) return 0;
+	if (!(pMoby->modeBits & 0x20)) return 0;
+	return ((SubVars *)pMoby->pVar)->cmdVars;
+}
 
 JUNK_ASM(func_0047C050,
 	"\taddiu $29, $29, 0x30\n"

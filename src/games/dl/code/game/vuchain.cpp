@@ -31,7 +31,6 @@ void DMAC_VIF1_Disable() __asm__("DMAC_VIF1_Disable");
 extern int vu1_bufSize __asm__("vu1_bufSize");
 extern int EngScratchPadSize __asm__("EngScratchPadSize");
 extern int ShadowScratchPadSize __asm__("ShadowScratchPadSize");
-extern char *EngScratchPad __asm__("EngScratchPad");
 extern char *ShadowScratchPad __asm__("ShadowScratchPad");
 extern char *SkinVertexCache __asm__("SkinVertexCache");
 extern char gs_regs_normal[] __asm__("gs_regs_normal");
@@ -85,7 +84,34 @@ void VU1_setScissor(int, int, int, int) __asm__("VU1_setScissor");
 void VU1_sendChain() __asm__("VU1_sendChain");
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", VU0_loadMicroProgram);
+char *EngScratchPad __asm__("EngScratchPad") GAME_GP_DATA = 0;
+
+
+
+
+
+
+/* NOT EXACT */
+
+
+typedef int qwordWords[4];
+
+
+
+
+
+
+GAME_SECTION(VU0_loadMicroProgram) void VU0_loadMicroProgram(unsigned long *data)
+{
+	if (data != g_current_vu0_program) {
+		while (*(volatile unsigned int *)0x10008000 & 0x100) FastSitAndSpin(0x10);
+		*(volatile unsigned int *)0x10008020 = 0;
+		*(volatile unsigned int *)0x10008030 = (unsigned int)data & 0xfffffff;
+		*(volatile unsigned int *)0x10008000 = 0x145;
+		g_current_vu0_program = data;
+		while (*(volatile unsigned int *)0x10008000 & 0x100) FastSitAndSpin(0x10);
+	}
+}
 
 GAME_SECTION(VU1_setBufSizeByLevel) void VU1_setBufSizeByLevel()
 {
@@ -102,7 +128,13 @@ GAME_SECTION(VU1_setBufSizeByLevel) void VU1_setBufSizeByLevel()
 	VU1_resetScratch();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", VU1_resetScratch);
+GAME_SECTION(VU1_resetScratch) void VU1_resetScratch()
+{
+	char *top = (char *)(((int)vu1_DmaBuffers[vu1_bufId] + vu1_bufSize) & 0xffffe000);
+	EngScratchPad = top - EngScratchPadSize;
+	ShadowScratchPad = top - ShadowScratchPadSize;
+	SkinVertexCache = EngScratchPad - 0x2000;
+}
 
 GAME_SECTION(VU1_initChain) void VU1_initChain()
 {
@@ -114,7 +146,15 @@ GAME_SECTION(VU1_initChain) void VU1_initChain()
 	vu1_maxUseBeforeMobys = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", VU1_swapChain);
+GAME_SECTION(VU1_swapChain) void VU1_swapChain()
+{
+	vu1_bufId = 1 - vu1_bufId;
+	vu1_bufPtr = vu1_DmaBuffers[vu1_bufId];
+	char *top = (char *)(((int)vu1_bufPtr + vu1_bufSize) & 0xffffe000);
+	EngScratchPad = top - EngScratchPadSize;
+	ShadowScratchPad = top - ShadowScratchPadSize;
+	SkinVertexCache = EngScratchPad - 0x2000;
+}
 
 GAME_SECTION(VU1_sendChain) void VU1_sendChain()
 {
@@ -146,7 +186,12 @@ GAME_SECTION(VU1_sendChain) void VU1_sendChain()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", VU1_syncChain);
+GAME_SECTION(VU1_syncChain) void VU1_syncChain(int mask)
+{
+	while (VifChainFlags & mask) {
+		FastSitAndSpin(0x400);
+	}
+}
 
 GAME_SECTION(VU1_addDataRef) void VU1_addDataRef(void *data, int qcnt)
 {
@@ -395,4 +440,11 @@ GAME_SECTION(DMAC_BEIS_Handler) int DMAC_BEIS_Handler(int)
 		".set at\n.set reorder\n" GAME_ASM_TAIL(DMAC_BEIS_Handler) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", Vif1ChainCmd);
+GAME_SECTION(Vif1ChainCmd) void Vif1ChainCmd(int cmd)
+{
+	qword *p = vu1_bufPtr++;
+	(*p)[0] = cmd + 0x90000000;
+	(*p)[1] = 0;
+	(*p)[2] = 0;
+	(*p)[3] = 0;
+}

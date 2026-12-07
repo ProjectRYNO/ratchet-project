@@ -55,6 +55,18 @@ void UberSound_Stop(unsigned int) __asm__("Stop___dupe2");
 void Help_Kill() __asm__("Help_Kill");
 void mode_movieInit(int lsn, int size, binblock *subtitles, int language, bool fullscreen) __asm__("mode_movieInit___dupe2");
 
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(mpeg_malloc_reset) void mpeg_malloc_reset(void *a, unsigned int size_a, void *b, unsigned int size_b, void *c, unsigned int size_c)
 {
 	mpeg_b_buff = b;
@@ -71,7 +83,29 @@ GAME_SECTION(mpeg_malloc_reset) void mpeg_malloc_reset(void *a, unsigned int siz
 	FastMemZero(mpeg_c_buff, mpeg_c_size);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update_core", mpeg_malloc);
+GAME_SECTION(mpeg_malloc) void *mpeg_malloc(unsigned int size, unsigned int align)
+{
+	char *p;
+	char *t;
+	t = (char *)mpeg_a_buff + mpeg_a_allocated - 1;
+	p = (char *)((unsigned int)(t + align) & -align);
+	if (p + size < (char *)mpeg_a_buff + mpeg_a_size) {
+		mpeg_a_allocated = p + size - (char *)mpeg_a_buff;
+	} else {
+		t = (char *)mpeg_b_buff + mpeg_b_allocated - 1;
+		p = (char *)((unsigned int)(t + align) & -align);
+		if (p + size < (char *)mpeg_b_buff + mpeg_b_size) {
+			mpeg_b_allocated = p + size - (char *)mpeg_b_buff;
+		} else {
+			t = (char *)mpeg_c_buff + mpeg_c_allocated - 1;
+			p = (char *)((unsigned int)(t + align) & -align);
+			if (p + size < (char *)mpeg_c_buff + mpeg_c_size) {
+				mpeg_c_allocated = p + size - (char *)mpeg_c_buff;
+			}
+		}
+	}
+	return p;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update_core", mode_movieInit);
 

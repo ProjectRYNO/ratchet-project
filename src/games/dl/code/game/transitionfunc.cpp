@@ -129,6 +129,8 @@ void VU1_addGSregister(unsigned int, unsigned long, int) __asm__("VU1_addGSregis
 void DrawTextShadow(int, int, int, int, int, int) __asm__("DrawTextShadow");
 void TransitionDraw_Space(bool) __asm__("TransitionDraw_Space");
 
+extern int g_TransitionSpaceLight __asm__("D_221F44");
+
 GAME_SECTION(Transition_InitMobys) void Transition_InitMobys(void (*fnInit_)(moby *))
 {
 	moby *pMoby;
@@ -186,7 +188,32 @@ GAME_SECTION(TransitionSpace_ResetParticles) void TransitionSpace_ResetParticles
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", FUN_004f5890);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionSpace_InitMoby);
+GAME_SECTION(TransitionSpace_InitMoby) void TransitionSpace_InitMoby(moby *pMoby_)
+{
+	int bUpdate = 0;
+	int bLights = 0;
+	switch (pMoby_->oClass) {
+	case 0x1e03:
+		pMoby_->pUpdate = (void *)TransitionSpace_UpdateMobySpace;
+		pMoby_->modeBits |= 1;
+		bUpdate = 1;
+		bLights = 1;
+		break;
+	case 0x2766:
+		bUpdate = 1;
+		pMoby_->pUpdate = (void *)TransitionSpace_DrawMobyShip;
+		bLights = 1;
+		break;
+	}
+	if (bUpdate) {
+		pMoby_->modeBits &= 0xfffd;
+	} else {
+		pMoby_->modeBits |= 2;
+	}
+	if (bLights) {
+		SetMobyLights(pMoby_, g_TransitionSpaceLight, 0xe, 0xe, 0);
+	}
+}
 
 GAME_SECTION(TransitionUpdate_Space) bool TransitionUpdate_Space(bool bLevelLoadAlmostDone_)
 {
@@ -302,7 +329,18 @@ GAME_SECTION(TransitionShuttleInterior_InitMoby) void TransitionShuttleInterior_
 	pMoby_->modeBits |= 2;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionUpdate_ShuttleInterior);
+GAME_SECTION(TransitionUpdate_ShuttleInterior) bool TransitionUpdate_ShuttleInterior(bool bLevelLoadAlmostDone_)
+{
+	moby *pMoby;
+	for (pMoby = MobyInstances; pMoby < MobyInstancePermEnd; pMoby++) {
+		PostUpdateMobyBsphere(pMoby);
+	}
+	g_TransitionData_ShuttleInterior.m_bMovieDone = Transition_UpdateMovie();
+	bool bDone = g_TransitionData_ShuttleInterior.m_bMovieDone != 0;
+	LevelTScene_VoxShuttle_UpdateMonitors();
+	LevelTScene_VoxShuttle_UpdateFX();
+	return bDone;
+}
 
 GAME_SECTION(TransitionPostUpdate_ShuttleInterior) void TransitionPostUpdate_ShuttleInterior(bool bLevelLoadAlmostDone_)
 {

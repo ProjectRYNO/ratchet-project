@@ -124,6 +124,21 @@ void WPN_drawIcon(void *) __asm__("WPN_drawIcon");
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
 JUNK_ASM(func_004E9490,

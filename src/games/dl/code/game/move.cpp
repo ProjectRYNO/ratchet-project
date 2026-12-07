@@ -115,6 +115,21 @@ typedef GroupSpawnData *(*getSpawnData_t)(moby *);
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_Move_2);
 
 JUNK_ASM(func_00480EB8,

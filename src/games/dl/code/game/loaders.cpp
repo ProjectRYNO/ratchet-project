@@ -142,6 +142,21 @@ extern volatile LevelLoadHead LevelLoadLa __asm__("LevelLoad");
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(IsSceneLevel) bool IsSceneLevel()
 {
 	return false;
@@ -400,7 +415,33 @@ GAME_SECTION(LoadNpcMobys) int LoadNpcMobys(int level_id, int scene_id)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseNpcMobys);
+GAME_SECTION(ParseNpcMobys) void ParseNpcMobys()
+{
+	int size;
+	void *new_mobyload;
+	int moby_stack_size;
+	int *pi;
+	int moby_num;
+	int vram_ofs;
+	int main_ofs;
+	void *vram_ptr;
+	size = FastDecompress((char *)Scene.mobyload, (char *)Scene.mem_alloc_base);
+	new_mobyload = (char *)Scene.mem_alloc_top - size;
+	FastMemCopyReverse16(new_mobyload, Scene.mem_alloc_base, size);
+	Scene.mobyload = new_mobyload;
+	Scene.mem_alloc_top = new_mobyload;
+	pi = (int *)new_mobyload;
+	moby_stack_size = MobyStack.in_use;
+	while ((moby_num = *pi++) >= 0) {
+		vram_ofs = *pi++;
+		main_ofs = *pi++;
+		pi++;
+		vram_ptr = 0;
+		if (vram_ofs) vram_ptr = (char *)Scene.mobyload + vram_ofs;
+		PushMobyStack(moby_num, (char *)Scene.mobyload + main_ofs, vram_ptr, 0, true);
+	}
+	Scene.moby_cnt = MobyStack.in_use - moby_stack_size;
+}
 
 GAME_SECTION(UnloadNpcMobys) void UnloadNpcMobys()
 {

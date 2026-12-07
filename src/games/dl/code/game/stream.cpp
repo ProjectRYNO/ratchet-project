@@ -96,6 +96,21 @@ extern "C" int sceGsSyncV(int);
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(InitSoundDef) void InitSoundDef(SoundDef *p_def)
 {
 	p_def->minRange = 0.0f;
@@ -237,7 +252,16 @@ GAME_SECTION(Stop) unsigned int StreamInterface3::Stop(unsigned int stream_handl
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", SetGain);
+GAME_SECTION(SetGain) unsigned int StreamInterface::SetGain(unsigned int stream_handle, float gain)
+{
+	unsigned int ret = 0;
+	Stream *stream = GetStreamFromHandle(stream_handle);
+	if (stream) {
+		ret = 1;
+		stream->m_master_gain = gain <? 1.0f;
+	}
+	return ret;
+}
 
 GAME_SECTION(SetMinMaxVolume) unsigned int StreamInterface3::SetMinMaxVolume(unsigned int stream_handle, float min_volume, float max_volume)
 {

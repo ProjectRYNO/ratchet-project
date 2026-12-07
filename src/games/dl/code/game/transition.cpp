@@ -267,6 +267,21 @@ extern unsigned char g_TransitionMoviePlayedLa[1] __asm__("g_TransitionMoviePlay
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(Transition_GetDropshipTexture) int Transition_GetDropshipTexture(int level)
 {
 	int tex = 0;
@@ -750,7 +765,16 @@ GAME_SECTION(Transition_SetupMovieIds) void Transition_SetupMovieIds(int NumMovi
 	g_TransitionNumMovieIds = NumMovies_;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_ResetPlayedMovies);
+GAME_SECTION(Transition_ResetPlayedMovies) void Transition_ResetPlayedMovies()
+{
+	int i = 0xf;
+	unsigned char *p = &g_TransitionMoviePlayedLa[0xf];
+	do {
+		*p = 0;
+		i--;
+		p--;
+	} while (i >= 0);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_GetMovieId);
 

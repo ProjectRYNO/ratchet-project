@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "stream.h"
 #include "wad.h"
 #include "sound.h"
 #include "gameglobals.h"
@@ -45,6 +46,22 @@ void music_TimeRemainingCB(unsigned int, unsigned long) __asm__("music_TimeRemai
 
 void music_StartTrackBody(int, int, int) __asm__("music_StartTrackBody");
 
+extern StreamInterface StreamSys __asm__("StreamSys");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(music_LoadBankCB) void music_LoadBankCB(unsigned int handle, unsigned long user)
 {
 	unsigned int *p = (unsigned int *)(long)(int)user;
@@ -63,7 +80,24 @@ GAME_SECTION(music_LoadBankFromEE) void music_LoadBankFromEE(void *data, int slo
 	Sound.handles[slot] = snd_BankLoadFromEE(data);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Init);
+GAME_SECTION(music_Init) void music_Init()
+{
+	int m1 = -1;
+	Music.nextspeech_track = m1;
+	Music.transition_track = m1;
+	Music.CdRMode.trycount = 0x20;
+	Music.CdRMode.datapattern = 0;
+	Music.CdRMode.pad = 0;
+	Music.play.handle = 0;
+	Music.play.status = 0;
+	Music.speech.handle = 0;
+	Music.speech.status = 0;
+	Music.trans.handle = 0;
+	Music.trans.status = 0;
+	Music.CdRMode.spindlctrl = 0;
+	StreamSys.Reset();
+	*(unsigned int *)&g_stream_handle = 0xffffffff;
+}
 
 JUNK_ASM(func_00488F28,
 	"\taddiu $29, $29, 0x10\n"
@@ -249,7 +283,14 @@ GAME_SECTION(music_StartHeadCB) void music_StartHeadCB(unsigned int ret_val, uns
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_FreshenCB);
+GAME_SECTION(music_FreshenCB) void music_FreshenCB(int handle, unsigned long user)
+{
+	music_Playing *mp = (music_Playing *)(long)(int)user;
+	if (mp && mp->handle == 0xffffffff) {
+		mp->handle = handle;
+		if (!handle) mp->status = 7;
+	}
+}
 
 GAME_SECTION(music_QueueLengthCB) void music_QueueLengthCB(int length, unsigned long user)
 {

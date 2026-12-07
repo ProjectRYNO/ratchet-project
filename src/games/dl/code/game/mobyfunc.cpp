@@ -74,7 +74,7 @@ void CollSphereFail(void *) __asm__("CollSphereFail");
 void Moby2dSetWindow(int, int, int, int) __asm__("Moby2dSetWindow");
 void SetMobyLightDefault(moby *) __asm__("SetMobyLightDefault");
 
-extern int MobyShadowList[2] __asm__("MobyShadowList");
+extern int MobyShadowList[] __asm__("MobyShadowList");
 extern int MobyShadowCnt __asm__("MobyShadowCnt");
 void ShadowBuildPrimList(void *, int) __asm__("ShadowBuildPrimList");
 void VU1_addGSregister(unsigned int, unsigned long, int) __asm__("VU1_addGSregister");
@@ -140,6 +140,12 @@ extern short MobyGroupDynamicDataChunk[][24] __asm__("MobyGroupDynamicDataChunk"
 extern int MobyGrids[0x1000] __asm__("MobyGrids");
 
 void GetMobyBangleStats(MobyInstance *pMoby, int &bangle_bits, int &bangle_cnt) __asm__("GetMobyBangleStats");
+
+
+
+
+
+
 
 
 
@@ -267,11 +273,40 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyCornVe
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyShadowVolumes);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyShadowVolumesAndJoints);
+GAME_SECTION(GetMobyShadowVolumesAndJoints) void *GetMobyShadowVolumesAndJoints(MobyInstance *pMoby)
+{
+	void *out_buffer = (void *)0x70002000;
+	if (pMoby) {
+		if (!pMoby->pClass) return 0;
+		if (pMoby->pClass->shadow) goto doit;
+	}
+	return 0;
+doit:
+	MobyShadowList[0] = (int)pMoby;
+	MobyShadowCnt = 1;
+	MobyShadowList[1] = 0x1000;
+	ShadowBuildPrimList((void *)0x70002000, 0x2000);
+	if (*(int *)0x70002000 == 0) return 0;
+	return out_buffer;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", AttachManipulator);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", DetachManipulator);
+GAME_SECTION(DetachManipulator) void DetachManipulator(MobyInstance *pMoby, Manipulator *pManip)
+{
+	Manipulator *pRun;
+	if (!pManip) return;
+	if (pMoby->pManipulator == pManip) {
+		pMoby->pManipulator = pManip->pChain;
+	} else if (pMoby->pManipulator) {
+		for (pRun = pMoby->pManipulator; pRun->pChain; pRun = pRun->pChain) {
+			if (pRun->pChain == pManip) break;
+		}
+		if (pRun->pChain == pManip) pRun->pChain = pManip->pChain;
+	}
+	if (!pMoby->pManipulator) pMoby->animFlags &= 0x7f;
+	FastMemSet(pManip, 0, 0x40);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyJointMatrix);
 
@@ -456,9 +491,67 @@ GAME_SECTION(CollSphereFail) void CollSphereFail(void *pSkip_)
 {
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", CountMobyGridUsage);
+GAME_SECTION(CountMobyGridUsage) void CountMobyGridUsage()
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	lui $3, %%hi(MobyInstances)\n"
+		"	lw $3, %%lo(MobyInstances)($3)\n"
+		"	lui $2, %%hi(MobyInstanceEnd)\n"
+		"	lw $2, %%lo(MobyInstanceEnd)($2)\n"
+		"	beq $3, $2, .L0046d5f8\n"
+		"	daddu $4, $2, $0\n"
+		"	lw $2, 0x24($3)\n"
+		"	nop\n"
+		".L0046d5e0:\n"
+		"	addiu $3, $3, 0x100\n"
+		"	nop\n"
+		"	nop\n"
+		"	nop\n"
+		"	bnel $3, $4, .L0046d5e0\n"
+		"	lw $2, 0x24($3)\n"
+		".L0046d5f8:\n"
+		"	jr $31\n"
+		"	nop\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(CountMobyGridUsage) : : : "memory");
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", ValidateMobyGrids);
+GAME_SECTION(ValidateMobyGrids) void ValidateMobyGrids()
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	lui $2, %%hi(MobyGrids)\n"
+		"	daddu $3, $0, $0\n"
+		"	addiu $8, $2, %%lo(MobyGrids)\n"
+		"	sll $2, $3, 2\n"
+		".L0046d610:\n"
+		"	addiu $7, $3, 0x1\n"
+		"	addu $2, $2, $8\n"
+		"	lw $3, 0x0($2)\n"
+		"	beqz $3, .L0046d650\n"
+		"	sra $3, $3, 16\n"
+		"	andi $3, $3, 0xff\n"
+		"	beql $3, $0, .L0046d654\n"
+		"	daddu $3, $7, $0\n"
+		"	daddu $4, $3, $0\n"
+		"	addiu $4, $4, -0x1\n"
+		".L0046d638:\n"
+		"	nop\n"
+		"	nop\n"
+		"	nop\n"
+		"	nop\n"
+		"	bnel $4, $0, .L0046d638\n"
+		"	addiu $4, $4, -0x1\n"
+		".L0046d650:\n"
+		"	daddu $3, $7, $0\n"
+		".L0046d654:\n"
+		"	slti $2, $3, 0x1000\n"
+		"	bnez $2, .L0046d610\n"
+		"	sll $2, $3, 2\n"
+		"	jr $31\n"
+		"	nop\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(ValidateMobyGrids) : : : "memory");
+}
 
 GAME_SECTION(Moby2dReset) void Moby2dReset()
 {

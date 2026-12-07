@@ -74,6 +74,11 @@ void _mode_creditsUnInit() __asm__("_mode_creditsUnInit");
 void Credit_AdvancePage() __asm__("Credit_AdvancePage");
 
 
+
+
+
+
+
 GAME_SECTION(_mode_creditsInit) void _mode_creditsInit()
 {
 	VU1_syncChain(1);
@@ -154,7 +159,29 @@ GAME_SECTION(Credit_SequenceTrigger) int Credit_SequenceTrigger()
 	return FastDecTimer(Credit.timer);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/credits", Credit_AdvancePage);
+GAME_SECTION(Credit_AdvancePage) void Credit_AdvancePage()
+{
+	int seq;
+	if (Credit_SeekNextLines()) {
+		seq = Credit.page;
+		switch (g_CreditPages.pages[seq].textScrollMode) {
+		case 0:
+			Credit.timer = g_CreditPages.pages[seq].timeOnScreen;
+			break;
+		case 1:
+		case 2:
+			Credit.timer = Credit.ts1_OneLineTime + Credit.ts1_LineTimeGap * (g_CreditPages.pages[seq].numLinesOnScreen - 1);
+			break;
+		}
+		Credit.timerMax = Credit.timer;
+		if (Credit.page >= g_CreditPages.count - 1) {
+			StreamSys.Stop(g_credits_stream_handle, 8.5f);
+		}
+	} else {
+		Credit.state = 7;
+	}
+	Credit.currentPage++;
+}
 
 GAME_SECTION(Credit_SeekNextLines) bool Credit_SeekNextLines()
 {

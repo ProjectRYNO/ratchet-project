@@ -35,14 +35,59 @@ void SetMobyLights(mobyLights_t *moby, unsigned long ambient, unsigned long a, u
 
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyproc", SetMobyLights);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+GAME_SECTION(SetMobyLights) void SetMobyLights(mobyLights_t *moby, unsigned long ambient, unsigned long a, unsigned long b, unsigned long c)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	dsll32 $5, $5, 0\n"
+		"	dsll $7, $7, 8\n"
+		"	dsll $8, $8, 16\n"
+		"	or $2, $5, $6\n"
+		"	or $2, $2, $7\n"
+		"	or $2, $2, $8\n"
+		"	jr $31\n"
+		"	sd $2, 0x38($4)\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(SetMobyLights) : : : "memory");
+}
 
 GAME_SECTION(SetMobyAmbientLights) void SetMobyAmbientLights(mobyLights_t *moby, unsigned int r, unsigned int g, unsigned int b)
 {
 	*(unsigned int *)((char *)moby + 0x3c) = r | (g << 8) | (b << 16);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyproc", GetMobyAmbientLights);
+void GetMobyAmbientLights(mobyLights_t *moby, unsigned int *r, unsigned int *g, unsigned int *b) __asm__("GetMobyAmbientLights");
+
+GAME_SECTION(GetMobyAmbientLights) void GetMobyAmbientLights(mobyLights_t *moby, unsigned int *r, unsigned int *g, unsigned int *b)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	lwu $8, 0x3c($4)\n"
+		"	srl $10, $8, 8\n"
+		"	andi $9, $8, 0xff\n"
+		"	srl $11, $8, 16\n"
+		"	sw $9, 0x0($5)\n"
+		"	andi $10, $10, 0xff\n"
+		"	sw $10, 0x0($6)\n"
+		"	andi $11, $11, 0xff\n"
+		"	jr $31\n"
+		"	sw $11, 0x0($7)\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(GetMobyAmbientLights) : : : "memory");
+}
 
 void AllocMobyVar(void) __asm__("AllocMobyVar");
 GAME_SECTION(AllocMobyVar) void AllocMobyVar(void)
@@ -614,7 +659,17 @@ GAME_SECTION(PostUpdateMoby) void PostUpdateMoby(void *)
 		".set at\n.set reorder\n" GAME_ASM_TAIL(PostUpdateMoby) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyproc", PostUpdateMobyBsphere);
+struct MobyInstance;
+void PostUpdateMobyBsphere(MobyInstance *pMoby) __asm__("PostUpdateMobyBsphere");
+
+GAME_SECTION(PostUpdateMobyBsphere) void PostUpdateMobyBsphere(MobyInstance *pMoby)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"	j NewPostUpdateMobyBsphere\n"
+		"	nop\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(PostUpdateMobyBsphere) : : : "memory");
+}
 
 void BuildMobyTextureDma(void) __asm__("BuildMobyTextureDma");
 GAME_SECTION(BuildMobyTextureDma) void BuildMobyTextureDma(void)

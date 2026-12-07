@@ -27,6 +27,11 @@ inline bool isAlpha(int c)
 }
 
 
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/config_util", ConfigUtil_ParseLine);
 
 GAME_SECTION(ConfigUtil_ReadLine) unsigned char *ConfigUtil_ReadLine(unsigned char *input, unsigned char *buff, unsigned int buff_size)
@@ -48,7 +53,24 @@ GAME_SECTION(ConfigUtil_ReadLine) unsigned char *ConfigUtil_ReadLine(unsigned ch
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/config_util", ConfigUtil_ReadWord);
+GAME_SECTION(ConfigUtil_ReadWord) unsigned char *ConfigUtil_ReadWord(unsigned char *word, configUtilCodex_t *codex, int &key_word)
+{
+	unsigned int best_length;
+	unsigned int idx;
+	int c;
+	key_word = -1;
+	best_length = 0;
+	for (idx = 0; idx < codex->m_num_elems; idx++) {
+		if (best_length < codex->m_elems[idx].m_length) {
+			if (strncmp((char *)word, codex->m_elems[idx].m_word, codex->m_elems[idx].m_length) == 0) {
+				best_length = codex->m_elems[idx].m_length;
+				key_word = codex->m_elems[idx].m_word_val;
+			}
+		}
+	}
+	while ((unsigned int)((c = *word) - 0x41) < 26 || (unsigned int)(c - 0x61) < 26 || (unsigned char)c == 0x5f || isDigit(c) || (unsigned char)c == 0x2e || (unsigned char)c == 0x2d) word++;
+	return word;
+}
 
 GAME_SECTION(ConfigUtil_ReadNumber) unsigned char *ConfigUtil_ReadNumber(unsigned char *word, float &number)
 {

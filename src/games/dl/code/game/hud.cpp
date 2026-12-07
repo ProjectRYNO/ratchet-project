@@ -49,6 +49,21 @@ void Hud_SendResidentBank(int bank, char *ram, int immediate) __asm__("Hud_SendR
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(Hud_HeapAlloc) void *Hud_HeapAlloc(int size)
 {
 	void *result;
@@ -101,7 +116,16 @@ JUNK_ASM(func_0045E9C0,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", Hud_SendResidentBank);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", Hud_GetIconIndex);
+GAME_SECTION(Hud_GetIconIndex) int Hud_GetIconIndex(int iconId)
+{
+	int i;
+
+	for (i = 0; Hud.iconTable[i].id != 0xffff; i++) {
+		if (Hud.iconTable[i].id == iconId) break;
+	}
+	if (i >= 0x400) return -1;
+	return i;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", GetIconFrame);
 

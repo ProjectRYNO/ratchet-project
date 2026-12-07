@@ -186,6 +186,21 @@ void PostEffects_BlurOnce256(unsigned long **, int, int) __asm__("PostEffects_Bl
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(PostEffects_LocalAlloc) int PostEffects_LocalAlloc(int &loc, int size)
 {
 	int ret = (loc + 0x1fff) & -0x2000;
@@ -485,7 +500,20 @@ GAME_SECTION(PostEffects_Init_new) void PostEffects_Init_new()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_FrameInit_new);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_CommonInit_new);
+GAME_SECTION(PostEffects_CommonInit_new) void PostEffects_CommonInit_new()
+{
+	g_PostEffects_Common_new[0] = 0x1000000000000004;
+	g_PostEffects_Common_new[1] = 0xe;
+	g_PostEffects_Common_new[2] = 0;
+	g_PostEffects_Common_new[3] = 0x3f;
+	g_PostEffects_Common_new[4] = 0xa0000000a0;
+	g_PostEffects_Common_new[5] = 0x19;
+	g_PostEffects_Common_new[6] = 0x60;
+	g_PostEffects_Common_new[7] = 0x15;
+	g_PostEffects_Common_new[8] = 5;
+	g_PostEffects_Common_new[9] = 9;
+	g_PostEffectsCommonSize_new = 0x50;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_BloomInit_new);
 

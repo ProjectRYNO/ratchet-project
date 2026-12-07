@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
+#include "mobyfunc.h"
 #include "mobyanim_c.h"
 #include "globals.h"
 
@@ -20,9 +21,8 @@ struct MobyAnimLayerCommon {
 extern PoseCacheEntry PoseCacheEntryList[] __asm__("PoseCacheEntryList");
 extern unsigned char MobyAnimLayerCacheUsed[] __asm__("D_266F00");
 extern MEMSLOTS MemSlots __asm__("D_0023AB00");
-extern void *JointCacheEntryList __asm__("JointCacheEntryList");
-extern void *MobyJointCache __asm__("MobyJointCache");
-extern void *MobyJointCacheNextAvailableJoint __asm__("MobyJointCacheNextAvailableJoint");
+extern mtx4 *MobyJointCache __asm__("MobyJointCache");
+extern mtx4 *MobyJointCacheNextAvailableJoint __asm__("MobyJointCacheNextAvailableJoint");
 extern int MobyJointCacheNumAvailableJoints __asm__("MobyJointCacheNumAvailableJoints");
 extern int JointCache1stEntryDeleted __asm__("JointCache1stEntryDeleted");
 extern int JointCacheNumEntries __asm__("JointCacheNumEntries");
@@ -67,12 +67,7 @@ void CleanupAnimLayers(moby *) __asm__("CleanupAnimLayers");
 void MobyFreeAnimLayer(MobyAnimLayer *) __asm__("MobyFreeAnimLayer");
 
 
-struct JointCacheEntry {
-	/* 0x00 */ moby *pMoby;
-	/* 0x04 */ unsigned short jointIndex;
-	/* 0x06 */ char unk06;
-	/* 0x07 */ unsigned char deleted;
-};
+extern JointCacheEntry *JointCacheEntryList __asm__("JointCacheEntryList");
 extern moby *AnimLayerCacheMobys[] __asm__("AnimLayerCacheMobys");
 extern int PoseGarbageIndex __asm__("PoseGarbageIndex");
 extern int PoseHeadIndex __asm__("PoseHeadIndex");
@@ -126,6 +121,9 @@ struct PoseClass {
 };
 extern char PoseCache[] __asm__("PoseCache");
 void AnimCachePose(void *, int) __asm__("AnimCachePose");
+
+
+
 
 
 
@@ -389,8 +387,8 @@ GAME_SECTION(ResetMobyJointCache) void ResetMobyJointCache()
 
 GAME_SECTION(InitMobyJointCache) void InitMobyJointCache()
 {
-	MobyJointCache = MemSlots.moby_joint_cache;
-	JointCacheEntryList = MemSlots.joint_cache_entry_list;
+	MobyJointCache = (mtx4 *)MemSlots.moby_joint_cache;
+	JointCacheEntryList = (JointCacheEntry *)MemSlots.joint_cache_entry_list;
 	ResetMobyJointCache();
 	ResetPoseCache();
 }
@@ -399,13 +397,64 @@ GAME_SECTION(RebuildMobyJointCache) void RebuildMobyJointCache()
 {
 	int i;
 	for (i = 0; i < JointCacheNumEntries; i++) {
-		if (!((JointCacheEntry *)JointCacheEntryList)[i].deleted) AnimEvaluateResolve(((JointCacheEntry *)JointCacheEntryList)[i].pMoby);
+		if (!JointCacheEntryList[i].deleted) AnimEvaluateResolve(JointCacheEntryList[i].pMoby);
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", AllocJointCache);
+void JointCacheCleanup() __asm__("JointCacheCleanup");
+mtx4 *AllocJointCache(MobyInstance *) __asm__("AllocJointCache");
+/* D23 views: retail AllocJointCache reloads these after every store, which gcc only does for non-scalar (array) references */
+extern mtx4 *MobyJointCacheV[1] __asm__("MobyJointCache");
+extern mtx4 *MobyJointCacheNextAvailableJointV[1] __asm__("MobyJointCacheNextAvailableJoint");
+extern int MobyJointCacheNumAvailableJointsV[1] __asm__("MobyJointCacheNumAvailableJoints");
+extern int JointCacheNumEntriesV[1] __asm__("JointCacheNumEntries");
+extern JointCacheEntry *JointCacheEntryListV[1] __asm__("JointCacheEntryList");
+extern int JointCacheNumEntriesDeletedV[1] __asm__("JointCacheNumEntriesDeleted");
+extern int JointCache1stEntryDeletedV[1] __asm__("JointCache1stEntryDeleted");
+GAME_SECTION(AllocJointCache) mtx4 *AllocJointCache(MobyInstance *pMoby)
+{
+	int jointCnt = pMoby->pClass->joint_cnt;
+	if (MobyJointCacheNumAvailableJointsV[0] < jointCnt) JointCacheCleanup();
+	pMoby->jointCache = MobyJointCacheNextAvailableJointV[0];
+	MobyJointCacheNextAvailableJointV[0] = MobyJointCacheNextAvailableJointV[0] + jointCnt;
+	MobyJointCacheNumAvailableJointsV[0] = MobyJointCacheNumAvailableJointsV[0] - jointCnt;
+	JointCacheEntryListV[0][JointCacheNumEntriesV[0]].pMoby = pMoby;
+	JointCacheEntryListV[0][JointCacheNumEntriesV[0]].jointIndex = ((int)pMoby->jointCache - (int)MobyJointCacheV[0]) >> 6;
+	JointCacheEntryListV[0][JointCacheNumEntriesV[0]].jointCnt = jointCnt;
+	JointCacheEntryListV[0][JointCacheNumEntriesV[0]].deleted = 0;
+	JointCacheNumEntriesV[0] = JointCacheNumEntriesV[0] + 1;
+	return pMoby->jointCache;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", JointCacheMarkDeleted);
+GAME_SECTION(JointCacheMarkDeleted) void JointCacheMarkDeleted(moby *pMoby)
+{
+	int lo;
+	int hi;
+	int mid;
+	int target;
+	JointCacheEntry *pEntry;
+	if (pMoby->jointCache && pMoby->pClass && pMoby->pClass->joint_cnt) {
+		lo = 0;
+		target = ((int)pMoby->jointCache - (int)MobyJointCache) >> 6;
+		hi = JointCacheNumEntries;
+		mid = hi >> 1;
+		for (;;) {
+			pEntry = (JointCacheEntry *)(mid * sizeof(JointCacheEntry) + (int)JointCacheEntryList);
+			if (target < pEntry->jointIndex) {
+				hi = mid - 1;
+			} else if (target > pEntry->jointIndex) {
+				lo = mid + 1;
+			} else {
+				break;
+			}
+			mid = (hi + lo) >> 1;
+		}
+		pEntry->deleted = 1;
+		JointCacheNumEntriesDeletedV[0]++;
+		JointCacheNumJointsDeleted += pMoby->pClass->joint_cnt;
+		if (mid < JointCache1stEntryDeletedV[0]) JointCache1stEntryDeletedV[0] = mid;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", JointCacheCleanup);
 

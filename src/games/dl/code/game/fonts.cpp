@@ -113,6 +113,18 @@ struct alFontKerning {
 struct fontArray { };
 extern fontArray g_FontArray __asm__("D_21DE98");
 
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontLoad);
 
 GAME_SECTION(FUN_00454060) void FontLoadToGs()
@@ -155,7 +167,32 @@ GAME_SECTION(GetCharacterIndex) int GetCharacterIndex(unsigned char *s, int pos,
 	return wide;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FUN_00454298);
+extern char dinmittelschrift_pages[] __asm__("D_1743C0");
+extern char dinmittelschrift_metrics[] __asm__("D_173C00");
+extern char dinmittelschrift_alternate_pages[] __asm__("D_17CF80");
+extern char dinmittelschrift_alternate_metrics[] __asm__("D_17C740");
+extern char bootfont_pages[] __asm__("D_3E5940");
+extern char bootfont_metrics[] __asm__("D_3F0640");
+
+void FontInitialize() __asm__("FUN_00454298");
+// Small views: retail stores each font table's third entry through a whole-address sw.
+extern char *g_FontArrayHead __asm__("D_21DE98");
+extern unsigned int *g_FontMetricsHead __asm__("D_21DEA8");
+extern char *g_FontKerningHead __asm__("D_21DEB8");
+
+GAME_SECTION(FUN_00454298) void FontInitialize()
+{
+	FontLoad(0, dinmittelschrift_pages, dinmittelschrift_metrics);
+	FontLoad(1, dinmittelschrift_alternate_pages, dinmittelschrift_alternate_metrics);
+	if (Level < 0 || InFrontEnd) {
+		FontLoad(2, bootfont_pages, bootfont_metrics);
+	} else {
+		(&g_FontArrayHead)[2] = 0;
+		(&g_FontMetricsHead)[2] = 0;
+		(&g_FontKerningHead)[2] = 0;
+	}
+	FontSet(0);
+}
 
 GAME_SECTION(FontForceInitialize) void FontForceInitialize()
 {

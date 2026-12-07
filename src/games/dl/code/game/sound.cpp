@@ -109,6 +109,21 @@ int sound_GetFade(SoundData *, s128 &, s128 *, bool) __asm__("sound_GetFade___du
 extern Hero *g_Hero[10] __asm__("g_Hero");
 int sound_GetFreeChannel(MobyInstance *) __asm__("sound_GetFreeChannel");
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(sound_CreateHandle) short sound_CreateHandle(int channel)
 {
 	unsigned short id;
@@ -257,7 +272,24 @@ GAME_SECTION(sound_GetFreeChannel) int sound_GetFreeChannel(MobyInstance *pMoby)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", FUN_004e1c00);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_MobyPlay);
+GAME_SECTION(sound_MobyPlay) short sound_MobyPlay(unsigned int sound, unsigned int flags, moby *pMoby)
+{
+	SndMobyClass *pClass;
+	int channel;
+	if (!pMoby) return -1;
+	pClass = (SndMobyClass *)pMoby->pClass;
+	if (!pClass) return -1;
+	if (!pClass->sound_defs) return -1;
+	if ((int)sound >= pClass->sound_cnt) return -1;
+	channel = sound_Play((SoundDef *)((char *)pClass->sound_defs + sound * 0x20), flags, pMoby, 0, 0x400);
+	if (channel >= 0) {
+		SoundData *ch = (SoundData *)((char *)&Sound + channel * sizeof(SoundData));
+		((SoundData *)((char *)ch + 0x2c0))->pMoby = pMoby;
+		((SoundData *)((char *)ch + 0x2c0))->def_index = sound;
+		((SoundData *)((char *)ch + 0x2c0))->oClass = -1;
+	}
+	return sound_CreateHandle(channel);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_MobyPlay___dupe2);
 

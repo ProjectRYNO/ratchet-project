@@ -55,6 +55,11 @@ static inline int *MF_GetMissionBolts(int level, int missionIndex)
 	return (int *)((missionIndex * sizeof(MF_MissionSave) + l * sizeof(MF_LevelSave)) + (char *)&mf_levelStats[0].mission[0].bolts);
 }
 
+static inline int MF_ReadMissionBolts(int level, int missionIndex)
+{
+	return mf_levelStats[(level - 1) % 20].mission[missionIndex].bolts;
+}
+
 static inline bool MF_TestBit(int flags, int bit)
 {
 	return (flags >> bit) & 1;
@@ -86,6 +91,21 @@ static inline MissionDef *MF_GetMissionDef(int level, int missionIndex)
 void MF_UpdateLevelProgress(int) __asm__("MF_UpdateLevelProgress");
 void MF_UpdateProgress() __asm__("MF_UpdateProgress");
 bool MF_IsMissionIndexVisibleToMenu(int, int) __asm__("MF_IsMissionIndexVisibleToMenu");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -247,7 +267,14 @@ GAME_SECTION(MF_AllocateXPReward) int MF_AllocateXPReward(moby *pMoby)
 	return xpReward;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_AllocateBoltReward);
+GAME_SECTION(MF_AllocateBoltReward) int MF_AllocateBoltReward(moby *pMoby)
+{
+	int boltReward;
+	if (IsGameInChallengeMode()) return pMoby->bolts;
+	boltReward = MF_GetDepreciatedValue(pMoby->bolts, (float)MF_ReadMissionBolts(Level, mf_activeMissionIndex), (float)mf_rewardData.mission[mf_activeMissionIndex].bolts, (float)mf_rewardData.boltDecay.rate / 100.0f, (float)mf_rewardData.boltDecay.min / 100.0f);
+	mf_levelStats[(Level - 1) % 20].mission[mf_activeMissionIndex].bolts += boltReward;
+	return boltReward;
+}
 
 GAME_SECTION(MF_GetDepreciatedValue) int MF_GetDepreciatedValue(int rewardAmount, float accumulated, float limit, float decayRate, float minRate)
 {

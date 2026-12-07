@@ -64,6 +64,21 @@ inline unsigned char isModePauseDisabled(int mode)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(RefreshPauseModeCoolDown) void RefreshPauseModeCoolDown(int frames)
 {
 	modePauseModeCoolDown = frames;

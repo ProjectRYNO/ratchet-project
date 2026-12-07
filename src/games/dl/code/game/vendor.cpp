@@ -20,6 +20,18 @@ extern _HeroSave HeroSave __asm__("HeroSave");
 int ST_GetNumRemainingDifficultyStars() __asm__("ST_GetNumRemainingDifficultyStars");
 int Vendor_CanPurchaseItem(VendorItem *) __asm__("Vendor_CanPurchaseItem");
 
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vendor", Vendor_GetAvailableItems);
 
 GAME_SECTION(Vendor_IsCheatOn) int Vendor_IsCheatOn()
@@ -27,7 +39,12 @@ GAME_SECTION(Vendor_IsCheatOn) int Vendor_IsCheatOn()
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vendor", Vendor_CanPurchaseItem);
+GAME_SECTION(Vendor_CanPurchaseItem) int Vendor_CanPurchaseItem(VendorItem *pItem)
+{
+	if (!pItem) return 0;
+	if (pItem->type == 0xc) return ST_GetNumRemainingDifficultyStars() >= pItem->cost;
+	return HeroSave.bolts >= pItem->cost;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vendor", FUN_004e7000);
 

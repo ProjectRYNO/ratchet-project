@@ -33,7 +33,7 @@ GAME_MODE = False
 
 def single_word(op, args, small_symbols=()):
     a = [x.strip() for x in args.split(',')] if args else []
-    if op in {'lb', 'lbu', 'lh', 'lhu', 'lw', 'lwu', 'ld', 'sb', 'sh', 'sw', 'sd'}:
+    if op in {'lb', 'lbu', 'lh', 'lhu', 'lw', 'lwu', 'ld', 'sb', 'sh', 'sw', 'sd'} or (GAME_MODE and op in {'lq', 'sq'}):
         if len(a) != 2 or reg(a[0]) is None:
             return False
         memory = re.fullmatch(r'(-?(?:0x[0-9a-fA-F]+|[0-9]+))\((\$[a-zA-Z0-9]+)\)', a[1])
@@ -58,6 +58,10 @@ def single_word(op, args, small_symbols=()):
         if GAME_MODE and ((op in {'slt', 'sltu'} and -32768 <= n <= 32767) or (op in {'and', 'or', 'xor'} and 0 <= n <= 65535)):
             return True
         return (op == 'addu' and -32768 <= n <= 32767) or (op == 'subu' and -32768 <= -n <= 32767)
+    if GAME_MODE and op == 'j' and a == ['$31']:
+        return True
+    if GAME_MODE and op == 'li' and len(a) == 2 and reg(a[0]) is not None and number(a[1]) is not None and -32768 <= number(a[1]) <= 65535:
+        return True
     if GAME_MODE and op in {'sll', 'srl', 'sra', 'dsll', 'dsrl', 'dsra', 'negu', 'not', 'daddu', 'dsubu', 'mult', 'lui'}:
         return True
     if op in {'addiu', 'slti', 'sltiu', 'andi', 'ori', 'xori'}:
@@ -91,6 +95,15 @@ def adapt(source, likely=False):
     small_symbols = {name for name, size in re.findall(
         r'^\s*\.extern\s+([A-Za-z_.$][\w.$]*)\s*,\s*(\d+)\s*$', source, re.M)
         if 0 < int(size) <= 8}
+    if GAME_MODE:
+        cur = None
+        for ln in source.splitlines():
+            s = ln.strip()
+            if s.startswith(('.section', '.text', '.data', '.bss', '.rdata', '.sdata')):
+                cur = s
+            m = re.fullmatch(r'([A-Za-z_.$][\w.$]*):', s)
+            if m and cur and '.sdata' in cur:
+                small_symbols.add(m[1])
     lines = source.splitlines()
     parsed = []
     # Inline asm (#APP ... #NO_APP) is hand-written code that retail never compiled: it gets no
@@ -151,10 +164,11 @@ def adapt(source, likely=False):
             text, instr, operands, mode, _ = parsed[j]
             if not text or text.endswith(':') or re.fullmatch(r'\.set\s+(?:no)?(?:reorder|macro)', text):
                 continue
-            if GAME_MODE and text.startswith(('.stabn', '.stabs')):
+            if GAME_MODE and text.startswith(('.stabn', '.stabs', '.p2align 2')):
                 continue
             if GAME_MODE and (instr in BRANCHES or instr in LIKELY_BRANCHES):
-                count += 1
+                # in reorder mode the assembler appends a delay nop (it does not fill the slot)
+                count += 1 + int(mode)
                 continue
             if not single_word(instr, operands, small_symbols):
                 reason = f'unsupported instruction/directive {instr}'

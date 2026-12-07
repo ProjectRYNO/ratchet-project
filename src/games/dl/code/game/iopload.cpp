@@ -185,6 +185,21 @@ void LoadIOPModuleQueue(IOPMODULELOADQUEUE *, void *) __asm__("LoadIOPModuleQueu
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(DmaToIop) void DmaToIop(void *p_src_address, void *p_iop_address, int size)
 {
 	unsigned int offset;

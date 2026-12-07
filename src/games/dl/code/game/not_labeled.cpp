@@ -19,6 +19,21 @@ void FUN_0044cec8(void) __asm__("FUN_0044cec8");
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(FUN_0044cec8) void FUN_0044cec8(void)
 {
 	__asm__ volatile(

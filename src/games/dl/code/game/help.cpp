@@ -71,6 +71,7 @@ int HelpQueue_GetInsertIndex(int, short) __asm__("HelpQueue_GetInsertIndex");
 
 extern unsigned short HelpLog[] __asm__("HelpLog");
 extern int HelpLogPos __asm__("HelpLogPos");
+extern int HelpLogPosLa[1] __asm__("HelpLogPos"); /* D23 view: retail reaches HelpLogPos via lui/%lo after the search loop */
 bool Help_DontAddToHelpLogException(int) __asm__("FUN_0045df58");
 bool Help_AddToLog(int) __asm__("Help_AddToLog");
 
@@ -78,6 +79,20 @@ extern int StreamInterface_m_num_open_streams __asm__("StreamInterface_m_num_ope
 extern int GuiMain_UpdateTime __asm__("GuiMain_UpdateTime");
 int frameplayed_2613 __asm__("frameplayed_2613") GAME_GP_DATA = 0;
 bool Help_QueueMenuMessage(short, short) __asm__("Help_QueueMenuMessage");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -166,7 +181,16 @@ GAME_SECTION(Help_QueueMessageDelay) bool Help_QueueMessageDelay(short id, short
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_QueueMessageRepeatDelay);
+GAME_SECTION(Help_QueueMessageRepeatDelay) bool Help_QueueMessageRepeatDelay(short id, short flag, unsigned int time, int priority)
+{
+	if (HelpDataMessages[flag].lastTime == 0) {
+		if (HelpDataMessages[flag].lastTime < TotalPlayTime) HelpDataMessages[flag].lastTime = TotalPlayTime;
+	} else if (TotalPlayTime - HelpDataMessages[flag].lastTime > time) {
+		if (HelpDataMessages[flag].lastTime < TotalPlayTime) HelpDataMessages[flag].lastTime = TotalPlayTime;
+		return Help_QueueMessage(id, flag, priority, 0, 0.0f, 1.0f, 0.0f, 64.0f);
+	}
+	return false;
+}
 
 GAME_SECTION(Help_QueueMessageEveryNTimes) bool Help_QueueMessageEveryNTimes(short id, short flag, int ntimes, int priority)
 {
@@ -343,7 +367,23 @@ GAME_SECTION(Help_StopVoice) void Help_StopVoice()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_AddToLog);
+GAME_SECTION(Help_AddToLog) bool Help_AddToLog(int id)
+{
+	unsigned short index;
+	int log_index;
+	if (Help_CheckIfEmptyText(id)) return false;
+	if (Help_DontAddToHelpLogException(id)) return false;
+	index = id;
+	log_index = 0;
+	for (; HelpLog[log_index] != index && log_index < HelpLogPos; log_index++);
+	if (log_index < HelpLogPos) {
+		for (; log_index < HelpLogPos - 1; log_index++) HelpLog[log_index] = HelpLog[log_index + 1];
+		HelpLog[log_index] = 0;
+		HelpLogPosLa[0]--;
+	}
+	HelpLog[HelpLogPosLa[0]++] = index;
+	return true;
+}
 
 GAME_SECTION(Help_FindIndex) int Help_FindIndex(int id)
 {
@@ -389,7 +429,19 @@ GAME_SECTION(HelpQueue_Insert) void HelpQueue_Insert(short id, short flag, short
 	HelpQueue.queue[insertIndex].max_range = max_range;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", HelpQueue_GetInsertIndex);
+GAME_SECTION(HelpQueue_GetInsertIndex) int HelpQueue_GetInsertIndex(int startIndex, short priority)
+{
+	int returnIndex;
+	int i;
+	int compareIndex;
+	returnIndex = startIndex;
+	for (i = 1; i < HelpQueue.count; i++) {
+		compareIndex = MU.WrapValue(returnIndex - 1, 0, 0xf);
+		if (HelpQueue.queue[compareIndex].priority <= priority) return returnIndex;
+		returnIndex = compareIndex;
+	}
+	return returnIndex;
+}
 
 GAME_SECTION(HelpQueue_Advance) void HelpQueue_Advance()
 {

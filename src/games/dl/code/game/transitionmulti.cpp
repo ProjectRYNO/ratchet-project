@@ -117,6 +117,18 @@ void DrawSprite(float, float, float, float, int, int, int, int, unsigned long, u
 void TransitionMP_DrawSplashArt() __asm__("TransitionMP_DrawSplashArt");
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(TransitionPre_Lobby) int TransitionPre_Lobby(int arg)
 {
 	lobbyTransition_t *t = &g_GameControllerData.lobby;
@@ -454,7 +466,18 @@ GAME_SECTION(TransitionMP_DrawTextData) void TransitionMP_DrawTextData()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", mpIsWeaponEnabled);
+GAME_SECTION(mpIsWeaponEnabled) int mpIsWeaponEnabled(unsigned int weapon)
+{
+	int enabled = 1;
+	if (g_NW_GameSettings) {
+		unsigned int weapons = g_LocalGameOptions.weapons;
+		if (weapon < 0x14) {
+			unsigned int bit = weapons & (1 << weapon);
+			enabled = bit != 0;
+		}
+	}
+	return enabled;
+}
 
 GAME_SECTION(GetMapName) char *GetMapName(int nLevel)
 {

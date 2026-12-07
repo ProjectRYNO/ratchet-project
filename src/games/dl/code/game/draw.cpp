@@ -151,6 +151,18 @@ extern FXRegistryDraw FXRegDraw __asm__("FXReg");
 bool DrawSpriteFont(float, float, float, float, int, int, int, int, unsigned long, unsigned long, int) __asm__("DrawSpriteFont");
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(DrawIOPInfo) void DrawIOPInfo()
 {
 }
@@ -468,7 +480,15 @@ GAME_SECTION(LoadPalToGs) int LoadPalToGs(void *ram_addr, int format)
 	return pal_loc;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ConstructEffectTex0);
+GAME_SECTION(ConstructEffectTex0) unsigned long ConstructEffectTex0(int tex_loc, int pal_loc, int u_log, int v_log, int format)
+{
+	int tbw;
+
+	tbw = u_log - 6;
+	if (tbw < 0) tbw = 0;
+	tbw = 1 << tbw;
+	return (long)tex_loc | (long)tbw << 14 | (long)format << 20 | (long)u_log << 26 | (long)v_log << 30 | (long)1 << 34 | (long)pal_loc << 37 | (long)4 << 61;
+}
 
 GAME_SECTION(CleanRegisteredDraws) void CleanRegisteredDraws()
 {
@@ -496,7 +516,21 @@ GAME_SECTION(RegisterDrawFunction) void RegisterDrawFunction(void *&pVoidHeader,
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ExecuteDrawFunctions);
+GAME_SECTION(ExecuteDrawFunctions) void ExecuteDrawFunctions(void *&pVoidHeader)
+{
+	RegisteredDrawRoutine_t *&header = (RegisteredDrawRoutine_t *&)pVoidHeader;
+	RegisteredDrawRoutine_t *pDrawRoutine;
+	if (pVoidHeader != pRegistered_FontDraws) EffectDrawInProgress = 1;
+	header->pTail->pNext = 0;
+	for (pDrawRoutine = header; pDrawRoutine; pDrawRoutine = pDrawRoutine->pNext) {
+		if (pDrawRoutine->pMoby) {
+			if (pDrawRoutine->pMoby->state == 0xfe) continue;
+			if (pDrawRoutine->pMoby->state == 0xfd) continue;
+		}
+		pDrawRoutine->drawFunc(pDrawRoutine->pMoby);
+	}
+	EffectDrawInProgress = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", FadeToBlack);
 

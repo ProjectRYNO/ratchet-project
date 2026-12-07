@@ -70,6 +70,21 @@ part *SpawnPart_035(vec4 &pos, vec4 &vel, int type, int lifespan) __asm__("Spawn
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002_Main);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002);

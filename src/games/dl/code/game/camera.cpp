@@ -100,6 +100,21 @@ int UpdateAllCameras(int) __asm__("UpdateAllCameras");
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 GAME_SECTION(Camera_InitFovSystem) void Camera_InitFovSystem(int cameraIndex)
 {
 	GAMECAMERA *gameCam = &GameCamera[cameraIndex];

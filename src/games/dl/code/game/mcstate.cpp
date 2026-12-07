@@ -37,7 +37,7 @@ void csf_nocard() __asm__("csf_nocard");
 void csf_prompt_create_failed() __asm__("csf_prompt_create_failed");
 void csf_formatted() __asm__("csf_formatted");
 void csf_init() __asm__("csf_init");
-void MCSTATE_LoadGame(short) __asm__("MCSTATE_LoadGame");
+void MCSTATE_LoadGame(int) __asm__("MCSTATE_LoadGame");
 void csf_prompt_warning() __asm__("csf_prompt_warning");
 
 
@@ -112,6 +112,18 @@ struct McState {
 	/* 0x1ec */ int timer;
 	/* 0x1f0 */ int savesize;
 };
+
+
+
+
+
+
+
+
+
+
+
+
 
 GAME_SECTION(csf_prompt_create_save_overwrite) void csf_prompt_create_save_overwrite()
 {
@@ -580,7 +592,22 @@ JUNK_ASM(func_00465AD8,
 	"\tsw $2, 0x0($28)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mcstate", MCSTATE_LoadGame);
+GAME_SECTION(MCSTATE_LoadGame) void MCSTATE_LoadGame(int which_slot)
+{
+	if (g_gameType == 1) {
+		if (mcState.nextstage < 0) {
+			mcState.nextslot = 0;
+			mcState.nextstage = 0x20;
+		}
+	} else {
+		mcState.memcards[0].saveslot = which_slot;
+		mcState.useslot = 0;
+		if (mcState.nextstage < 0) {
+			mcState.nextslot = 0;
+			mcState.nextstage = 0xd;
+		}
+	}
+}
 
 GAME_SECTION(MCSTATE_SaveGame) void MCSTATE_SaveGame(char *addr, int which_level)
 {
