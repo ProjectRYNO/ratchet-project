@@ -20,6 +20,33 @@ module's already-matched callees above the function. Re-check pins below that bl
 `bnezl`/`beqzl`. In batch 38, re-probing 82 near misses in module context changed none of
 them; every new match there needed a body change.
 
+**decomp-permuter for register and order near misses (2026-12-04).** decomp-permuter is
+installed in the `ryno-claude` container at `/opt/decomp-permuter`, with `pycparser` and `toml`
+from pip (or copied in without network, batch 44). It is not part of the repository; a fresh container needs it copied in again (a clone
+sits next to the project at `reverse/decomp-permuter`). To set up one function:
+
+    cd /ProjectRYNO/dl/build/medius-work
+    python3 perm_import.py <module path> <function> <candidate .c> <name>
+    python3 /opt/decomp-permuter/permuter.py perm/<name> -j 8
+
+The candidate uses the `run.sh` format (extra declarations, then the definition).
+`perm_import.py` preprocesses the whole module with the candidate spliced in, so other compiled
+functions stay in place; INCLUDE_ASM functions become declarations. Its `compile.sh` drops every
+other function from the compiler's assembly, and `target.o` is the retail `.s` alone, so the
+score covers only the target. Results land in `perm/<name>/output-<score>-<n>/` (`source.c`,
+`diff.txt`). A score of 0 is not an exact match: the scorer ignores branch targets, stack
+offsets (unless `--stack-diffs` is given) and some delay-slot placement. Compare the bytes of
+`compile.sh <output>/source.c` against `target.o`, or probe with `run.sh`, before integrating.
+`perm_queue.sh <seconds> <name>...` runs several imported directories one after another and logs
+the best score of each to `perm/queue.log`; `perm_queue.txt` lists the 13 near misses imported so far.
+
+First one-hour queue (`-j 8`, 30 minutes per function at most): RemoteClientDisconnectEvent
+and `rt_circ_buf_copy` reached 0 but are still off by one branch target and one delay-slot store;
+AcceptClientIntoGame went down to 130 and UpdateClientStatusPacketHandler to 375. The other nine
+did not run. These 13 are pinned: they stay as retained assembly until
+newly matched neighbours (callee signatures, shared structs, the same patterns in sibling
+functions) give them more context to retry with.
+
 These real functions are set aside and stay as retained assembly (`INCLUDE_ASM`), so
 every module is still byte-identical to retail. Numbers are differing words against
 retail for the best candidate so far. Pick them up from here; the shapes already tried
@@ -28,7 +55,7 @@ real functions and are not listed.
 
 | Module | Function | Best | Blocker / notes |
 | --- | --- | --- | --- |
-| rt_circ_buf | free, use, copy, normalize_with_buf | 16 to 28 | free/use: right size with the batch 19 shape (16 words); retail stores the new position after a `beql`, gcc uses `movz` and hoists the `nUsed` load. See [MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md) |
+| rt_circ_buf | free, use, copy, normalize_with_buf | 1 to 28 | free/use: right size with the batch 19 shape (16 words); retail stores the new position after a `beql`, gcc uses `movz` and hoists the `nUsed` load. normalize_with_buf matches once copy is compiled C (batch 40). See [MEDIUS_OPEN_PATTERN.md](MEDIUS_OPEN_PATTERN.md) |
 | rt_pack | rt_pack_cstring | 13 | register allocation in the rollback tail (batch 3) |
 | rt_list_buf | pool_alloc, pool_free | ~58, 13 | scan-loop peeling; `mflo` scheduled before the branch (batch 5) |
 | rt_time | delay | 12 | v0-compare pattern |
@@ -39,26 +66,29 @@ real functions and are not listed.
 | rt_token | list_release_ownership | 63 | bit/id registers swapped, rotated loop (batch 36) |
 | ps2/rt_mtrandgen_platform | ScrambleSeed, setNewSeed_platform | - | not attempted: COP0 Count/Random inline asm, RCNT hardware counters |
 | rt_crypt | KM_DeleteSymmetricKey | 9 | retail does not tail-call the last `memset`; keep the original inverted `pDecrypt` test |
-| rt_crypt | KM_GetSymmetricKey, KM_CopyKeys, KM_Cleanup, KM_Create | 17, 32, 42, 57 | result-variable/branch layout; Ghidra's shapes and early returns tried |
-| rt_crypt | rt_crypt_resolve_interface, KM_DigiSign, KM_DigiVerify, KM_Encrypt, KM_Encrypt2, KM_Decrypt, KM_Decrypt2, GetSoftwareKeyPair | - | not attempted |
+| rt_crypt | KM_Decrypt2 | 21 | `b42a_kd2c.c` is the right size and layout; `pKeyMaster` and `pBuffer` swap s1/s2. KM_Decrypt (same body with lookups) matches, so compare against it |
+| rt_crypt_client | KM_GetMediusPublicKey | 37 | `b42a_gmpk2.c` (`if (pKey) { *pKey = mediusPublicKey; return 0; } return -1;`) is the right size; the unaligned 64-byte copy uses other scratch registers. No callers |
 | LargeInt | lintIncrement | 18 | retail jumps to the loop test first (no rotated copy); `for`, `while`, pointer and index forms tried (batch 10) |
 | LargeInt | QRMOD | 46 | block order of the subtract/shift branches; both orders tried |
 | LargeInt | EMOD, EMODM | - | not attempted: many PS2 assembly helpers (`MULT`, `XMOD`, `MontPro`) and `__assert` strings in rodata |
 | DmeMetrics | MetricsEvent | 37 | retail keeps a `sltiu <2` range check before `== 1` (a `switch`?) and copies the 12-byte record with unaligned `ldl/lwl`. It builds `NetLatencyMetricsDataArgs` with `LatencyMin`/`LatencyMax` swapped and calls the `LatencyMetrics` pair at 0x00167F80 |
-| rt_lanmessage | LANTextMessageHandler, LANRawMessageHandler | - | not attempted: 0xA8-byte message copy, then a `gLANMessage` callback |
-| MediusDMetaType | create, getThisField | - | not attempted |
-| rt_parse | rt_parse_initialize, register | 20 (register) | register: right size; retail copies the old count (`move a3,a0`) and stores `*pMessageType` after the `mult` (`build/medius-work/claude/r2.c`, batch 19) |
-| rt_parse | rt_parse_execute, fragment handling, timeout, find_frag_msg | - | not attempted |
+| rt_parse | rt_parse_register | 20 | right size; retail copies the old count (`move a3,a0`) and stores `*pMessageType` after the `mult` (`build/medius-work/claude/r2.c`, batch 19) |
+| rt_parse | rt_parse_fragment_message | 23 | right size (`b43a_pfm_f.c`, with `RT_DATA_VECTOR` from rt_udp.c and `RT_PARSE_FRAG_HDR.pad6` as the fragment index); the `(Length + nChunk - 1) / nChunk` divide and the MsgId/header stores are scheduled differently (batch 43) |
 | DmeList | NetGenerateClientList, NetGenerateJoinedClientList | 12, ~33 | single exit (`result = NetErrorInvalidArg; if (h && list) { ... result = NetErrorNone; }`) leaves only a s0/s1 swap between the handle and the strength-reduced loop pointer (`build/medius-work/cl5.c`); an explicit pointer walk is worse (batch 13) |
 | MediusDList_shared | MediusDListSubscribePack | 36 | `\|\|` chain and ternary tail both tried (batch 11) |
 | DmeAddress | StringAddressToNetAddress, NetIAddressToStringAddress | 12, 32 | String: `pAddress` and `Type` swap s1/s2 (equal global-alloc priority; the lower pseudo wins). NetI: retail leaves `nop` in both `jal rt_comm_linkaddress_tostr` delay slots and keeps the error in v0 (batch 12; best tries in `build/medius-work/dad_best_partial.c`) |
 | DmeToken | HostProcessTokenMessage; TokenNotifyEvent, TokenHostEvent, TokenEvent | 25; - | HostProcessTokenMessage: Ghidra's shared-tail shape (`build/medius-work/tk_hptm_best.c`) is the right size, only registers differ; `tk_h9.c` (74) has retail's global registers but case 1 is not cross-jumped. The others not attempted (batch 13) |
 | sequence, vsequence | GetSequenceData; AddVSequence; GetVDataBytes, GetVSequenceData | 69; 37; - | AddVSequence does use a block pointer (`avseq2.c`): register choice and one unfilled delay slot remain. GetSequenceData is a first draft (batch 13) |
 | MediusClient | MediusGetUniverseInformation, MediusSessionBegin | 2, 3 | GetUniverseInformation: retail stores UA[56] before FP[56] (FP in the `jal` delay slot); 240 more orderings and pointer temps tried. SessionBegin: the request byte store may alias the globals, so `sb` first lets GCC hoist the struct-copy loads (42+ words) (batch 13; `mc2_uv_a.c`, `mc2_sb1.c`) |
-| MediusClient | MediusAccountLogout, MediusJoinGame, MediusAccountLoginInternal | - | not attempted: billing paths with `printf`, struct copies into 0x001B78E0, NetResolveAddr in JoinGame |
+| MediusClient | MediusJoinGame, MediusAccountLoginInternal | - | not attempted: billing paths with `printf`, struct copies into 0x001B78E0, NetResolveAddr in JoinGame |
+| rt_udp | rt_udp_send_list | 29 | `b44_slj.c`: opcodes and registers match; only the frame is off. Retail's spill slots start right after `Info` (0x64), ours start 16-aligned (0x70), so the frame is 208 instead of 192 (batch 44) |
+| rt_p2p | rt_p2p_process_new_peer | 175 | `b44_f2.c`: 16 bytes short; status-check and host-copy registers, `connId == dstConnId` block (batch 44) |
+| rt_udp | rt_udp_create | 152 | `b43_udpB.c` (probe with `run.sh`) has retail's layout: separate early `return 2`s, then `while (allocate, pChannel != 0)`. Params/ret swap s0/s1, the `ret = 100` block for a failed connection array sits after the loop instead of before its body, and retail copies pChannel to t0 for the default checks. rt_udp.c already has the struct changes it needs (batch 43) |
+| DmeGameFind | OnReceivedLANFindReply | 103 | `b43s_olfr3.c` is 4 bytes long; structure right (sprintf version, aligned/unaligned 0x48-byte copy loops), scheduling of the `lhu` loads and 8-byte tail copies differs |
 | MediusDType | getFieldId___dupe2; createMask, create___dupe2 | 12; - | retail keeps the 0xFFFF default in v0 and loads straight into it; createMask is varargs with qsort (batch 13) |
 | MediusDArgList | FindFirstFieldId_; flush, pushRowData, FlushField_, popField, pushField, popRowData, popFieldData | 17; - | `li v1,-1` scheduled into an earlier delay slot (batch 13) |
 | DmeObject | NetRegisterStructure; NetCreateObject, NetObjectField | 4; - | first two arguments land in s1/s0 instead of s0/s1 (batch 13) |
+| DmeLocal | RemoteClientDisconnectEvent | 1 | `b41c_rcde_mod.c` (named interface slots) builds to the right size with every register right; one branch target differs: gcc's cross-jumping sends the first `pf0C(MyClientIndex)` path into the `peer == 0xFFFE` block, retail sends it into the last `WaitingForInfoCount` block. Making `RemoteClientDisconnects` `void` doesn't help, and it grows by 4 bytes (`memset` becomes a tail call), so it stays `int` |
 | MediusMessage | send | - | not retried; the other eight functions of the module match since batch 38 (two separate `return -0x15` null checks give retail's hoisted error load and the `j`) |
 | callback | MediusUniqueCallbackUniverseVariableInfoHandler | - | not attempted: flag-driven unpack into a 0x3C0-byte local, then `memcmp` against `mediusUniverseSvoURL` |
 | MediusFileServices | MediusFileUpload, MediusFileInitAttributes | 19, - | Upload does extra work; InitAttributes is not a request wrapper |
@@ -70,6 +100,573 @@ Use them for EE kernel and libcdvd calls (`kernel.h`: `ee_sema_t`, `CreateSema`,
 `GetThreadId`; `libcdvd-common.h`: `sceCdCLOCK`). Sony SDK calls that PS2SDK lacks
 (`sceDevctl`, `sceScfGetLocalTimefromRTC`) are declared in `code/sdk/sce_missing.h`.
 Add new ones there rather than in individual files.
+
+## Medius batch 47 (2026-12-07)
+
+**1,096 Medius functions now compile to exact retail bytes** (1,093 after batch 46). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `rt_msg/src/rt_msg_client/rt_msg_client.c` | 3: FUN_01ec5328, FUN_01ec5888, FUN_01ec7018 |
+
+Declarations:
+
+- `rt_memory_allocate_init_zero` now takes `unsigned long size`, as rt_udp and DmeLocal
+  declare it. Retail zero-extends a computed size with `dsll32`/`dsrl32`.
+- `RT_MSGC_CRYPT_IF` gains `fn48` (sign) and `fn78` (get the local key pair).
+- New prototypes: the `rt_circ_buf` helpers, `rt_comm_linkaddress_toext`, `GetSoftwareID`,
+  and a local `RT_LINKADDRESS` typedef.
+
+**The assembler question (decision needed).** Sony 3.2's own assembler expands the unaligned
+load macro `uld` as `ldr` then `ldl`, which is retail's order; 2.96's assembler emits `ldl`
+then `ldr`. So rt_msg_client was most likely assembled with the 3.2 assembler too.
+
+- **What it blocks:** FUN_01ec54f8 (`claude/b47E_54f8.c`) matches with the 3.2 assembler but
+  not with 2.96's. FUN_01ec7140 needs the same.
+- **Why the build still uses 2.96's assembler:** the 3.2 assembler gives every section 8-byte
+  alignment and pads its size to a multiple of 8 (0x34 becomes 0x38). There is no option to
+  turn this off, and `-no-pad-sections` is accepted but ignored. The linker script places
+  each function at its retail address, so the padding fails the link ("cannot move location
+  counter backwards").
+- **Options:**
+  1. An `.s` adapter for this object, like the 989snd one, that expands `uld` into
+     `ldr`/`ldl` before the 2.96 assembler runs.
+  2. Assemble with 3.2 and drop the section padding afterwards.
+
+Prototype findings, not applied yet:
+
+- `FUN_01ec72e0` returns `int`: FUN_01ec4e30 tests its result. The module declares it `void`.
+- `FUN_01ec78e8` is called with a fourth argument (0) by FUN_01ec8930.
+- `RT_MSGC_CRYPT_IF` also has slots at 0x18, 0x50, 0x58 and 0x60 (FUN_01ec61f0,
+  FUN_01ec5d90, FUN_01ec34d8's second function).
+
+Near misses (best files in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| FUN_01ec54f8 | 0 with 3.2 `as` | `b47E_54f8.c` | the `uld` order (above) |
+| FUN_01ec8930 | 2 | `b47E_8930.c` | `ver % 100` gets an `andi 0xff`; uses string D_197B38 |
+| FUN_01ec5d90 | 7 | `b47F_5d90d.c` | one `lbu` scheduled first instead of third; 7-entry jump table at 0x00197A5C needs a rodata entry |
+| FUN_01ec4e30 | ~12 | `b47F_4e30e.c` | 8 bytes short; table-scan copy to t5 |
+| FUN_01ec61f0 | 24 | `b47F_61f0k.c` | s0/s1 swap, t5/t6 swap |
+| FUN_01ec7140 | 30 | `b47E_7140.c` | s0/s1 swap; needs the 3.2 `as` |
+| FUN_01ec5618 | 84 | `b47E_5618.c` | 4 bytes short; flag and result share t6 in retail |
+| FUN_01ec85b8 | rotation | `b47F_85b8c.c` | right layout; s1/s2/s3 rotated |
+| FUN_01ec8ba8 | 90 | `b47F_8ba8b.c` | retail spills `kind` and uses s8 for `j*8` |
+| FUN_01ec3288 | 94 | `b47E_3288.c` | right size; retail interleaves `lui`/`addiu`/`sw` of the interface table |
+
+FUN_01ec34d8 and FUN_01ec8290 also hold two functions per retail slot, as FUN_01ec3f58 does:
+
+- the deinit at 0x01EC3580;
+- a lock wrapper at 0x01EC83F8.
+
+Their first halves are 11 and 81 words off (`b47F_34d8e.c`, `b47F_8290b.c`).
+
+## Medius batch 46 (2026-12-07)
+
+**1,093 Medius functions now compile to exact retail bytes** (1,083 after batch 45). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. All 10 are in rt_msg_client
+(Sony ee-gcc 3.2). Five of them were batch 45 near misses.
+
+| Module | Added |
+| --- | --- |
+| `rt_msg/src/rt_msg_client/rt_msg_client.c` | 10: func_01EC34B8, func_01EC34C8, FUN_01ec3828, FUN_01ec4630, FUN_01ec4898, FUN_01ec6150, FUN_01ec64c8, FUN_01ec6650, FUN_01ec7bd0, FUN_01ec87e8 |
+
+Tools and declarations:
+
+- `probe.py` now takes a function's address from its retail `.s` when no symbol names it, so
+  the `func_` stubs can be probed.
+- `claude/b46_merge.py <out.c> <matches.txt> <decls.h> <anchor>` is the batch 45 merge script,
+  generalised to take the match list and declaration file as arguments.
+- rt_msg_client.c declares `RT_MSG_PROTOCOL_COMPATIBLE_VERSIONS` and
+  `RT_MSG_PROTOCOL_ENCRYPT_COMPATIBLE_VERSIONS` as `RT_MSGC_VER_ENTRY` arrays (a u16 version
+  per 4-byte entry). FUN_01ec87e8 checks a peer's version against them.
+- FUN_01ec64c8's switch has an 8-entry jump table at 0x00197A78. It is its own rodata section
+  (`.medius_msgc_FUN_01ec64c8.rodata`, 0x00197A78 to 0x00197A98, in
+  `config/decompiled_functions.yaml`). Without the mapping the link fails on a discarded
+  section.
+- It also declares `D_16954C`/`D_169550` (a shared receive buffer and its size, grown by
+  FUN_01ec72e0), `D_169538` and `D_197970`.
+
+New 3.2 shapes (added to [MEDIUS_PATTERNS.md](MEDIUS_PATTERNS.md) section 12):
+
+- Retail branches where 3.2 would if-convert to `movn`/`movz` (FUN_01ec6150, FUN_01ec64c8):
+  - Initialise `ret` at the top.
+  - Put the other value inside the test with a `goto end`.
+  - Make the shared `ret = 0` a label with two predecessors.
+- `li 17; sltu t7,t7,len` comes from comparing against a local
+  (`unsigned int lim = 0x11; if (len <= lim)`). A literal gives `sltiu 18`.
+- Declaring a local inside the block that uses it can swap its s register
+  (FUN_01ec7bd0's `n`).
+
+Near misses after this batch (best files in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| FUN_01ec54f8 | 2 | `b46D_54f8.c` | the 8-byte address argument loads `ldl` then `ldr`; retail has `ldr` first |
+| FUN_01ec49f0 | 4 | `b46C_a2.c` | result in t5 instead of t7 |
+| FUN_01ec72e0 | 9 | `b46C_d1.c` | ret in v0; retail keeps it in t7 and moves it to v0 at the epilogue |
+| FUN_01ec4290 | 17 | `b46C_b1.c` | retail moves the q-null call out of line after the epilogue |
+| FUN_01ec4d48 | 19 | `b46C_i1.c` | both create failures share one reload label; ours uses `bnezl` |
+| FUN_01ec57d8 | 22 | `b46C_e5.c` | ret in v0 instead of t6 |
+| FUN_01ec47a8 | 23 | `b46C_n1.c` | `ret` and `r` share one s register; retail keeps them apart |
+| FUN_01ec63c0 | 25 | `b46C_p5.c` | s0/s1 swap; `p+2` built straight into a2 |
+| FUN_01ec77c0 | 28 | `b46C_k2.c` | ret in v0; buf and sent in swapped s registers |
+| FUN_01ec8aa8 | 38 | `b46D_8aa8.c` | 4 bytes short; retail builds `p+1`/`p+5`/`p+7` in t6 then moves them. Its `printf` string (D_197B78) needs a rodata entry |
+| FUN_01ec6008 | 66 | `b46D_6008.c` | 20 bytes short; result in t5, the `li t7,3; sltu` compare |
+| FUN_01ec7920 | 85 | `b46D_7920.c` | 16 bytes short; retail keeps the message pointer in a register |
+
+- The common blocker is the same in all of these: a result assigned straight from a call is
+  kept in v0. Retail keeps it in a temporary (t5 to t7) and moves it to v0 at the epilogue.
+- FUN_01ec3f58's retail slot holds two functions: FUN_01ec3f58 (0xA0 bytes) and a lock
+  wrapper at 0x01EC3FF8 (label `D_01EC3FF8`, 0xD0 bytes) that copies `rt_comm_get_metrics`
+  into a caller's struct.
+  - `b46D_3f58.c` matches the first function exactly.
+  - Both must be compiled before the slot can be. The splitter would first have to split the
+    slot in two, or both functions would go into one section.
+  - The second function's best try is `b46D_3ff8d.c`, which differs only in branch layout.
+- Not tried yet: FUN_01ec7018, FUN_01ec8930, FUN_01ec3288, FUN_01ec5888, FUN_01ec7140,
+  FUN_01ec5328, FUN_01ec5618, and the 15 functions of 460 bytes and over.
+
+## Medius batch 45 (2026-12-07)
+
+**1,083 Medius functions now compile to exact retail bytes** (1,044 after batch 44). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. All 39 new matches are in
+`rt_msg/src/rt_msg_client/rt_msg_client.c`, the first batch built with Sony ee-gcc 3.2 (see
+batch 44). The 60 smallest of its 84 retained functions were tried, and 39 matched.
+
+| Module | Added |
+| --- | --- |
+| `rt_msg/src/rt_msg_client/rt_msg_client.c` | 39: FUN_01ec3408, FUN_01ec3430, FUN_01ec3460, FUN_01ec36a8, FUN_01ec3700, FUN_01ec3758, FUN_01ec37d0, FUN_01ec3d98, FUN_01ec3de0, FUN_01ec3e48, FUN_01ec3ec8, FUN_01ec40c8, FUN_01ec4150, FUN_01ec41e8, FUN_01ec4250, FUN_01ec4df0, FUN_01ec5070, FUN_01ec5150, FUN_01ec51f8, FUN_01ec5248, FUN_01ec5280, FUN_01ec52b8, FUN_01ec52e0, FUN_01ec54e0, FUN_01ec6498, FUN_01ec6588, FUN_01ec6728, FUN_01ec6f00, FUN_01ec6f70, FUN_01ec76f8, FUN_01ec7878, FUN_01ec78e8, FUN_01ec7a98, FUN_01ec7b30, FUN_01ec7cd0, FUN_01ec7d38, FUN_01ec7dc0, FUN_01ec81a8, FUN_01ec84a8 |
+
+Probing for this module:
+
+- `build/medius-work/run32.sh <module> <function> <candidate> <tag>` is `run.sh` with the
+  3.2 compiler and the 2.96 assembler. `pr32.sh <file.c>` probes a whole file the same way.
+- `claude/b45_merge.py <out.c>` merges the candidates listed in `claude/b45_matches.txt` into
+  the module. It applies one shared declaration block (`claude/b45_decls.h`) and the few casts
+  that block needs. The candidates were written separately and declared the same callees with
+  different pointer and integer types. Only the declarations changed; every function still
+  matched after merging.
+
+Types and declarations (in rt_msg_client.c):
+
+- `D_169548` is the client table (`char **`), `D_169544` its count, and `D_169554` the
+  initialised flag that the lock helper FUN_01ec3460 checks.
+- `RT_MSGC_CRYPT_IF` is rt_msg_client's view of `gCryptInterfacePtr`, with call slots at
+  0x2C, 0x3C and 0x5C.
+- The client record that FUN_01ec5248, FUN_01ec5280 and FUN_01ec5150 return or check:
+
+  | Offset | Contents |
+  | --- | --- |
+  | 0x00 | id |
+  | 0x08 | state; 8 when connected |
+  | 0x38 | owned buffer |
+  | 0x54, 0x6C | circular buffers |
+  | 0x80, 0x84 | a data pair |
+  | 0x94 | two connection pointers |
+  | 0x9C | channel |
+  | 0xA0 | user data |
+  | 0xA4 to 0xB4 | callbacks |
+
+- FUN_01ec5618(channel, type, 0xFFFF, buf, len, flags) sends a message.
+- FUN_01ec5280(id) returns the client only if FUN_01ec5150 accepts it.
+
+What 3.2 needs, compared with 2.96 (more in [MEDIUS_PATTERNS.md](MEDIUS_PATTERNS.md) section 12):
+
+- Lock wrappers: `int ret = FUN_01ec3460(); if (ret != 0) return ret;`, then a separate
+  result variable, the unlock, and `return r;`. Reusing `ret` costs an extra s register.
+- Two-entry loops need an `unsigned` counter. A signed counter is fully unrolled or gives
+  `bgezl`.
+- `x = A; if (f()) x = B;` becomes `movn`/`movz`.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| FUN_01ec49f0 | 4 | `b45A_m1.c` | result in t5 instead of t7 |
+| FUN_01ec87e8 | 8 | `b45A_q1.c` | s0/s1 swap in the encrypt tail |
+| FUN_01ec72e0 | 9 | `b45B_d2.c` | retail keeps ret in t7 with one epilogue |
+| FUN_01ec7bd0 | 13 | `b45A_j5.c` | s4/s5 and one `sb` before `movz`; try FUN_01ec84a8's parameter shape |
+| FUN_01ec4290 | 19 | `b45B_b4.c` | retail moves a call out of line after the epilogue (`bnezl`) |
+| FUN_01ec4d48 | 19 | `b45A_i1.c` | the null path skips the reload of p |
+| FUN_01ec57d8 | 20 | `b45B_e1.c` | ret copies in t6 and one shared `ret = 0` |
+| FUN_01ec6150 | 23 | `b45B_d4.c` | retail branches where 3.2 gives `movn` for `ret = 0xCB23; if (f()) ret = 0;` |
+| FUN_01ec77c0 | 29 | `b45A_m3.c` | s1/s2 order; `if (ret) return ret; return 0;` folds away |
+| FUN_01ec6650 | 30 | `b45A_j1.c` | `len > 0x11` compiles to `sltiu 18` before the call; retail has `li 17; sltu` after it |
+| FUN_01ec64c8 | 38 | `b45B_e3.c` | the same `movn` problem; 32-byte frame instead of 16 |
+
+- func_01EC34B8 (`return D_169538;`) and func_01EC34C8 (`return D_197970;`) are probably
+  right, but the probe cannot check them: they have no retail symbol, so it reports "no retail
+  address".
+- func_01EC8E00 is a 16-iteration `nop` delay loop and is probably inline asm.
+- Not tried yet: FUN_01ec7018, FUN_01ec63c0, FUN_01ec47a8, FUN_01ec8aa8, FUN_01ec54f8,
+  FUN_01ec6008, FUN_01ec4898, FUN_01ec3828, and the 24 functions above 324 bytes.
+
+## Medius batch 44 (2026-12-07)
+
+No new matches: **1,044 Medius functions** still compile to exact retail bytes. This batch looked
+for the compiler of rt_msg_client, retried the two largest rt_udp/rt_p2p near misses, and
+collected the C shapes that already match into [MEDIUS_PATTERNS.md](MEDIUS_PATTERNS.md) (77
+patterns in 11 groups, each with an asm signature, the C that produces it and real examples).
+
+### rt_msg_client compiler
+
+- The CVS `$Header` in rt_msg_client puts it at revision 1.240.2.3 (2005/05/11), and its
+  `__FILE__` paths are under `/usr/local/PS/dev/scert_2.10_insomniac_branch`, like the rest of
+  the library. So it was built with the library, and no file in this tree points to another
+  makefile or set of flags.
+- It is GCC: jump tables, `movz`/`movn` and 68 branch-likely instructions. The batch 15 note
+  that it never uses branch-likely was wrong.
+- What separates it from ee-gcc 2.96:
+  - Temporaries are allocated t7, t6, t5 downward.
+  - s registers are reused differently.
+  - It never makes tail calls (a pre-sibcall, 2.95-era compiler would not).
+  - It leaves `jal; nop` unfilled after the prologue.
+- Patching ee-gcc 2.96's `reg_alloc_order` (and disabling `mips_order_regs_for_local_alloc`)
+  reproduces the temporary order, but not the other three differences:
+  - `build/medius-work/cc/mkcc1.py <cc1> <outdir> <order>` builds the patched cc1.
+  - `cc/pv.sh` and `cc/pv2.sh` probe with it (`probe.py` takes the compiler from `PROBE_CC`).
+  - `cc/sweep.sh` ran ee-gcc 2.96, 3.2.3, 2.9-990721, 2.9-991111 and Sony 2.95.3-136 at -O1/-O2/-O3/-Os
+    on `cc/t1.c` and `cc/t2.c`; none match.
+- decomp.me's compiler archives (`values.yaml` in github.com/decompme/compilers) have the
+  Sony EE builds. Seven of them were tried on `cc/t1.c` and `cc/t2.c` (7 rt_msg_client
+  functions, C written against 2.96). They were unpacked under `/opt/sony` in `ryno-claude`
+  (not part of the image), and `cc/run2.sh` and `cc/pv3.sh` probe with them.
+
+  | Compiler | Temporaries | Exact matches at -O2 |
+  | --- | --- | --- |
+  | Sony 2.95.2-273a, 2.95.2-274, 2.95.3-107, 2.95.3-114, 2.95.3-136 | v0/v1/a3, like 2.96 | not probed |
+  | Sony 3.2-ee-030926 | t7, t6, t5 down, like retail | 3 of 7 |
+  | Sony 3.2-ee-040921 | t7, t6, t5 down, like retail | 3 of 7 |
+  | ee-gcc 2.96 (current build) | v0/v1/a3 | 0 of 7 |
+
+- **rt_msg_client was built with Sony ee-gcc 3.2.** The two 3.2 builds give identical results
+  here. 040921 is the later of the two, and earlier probes used it.
+- The remaining differences are scheduling. In FUN_01ec41e8, retail keeps the stores in source
+  order and 3.2 `-O2` reorders them. `-O2 -fno-schedule-insns` and `-O1 -fschedule-insns2`
+  each match FUN_01ec41e8, but lose FUN_01ec4df0, so each still matches 3 of 7. The exact
+  flags need more functions to decide.
+- `rt_msg_client.o` is now compiled with Sony ee-gcc 3.2-ee-040921, and still assembled with
+  the 2.96 assembler:
+  - The Makefile pins the archive's URL and SHA-256 (`EEGCC32_*`). `make ee-gcc32` installs it
+    into `/opt/ee-gcc3.2-040921`.
+  - A target-specific `MEDIUS_CC` selects it for this one object; every other Medius object
+    keeps 2.96.
+  - Compiled with 3.2 and assembled with 2.96's `as`, all 90 sections of the object are
+    byte-identical to the 2.96 build. That covers its 3 compiled functions and the
+    INCLUDE_ASM parts. With 3.2's own `as`, 84 sections differ.
+  - New rt_msg_client candidates should be probed with `cc/pv3.sh ee-gcc3.2-040921`.
+
+### Large near misses
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_udp_send_list | 29 | `b44_slj.c` | every opcode and register matches; only the frame differs (208 instead of 192, so every stack offset from 0x64 up moves). Retail puts the Seed spill at 0x64 and the hoisted `Flags & 0x4000` spill at 0x68, directly after the 4-byte `Info` at 0x60. Our 2.96 always starts its spill slots 16-aligned (0x70), even when `Info` or Seed is removed, and no slot uses 0x64 to 0x6F. Making Seed `volatile`, an `int`, or part of a struct with `Info` (`b44_sljL.c`), or `Info` an array, does not fix it. The permuter with `--stack-diffs` (20 minutes) only got closer by dropping `SubHeader`, which changes behaviour |
+| rt_p2p_process_new_peer | 175 | `b44_f2.c` | 16 bytes short (alignment padding). Remaining: the status-check register, the source/mask registers of the host peer copy (retail: source in a1, mask in a2, `move v1,a1`), and the `connId == dstConnId` block. The permuter (25 minutes) only moved `params.Port` after `params.Address` |
+
+Shapes that got these close:
+
+- Copy an unaligned packet header into a packed local struct (`msg = *(PKT *)pData;`) to get
+  retail's trailing `lwl`/`lwr` pair.
+- `RT_RESULT r = f(...); if (r != 0) return r;` in a nested block keeps `r` out of the outer
+  result register.
+- Count a fixed two-pass loop down (`for (i = 2; i != 0; i--)`).
+- rt_udp_send_list: separate early returns for each NULL argument, then one combined
+  `pVector` check. Reuse the copy loop's counter `j` for the connection loop: a separate `i`
+  rotates the loop's four s registers (s4/s1/s2/s3 instead of s1/s2/s3/s4). The permuter
+  found this. Call the crypt interface through its 0x3C slot as a cast function
+  pointer.
+
+rt_udp.c declares `rt_udp_send_list` with its real prototype
+(`RT_RESULT (RT_UDP_ICHANNEL *, RT_UDP_ICONNECTION **, int, RT_U2BYTE, RT_DATA_VECTOR *)`).
+The generated assembly is unchanged.
+
+decomp-permuter in a recreated container: there was no network for pip, so `pycparser` 3.00 was
+copied from the host into `/opt/permdeps`. A `toml.py` there wraps `tomllib`. A `.pth` file adds
+the directory to Python's path.
+
+## Medius batch 43 (2026-12-04)
+
+**1,044 Medius functions now compile to exact retail bytes** (1,042 after batch 42). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. Of the 8 functions tried, 2 matched.
+
+| Module | Added |
+| --- | --- |
+| `rt_ssl/src/SSLLib.c` | ParseServerMsg |
+| `MediusClientLibrary/src/MediusClient.c` | MediusAccountLogout |
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- mediusSSLAssertCopySize (0x0019A070), mediusSSLAssertVerMajor (0x0019A0C8) and
+  mediusSSLAssertVerMinor (0x0019A0E8): the `__assert` texts of ParseServerMsg.
+- MediusAccountLogout's two `printf` strings are its own rodata section
+  (`.medius_client_MediusAccountLogout.rodata`, 0x001984A0 to 0x001984F8, in
+  `config/decompiled_functions.yaml`). Without the mapping the link fails on a discarded section.
+
+Types and prototypes:
+
+- `SSL` field 0x30 is `int nError` (it was `void *pField30`) in SSLLib.c and ClientMsg.c.
+- SSLLib.c declares VerifyServerMAC (as ClientMsg.c defines it), ParseChangeCipherSpec,
+  ParseAlertMsg, ParseHandshake, ParseAppData and `memmove`.
+- MediusClient.c declares MediusBillingAccountLogout.
+
+Shapes that worked:
+
+- ParseServerMsg: read the record length as `nLength = *pMsg++; nLength <<= 8; nLength += *pMsg++;`.
+  Check the version with one `if (verMajor != 3 || verMinor != 0)` block that sets the error and
+  then asserts each half. Switch on the cipher, then switch on the record type only `if (!nError)`.
+- MediusAccountLogout: put `return MediusSendMessage(...) ? ... : ...;` both inside the
+  `mediusBillingEnabled == 1` block (after the billing call) and after it. With one shared
+  return, gcc hoists the billing call's arguments above the branch (9 words). Store
+  `gMediusFunctionPointers[5]` before `gUserArguments[5]`.
+
+Near misses (best tries in `build/medius-work/claude/`; words include relocation lines):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_parse_fragment_message | 23 | `b43a_pfm_f.c` | divide and header store scheduling |
+| rt_udp_create | 152 | `b43_udpB.c` | s0/s1 swap; `ret = 100` block placement; t0 copy of pChannel |
+| OnReceivedLANFindReply | 103 | `b43s_olfr3.c` | 4 bytes long; load and copy scheduling |
+| MediusGetUniverseInformation | 2 | `mc2_uv_a.c` | the ternary return does not change it |
+
+rt_udp.c now has the declarations rt_udp_create needs (they change no compiled byte):
+
+- `rt_udp_create` is declared `extern RT_RESULT rt_udp_create();`.
+- `RT_CRYPT_INTERFACE` (rt_udp.c's partial copy) has `fn14` at 0x14.
+- `RT_UDP_ICHANNEL.ChannelId` is `RT_U4BYTE` at 0x78 (retail stores it with `sw`).
+- 0xA0 to 0xAC are four `RT_U4BYTE` fields (`Field2C` to `Field38`) copied from the create params 0x2C to 0x38.
+- rt_udp.c's prototype of `rt_memory_allocate_init_zero` takes `unsigned long size`, as
+  rt_memory.c defines it. Retail zero-extends the computed size with `dsll32`/`dsrl32`.
+
+Still not attempted: rt_comm_platform_create, rt_p2p_create, rt_udp_send_list,
+rt_p2p_process_new_peer and the larger rt_udp/rt_p2p functions. They are all 200+ instructions.
+
+## Medius batch 42 (2026-12-04)
+
+**1,042 Medius functions now compile to exact retail bytes** (1,029 after batch 41). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. 16 never-attempted functions in
+rt_crypt, rt_parse and rt_lanmessage got a first attempt; 13 matched.
+
+| Module | Added |
+| --- | --- |
+| `rt_crypt/src/rt_crypt.c` | 8: rt_crypt_resolve_interface, KM_Create, KM_GetSymmetricKey, KM_CopyKeys, KM_Cleanup, KM_Encrypt, KM_Encrypt2, KM_Decrypt |
+| `rt_util/rt_parse.c` | 3: rt_parse_initialize, rt_parse_execute, rt_parse_find_frag_msg |
+| `dme_client/src/rt_lanmessage.c` (new compiled module, complete) | 2: LANTextMessageHandler, LANRawMessageHandler |
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- gCryptInterface (0x001B25C0): the 0x7C-byte crypt function table in core.bss, directly after
+  rtTimebaseQueryTimer (the retail `.s` files still say `rtTimebaseQueryTimer + 0x8`).
+- gLANMessage (0x0021D9A0) gained its CSV row: text and raw handlers, each with user data.
+
+Types and prototypes:
+
+- rt_crypt: `RT_CRYPT_INTERFACE` (31 typed slots, in slot order) is local to rt_crypt.c, because
+  rt_p2p.c has its own partial type of that name. `rt_crypt.h` now declares KM_DigiSign,
+  KM_DigiVerify, KM_Encrypt, KM_Encrypt2, KM_Decrypt and KM_Decrypt2.
+- rt_parse: externs for rtParseMaxMessageSize, rtParsePreExecuteCallback and rtParseFragmentId, and
+  a prototype for rt_parse_reg_parser (it was implicitly declared).
+- rt_lanmessage: `LAN_MESSAGE` (0xB0: user data at 0xA8/0xAC), the packed `LAN_WIRE_MESSAGE` (a
+  size word, then the message) and `LAN_MESSAGE_HANDLERS`. The size word is a packed
+  `LAN_UNALIGNED_INT`; a plain `int` local does not give retail's `swl`/`swr`.
+
+Shapes that worked:
+
+- KM_Encrypt/KM_Encrypt2: one `else if` chain over the key types with a single `return nResult`.
+  Early returns let gcc fold the result to 0 and merge the two RC paths differently. KM_Encrypt
+  handles its special IDs 0xFFFE/0xFFFD with early returns first, and wraps the rest in
+  `if (pKeyChain || nID == 0xFFFF)`. Test the server flag with `!(nMasterID & 0x80000000)`, not
+  `(int)nMasterID >= 0`.
+- KM_Decrypt: a `switch` on `nSignature & 0xE0000000` with the case bodies in retail block order
+  (0xE0, 0x80, 0x60, 0x20, 0x40). KM_Decrypt2 is a copy of it that keeps an unused second
+  `RSA_KEYPAIR`; that unused local is why its frame is 0x150.
+- KM_Create/KM_GetSymmetricKey: put the branch that falls through first in source (`if (gpKeyMaster)
+  { link } else { first }`; `if (!pKeyChain || IsNull) { clear; return -1; }`).
+- rt_crypt_resolve_interface: fill all 31 slots first, then set `gCryptInterfacePtr`.
+
+`run.sh`/`pr.sh` mask relocations, so two orders of stores to different globals can both probe as
+0 words. rt_parse_initialize probed exact with the wrong order and failed the full build.
+`build/medius-work/claude/b42_relorder.py` tries every order of a group of statements and
+compares the relocation symbols against the retail `.s`. Check orders of global stores that way.
+
+Near misses (best tries in `build/medius-work/claude/`; words include relocation lines):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| KM_Decrypt2 | 21 | `b42a_kd2c.c` | `pKeyMaster`/`pBuffer` swap s1/s2 |
+| rt_parse_register | 32 | `b42s_reg.c` | register copies; batch 19's `r2.c` (20) is still the better start |
+| KM_GetMediusPublicKey | 37 | `b42a_gmpk2.c` | scratch registers of the unaligned 64-byte copy |
+
+## Medius batch 41 (2026-12-04)
+
+**1,029 Medius functions now compile to exact retail bytes** (1,028 after batch 40). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. All 20 targets got a first attempt;
+one matched.
+
+| Module | Added |
+| --- | --- |
+| `rt_ssl/src/SSLLib.c` | 1: CreateFinishedMsg |
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- mediusSSLSenderClient (0x00199EA0, "CLNT") and mediusSSLSenderServer (0x00199EA8, "SRVR"): the
+  SSL 3.0 sender tags.
+- mediusSSLPad1 (0x00199EB0, 0x36 bytes) and mediusSSLPad2 (0x00199EE0, 0x5C bytes): the SSL 3.0
+  pads; MD5 hashes 0x30 bytes of each, SHA 0x28.
+- mediusSSLAssertFinishedMsgSize (0x0019A350): CreateFinishedMsg's size assert string.
+
+Types and prototypes:
+
+- SSLLib: prototypes for md5Init, md5Final, SHAInit, SHAFinal and CreateAlertMsg (the last was
+  implicitly declared; its callers compile the same with the prototype). `SSL_HASHCTX` is the
+  0x60-byte hash context.
+
+Shapes that worked:
+
+- CreateFinishedMsg: copy `pSSL->md5Ctx` into a local at its declaration, and copy
+  `pSSL->shaCtx` only just before the SHA half.
+
+Near misses (best tries in `build/medius-work/claude/`; words include relocation lines):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_process_token_data | 45 | `b41r_ptd4.c` | GCC merges the two identical 9-argument callback blocks retail keeps apart |
+| CreateClientHelloMsg | 45 | `b41r_cch5.c` | shift/store scheduling in the random loops |
+| rt_p2p_send_new_peer_info | 71 | `b41r_snpi6.c` | `peer` and the word base swap s7/s8 |
+| rt_p2p_incoming_peer | 74 | `b41r_rip6.c` | `p` and `&idx` swap s1/s2 |
+| MsgClientConnectCallback | 85 | `b41a_mcc4.c` | ci/p copy registers |
+| ParseCertificate | 86 | `b41r_pc6.c` | order after the hash switch |
+| NetIInitialize | 102 | `b41a_nii2.c` | shared constant 1 takes s0; retail keeps pIn there |
+| rt_udp_process_version_exchange | 116 | `b41r_pve2.c` | 7 words short; SubHeader bytes read once in retail |
+| NetISendObjectFullUpdate | 117 | `b41a_fu7.c` | register allocation in the filter branch and field loop |
+| NetConnect_PeerToPeerUDP | 150 | `b41a_pup3.c` | callback-field store order and registers |
+| rt_udp_process_data | 152 | `b41r_upd2.c` | s6/s7 swap; SubHeader byte load order |
+| rt_udp_send | 155 | `b41r_usnd3.c` | locals layout and early-return structure |
+| ParseX509Name | 168 | `b41r_pxn6.c` | pName/oid swap s5/s6 |
+| VerifySignature | 170 | `b41r_vs2.c` | odd-key test exit shape |
+| NetStreamMediaCreateInfo | 201 | `b41a_smci8.c` | goto layout fixes the size, not the registers |
+| rt_p2p_complete_connection | 203 | `b41r_pcc2.c` | retail spills `my*4` (frame 0xD0 vs 0xC0) |
+| NetIHostPeerToPeer | 167 | `b41a_ihp2.c` | register allocation and store order; error code is literal 0x26 |
+| NetConnect_ClientServerTCP | 302 | `b41a_cst1.c` | first try; needs the NetConnectionInfo and NetConnectInParams layouts |
+| ElementErrorExceedsThreshold | 374 | `b41a_eet4.c` | soft-float double arithmetic not reproduced |
+
+Jump tables seen: ParseX509Name `jtbl_0019AC50` (6 entries), rt_p2p_process_token_data
+`jtbl_00197460` (14), rt_p2p_complete_connection `jtbl_001973A0` (10).
+
+## Medius batch 40 (2026-12-04)
+
+**1,028 Medius functions now compile to exact retail bytes** (1,027 after batch 39). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. This batch tried 33 functions, most
+never attempted before. One matched; the rest are mid-sized functions that stop on register
+allocation.
+
+| Module | Added |
+| --- | --- |
+| `dme_client/src/DmeLocal.c` | 1: RemoteClientConnects |
+
+Types and prototypes:
+
+- DmeLocal: `NetTypeClientInfo` (0x2C) now has IP (0x0), Port (0x8), ClientStatus (0xC),
+  Field10 to Field18, SMMigrateOrder (0x1C), bConnected (0x20), Field24 and Field28, matching the
+  views in DmeObjectLocal and DmeObjectMessage.
+- DmeLocal: `NetSystemStatusCallbackParams` (0x10: pConnInfo, SystemStatus, Field8, pUserData) and
+  `NetRemoteClientConnectParams` (0x18: pConnInfo, ClientIndex, pAddress, ClientStatus, Field10,
+  pUserData) are the records passed to the system-status and remote-connect callbacks.
+- DmeLocal: prototypes for `NetCreateClientInfo` and `KM_GetLocalPublicKey`.
+
+Findings:
+
+- rt_circ_buf_normalize_with_buf matches (`build/medius-work/claude/b40r_n2.c`) as soon as
+  rt_circ_buf_copy is compiled C above it: with the copy kept as assembly, the `force == 1` test
+  becomes `bnel`. It is blocked only on rt_circ_buf_copy (batch 37's branch-likely rule).
+- rt_circ_buf_copy: the closest shape (`b40c_copy3.c`) nests everything under
+  `if (dest && buffer && size)` with `result = RT_INVALID_PARAM` preset, but GCC keeps the
+  `used < size` test in v1 where retail reuses v0 and annuls `li v0,200`.
+- RemoteClientDisconnectEvent returns `int` (the module declares it `void`).
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_circ_buf_normalize_with_buf | 1 | `b40r_n2.c` | needs rt_circ_buf_copy compiled above it |
+| RemoteClientDisconnectEvent | 1 real | `b40a_rcde2.c` | after `jal RemoteClientDisconnects`, `&gStreamMediaInterfacePtr` is built in v1, retail v0 |
+| process_nat_resolution_timeslice | 17 with relocations | `b40r_u6.c` | `sw nRead` / `sh port` order and `li 0xd6d9` placement |
+| sceBInetCreate | 23 | `b40r_c6.c` | `cid` copy in t0, retail a3 |
+| rt_comm_platform_resolve_interface | 24 | `b40r_r3.c` | s-register order of the hoisted `lui`s; returns the interface pointer |
+| sceBInetVSendTo | ~39 | `b40r_v3.c` | s0/s1 swapped; ip `lwl/lwr` hoisted above the CID_DATA copy |
+| RCSaltyInitialize | ~59 | `b40r_s4.c` | ctx copied to t3; retail keeps a0 |
+| sceBInetRecvFrom, sceBInetRecv | 116, 142 | `b40r_rf1.c`, `b40r_rv1.c` | `total`/`n` merged; `cid`/`lb` registers swapped |
+| DmeObjectResolveInterface | first try | `b40a_droi2.c` | ~60 handler stores in a scheduled order source order does not give |
+| MsgClientConnectCallback, NetStreamMediaRecordVideo, StreamMediaBufferRequestHandler, NetStreamMediaRequestBuffer, EncodeData, NetICreateObject, NetIHostPeerToPeer, NetObjectFullUpdatePacketHandler | - | `b40a_mcc5.c`, `b40a_rv5.c`, `b40a_brh6.c`, `b40a_rb2.c`, `b40a_ed.c`, `b40a_nco.c`, `b40a_ihp2.c`, `b40a_nofu.c` | register allocation (a2/a3), reloads of address-taken locals |
+
+Not attempted yet: rt_p2p_send_new_peer_info, ParseX509Name, ParseCertificate, rt_udp_send,
+VerifySignature, rt_p2p_incoming_peer, rt_p2p_process_token_data, CreateClientHelloMsg,
+CreateFinishedMsg, rt_udp_process_version_exchange, rt_p2p_complete_connection,
+rt_udp_process_data, NetISendObjectFullUpdate, NetStreamMediaCreateInfo.
+
+## Medius batch 39 (2026-12-04)
+
+**1,027 Medius functions now compile to exact retail bytes** (1,021 after batch 38). The Medius
+load segment at 0x01E9A000 has 0 differing bytes of 647,072. This batch tried functions nobody
+had attempted before: 34 of the 46 targets got a first attempt.
+
+| Module | Added |
+| --- | --- |
+| `rt_ssl/src/master_secret.c` | new module; 1: CalcMasterSecret (CalcKeysFromMaster stays assembly) |
+| `rt_libnet/ee/src/libnetb.c` | 2: sceBInetClose, init_vblock_trans |
+| `MediusClientLibrary/src/MediusClient.c` | 2: FUN_01ed5528 (returns ghMyConnection), FUN_01ed5538 (returns GlobalInitFlag) |
+| `dme_object/src/DmeObjectMessage.c` | 1: DataStreamUpdatePacketHandler |
+
+Globals named (in `config/symbols_core.text.txt` and `DOCS/symbols/MEDIUS_GLOBALS.csv`):
+
+- mediusLibnetbCidTail (0x00167EF0): the last node of the CID list.
+- mediusSSLMasterLabelA, mediusSSLMasterLabelBB, mediusSSLMasterLabelCCC (0x0019A488,
+  0x0019A490, 0x0019A498): the SSL 3.0 master-secret labels "A", "BB", "CCC".
+
+Types and prototypes:
+
+- DmeObjectMessage: `NetTypeDataStream` has Field1 (0x1) and Field1C to Field28 as in
+  DmeObjectLocal; `MediusObjectLocals` 0x170 is `DataStreamUpdateCallbacks`, indexed by the
+  stream type.
+- master_secret: the MD5 and SHA contexts are 0x60-byte blobs (`CMS_MD5_CTX`, `CMS_SHA_CTX`).
+
+Shapes that worked:
+
+- DataStreamUpdatePacketHandler: the stream set-up stores go Field14, Type, bFlag5, Field18,
+  Field1C, Field1, bHasBuffer, Field20, BufferComplete, Field28. The circular-buffer copy reads
+  `ds->CircBuf.pBuf` and `ds->CircBuf.nSize` through the stream, not through a local.
+- init_vblock_trans: the copy block is written out twice (message, then each vector entry), and
+  `cnt -= chunk` comes before `n -= chunk`.
+- CalcMasterSecret: one MD5 context over the pre-master secret, copied by struct assignment
+  before each of the three rounds.
+- A `switch` with only two real cases becomes an if-chain; listing the empty cases
+  (UpdateClientStatusPacketHandler: `case 0: case 1: case 2: case 4:`) gives retail's jump table.
+
+Probe tools: `build/medius-work/run.sh <module> <function> <candidate> <short>` wraps
+`b39a_ctx2.py`, which also inserts a candidate's own type and prototype lines into the module
+copy before probing.
+
+Near misses (best tries in `build/medius-work/claude/`):
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| NetIRequestCreateRemoteNamedObject | 18 with relocations | `b39b_ncrno3.c` | ConnInfo in a3 vs v1; tail store order |
+| UpdateClientStatusPacketHandler | 19 with relocations | `b39b_ucsp6.c` | switch value in a0, retail a1 |
+| AcceptClientIntoGame | 40 | `b39b_acig2.c` | loop counter reuses s0 in retail |
+| OnReceivedLANFindRequest | 42 | `b39a_lfreq4.c` | `in+0x1C` load placement around the block copy |
+| InitLANFindReply | 70 | `b39b_ilfr2.c` | one word short; `desc` copy temporaries |
+| SendGroupedFieldUpdate | 72 | `b39b_sgfu.c` | GCC keeps base+4 in s0; retail keeps the base |
+| CreateGlobalObjectInfo | 106 | `b39b_cgoi.c` | extra `err == 0` compare in the loop |
+| LANFindResultsPacketHandler, LANFindPacketHandler | 91, 115 | `b39b_lfrp6.c`, `b39b_lfph2.c` | reply-buffer address hoisted into s3 |
+| MediusDArgList_popRowData | ~90 | `b39a_pop3.c` | nine saved registers vs retail's eight |
+| CalculateMAC | 127 | `b39r_mac.c` | structure; 0x29C vs 0x2A8 |
+| sceBInetRecvEcho, process_data_block, rt_udp_connect, ParseHandshake, CreateClientKeyExchangeMsg | 10 to 80 | `b39r_recvecho.c`, `b39r_pdb.c`, `b39r_conn.c`, `b39r_ph.c`, `b39r_ckx.c` | register assignment |
+
+Not attempted yet: sceBInetRecvFrom, sceBInetRecv, process_nat_resolution_timeslice,
+rt_p2p_send_new_peer_info, rt_udp_send, rt_p2p_incoming_peer, ParseX509Name, ParseCertificate,
+VerifySignature, and the rest of the DME/StreamMedia list after CreateGlobalObjectInfo.
 
 ## Medius batch 38 (2026-12-03)
 
@@ -1303,9 +1900,9 @@ move that section. Relocated words in such a section are refused.
 
 - It allocates temporaries from t7/t6/t5 down. 75 Medius files with `$15` are in this
   directory, and at most 2 in any other.
-- It never uses branch-likely and keeps copies that 2.96 drops.
-- None of ee-gcc 2.96/3.2.3, 2.9-990721, 2.9-991111 or SN 2.95.3 reproduces it at any level
-  tried.
+- It keeps copies that 2.96 drops. (Batch 44: it does use branch-likely, 68 times.)
+- None of ee-gcc 2.96/3.2.3, 2.9-990721, 2.9-991111 or Sony 2.95.3-136 reproduces it at any
+  level tried. (Batch 44: Sony ee-gcc 3.2 does; see there.)
 - Only 3 functions match. The other 84 need the right compiler first.
 
 **Tail calls are mixed within files.** Retail sometimes keeps `jal` + `jr` where 2.96
