@@ -29,7 +29,7 @@ typedef struct SSL {
     unsigned int seqClientHi;
     unsigned int seqServerLo;
     unsigned int seqServerHi;
-    void *pField30;
+    int nError;
     void *pServerCert;
     unsigned int pad38;
     unsigned int timeNow;

@@ -225,6 +225,7 @@ int RegisterPackets(void);
 int MediusDListInit(void);
 int MediusCheckRequestQueue(void);
 extern int MediusBillingIsLoaded(void);
+extern int MediusBillingAccountLogout(void *callback, void *pUserData);
 extern int MediusBillingAccountLogin(void *pParams, void *pfCallback, void *pUserData);
 
 typedef struct { // 0x1B0
@@ -248,9 +249,15 @@ typedef struct { // 0xc
 } MediusDisconnectParams;
 int NetSendMessage(int SendFlags, int hConnection, int TargetMask, int MessageClass, int MessageType, int MessageLength, void *MessageData);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", FUN_01ed5528);
+int MEDIUS_CLIENT_SECTION(FUN_01ed5528) FUN_01ed5528(void)
+{
+    return ghMyConnection;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", FUN_01ed5538);
+int MEDIUS_CLIENT_SECTION(FUN_01ed5538) FUN_01ed5538(void)
+{
+    return GlobalInitFlag;
+}
 
 void MEDIUS_CLIENT_SECTION(MediusSetNatServiceAddress) MediusSetNatServiceAddress(NetAddress *pNatServiceAddress)
 {
@@ -737,7 +744,27 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusAccountLoginInternal) MediusAccountL
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusAccountLogout);
+MediusErrorCode MEDIUS_CLIENT_SECTION(MediusAccountLogout) MediusAccountLogout(MediusAccountLogoutRequest *req, MediusCallback callback, void *pUserData)
+{
+    req->MessageID[0x14] = 0;
+    req->SessionKey[0x10] = 0;
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    printf("IDF... MediusAccountLogout\n");
+    if (mediusBillingEnabled == 1 && MediusBillingIsLoaded() != 0) {
+        printf("IDF... MediusAccountLogout...MediusBilling not loaded\n");
+        return MediusErrorNotInitialized;
+    }
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    gMediusFunctionPointers[5] = callback;
+    gUserArguments[5] = pUserData;
+    printf("IDF... MediusAccountLogout\n");
+    if (mediusBillingEnabled == 1) {
+        mediusBillingLogoutRequest = *req;
+        if (MediusBillingAccountLogout(BillingLogoutCallback, 0)) return -3;
+        return MediusSendMessage(1, 0x15, 0x26, req) != 0 ? MediusErrorSendingMessage : MediusErrorNone;
+    }
+    return MediusSendMessage(1, 0x15, 0x26, req) != 0 ? MediusErrorSendingMessage : MediusErrorNone;
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusAccountLogoutInternal) MediusAccountLogoutInternal(MediusAccountLogoutRequest *req)
 {

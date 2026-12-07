@@ -132,14 +132,19 @@ typedef struct { // 0x4ac
 } NetTypeConnectionInfo;
 
 typedef struct {
-    /* 0x000 */ char pad000[0x18];
+    /* 0x000 */ char pad000[0x8];
+    /* 0x008 */ void (*pf08)(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
+    /* 0x00C */ char pad00C[0xC];
     /* 0x018 */ int (*pf18)();
     /* 0x01C */ void (*pf1C)(NetTypeConnectionInfo *pConnInfo);
-    /* 0x020 */ char pad020[0x38];
+    /* 0x020 */ char pad020[0x10];
+    /* 0x030 */ void (*pf30)(int *pSessionMasterClientIndex, NetTypeConnectionInfo *pConnInfo);
+    /* 0x034 */ char pad034[0x24];
     /* 0x058 */ void (*pf58)();
     /* 0x05C */ char pad05C[4];
     /* 0x060 */ void (*pf60)();
-    /* 0x064 */ char pad064[0x34];
+    /* 0x064 */ char pad064[0x30];
+    /* 0x094 */ void (*pf94)(NetTypeConnectionInfo *pConnInfo, int a, int b, int c);
     /* 0x098 */ void (*pf98)();
     /* 0x09C */ void (*pf9C)();
     /* 0x0A0 */ int (*pfA0)();
@@ -410,13 +415,13 @@ int NetGetMyWorldID(void);
 typedef struct { // 0x74
     /* 0x00 */ char pad00[0x8];
     /* 0x08 */ int (*pf08)(NetTypeConnectionInfo *pConnInfo);
-    /* 0x0c */ char pad0c[4];
+    /* 0x0c */ int (*pf0C)(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
     /* 0x10 */ int (*pf10)(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
     /* 0x14 */ int (*pf14)(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
     /* 0x18 */ int (*NetStreamMediaIsEnabledOnConnection)(NetTypeConnectionInfo *pConnInfo);
     /* 0x1c */ int (*pf1C)(NetTypeConnectionInfo *pConnInfo, int ClientIndex, int a);
     /* 0x20 */ int (*pf20)(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
-    /* 0x24 */ char pad24[4];
+    /* 0x24 */ int (*pf24)(NetTypeConnectionInfo *pConnInfo, unsigned short *pHostIndex);
     /* 0x28 */ int (*pf28)(NetTypeConnectionInfo *pConnInfo);
     /* 0x2c */ char pad2c[0x38];
     /* 0x64 */ NetErrorCode (*StreamMediaSendHostQuery)(NetTypeConnectionInfo *pConnInfo, unsigned short HostIndex);
@@ -496,12 +501,37 @@ int rt_parse_execute(void *, int, int, unsigned char *, unsigned int, void *);
 void rt_timebase_get_globaltime(int *);
 
 struct NetTypeClientInfo {
-    /* 0x00 */ char pad00[0x20];
+    /* 0x00 */ RT_LINKADDRESS IP;
+    /* 0x08 */ unsigned int Port;
+    /* 0x0C */ int ClientStatus;
+    /* 0x10 */ int Field10;
+    /* 0x14 */ int Field14;
+    /* 0x18 */ int Field18;
+    /* 0x1C */ unsigned int SMMigrateOrder;
     /* 0x20 */ int bConnected;
-    /* 0x24 */ char pad24[0x8];
+    /* 0x24 */ int Field24;
+    /* 0x28 */ int Field28;
 };
 
 void rt_comm_linkaddress_setnull(RT_LINKADDRESS *a);
+int KM_GetLocalPublicKey(int, void *);
+NetErrorCode NetCreateClientInfo(NetTypeConnectionInfo *pConnInfo, unsigned int ClientIndex, NetTypeClientInfo **ppClientInfo);
+
+typedef struct { // 0x10
+    /* 0x00 */ NetTypeConnectionInfo *pConnInfo;
+    /* 0x04 */ int SystemStatus;
+    /* 0x08 */ int Field8;
+    /* 0x0C */ void *pUserData;
+} NetSystemStatusCallbackParams;
+
+typedef struct { // 0x18
+    /* 0x00 */ NetTypeConnectionInfo *pConnInfo;
+    /* 0x04 */ int ClientIndex;
+    /* 0x08 */ char *pAddress;
+    /* 0x0C */ int ClientStatus;
+    /* 0x10 */ int Field10;
+    /* 0x14 */ void *pUserData;
+} NetRemoteClientConnectParams;
 unsigned char NetClientIndexToClientIndexPacket(int ClientIndex);
 NetErrorCode NetConvertTransportFlags(char TransportFlags, unsigned short *pUdpFlags);
 NetErrorCode NetDisablePingIPs(void);
@@ -514,7 +544,7 @@ void NetGenerateClientList(NetTypeConnectionInfo *pConnInfo, NetSendMessageTarge
 NetErrorCode NetProcessEchoRequests(int a);
 NetErrorCode NetUpdateAll(int a);
 void RemoteClientConnects(NetTypeConnectionInfo *pConnInfo, int ClientIndex, RT_LINKADDRESS IP, unsigned int Port);
-void RemoteClientDisconnectEvent(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
+int RemoteClientDisconnectEvent(NetTypeConnectionInfo *pConnInfo, int ClientIndex);
 void rt_parse_shutdown(void);
 int rt_parse_update(void);
 void rt_timebase_restart(void);
@@ -741,7 +771,102 @@ NetErrorCode MEDIUS_DMELOCAL_SECTION(NetIGetMyNetAddress) NetIGetMyNetAddress(Ne
     return NetErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeLocal", RemoteClientConnects);
+void MEDIUS_DMELOCAL_SECTION(RemoteClientConnects) RemoteClientConnects(NetTypeConnectionInfo *pConnInfo, int ClientIndex, RT_LINKADDRESS IP, unsigned int Port)
+{
+    unsigned char buf[0x4C];
+    NetSendMessageInParams in;
+    NetSendMessageOutParams out;
+    NetSystemStatusCallbackParams msg;
+    char ext[16];
+    NetRemoteClientConnectParams ev;
+    NetTypeClientInfo *ci;
+    int sm;
+    NetErrorCode err;
+
+    sm = 0x100;
+    ci = 0;
+    if ((unsigned int)ClientIndex >= 0x100) return;
+    if (!pConnInfo) return;
+    err = NetCreateClientInfo(pConnInfo, ClientIndex, &ci);
+    if (err) return;
+    if (!ci) return;
+    if (ci->bConnected) {
+        if (pConnInfo->ConnectionType == NetConnectionTypeClientListenerTCP) return;
+        SendMyClientStatus(pConnInfo, ClientIndex);
+        return;
+    }
+    if (pConnInfo->WaitingForInfoCount) {
+        if (--pConnInfo->WaitingForInfoCount == 0) {
+            if (!(pConnInfo->SystemStatus & 1)) {
+                if (!pConnInfo->bTokenSystemStarted) {
+                    pConnInfo->SystemStatus |= 1;
+                    pConnInfo->bTokenSystemStarted = 1;
+                    if (pConnInfo->NetSystemStatusCallback) {
+                        memset(&msg, 0, 0x10);
+                        msg.SystemStatus = pConnInfo->SystemStatus;
+                        msg.pUserData = pConnInfo->NetSystemStatusCallbackData;
+                        msg.pConnInfo = pConnInfo;
+                        msg.Field8 = 0;
+                        pConnInfo->NetSystemStatusCallback(&msg);
+                    }
+                }
+            }
+        }
+    }
+    ci->IP = IP;
+    ci->Port = Port;
+    ci->bConnected = 1;
+    ci = pConnInfo->pMyClientInfo;
+    if (!ci) return;
+    if (ci->bConnected) {
+        if (pConnInfo->ConnectionType == NetConnectionTypeClientListenerTCP) {
+            ci = NetGetClientInfo(pConnInfo, ClientIndex);
+            if (err) return;
+            if (!ci) return;
+            ci->ClientStatus = 2;
+            ci->Field10 = 0;
+            ci->Field14 = 0;
+            ci->SMMigrateOrder = 0;
+            rt_comm_linkaddress_toext(ext, ci->IP);
+            memset(&ev, 0, 0x18);
+            ev.pAddress = ext;
+            ev.pUserData = pConnInfo->NetRemoteClientConnectCallbackData;
+            ev.ClientStatus = ci->ClientStatus;
+            ev.pConnInfo = pConnInfo;
+            ev.ClientIndex = ClientIndex;
+            ev.Field10 = 0;
+            pConnInfo->NetRemoteClientConnectCallback(&ev);
+            ci->Field28 = 1;
+        }
+    }
+    if (pConnInfo->ConnectStatus != ConnectStatusOpen) return;
+    if (pConnInfo->ConnectionType == NetConnectionTypeClientListenerTCP) return;
+    buf[1] = NetClientIndexToClientIndexPacket(pConnInfo->MyClientIndex);
+    ci = NetGetClientInfo(pConnInfo, buf[1]);
+    if (!ci) return;
+    *(RT_LINKADDRESS *)(buf + 4) = ci->IP;
+    buf[0] = pConnInfo->nDmeConnectionID;
+    KM_GetLocalPublicKey(0, buf + 12);
+    memset(&in, 0, 0x40);
+    in.TransportFlags = 0x50;
+    in.Target.max_id = pConnInfo->MaxClients;
+    in.MessageType = 0x10;
+    in.MessageLength = 0x4C;
+    in.MessageData = buf;
+    in.ConnectionHandle = pConnInfo;
+    in.Target.TargetClient = ClientIndex;
+    NetISendMessage(&in, &out, 0);
+    SendMyClientStatus(pConnInfo, ClientIndex);
+    if (gObjectInterfacePtr) {
+        gObjectInterfacePtr->pf30(&sm, pConnInfo);
+    }
+    if (pConnInfo->ConnectionType == NetConnectionTypePeerToPeerUDP) {
+        if (pConnInfo->MyClientIndex == sm) {
+            NetTypeClientPingInfo *pi = NetGetClientPingInfo(ClientIndex);
+            if (pi) rt_time_get_time_stamp((RT_TIME_STAMP *)pi->TimeStamp);
+        }
+    }
+}
 
 int MEDIUS_DMELOCAL_SECTION(RemoteClientDisconnects) RemoteClientDisconnects(NetTypeConnectionInfo *pConnInfo, int ClientIndex)
 {

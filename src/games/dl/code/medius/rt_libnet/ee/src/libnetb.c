@@ -39,6 +39,13 @@ typedef struct CID {
 extern CID *mediusLibnetbCidList;
 extern void *mediusLibnetbRecvPump;
 extern void *mediusLibnetbSendPump;
+// last node of the libnetb socket (CID) linked list
+extern CID *mediusLibnetbCidTail;
+int libnetb_mem_free(void **pp_block);
+int dma_pump_request_block(void *pump, int size, unsigned char **p0, int *n0, unsigned char **p1, int *n1);
+int dma_pump_send_block(void *pump, unsigned char *p0, unsigned char *p1);
+int dma_pump_release_block(void *pump, void *p0, int p1);
+void *memcpy(void *, const void *, unsigned int);
 int sceBInetUpdate(void *cd);
 int DelayThread(unsigned int usec);
 int CallRpc(void *cd, int fno, void *buf, int ssize, int rsize);
@@ -61,7 +68,46 @@ int MEDIUS_LIBNETB_SECTION(sceBInetOpen) sceBInetOpen(void *cd, unsigned int *bu
     return init_vblock_trans(&msg, sizeof(msg), &vec);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBInetClose);
+int MEDIUS_LIBNETB_SECTION(sceBInetClose) sceBInetClose(void *cd, unsigned int *buf, CID_B cid_b)
+{
+    CID_STATE_UPDATE msg;
+    RT_DATA_VECTOR vec;
+    CID *cid = (CID *)cid_b;
+    CID *p, *cur;
+    int ret;
+
+    vec.nLength = 0;
+    vec.nTotalSize = 0;
+    p = mediusLibnetbCidList;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_type = 4;
+    msg.cid_ee = cid->cid_ee;
+    ret = init_vblock_trans(&msg, sizeof(msg), &vec);
+    while (cid->msg_head) {
+        dma_pump_release_block(mediusLibnetbRecvPump, cid->msg_head->p0, (int)cid->msg_head->p1);
+        cid->msg_head = cid->msg_head->next;
+    }
+    if (p->cid_ee == cid->cid_ee) {
+        mediusLibnetbCidList = p->next;
+        if (!p->next)
+            mediusLibnetbCidTail = 0;
+    } else {
+        while (p) {
+            cur = p->next;
+            if (!cur) break;
+            if (cur->cid_ee == cid->cid_ee) {
+                p->next = cur->next;
+                if (mediusLibnetbCidTail == cur)
+                    mediusLibnetbCidTail = p;
+                break;
+            }
+            p = cur;
+        }
+    }
+    if (cid->p_sync_buf) libnetb_mem_free((void **)&cid->p_sync_buf);
+    libnetb_mem_free((void **)&cid);
+    return ret;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBInetRecv);
 
@@ -177,7 +223,71 @@ int MEDIUS_LIBNETB_SECTION(sceBLibnetTerminate) sceBLibnetTerminate(void *cd, un
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", init_vblock_trans);
+int MEDIUS_LIBNETB_SECTION(init_vblock_trans) init_vblock_trans(void *msg, int size, RT_DATA_VECTOR *vec)
+{
+    unsigned char *p0;
+    int n0;
+    unsigned char *p1;
+    int n1;
+    unsigned char *cur;
+    int cnt;
+    unsigned char *src;
+    int n;
+    int chunk;
+    int i;
+
+    if (dma_pump_request_block(mediusLibnetbSendPump, size + vec->nTotalSize, &p0, &n0, &p1, &n1))
+        return -0x222;
+    src = (unsigned char *)msg;
+    n = size;
+    cur = p0;
+    cnt = n0;
+    if (src && n > 0) {
+        chunk = n < cnt ? n : cnt;
+        if (chunk) {
+            memcpy(cur, src, chunk);
+            cur += chunk;
+            src += chunk;
+            n -= chunk;
+            cnt -= chunk;
+        }
+        if (!cnt) {
+            cur = p1;
+            cnt = n1;
+        }
+        if (n) {
+            memcpy(cur, src, n);
+            cur += n;
+            cnt -= n;
+        }
+    }
+    for (i = 0; i < vec->nLength; ) {
+        src = (unsigned char *)vec->aData[i].pData;
+        n = vec->aData[i].nSize;
+        i++;
+        if (src && n > 0) {
+            chunk = n < cnt ? n : cnt;
+            if (chunk) {
+                memcpy(cur, src, chunk);
+                cur += chunk;
+                src += chunk;
+                n -= chunk;
+                cnt -= chunk;
+            }
+            if (!cnt) {
+                cur = p1;
+                cnt = n1;
+            }
+            if (n) {
+                memcpy(cur, src, n);
+                cur += n;
+                cnt -= n;
+            }
+        }
+    }
+    dma_pump_send_block(mediusLibnetbSendPump, p0, p1);
+    return 0;
+}
 
 int MEDIUS_LIBNETB_SECTION(process_create_block) process_create_block(CID *p_cid)
 {

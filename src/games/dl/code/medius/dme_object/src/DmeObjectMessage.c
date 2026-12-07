@@ -41,7 +41,7 @@ typedef NetConnInfo *HDME;
 
 typedef struct { // 0x44
     /* 0x00 */ unsigned char Status;
-    /* 0x01 */ unsigned char pad1;
+    /* 0x01 */ unsigned char Field1;
     /* 0x02 */ unsigned char bHasBuffer;
     /* 0x03 */ unsigned char Type;
     /* 0x04 */ unsigned char BufferComplete;
@@ -51,7 +51,10 @@ typedef struct { // 0x44
     /* 0x10 */ void *pBuffer;
     /* 0x14 */ int Field14;
     /* 0x18 */ int Field18;
-    /* 0x1C */ char pad1C[0x2C - 0x1C];
+    /* 0x1C */ int Field1C;
+    /* 0x20 */ int Field20;
+    /* 0x24 */ int Field24;
+    /* 0x28 */ int Field28;
     /* 0x2C */ RT_CIRC_BUF CircBuf;
 } NetTypeDataStream;
 typedef struct {
@@ -66,7 +69,8 @@ typedef struct {
     /* 0x13C */ int State;
     /* 0x140 */ void (*pfJoinCallback)(int *);
     /* 0x144 */ void *pJoinCallbackData;
-    char pad148[0x174 - 0x148];
+    char pad148[0x170 - 0x148];
+    /* 0x170 */ void (**DataStreamUpdateCallbacks)(int, int, unsigned char *, int);
     /* 0x174 */ void (**DataStreamCallbacks1)(int, int);
     /* 0x178 */ void **DataStreamCallbacks2;
     /* 0x17C */ void **Objects;
@@ -106,6 +110,13 @@ extern void RemoteObjectUpdate(int, int, int);
 extern void *memset(void *, int, unsigned int);
 extern void DmeFree(void *);
 extern int rt_circ_buf_destroy(RT_CIRC_BUF *);
+extern int rt_circ_buf_create(RT_CIRC_BUF *, unsigned int, unsigned char *);
+extern int rt_circ_buf_get_avail(RT_CIRC_BUF *, unsigned int *);
+extern int rt_circ_buf_free(RT_CIRC_BUF *, unsigned int);
+extern int rt_circ_buf_store(RT_CIRC_BUF *, unsigned char *, unsigned int);
+extern int rt_circ_buf_normalize(RT_CIRC_BUF *, int);
+extern void *DMEmalloc(unsigned int);
+extern void *memcpy(void *, const void *, unsigned int);
 extern NetTypeDataStream *NetGetStreamChannel(int);
 extern DmeGlobals *gDmeGlobals;
 extern int NetILeave(HDME);
@@ -193,7 +204,85 @@ int MEDIUS_OBJMSG_SECTION(GrantOwnershipPacketHandler) GrantOwnershipPacketHandl
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectMessage", ReleaseOwnershipPacketHandler);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectMessage", DataStreamUpdatePacketHandler);
+int MEDIUS_OBJMSG_SECTION(DataStreamUpdatePacketHandler) DataStreamUpdatePacketHandler(HDME pConnInfo, int WorldID, int SourceClientIndex, unsigned char *p)
+{
+    int sm = 0x100;
+    unsigned int avail;
+    NetTypeDataStream *ds;
+    unsigned char *buf;
+    unsigned char *data;
+    RT_CIRC_BUF *cb;
+    NetTypeClient *c;
+    int i;
+    unsigned int n;
+    void (*cbk)(int, int, unsigned char *, int);
+
+    if (!pConnInfo) return -1;
+    ds = NetGetStreamChannel(p[0]);
+    if (!ds) return *(unsigned short *)(p + 0xA) + 0xC;
+    if (ds->Status != 2) {
+        if (p[4] != 0) {
+            buf = DMEmalloc(*(unsigned short *)(p + 6));
+            ds->pBuffer = buf;
+            if (!buf) {
+                ds->Status = 0;
+                return *(unsigned short *)(p + 0xA) + 0xC;
+            }
+            if (rt_circ_buf_create(&ds->CircBuf, *(unsigned short *)(p + 6), buf)) {
+                DmeFree(&ds->pBuffer);
+                return *(unsigned short *)(p + 0xA) + 0xC;
+            }
+            ds->Field14 = (int)ds->pBuffer + *(unsigned short *)(p + 6);
+            ds->Type = p[2];
+            ds->bFlag5 = p[1];
+            ds->Field18 = (int)ds->pBuffer;
+            ds->Field1C = 0;
+            ds->Field1 = p[3];
+            ds->bHasBuffer = p[4];
+            ds->Field20 = 0x15F90;
+            ds->BufferComplete = 0;
+            ds->Field28 = 0;
+        }
+        ds->Status = 2;
+        NetIGetSessionMasterClientIndex(&sm, pConnInfo);
+        if (SourceClientIndex != sm) {
+            ds->OwnerClientIndex = SourceClientIndex;
+        } else {
+            for (i = 0; i < 0x100; i++) {
+                c = NetIGetClient(pConnInfo, i);
+                if (!c) continue;
+                if ((unsigned int)(p[0] - c->NetDataStreamStart) < (unsigned int)c->NetDataStreamCount) {
+                    ds->OwnerClientIndex = i;
+                    break;
+                }
+            }
+        }
+    }
+    data = p + 0xC;
+    if (p[4]) {
+        cb = &ds->CircBuf;
+        avail = 0;
+        if (!rt_circ_buf_get_avail(cb, &avail)) {
+            if (p[3]) {
+                if (!rt_circ_buf_free(cb, *(unsigned short *)(p + 0xA) - avail)) {
+                    rt_circ_buf_store(cb, data, *(unsigned short *)(p + 0xA));
+                    rt_circ_buf_normalize(cb, 1);
+                    memcpy(ds->pBuffer, ds->CircBuf.pBuf, ds->CircBuf.nSize);
+                }
+            } else if (avail != 0) {
+                n = *(unsigned short *)(p + 0xA);
+                if (n >= avail) n = avail;
+                avail = n;
+                rt_circ_buf_store(cb, data, n);
+                memcpy(ds->pBuffer, ds->CircBuf.pBuf, ds->CircBuf.nSize);
+            }
+        }
+    }
+    cbk = gObjectInterfacePtr->DataStreamUpdateCallbacks[p[2]];
+    if (cbk) cbk(SourceClientIndex, p[0], data, *(unsigned short *)(p + 0xA));
+    ds->Field28 = gDmeGlobals->Time;
+    return *(unsigned short *)(p + 0xA) + 0xC;
+}
 
 int MEDIUS_OBJMSG_SECTION(DataStreamEndPacketHandler) DataStreamEndPacketHandler(HDME pConnInfo, int WorldID, int SourceClientIndex, unsigned char *p)
 {

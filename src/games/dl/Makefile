@@ -1,4 +1,4 @@
-.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136
+.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136 ee-gcc32
 .DEFAULT_GOAL := elf
 
 SHELL := /bin/bash
@@ -58,6 +58,12 @@ EEGCC29_01_URL = https://github.com/decompme/compilers/releases/download/compile
 EEGCC29_01_SHA256 = ed684fd98f89d36b0121caab311052089103e3b36241fcef4338cc9ea41c75b8
 EEGCC29_01 = LD_PRELOAD=$(EEGCC296_DIR)/ee296_statshim.so $(EEGCC29_01_DIR)/bin/ee-gcc
 EEAS29_01 = LD_PRELOAD=$(EEGCC296_DIR)/ee296_statshim.so $(EEGCC29_01_DIR)/ee/bin/as
+# Medius rt_msg_client was compiled with SCE ee-gcc 3.2 (temporaries from t7 down); see
+# DOCS/libraries/MEDIUS.md, batch 44. Its output is assembled with the 2.96 assembler.
+EEGCC32_DIR ?= /opt/ee-gcc3.2-040921
+EEGCC32_URL = https://github.com/decompme/compilers/releases/download/compilers/ee-gcc3.2-040921.tar.xz
+EEGCC32_SHA256 = 8c60ca7482523190e999524a7e4de2379dcf7ffee543c1b5663bfdf6a80ebf0f
+EEGCC32 = LD_PRELOAD=$(EEGCC296_DIR)/ee296_statshim.so $(EEGCC32_DIR)/bin/ee-gcc
 EESN136_DIR ?= /opt/ee-gcc2.95.3-136
 EESN136_URL = https://github.com/decompme/compilers/releases/download/compilers/ee-gcc2.95.3-136.tar.gz
 EESN136_SHA256 = 3b6ae6897229ad005aaf1b0afaa1f3cb46e74b4c21a42e01130c07c0c598067f
@@ -151,7 +157,7 @@ MEDIUS_OBJECTS = $(OBJ_DIR)/medius/rt_util/rt_memory.o $(OBJ_DIR)/medius/rt_util
 	$(OBJ_DIR)/medius/dme_object/src/DmeObjectMessage.o $(OBJ_DIR)/medius/rt_ssl/src/SSLLib.o $(OBJ_DIR)/medius/rt_cert/src/x509.o \
 	$(OBJ_DIR)/medius/StreamMedia/src/codec.o $(OBJ_DIR)/medius/MediusDList/src/MediusDPlayerList.o \
 	$(OBJ_DIR)/medius/rt_libnet/ee/src/platform.o $(OBJ_DIR)/medius/rt_udp/src/rt_udp_mgr.o \
-	$(OBJ_DIR)/medius/dme_client/src/DmeMessage.o $(OBJ_DIR)/medius/dme_object/src/ClientMgr.o $(OBJ_DIR)/medius/dme_object/src/DmeObjectRegister.o $(OBJ_DIR)/medius/rt_upnp/src/rt_upnp.o $(OBJ_DIR)/medius/dme_client/src/DmeGameFind.o $(OBJ_DIR)/medius/dme_client/src/DmeToken.o $(OBJ_DIR)/medius/MediusDList/src/MediusDField.o $(OBJ_DIR)/medius/rt_util/ps2/rt_ac_util.o $(OBJ_DIR)/medius/rt_libnet/common/src/dma_pump.o $(OBJ_DIR)/medius/rt_ssl/src/ClientMsg.o
+	$(OBJ_DIR)/medius/dme_client/src/DmeMessage.o $(OBJ_DIR)/medius/dme_object/src/ClientMgr.o $(OBJ_DIR)/medius/dme_object/src/DmeObjectRegister.o $(OBJ_DIR)/medius/rt_upnp/src/rt_upnp.o $(OBJ_DIR)/medius/dme_client/src/DmeGameFind.o $(OBJ_DIR)/medius/dme_client/src/DmeToken.o $(OBJ_DIR)/medius/MediusDList/src/MediusDField.o $(OBJ_DIR)/medius/rt_util/ps2/rt_ac_util.o $(OBJ_DIR)/medius/rt_libnet/common/src/dma_pump.o $(OBJ_DIR)/medius/rt_ssl/src/ClientMsg.o $(OBJ_DIR)/medius/rt_ssl/src/master_secret.o $(OBJ_DIR)/medius/dme_client/src/rt_lanmessage.o
 # Retail rt_parse and DmeRegister never tail-call: a wrapper returning another call's
 # result keeps jal + jr. Every function in both matches with sibling calls disabled.
 MEDIUS_NO_SIBCALL_OBJECTS = $(OBJ_DIR)/medius/rt_util/rt_parse.o $(OBJ_DIR)/medius/dme_client/src/DmeRegister.o
@@ -168,9 +174,13 @@ ifeq ($(ALLOW_NONMATCHING),1)
     MEDIUS_COMPILE_FLAGS += -DALLOW_NONMATCHING
 endif
 
+MEDIUS_CC = $(EEGCC296)
+$(OBJ_DIR)/medius/rt_msg/src/rt_msg_client/rt_msg_client.o: MEDIUS_CC = $(EEGCC32)
+$(OBJ_DIR)/medius/rt_msg/src/rt_msg_client/rt_msg_client.o: | ee-gcc32
+
 $(MEDIUS_OBJECTS): $(OBJ_DIR)/%.o: code/%.c
 	@$(MKDIR) -p $(dir $@)
-	$(EEGCC296) -S $(MEDIUS_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
+	$(MEDIUS_CC) -S $(MEDIUS_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
 	$(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
 	$(EEAS296) $(MEDIUS_AS_FLAGS) $(@:.o=.s) -o $@
 
@@ -294,6 +304,14 @@ ee-gcc29-01: ee-gcc296
 		echo "$(EEGCC29_01_SHA256)  /tmp/ee-gcc2.9-991111-01.tar.xz" | sha256sum -c - && \
 		$(MKDIR) -p $(EEGCC29_01_DIR) && \
 		$(PYTHON) -c 'import tarfile; tarfile.open("/tmp/ee-gcc2.9-991111-01.tar.xz").extractall("$(EEGCC29_01_DIR)", filter="data")'; \
+	fi
+
+ee-gcc32: ee-gcc296
+	@if [ ! -f "$(EEGCC32_DIR)/bin/ee-gcc" ]; then \
+		curl -fL -o /tmp/ee-gcc3.2-040921.tar.xz $(EEGCC32_URL) && \
+		echo "$(EEGCC32_SHA256)  /tmp/ee-gcc3.2-040921.tar.xz" | sha256sum -c - && \
+		$(MKDIR) -p $(EEGCC32_DIR) && \
+		$(PYTHON) -c 'import tarfile; tarfile.open("/tmp/ee-gcc3.2-040921.tar.xz").extractall("$(EEGCC32_DIR)", filter="data")'; \
 	fi
 
 ee-gcc-sn136:

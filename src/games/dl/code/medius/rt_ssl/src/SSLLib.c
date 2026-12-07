@@ -29,7 +29,7 @@ typedef struct SSL {
     unsigned int seqClientHi;
     unsigned int seqServerLo;
     unsigned int seqServerHi;
-    void *pField30;
+    int nError;
     void *pServerCert;
     unsigned int pad38;
     unsigned int timeNow;
@@ -114,8 +114,28 @@ extern char mediusSSLAssertCertMsgSize[];
 extern char mediusSSLAssertCertParsed[];
 extern char mediusSSLAssertZero[];
 void RC4Code(void *state, unsigned char *data, unsigned int len);
+extern char mediusSSLAssertCopySize[];
+extern char mediusSSLAssertVerMajor[];
+extern char mediusSSLAssertVerMinor[];
+void *memmove(void *, const void *, unsigned int);
+int VerifyServerMAC(SSL *pSSL, unsigned char cType, unsigned char *pMsg, unsigned int *pnLen);
+unsigned int ParseChangeCipherSpec(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize);
+unsigned int ParseAlertMsg(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize);
+unsigned int ParseHandshake(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize);
+unsigned int ParseAppData(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize);
 void md5Update(void *ctx, unsigned char *data, unsigned int len);
 void SHAUpdate(void *ctx, unsigned char *data, unsigned int len);
+void md5Init(void *ctx);
+void md5Final(unsigned char *out, void *ctx);
+void SHAInit(void *ctx);
+void SHAFinal(void *ctx, unsigned char *out, unsigned int len);
+typedef struct { unsigned char b[0x60]; } SSL_HASHCTX;
+extern char mediusSSLSenderClient[];
+extern char mediusSSLSenderServer[];
+extern char mediusSSLPad1[];
+extern char mediusSSLPad2[];
+extern char mediusSSLAssertFinishedMsgSize[];
+unsigned int CreateAlertMsg(SSL *pSSL, unsigned char cCategory, unsigned char cType);
 
 void *MEDIUS_SSL_SECTION(MemAlloc) MemAlloc(unsigned int nSize)
 {
@@ -198,7 +218,7 @@ int MEDIUS_SSL_SECTION(SSL_Create) SSL_Create(SSL **ppSSL)
     nSSLInstanceCount++;
     pSSL->serverMsg = gMallocFunc(guiServerMessageSize);
     pSSL->appoutMsg = gMallocFunc(guiAppoutMessageSize);
-    pSSL->pField30 = 0;
+    pSSL->nError = 0;
     return 0;
 }
 
@@ -229,7 +249,107 @@ int MEDIUS_SSL_SECTION(SSL_Cleanup) SSL_Cleanup(void)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseServerMsg);
+unsigned int MEDIUS_SSL_SECTION(ParseServerMsg) ParseServerMsg(SSL *pSSL, unsigned char *pData, unsigned int nSize)
+{
+    unsigned int nMsgSize;
+    unsigned int nLength;
+    unsigned int nCipher;
+    unsigned int nUsed;
+    unsigned int nProcessed;
+    unsigned int nCopySize;
+    unsigned int nRecordSize;
+    unsigned char *pMsg;
+    unsigned char cType;
+    unsigned char verMajor;
+    unsigned char verMinor;
+
+    nProcessed = 0;
+    nUsed = 0;
+    pSSL->nError = 0;
+    while ((nSize || nProcessed) && !pSSL->nError) {
+        if (pSSL->serverMsgOff && nSize) {
+            if (pSSL->serverMsgLen) {
+                memmove(pSSL->serverMsg, pSSL->serverMsg + pSSL->serverMsgOff, pSSL->serverMsgLen);
+            }
+            pSSL->serverMsgOff = 0;
+        }
+        nCopySize = pSSL->uiServerMessageSize - pSSL->serverMsgLen - pSSL->serverMsgOff;
+        if (nSize < nCopySize) nCopySize = nSize;
+        if (nCopySize) {
+            if (pSSL->serverMsgOff + pSSL->serverMsgLen + nCopySize > pSSL->uiServerMessageSize) {
+                pSSL->nError = -2;
+                __assert(mediusSSLLibSourceFile, 0x287, mediusSSLAssertCopySize);
+                break;
+            }
+            memcpy(pSSL->serverMsg + pSSL->serverMsgOff + pSSL->serverMsgLen, pData, nCopySize);
+            nSize -= nCopySize;
+            pData += nCopySize;
+            nUsed += nCopySize;
+            pSSL->serverMsgLen += nCopySize;
+        } else if (!nProcessed) {
+            break;
+        }
+        pMsg = pSSL->serverMsg + pSSL->serverMsgOff;
+        nProcessed = 0;
+        if (pSSL->serverMsgLen < 5) continue;
+        cType = *pMsg++;
+        verMajor = *pMsg++;
+        verMinor = *pMsg++;
+        nLength = *pMsg++;
+        nLength <<= 8;
+        nLength += *pMsg++;
+        if (verMajor != 3 || verMinor != 0) {
+            pSSL->nError = -2;
+            if (verMajor != 3) __assert(mediusSSLLibSourceFile, 0x2B7, mediusSSLAssertVerMajor);
+            if (verMinor != 0) __assert(mediusSSLLibSourceFile, 0x2B8, mediusSSLAssertVerMinor);
+            break;
+        }
+        nRecordSize = nLength + 5;
+        if (pSSL->serverMsgLen < nRecordSize) continue;
+        nMsgSize = nLength;
+        nCipher = pSSL->eServerCipher;
+        switch (nCipher) {
+        case 0:
+            break;
+        case 3:
+        case 4:
+        case 5:
+            RC4Code(pSSL->serverRC4, pMsg, nMsgSize);
+            if (VerifyServerMAC(pSSL, cType, pMsg, &nMsgSize)) pSSL->nError = -2;
+            break;
+        default:
+            pSSL->nError = -2;
+            break;
+        }
+        if (!pSSL->nError) {
+            switch (cType) {
+            case 0x14:
+                ParseChangeCipherSpec(pSSL, pMsg, nMsgSize);
+                break;
+            case 0x15:
+                ParseAlertMsg(pSSL, pMsg, nMsgSize);
+                break;
+            case 0x16:
+                ParseHandshake(pSSL, pMsg, nMsgSize);
+                break;
+            case 0x17:
+                ParseAppData(pSSL, pMsg, nMsgSize);
+                break;
+            default:
+                __assert(mediusSSLLibSourceFile, 0x2F1, mediusSSLAssertZero);
+                break;
+            }
+        }
+        nProcessed = nRecordSize;
+        pSSL->serverMsgOff += nProcessed;
+        pSSL->serverMsgLen -= nProcessed;
+    }
+    if (pSSL->serverMsgLen >= pSSL->uiServerMessageSize) {
+        pSSL->nError = -2;
+        __assert(mediusSSLLibSourceFile, 0x301, mediusSSLAssertZero);
+    }
+    return nUsed;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseHandshake);
 
@@ -319,7 +439,38 @@ unsigned int MEDIUS_SSL_SECTION(ParseAppData) ParseAppData(SSL *pSSL, unsigned c
     return nMsgSize;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", CreateFinishedMsg);
+unsigned int MEDIUS_SSL_SECTION(CreateFinishedMsg) CreateFinishedMsg(SSL *pSSL, int bClient, unsigned char *pMsg, unsigned int nSize)
+{
+    SSL_HASHCTX md5 = *(SSL_HASHCTX *)pSSL->md5Ctx;
+    SSL_HASHCTX sha;
+    unsigned char *p;
+    unsigned int len;
+
+    md5Update(&md5, bClient ? (unsigned char *)mediusSSLSenderClient : (unsigned char *)mediusSSLSenderServer, 4);
+    md5Update(&md5, pSSL->masterSecret, 0x30);
+    md5Update(&md5, (unsigned char *)mediusSSLPad1, 0x30);
+    md5Final(pMsg, &md5);
+    p = pMsg + 0x10;
+    md5Init(&md5);
+    md5Update(&md5, pSSL->masterSecret, 0x30);
+    md5Update(&md5, (unsigned char *)mediusSSLPad2, 0x30);
+    md5Update(&md5, pMsg, 0x10);
+    md5Final(pMsg, &md5);
+    sha = *(SSL_HASHCTX *)pSSL->shaCtx;
+    SHAUpdate(&sha, bClient ? (unsigned char *)mediusSSLSenderClient : (unsigned char *)mediusSSLSenderServer, 4);
+    SHAUpdate(&sha, pSSL->masterSecret, 0x30);
+    SHAUpdate(&sha, (unsigned char *)mediusSSLPad1, 0x28);
+    SHAFinal(&sha, p, 0x14);
+    SHAInit(&sha);
+    SHAUpdate(&sha, pSSL->masterSecret, 0x30);
+    SHAUpdate(&sha, (unsigned char *)mediusSSLPad2, 0x28);
+    SHAUpdate(&sha, p, 0x14);
+    SHAFinal(&sha, p, 0x14);
+    p += 0x14;
+    len = p - pMsg;
+    if (nSize < len) __assert(mediusSSLLibSourceFile, 0x4A9, mediusSSLAssertFinishedMsgSize);
+    return len;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", CalculateMAC);
 

@@ -59,6 +59,7 @@ extern int rt_memory_allocate_init_zero(void **pointer, unsigned long size);
 extern int rt_parse_get_callback(unsigned int MessageClass, unsigned int MessageType, int (**ppCallback)());
 RT_PARSE_FRAG_MSG *rt_parse_find_frag_msg(unsigned int a0, unsigned int a1, unsigned int a2, RT_PARSE_FRAG_HDR *pHdr);
 int rt_parse_fragment_handler(unsigned int a0, unsigned int a1, unsigned int a2, unsigned char *pMsg);
+int rt_parse_reg_parser(unsigned int MessageType, unsigned int MessageClass, int (*pCallback)());
 
 extern unsigned char rtParseInitialized;
 extern unsigned char *rtParseMessageBuffer;
@@ -72,8 +73,37 @@ extern void *rtParseMessageCounts;
 extern RT_PARSE_FRAG_MSG *rtParseFragments;
 extern unsigned int rtParseMaxTypes;
 extern unsigned int rtParseMaxClasses;
+extern unsigned int rtParseMaxMessageSize;
+extern int (*rtParsePreExecuteCallback)();
+extern unsigned char rtParseFragmentId;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_initialize);
+int MEDIUS_PARSE_SECTION(rt_parse_initialize) rt_parse_initialize(unsigned int MaxMessageSize, unsigned int MaxTypes, unsigned int MaxClasses, int (*pPreExecuteCallback)())
+{
+    int ret;
+    unsigned long size;
+
+    if (rtParseInitialized) return 1000;
+    if (MaxTypes > 256) return 2;
+    if (MaxClasses > 256) return 2;
+    rtParseMaxTypes = MaxTypes;
+    rtParseMaxClasses = MaxClasses;
+    rtParseMaxMessageSize = MaxMessageSize;
+    rtParsePreExecuteCallback = pPreExecuteCallback;
+    ret = rt_memory_allocate_init_zero((void **)&gaTypeCount, MaxClasses * 4);
+    if (ret) return ret;
+    size = MaxClasses * MaxTypes * 4;
+    ret = rt_memory_allocate_init_zero((void **)&rtParseParsers, size);
+    if (ret) return ret;
+    ret = rt_memory_allocate_init_zero((void **)&rtParseMessageBuffer, (unsigned long)MaxMessageSize * 3);
+    if (ret) return ret;
+    ret = rt_memory_allocate_init_zero(&rtParseMessageCounts, size);
+    if (ret) return ret;
+    rtParseInitialized = 1;
+    ret = rt_parse_reg_parser(2, 0, rt_parse_fragment_handler);
+    if (ret) return ret;
+    rtParseFragmentId = 0;
+    return 0;
+}
 
 int MEDIUS_PARSE_SECTION(rt_parse_shutdown) rt_parse_shutdown(void)
 {
@@ -112,7 +142,46 @@ int MEDIUS_PARSE_SECTION(rt_parse_reg_parser) rt_parse_reg_parser(unsigned int M
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_execute);
+int MEDIUS_PARSE_SECTION(rt_parse_execute) rt_parse_execute(unsigned int a0, unsigned int a1, unsigned int a2, unsigned char *pMsg, unsigned int Length, int (*pPostCallback)())
+{
+    unsigned int arg0;
+    unsigned int arg1;
+    unsigned int arg2;
+    unsigned int offset;
+    unsigned int MessageClass;
+    unsigned int MessageType;
+    int (*pCallback)();
+    int ret;
+
+    if (rtParseInitialized != 1) return 5;
+    if (!rtParseParsers) return 5;
+    if (!gaTypeCount) return 5;
+    if (!rtParseMessageBuffer) return 5;
+    if (!rtParseMessageCounts) return 5;
+    if (!pMsg) return 2;
+    if (Length < 2) return 2;
+    arg0 = a0;
+    arg1 = a1;
+    arg2 = a2;
+    offset = 0;
+    while (offset < Length) {
+        MessageClass = pMsg[offset];
+        MessageType = pMsg[offset + 1];
+        offset += 2;
+        if (MessageClass >= rtParseMaxClasses || MessageType >= rtParseMaxTypes) return 1001;
+        if (rt_parse_get_callback(MessageClass, MessageType, &pCallback)) return 1001;
+        if (!pCallback) return 1001;
+        ((unsigned int *)rtParseMessageCounts)[MessageClass * rtParseMaxTypes + MessageType]++;
+        memcpy(rtParseMessageBuffer, pMsg + offset, Length - offset);
+        if (rtParsePreExecuteCallback) rtParsePreExecuteCallback(MessageClass, MessageType, arg0, arg1, arg2, rtParseMessageBuffer);
+        ret = pCallback(arg0, arg1, arg2, rtParseMessageBuffer);
+        if (ret < 0) return 1001;
+        offset += ret;
+        if (offset > Length) return 1001;
+        if (pPostCallback) pPostCallback(&arg0, &arg1, &arg2);
+    }
+    return 0;
+}
 
 int MEDIUS_PARSE_SECTION(rt_parse_get_callback) rt_parse_get_callback(unsigned int MessageClass, unsigned int MessageType, int (**ppCallback)())
 {
@@ -152,7 +221,53 @@ int MEDIUS_PARSE_SECTION(rt_parse_update) rt_parse_update(void)
     return rt_parse_timeout_frag_msg();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_find_frag_msg);
+RT_PARSE_FRAG_MSG *MEDIUS_PARSE_SECTION(rt_parse_find_frag_msg) rt_parse_find_frag_msg(unsigned int a0, unsigned int a1, unsigned int a2, RT_PARSE_FRAG_HDR *pHdr)
+{
+    RT_PARSE_FRAG_MSG *pFrag = 0;
+    RT_PARSE_FRAG_MSG *p;
+    int freeSlot = -1;
+    unsigned int i;
+
+    if (!rtParseFragments) {
+        if (rt_memory_allocate_init_zero((void **)&rtParseFragments, RT_PARSE_FRAG_SLOTS * sizeof(RT_PARSE_FRAG_MSG)) || !rtParseFragments) return 0;
+    }
+    for (i = 0; i < RT_PARSE_FRAG_SLOTS; i++) {
+        p = &rtParseFragments[i];
+        if (p->inUse) {
+            if (p->Arg0 == a0 && p->Arg1 == a1 && p->Arg2 == a2 && p->Id == pHdr->Id && p->Count == pHdr->Count && p->TotalSize == pHdr->TotalSize) {
+                if (p->MsgClass == pHdr->MsgClass) {
+                    if (p->MsgType == pHdr->MsgType) {
+                        pFrag = p;
+                        break;
+                    }
+                }
+            }
+        } else {
+            freeSlot = freeSlot == -1 ? i : freeSlot;
+        }
+    }
+    if (pFrag) return pFrag;
+    if (freeSlot != -1) {
+        pFrag = &rtParseFragments[freeSlot];
+        memset(pFrag, 0, sizeof(RT_PARSE_FRAG_MSG));
+        pFrag->inUse = 1;
+        pFrag->Arg0 = a0;
+        pFrag->Arg1 = a1;
+        pFrag->Arg2 = a2;
+        pFrag->MsgClass = pHdr->MsgClass;
+        pFrag->MsgType = pHdr->MsgType;
+        pFrag->Count = pHdr->Count;
+        pFrag->Id = pHdr->Id;
+        pFrag->TotalSize = pHdr->TotalSize;
+        rt_memory_allocate_init_zero(&pFrag->pBuffer, pFrag->TotalSize);
+        if (!pFrag->pBuffer) {
+            rt_memory_free(&pFrag->pBuffer);
+            pFrag->inUse = 0;
+            pFrag = 0;
+        }
+    }
+    return pFrag;
+}
 
 int MEDIUS_PARSE_SECTION(rt_parse_fragment_handler) rt_parse_fragment_handler(unsigned int a0, unsigned int a1, unsigned int a2, unsigned char *pMsg)
 {

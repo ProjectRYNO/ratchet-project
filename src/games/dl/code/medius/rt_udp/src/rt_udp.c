@@ -91,8 +91,7 @@ typedef struct { // 0xb8
     /* 0x6c */ RT_U4BYTE nMaxMsgSize;
     /* 0x70 */ RT_U4BYTE AggregationInterval;
     /* 0x74 */ RT_U4BYTE MemoryCeiling;
-    /* 0x78 */ RT_U2BYTE ChannelId;
-    /* 0x7a */ RT_U2BYTE pad7a;
+    /* 0x78 */ RT_U4BYTE ChannelId;
     /* 0x7c */ RT_U2BYTE SendSeq;
     /* 0x7e */ RT_U2BYTE pad7e;
     /* 0x80 */ RT_U4BYTE bListening;
@@ -101,7 +100,10 @@ typedef struct { // 0xb8
     /* 0x8c */ RT_LINKADDRESS BroadcastIP;
     /* 0x94 */ RT_LINKADDRESS LocalIP;
     /* 0x9c */ RT_U4BYTE BindPort;
-    /* 0xa0 */ char pad9c[0xB0 - 0xA0];
+    /* 0xa0 */ RT_U4BYTE Field2C;
+    /* 0xa4 */ RT_U4BYTE Field30;
+    /* 0xa8 */ RT_U4BYTE Field34;
+    /* 0xac */ RT_U4BYTE Field38;
     /* 0xb0 */ RT_UDP_RESOLVE_CB pResolveCallback;
     /* 0xb4 */ void *pResolveUserData;
 } RT_UDP_ICHANNEL;
@@ -191,7 +193,9 @@ typedef struct { // 0x28
     /* 0x24 */ void *UserData;
 } RT_UDP_CONNECT_PARAMS;
 typedef struct {
-    char pad0[0x30];
+    char pad0[0x14];
+    int (*fn14)(int a, int b);
+    char pad18[0x30 - 0x18];
     int (*fn30)(int a, RT_U4BYTE keyIndex, void *pOut);
     char pad34[0x50 - 0x34];
     int (*fn50)(int a, RT_U4BYTE keyIndex);
@@ -290,7 +294,7 @@ void rt_comm_update(void);
 RT_U4BYTE rt_comm_linkaddress_isnull(RT_LINKADDRESS LinkAddr);
 short rt_list_buf_get_pool_used(void *p);
 char *rt_udp_get_version_string(void);
-extern void rt_udp_create();
+extern RT_RESULT rt_udp_create();
 RT_RESULT rt_udp_set_buffer_size(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection, RT_U4BYTE which, RT_U4BYTE size);
 RT_RESULT rt_udp_set_aggregation_interval(RT_UDP_ICHANNEL *piChannel, RT_U4BYTE interval);
 RT_RESULT rt_udp_get_buffer_size(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection, RT_U4BYTE which, RT_U4BYTE *pSize);
@@ -304,7 +308,7 @@ RT_RESULT rt_udp_get_address(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pCo
 RT_RESULT rt_udp_disable_nat_service_heartbeat(RT_UDP_ICHANNEL *piChannel);
 void rt_udp_set_peer_id(RT_UDP_ICONNECTION *pConnection, RT_U4BYTE nPeerID);
 extern void rt_udp_send();
-extern void rt_udp_send_list();
+extern RT_RESULT rt_udp_send_list(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION **ppConns, int nConns, RT_U2BYTE Flags, RT_DATA_VECTOR *pVector);
 extern void rt_udp_send_unconnected();
 extern void rt_udp_broadcast();
 RT_RESULT rt_udp_listen(RT_UDP_ICHANNEL *piChannel, RT_U4BYTE bListen);
@@ -329,7 +333,7 @@ RT_RESULT rt_udp_send_ack(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConne
 RT_RESULT rt_udp_send_reset(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection);
 RT_RESULT rt_comm_startup(void);
 void rt_comm_linkaddress_setnull(RT_LINKADDRESS *pAddr);
-RT_RESULT rt_memory_allocate_init_zero(void *ppMem, RT_U4BYTE size);
+RT_RESULT rt_memory_allocate_init_zero(void *ppMem, unsigned long size);
 RT_RESULT rt_comm_create(void **pCID, RT_LINKADDRESS addr, RT_U4BYTE port, RT_COMM_PARAMS *pParams);
 RT_RESULT rt_comm_get_local_port(void *CID, RT_U4BYTE *pPort);
 RT_RESULT rt_comm_get_local_ip(RT_LINKADDRESS *pIP);
