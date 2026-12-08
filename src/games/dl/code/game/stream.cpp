@@ -326,7 +326,26 @@ GAME_SECTION(WaitForStop) void StreamInterface::WaitForStop(Stream **pp_streams_
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", Alloc);
+GAME_SECTION(Alloc) unsigned int StreamInterface::Alloc(Stream **stream)
+{
+	unsigned int ret = 0;
+	int i;
+	for (i = 0; i < 3; i++) {
+		Stream *s = &m_streams[i];
+		if (!s->m_state) {
+			m_num_open_streams--;
+			*stream = s;
+			InitSoundDef((SoundDef *)s->m_sd);
+			ret = 1;
+			break;
+		}
+	}
+	if (!ret) {
+		for (i = 2; i >= 0; i--) {
+		}
+	}
+	return ret;
+}
 
 GAME_SECTION(Free) void StreamInterface::Free(Stream *stream)
 {

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "vector.h"
 #include "guber/Hero.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
@@ -147,7 +148,33 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_CamOfs);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Occl);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_GetFade);
+GAME_SECTION(sound_GetFade) int sound_GetFade(SoundDef *sd, float dist, float minRange, float maxRange, bool bForceExp)
+{
+	int vol;
+	int minVolume = sd->minVolume;
+	bool bMute = Level == 0 || Level >= 40;
+	if (bMute) minVolume = 0;
+	if ((sd->flags & 1) || bForceExp) {
+		if (dist <= minRange) {
+			vol = sd->maxVolume;
+		} else if (maxRange <= dist) {
+			vol = minVolume;
+		} else {
+			float a = maxRange - dist;
+			float b = maxRange - minRange;
+			vol = minVolume + (int)(a * a * (float)(sd->maxVolume - minVolume) / (b * b));
+		}
+	} else {
+		if (dist <= minRange) {
+			vol = sd->maxVolume;
+		} else if (maxRange <= dist) {
+			vol = minVolume;
+		} else {
+			vol = minVolume + (int)((maxRange - dist) * (float)(sd->maxVolume - minVolume) / (maxRange - minRange));
+		}
+	}
+	return vol;
+}
 
 GAME_SECTION(sound_GetFade___dupe2) int sound_GetFade(SoundData *channel, s128 &soundPos, s128 *camPos, bool bForceExp)
 {
@@ -177,7 +204,33 @@ GAME_SECTION(sound_GetFade___dupe2) int sound_GetFade(SoundData *channel, s128 &
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_GetPan);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_setVolumes);
+void FastMemCopy16(void *dst, const void *src, int size) __asm__("FastMemCopy16");
+extern int gGroupVolumes[6] __asm__("gGroupVolumes");
+extern int gFadeVolumes[6] __asm__("gFadeVolumes");
+/* D23 word view of bootSettings: the volume settings at 0x0c (music), 0x10 (effects) and 0x14 (dialog) */
+extern int bootSettingsWords[6] __asm__("bootSettings");
+void sound_setVolumes() __asm__("sound_setVolumes");
+GAME_SECTION(sound_setVolumes) void sound_setVolumes()
+{
+	int i;
+	FastMemCopy16(Sound.vol_backup, &Sound, 0x20);
+	Sound.sfxVol = gGroupVolumes[0] * gFadeVolumes[0] * bootSettingsWords[4] >> 20;
+	Sound.musicVol = gGroupVolumes[1] * gFadeVolumes[1] * bootSettingsWords[3] >> 20;
+	Sound.dialogVol = gGroupVolumes[2] * gFadeVolumes[2] * bootSettingsWords[5] >> 20;
+	Sound.ambientVol = gGroupVolumes[3] * gFadeVolumes[3] * bootSettingsWords[4] >> 20;
+	Sound.shellVol = gGroupVolumes[4] * gFadeVolumes[4] * bootSettingsWords[4] >> 20;
+	Sound.mpegVol = gGroupVolumes[5] * gFadeVolumes[5] * bootSettingsWords[4] >> 20;
+	{
+		int *pOld = Sound.vol_backup;
+		int *pNew = &Sound.sfxVol;
+		for (i = 0; i < 6; i++) {
+			int bit = *pOld != *pNew;
+			pOld++;
+			pNew++;
+			Sound.volFlags |= bit << i;
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Init);
 
@@ -370,7 +423,26 @@ JUNK_ASM(func_004E2388,
 	"\tnop\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_StopAllSounds);
+GAME_SECTION(sound_StopAllSounds) void sound_StopAllSounds()
+{
+	int i;
+	vec4 *pv;
+	snd_SendCache();
+	snd_FlushSoundCommands();
+	snd_StopAllSounds();
+	while (snd_FlushSoundCommands()) {
+	}
+	pv = Sound.cam_history;
+	for (i = 3; i >= 0; i--) {
+		pv[i].v = 0;
+	}
+	Sound.cam_history_pos = 0;
+	for (i = 0x33; i >= 0; i--) {
+		Sound.channels[0x33 - i].handle = 0;
+		Sound.channels[0x33 - i].status = 0;
+	}
+	sound_initLineEmitters();
+}
 
 GAME_SECTION(sound_BasicCB) void sound_BasicCB(unsigned int ret_val, unsigned long data)
 {

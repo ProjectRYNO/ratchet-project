@@ -158,6 +158,9 @@ void GetMobyBangleStats(MobyInstance *pMoby, int &bangle_bits, int &bangle_cnt) 
 
 
 
+s128 *GetMobyAnimJointOffset(MobyInstance *, int) __asm__("GetMobyAnimJointOffset");
+void PostUpdateMoby(moby *) __asm__("PostUpdateMoby");
+
 GAME_SECTION(CreateMoby) MobyInstance *CreateMoby(int mClass, int var_size)
 {
 	moby *pMoby = MobyInstancePermEnd;
@@ -574,7 +577,29 @@ GAME_SECTION(Moby2dSetWindow) void Moby2dSetWindow(int left, int right, int top,
 	g_Moby2dCon.scissor_b = bottom;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", Moby2dCreate);
+moby *Moby2dCreate(int id, int oClass, vec4 &pos) __asm__("Moby2dCreate");
+GAME_SECTION(Moby2dCreate) moby *Moby2dCreate(int id, int oClass, vec4 &pos)
+{
+	moby *pMoby;
+	moby **ppSlot;
+	vec4 p;
+	VU0_loadMicroProgram(_dma_1);
+	g_Moby2dCon.active = 1;
+	ppSlot = &g_Moby2dCon.mobys[id];
+	if (*ppSlot) return *ppSlot;
+	pMoby = CreateMoby(oClass, 0);
+	if (pMoby) {
+		*ppSlot = pMoby;
+		SetMobyLights(pMoby, 0x202020, 0xe, 0xe, 0);
+		pMoby->drawDist = 0x40;
+		pMoby->modeBits = 0x10;
+		p = pos;
+		pMoby->collData = 0;
+		pMoby->pos = p;
+		PostUpdateMoby(pMoby);
+	}
+	return pMoby;
+}
 
 GAME_SECTION(Moby2dDelete) void Moby2dDelete(int id)
 {

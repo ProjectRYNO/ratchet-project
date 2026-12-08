@@ -71,7 +71,34 @@ GAME_SECTION(PadRingAng) float PadRingAng(int frames, PAD *pIn)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/pad", pad_Init);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/pad", ClearPadInput);
+GAME_SECTION(ClearPadInput) void ClearPadInput(PAD &pad)
+{
+	int i, j;
+	for (i = 0; i < pad.lagValidSize; i++) {
+		int idx = (pad.lagIndex - i + 7) % 7;
+		pad.bits_Lagged[idx] = 0;
+		pad.digitalBits_Lagged[idx] = 0;
+		for (j = 15; j >= 0; j--) {
+			pad.analog_Lagged[idx][j] = 0.0f;
+		}
+	}
+	pad.digitalBits = 0;
+	pad.bits = 0;
+	pad.bitsOn = 0;
+	pad.bitsOff = 0;
+	pad.handsOff = 1;
+	pad.handsOffStick = 1;
+	pad.digitalBitsOn = 0;
+	pad.digitalBitsOff = 0;
+	pad.hudBits = 0;
+	pad.hudBitsOn = 0;
+	pad.hudBitsOff = 0;
+	pad.useAnalog = 0;
+	for (j = 0; j < 16; j++) {
+		pad.analog[j] = 0.0f;
+		pad.hudAnalog[j] = 0.0f;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/pad", ProcessPadInput);
 

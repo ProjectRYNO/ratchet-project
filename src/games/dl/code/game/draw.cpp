@@ -161,7 +161,7 @@ bool DrawSpriteFont(float, float, float, float, int, int, int, int, unsigned lon
 
 
 
-
+extern s128 GIFtag_PrimGquad __asm__("GIFtag_PrimGquad");
 
 GAME_SECTION(DrawIOPInfo) void DrawIOPInfo()
 {
@@ -202,7 +202,27 @@ GAME_SECTION(UpdateFog) void UpdateFog(int cameraIndex)
 	LevelFogMode = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ParseOcclGrid);
+GAME_SECTION(ParseOcclGrid) char *ParseOcclGrid(int x, int y, int z)
+{
+	char *pgrid;
+	unsigned short *p;
+	int rz;
+	int ry;
+	int rx;
+	pgrid = (char *)OcclGrid + OcclGrid[0];
+	p = (unsigned short *)(OcclGrid + 1);
+	rz = z - p[0];
+	if (rz < 0 || rz >= p[1] || p[rz + 2] == 0) return 0;
+	p = (unsigned short *)((char *)OcclGrid + p[rz + 2] * 4);
+	ry = y - p[0];
+	if (ry < 0 || ry >= p[1]) return 0;
+	if (p[ry + 2] == 0) return 0;
+	p = (unsigned short *)((char *)OcclGrid + p[ry + 2] * 4);
+	rx = x - p[0];
+	if (rx < 0 || rx >= p[1]) return 0;
+	if (p[rx + 2] == 0xffff) return 0;
+	return pgrid + p[rx + 2] * 0x80;
+}
 
 GAME_SECTION(GetOcclGridFromPair) char *GetOcclGridFromPair(int x0, int y0, int z0, int x1, int y1, int z1, float interp)
 {
@@ -605,7 +625,27 @@ JUNK_ASM(func_0044AA50,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawScreenGQuad);
+GAME_SECTION(DrawScreenGQuad) void DrawScreenGQuad(long *xys, int *rgbas)
+{
+	long *pd;
+	(*vu1_bufPtr)[0] = 0x10000005;
+	(*vu1_bufPtr)[1] = 0;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = 0x50000005;
+	vu1_bufPtr++;
+	*(s128 *)vu1_bufPtr = GIFtag_PrimGquad;
+	vu1_bufPtr++;
+	pd = (long *)vu1_bufPtr;
+	pd[0] = 0x4c;
+	pd[1] = rgbas[0];
+	pd[2] = xys[0];
+	pd[3] = xys[2];
+	pd[4] = rgbas[1];
+	pd[5] = xys[1];
+	pd[6] = xys[3];
+	pd[7] = 0;
+	vu1_bufPtr += 4;
+}
 
 GAME_SECTION(DrawScreenGQuad___dupe2) void DrawScreenGQuad2(int x0, int y0, int x1, int y1, int z, int *rgbas)
 {

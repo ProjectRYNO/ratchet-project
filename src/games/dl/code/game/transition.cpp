@@ -282,6 +282,41 @@ extern unsigned char g_TransitionMoviePlayedLa[1] __asm__("g_TransitionMoviePlay
 
 
 
+
+struct t_TransitionHdr { // 0xf4
+	/* 0x00 */ unsigned int m_Flags;
+	/* 0x04 */ unsigned int m_GsRam_off;
+	/* 0x08 */ unsigned int m_Main_off;
+	/* 0x0c */ unsigned int m_PlanetTex_off;
+	/* 0x10 */ unsigned int m_NumPermGsTex;
+	/* 0x14 */ unsigned int m_GsTexHeader_off;
+	/* 0x18 */ unsigned int m_Tfrag_off;
+	/* 0x1c */ unsigned int m_NumTfragPiffs;
+	/* 0x20 */ unsigned int m_TfragPiffsHeader_off;
+	/* 0x24 */ unsigned int m_Sky_off;
+	/* 0x28 */ unsigned int m_NumMobyClasses;
+	/* 0x2c */ unsigned int m_NumMobyInstances;
+	/* 0x30 */ unsigned int m_MobyHeader_off;
+	/* 0x34 */ unsigned int m_MobyInstancesHeader_off;
+	/* 0x38 */ unsigned int m_NumMobyPiffs;
+	/* 0x3c */ unsigned int m_MobyPiffsHeader_off;
+	/* 0x40 */ unsigned int m_Particle_off;
+	/* 0x44 */ unsigned int m_NumParticlePiffs;
+	/* 0x48 */ unsigned int m_ParticlePiffsHeader_off;
+	/* 0x4c */ unsigned int m_NumFxPiffs;
+	/* 0x50 */ unsigned int m_FxPiffsHeader_off;
+	/* 0x54 */ unsigned int m_ChromeTex;
+	/* 0x58 */ unsigned int m_ChromePal;
+	/* 0x5c */ unsigned int m_MainTex_off;
+	/* 0x60 */ unsigned int m_ParticleTex_off;
+	/* 0x64 */ unsigned int m_FxTex_off;
+	/* 0x68 */ unsigned int m_NumMovies;
+	/* 0x6c */ unsigned int m_Movie_offs[16];
+	/* 0xac */ unsigned int m_LevelSettings_off;
+	/* 0xb0 */ unsigned int m_NumSounds;
+	/* 0xb4 */ unsigned int m_Sounds_offs[16];
+};
+
 GAME_SECTION(Transition_GetDropshipTexture) int Transition_GetDropshipTexture(int level)
 {
 	int tex = 0;
@@ -422,7 +457,27 @@ GAME_SECTION(Transition_InitPlanetTex) void Transition_InitPlanetTex(void *pPlan
 	Tex0_ = QueuePifLoad((PifHeader *)pPlanetTex_);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_ParseMovie);
+GAME_SECTION(Transition_ParseMovie) void Transition_ParseMovie(int MovieId_)
+{
+	t_TransitionHdr *pHdr;
+	void *pMainData;
+	void *pMovieData;
+	void *pChunkData;
+	unsigned int *pi;
+	int cChunk;
+	FastMemSet(&Scene, 0, sizeof(Scene));
+	Scene.mem_chunk_uncomp = (char *)MemSlots.vu1_chain[0] + vu1_bufSize;
+	Scene.mem_chunk_comp = (char *)MemSlots.vu1_chain[1] + vu1_bufSize;
+	pHdr = (t_TransitionHdr *)MemSlots.level_base;
+	pMainData = (char *)pHdr + pHdr->m_Main_off;
+	pMovieData = (char *)pMainData + pHdr->m_Movie_offs[MovieId_];
+	pChunkData = (char *)pMovieData + 0x800;
+	pi = (unsigned int *)pMovieData;
+	for (cChunk = 0; cChunk < 0x44 && pi[1]; cChunk++) {
+		Scene.chunks[cChunk] = (char *)pChunkData + pi[0];
+		pi += 2;
+	}
+}
 
 GAME_SECTION(Transition_CleanupMovie) void Transition_CleanupMovie()
 {
@@ -776,7 +831,24 @@ GAME_SECTION(Transition_ResetPlayedMovies) void Transition_ResetPlayedMovies()
 	} while (i >= 0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_GetMovieId);
+GAME_SECTION(Transition_GetMovieId) int Transition_GetMovieId()
+{
+	int i;
+	int PrevMovieId;
+	int Id;
+	for (i = 0; i < g_TransitionNumMovieIds; i++) {
+		if (i != g_TransitionFinalMovieId && !g_TransitionMoviePlayedLa[i]) break;
+	}
+	if (i == g_TransitionNumMovieIds) {
+		Transition_ResetPlayedMovies();
+	}
+	PrevMovieId = Space.movie_index;
+	do {
+		Id = MB_rand(g_TransitionNumMovieIds);
+	} while (Id == PrevMovieId || g_TransitionMoviePlayedLa[Id]);
+	g_TransitionMoviePlayedLa[Id] = 1;
+	return g_TransitionMovieIds[Id];
+}
 
 GAME_SECTION(Transition_SetupFirstMovie) void Transition_SetupFirstMovie(int MovieId_)
 {

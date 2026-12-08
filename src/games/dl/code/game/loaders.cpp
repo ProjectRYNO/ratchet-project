@@ -7,6 +7,7 @@
 #include "globals.h"
 #include "hud.h"
 #include "mobyfunc.h"
+#include "fs.h"
 
 
 struct MobyClass;
@@ -51,7 +52,7 @@ int LoadNpcSubtitles(int, int) __asm__("LoadNpcSubtitles");
 int PreLoadNpcChunk(int) __asm__("PreLoadNpcChunk");
 extern GSMEM GSmem __asm__("GSmem");
 extern int vu1_bufId __asm__("vu1_bufId");
-extern void *vu1_DmaBuffers[2] __asm__("vu1_DmaBuffers");
+extern void *vu1_DmaBuffers[] __asm__("vu1_DmaBuffers");
 void VU1_syncChain(int) __asm__("VU1_syncChain");
 int music_Sync(int) __asm__("music_Sync");
 void AttachPaintJobTextures(int, int, void *, int *, unsigned long *) __asm__("AttachPaintJobTextures");
@@ -124,6 +125,8 @@ extern unsigned long ChromeGsRegs[] __asm__("D_00241CE0");
 
 /* declared with a small-data size so GCC emits whole-address accesses (assembler macros), as retail does */
 extern volatile LevelLoadHead LevelLoadLa __asm__("LevelLoad");
+
+
 
 
 
@@ -274,11 +277,47 @@ GAME_SECTION(SwitchMobyToCoOpArmor) void SwitchMobyToCoOpArmor(MobyInstance *pMo
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", AttachPaintJobTextures);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadBotTextures);
+GAME_SECTION(LoadBotTextures) void LoadBotTextures(int bot_index)
+{
+	void *data;
+	if (ArmorLoad.bot_tex_index != bot_index) {
+		ArmorLoad.bot_tex_index = bot_index;
+		VU1_syncChain(1);
+		data = vu1_DmaBuffers[1 - vu1_bufId];
+		music_Sync(1);
+		Fs::Sync(1);
+		Fs::Load(0, (unsigned int)data, g_wad.armor.bot_texs[bot_index].offset + g_wad.armor.sector, g_wad.armor.bot_texs[bot_index].length, 0, 0, 0);
+		AttachPaintJobTextures(GSmem.stash_bots, GSmem.perm_bots, data, &ArmorLoad.bot_tex_cnt, ArmorLoad.bot_tex0);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadLandStalkerTextures);
+GAME_SECTION(LoadLandStalkerTextures) void LoadLandStalkerTextures(int landstalker_index)
+{
+	void *data;
+	if (ArmorLoad.landstalker_tex_index != landstalker_index) {
+		ArmorLoad.landstalker_tex_index = landstalker_index;
+		VU1_syncChain(1);
+		data = vu1_DmaBuffers[1 - vu1_bufId];
+		music_Sync(1);
+		Fs::Sync(1);
+		Fs::Load(0, (unsigned int)data, g_wad.armor.landstalker_texs[landstalker_index].offset + g_wad.armor.sector, g_wad.armor.landstalker_texs[landstalker_index].length, 0, 0, 0);
+		AttachPaintJobTextures(GSmem.stash_landstalker, GSmem.perm_landstalker, data, &ArmorLoad.landstalker_tex_cnt, ArmorLoad.landstalker_tex0);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadDropshipTextures);
+GAME_SECTION(LoadDropshipTextures) void LoadDropshipTextures(int dropship_index)
+{
+	void *data;
+	if (ArmorLoad.dropship_tex_index != dropship_index) {
+		ArmorLoad.dropship_tex_index = dropship_index;
+		VU1_syncChain(1);
+		data = vu1_DmaBuffers[1 - vu1_bufId];
+		music_Sync(1);
+		Fs::Sync(1);
+		Fs::Load(0, (unsigned int)data, g_wad.armor.dropship_texs[dropship_index].offset + g_wad.armor.sector, g_wad.armor.dropship_texs[dropship_index].length, 0, 0, 0);
+		AttachPaintJobTextures(GSmem.stash_dropship, GSmem.perm_dropship, data, &ArmorLoad.dropship_tex_cnt, ArmorLoad.dropship_tex0);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadHudBanks);
 

@@ -57,6 +57,14 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
   - Add a `"memory"` clobber to keep a store before a given op.
   - Join two ops into one statement when retail loads both rows first.
   - Used in `CS_DoCollision_Sphere` and `CS_AttachPivot`.
+  - A `"memory"` clobber on every op of the chain pins each `lqc2`/`sqc2` (including dead stores to a
+    local `mtx3`) to its source position, while non-memory work still schedules. This matched
+    `CS_MoveFree` and `CS_MoveFree_Sphere`.
+- **Quaternion to matrix.** One non-volatile statement:
+  `VU0_OP("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q));`
+  with `q` pinned to vf15 and `r0`–`r2` pinned to vf27–vf29 (`CS_MoveFree`).
+- **Storing a zero quadword.** Retail's `sq $0, off($x)` is `register s128 zero __asm__("$0"); p->v = zero;`.
+  Assigning `0` gives `por $x,$0,$0` and a `sq` of that register.
 - **Pinning a VU register (last resort).** When the instructions and their order match but GCC picks
   different `vf` registers, bind the variable to the retail register:
 
@@ -154,6 +162,21 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
   root functions with such a prologue: posteffects 10, partupd 7, mobyutil 6, move 4, FXSpawn 3, weapons 3,
   FXUtil 2, transition 2, bmain 1, camera 1 (the library modules `lib` and `lib_after_mpeg`, which are not
   counted in the root, have 165 more).
+- **Open question: the low word of an `s128` register as a float.** Retail moves it with a single
+  `mtc1 $x, $fN` straight from the 128-bit register. No C form found:
+  - `(int)v` adds `dsll32`/`dsra32`;
+  - `*(float *)&v` (on an `s128`, a `long` or a vec4 member) crashes the compiler (ICE at `expr.c:639`);
+  - a union goes through the stack.
+
+  A one-instruction `mtc1` asm is pending a decision. Blocks `Contrail_Init`, `Camera_resetToFollow` and
+  the sin/cos helpers that store into a struct (`MB_randVector`, `GetVectorSphere`).
+- **Open question: loop-header copy.** Retail search loops enter at the test and continue with `bnel`
+  (`CreatePointLight`). GCC copies the first test ahead of the loop for every `for`/`while` form tried;
+  `do { if (i >= n) break; ... } while (1);` comes closest.
+- **Open question: a `vec4` parameter reloaded from its stack home.** Retail stores the parameter with
+  `sq $5, 0x10($sp)` in the prologue and reloads it with a compiler `lqc2` that fills a delay slot
+  (`Camera_StartShake`). Taking `&pos` into a pointer keeps the pointer in a register; an `"m"` operand on
+  an asm `lqc2` gets the stack slot but asm never fills a delay slot.
 
 ## VU0 microprogram entry points
 

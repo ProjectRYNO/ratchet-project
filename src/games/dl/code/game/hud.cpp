@@ -61,9 +61,6 @@ void Hud_SendResidentBank(int bank, char *ram, int immediate) __asm__("Hud_SendR
 
 
 
-
-
-
 GAME_SECTION(Hud_HeapAlloc) void *Hud_HeapAlloc(int size)
 {
 	void *result;
@@ -127,7 +124,22 @@ GAME_SECTION(Hud_GetIconIndex) int Hud_GetIconIndex(int iconId)
 	return i;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", GetIconFrame);
+GAME_SECTION(GetIconFrame) int GetIconFrame(int icon, int frame)
+{
+	int index;
+	int frame_index;
+	icon_t *pIcon;
+	if (disable_icon_fetching) return 0;
+	index = Hud_GetIconIndex(icon);
+	disable_icon_fetching = (unsigned int)index >> 31;
+	pIcon = (icon_t *)(index * sizeof(icon_t) + (int)Hud.iconTable);
+	if (pIcon->id == 0xffff) return 0;
+	if (frame >= pIcon->len) return 0;
+	frame_index = pIcon->start + frame;
+	if ((unsigned int)Hud.pals[Hud.frames[frame_index].hPal].ram & 0x80000000) return 0;
+	if ((unsigned int)Hud.texs[Hud.frames[frame_index].hTex].ram & 0x80000000) return 0;
+	return frame_index;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", GetFrameTex);
 

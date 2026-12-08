@@ -94,6 +94,30 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  FastGenerateVert: 0x0044BE88
+  sound_setVolumes: 0x004E04E0
+  sound_GetFade: 0x004E0148
+  AddMotionBlurElem: 0x004790E8
+  MB_AddVectorSphere: 0x004797D8
+  MB_SlerpVectors: 0x00477F80
+  CS_MoveFree_Sphere: 0x0043EA08
+  CS_MoveFree: 0x0043E918
+  Transition_GetMovieId: 0x004F4E88
+  Transition_ParseMovie: 0x004F3468
+  ResetTieLightingCache: 0x004E49D0
+  Alloc: 0x0048A8B0
+  sound_StopAllSounds: 0x004E23A0
+  SetupSkyGifPaging: 0x004DEEF8
+  ClearPadInput: 0x0048FA80
+  Moby2dCreate: 0x0046D708
+  DrawScreenGQuad: 0x0044AA58
+  Teleport_VehiclePlayer: 0x0044E060
+  LoadDropshipTextures: 0x00462240
+  LoadLandStalkerTextures: 0x00462160
+  LoadBotTextures: 0x00462080
+  GetIconFrame: 0x0045EB60
+  load_file: 0x00163980
+  ParseOcclGrid: 0x004473C0
   JointCacheMarkDeleted: 0x0046F8C8
   AllocJointCache: 0x0046F7A8
   Help_AddToLog: 0x0045E250
@@ -5961,6 +5985,24 @@ objects:
       - {object: game/path, section: .game_ClosestPointOnSegment2D, start: 0x00495840, end: 0x00495B90}
       - {object: game/path, section: .game_ClosestPointOnSegment, start: 0x00495B90, end: 0x00495FB8}
       - {object: game/path, section: .game_NearestPointOnPath, start: 0x00495FB8, end: 0x004962D8}
+  game/FXSpawn:
+    text_start: 0x0044E060
+    text_end: 0x0044F6D8
+    slots:
+      - {object: game/FXSpawn, section: .game_Teleport_VehiclePlayer, start: 0x0044E060, end: 0x0044E0E8}
+      - {object: game/FXSpawn, section: .game_func_0044E0E8, start: 0x0044E0E8, end: 0x0044E100}
+      - {object: game/FXSpawn, section: .game_Lightning_SimpleTwoPoint, start: 0x0044E100, end: 0x0044E1C0}
+      - {object: game/FXSpawn, section: .game_func_0044E1C0, start: 0x0044E1C0, end: 0x0044E1D0}
+      - {object: game/FXSpawn, section: .game_FXS_DrawFrozen, start: 0x0044E1D0, end: 0x0044E588}
+      - {object: game/FXSpawn, section: .game_ShadowVolume_Ice, start: 0x0044E588, end: 0x0044E7C8}
+      - {object: game/FXSpawn, section: .game_ShadowVolume_Electric, start: 0x0044E7C8, end: 0x0044EC80}
+      - {object: game/FXSpawn, section: .game_ShadowVolume_Fire, start: 0x0044EC80, end: 0x0044F6D8}
+  game/tiefunc:
+    text_start: 0x004E49D0
+    text_end: 0x004E4B48
+    slots:
+      - {object: game/tiefunc, section: .game_ResetTieLightingCache, start: 0x004E49D0, end: 0x004E4B38}
+      - {object: game/tiefunc, section: .game_func_004E4B38, start: 0x004E4B38, end: 0x004E4B48}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

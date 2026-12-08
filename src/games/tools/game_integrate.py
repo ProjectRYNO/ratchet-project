@@ -338,7 +338,8 @@ def main():
         at += sum(len(c if c.endswith('\n') else c + '\n') for c in forward)
         first = re.search(r'^(GAME_SECTION\(|INCLUDE_ASM\()', text[at:], re.M)
         at += first.start() if first else 0
-        text = text[:at] + ''.join(c if c.endswith('\n') else c + '\n' for c in kept) + '\n' + text[at:]
+        if kept:
+            text = text[:at] + ''.join(c if c.endswith('\n') else c + '\n' for c in kept) + '\n' + text[at:]
         open(src, 'w', newline='').write(text.replace('\n', '\r\n') if crlf else text)
         print(obj, len(placed), ' '.join(placed))
     # Rebuilt from the sources, so a rerun after a failure registers everything already placed.

@@ -18,6 +18,8 @@ void RotatePoints(vec2 *, int, float) __asm__("RotatePoints");
 
 float FastNearestPointOnLine3(vec4 *pOut, vec4 *pPoint, vec4 *pA, vec4 *pB) __asm__("FastNearestPointOnLine3");
 
+void FastGenerateVert(void *pOut, void *pA, void *pB, float t) __asm__("FastGenerateVert");
+
 GAME_SECTION(SetZ) void SetZ(unsigned int iZ)
 {
 	Draw2DZ = iZ & 0xffffff;
@@ -189,7 +191,60 @@ GAME_SECTION(FastIntersectVert) void FastIntersectVert(void)
 		".set at\n.set reorder\n" GAME_ASM_TAIL(FastIntersectVert) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", FastGenerateVert);
+GAME_SECTION(FastGenerateVert) void FastGenerateVert(void *pOut, void *pA, void *pB, float t)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"\tlw $8, 0x18($5)\n"
+		"\tnop\n"
+		"\tmfc1 $10, $f12\n"
+		"\tnop\n"
+		"\tpextlb $8, $0, $8\n"
+		"\tlw $9, 0x18($6)\n"
+		"\tpextlh $8, $0, $8\n"
+		"\tqmtc2.ni $10, $vf1\n"
+		"\tqmtc2.ni $8, $vf5\n"
+		"\tpextlb $9, $0, $9\n"
+		"\tpextlh $9, $0, $9\n"
+		"\tbnez $0, FastGenerateVert\n"
+		"\tqmtc2.ni $9, $vf3\n"
+		"\tnop\n"
+		"\tvitof0.xyzw $vf5, $vf5\n"
+		"\tvsubx.w $vf6, $vf0, $vf1x\n"
+		"\tvitof0.xyzw $vf3, $vf3\n"
+		"\tnop\n"
+		"\tnop\n"
+		"\tnop\n"
+		"\tlqc2 $vf2, 0x0($5)\n"
+		"\tnop\n"
+		"\tvmulaw.xyzw ACC, $vf5, $vf6w\n"
+		"\tvmaddx.xyzw $vf5, $vf3, $vf1x\n"
+		"\tlqc2 $vf3, 0x0($6)\n"
+		"\tnop\n"
+		"\tvmulaw.xyzw ACC, $vf2, $vf6w\n"
+		"\tvmaddx.xyzw $vf2, $vf3, $vf1x\n"
+		"\tvftoi4.xyzw $vf5, $vf5\n"
+		"\tnop\n"
+		"\tlqc2 $vf3, 0x10($5)\n"
+		"\tnop\n"
+		"\tlqc2 $vf4, 0x10($6)\n"
+		"\tnop\n"
+		"\tvmulaw.xy ACC, $vf3, $vf6w\n"
+		"\tori $8, $0, 0x2\n"
+		"\tvmaddx.xy $vf3, $vf4, $vf1x\n"
+		"\tnop\n"
+		"\tpcpyh $8, $8\n"
+		"\tqmfc2.ni $9, $vf5\n"
+		"\tppach $9, $0, $9\n"
+		"\tpaddh $9, $9, $8\n"
+		"\tpsrlh $9, $9, 4\n"
+		"\tsqc2 $vf3, 0x10($4)\n"
+		"\tppacb $9, $0, $9\n"
+		"\tsqc2 $vf2, 0x0($4)\n"
+		"\tjr $31\n"
+		"\tsw $9, 0x18($4)\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(FastGenerateVert) : : : "memory");
+}
 
 GAME_SECTION(FastNearestPointOnLine3) float FastNearestPointOnLine3(vec4 *pOut, vec4 *pPoint, vec4 *pA, vec4 *pB)
 {

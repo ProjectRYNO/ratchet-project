@@ -52,7 +52,26 @@ GAME_SECTION(cb_missionBankLoadComplete) void cb_missionBankLoadComplete(unsigne
 	else *args->m_pp_bank_handle = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fs_handlers", load_file);
+/* D23 views: retail load_file keeps these accesses ordered against the struct stores, which gcc only does for non-scalar (array) references */
+extern unsigned int g_loadTimeV[1] __asm__("D_0021DAA0");
+extern unsigned int g_loadErrV[1] __asm__("g_loadErr");
+extern unsigned char g_spinSpeedV[1] __asm__("g_spinSpeed");
+GAME_SECTION(load_file) unsigned int load_file(fsLoadFile_t *p_load, fsDeviceArgs_t *p_device)
+{
+	unsigned int *p_data;
+	unsigned char spin;
+	g_loadTimeV[0] = 0;
+	g_loadErrV[0] = 0;
+	p_data = (unsigned int *)p_load->p_buffer;
+	*p_data = 0xdeadbeef;
+	p_device->trycount = 0;
+	spin = g_spinSpeedV[0];
+	p_device->datapattern = 0;
+	p_device->spindlctrl = spin;
+	p_device->pad = 0;
+	p_device->b_cd_load_complete = 0;
+	return snd_StreamSafeCdRead(p_load->lsn, p_load->length, p_load->p_buffer, &p_device->trycount) != 0;
+}
 
 GAME_SECTION(is_complete_file) unsigned int is_complete_file(fsLoadFile_t *p_load, fsDeviceArgs_t *p_device)
 {

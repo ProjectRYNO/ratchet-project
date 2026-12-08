@@ -52,6 +52,11 @@ void SetupSkyGifPaging() __asm__("SetupSkyGifPaging");
 void SkyUpdateNightSprites() __asm__("SkyUpdateNightSprites");
 
 
+/* D23 views as arrays of one: retail keeps these stores in source order ahead of the Sky loads */
+extern int *vu1_bufPtrV[1] __asm__("vu1_bufPtr");
+extern int GifLoadCntV[1] __asm__("GifLoadCnt");
+extern int GSlocV[1] __asm__("GSloc");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SkyInitNightSprites);
 
 GAME_SECTION(SkyUpdateNightSprites) void SkyUpdateNightSprites()
@@ -92,7 +97,19 @@ GAME_SECTION(SkyLevelGeneric) void SkyLevelGeneric()
 	skyWorldUpdateTime = worldUpdateTime;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SetupSkyGifPaging);
+GAME_SECTION(SetupSkyGifPaging) void SetupSkyGifPaging()
+{
+	int i;
+	int *p = vu1_bufPtrV[0];
+	sky_gif_page_markerA = p;
+	GSlocV[0] = GSbase;
+	p += 4;
+	vu1_bufPtrV[0] = p;
+	GifLoadCntV[0] = 0;
+	for (i = 0; i < Sky->texCnt; i++) {
+		Sky->tex[i * 2] = 0;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", DoSkyGifPaging);
 

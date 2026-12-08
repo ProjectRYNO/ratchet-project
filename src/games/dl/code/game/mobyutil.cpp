@@ -1152,7 +1152,10 @@ JUNK_ASM(func_00477F30,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_SlerpVectors);
+GAME_SECTION(MB_SlerpVectors) s128 MB_SlerpVectors(vec4 vFrom, vec4 vTo, float fInterp, bool bNormalized)
+{
+	return MU.VecSlerp(vFrom, vTo, fInterp, 0.0f, bNormalized, false);
+}
 
 JUNK_ASM(func_00477FB8,
 	"\taddiu $29, $29, 0xb0\n"
@@ -1335,7 +1338,35 @@ GAME_SECTION(CreateMotionBlur) void CreateMotionBlur(moby *pMoby, MotionBlur &bl
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", AddMotionBlurElem);
+GAME_SECTION(AddMotionBlurElem) void AddMotionBlurElem(MotionBlur &blur, int alpha, int stepsBehindTarget, float gapReductionFactor)
+{
+	if (blur.blurCnt != 4 && stepsBehindTarget < 9) {
+		int isPlayer2 = 0;
+		moby *pMoby;
+		if (g_gameType == 0 && g_gameRules == 1 && blur.pTrackedMoby->oClass == 0x23f7 && g_Hero[1]->pMoby == blur.pTrackedMoby) isPlayer2 = 1;
+		pMoby = CreateMoby(blur.pTrackedMoby->oClass, 0x80);
+		if (pMoby) {
+			pMoby->bangles = blur.pTrackedMoby->bangles;
+			pMoby->drawDist = blur.pTrackedMoby->drawDist;
+			pMoby->lights = blur.pTrackedMoby->lights;
+			pMoby->scale = blur.pTrackedMoby->scale;
+			pMoby->glow_rgba = blur.pTrackedMoby->glow_rgba;
+			pMoby->drawn = 1;
+			pMoby->oClass = 3;
+			pMoby->modeBits = 0x80a;
+			pMoby->updateDist = 0;
+			pMoby->modeBits = (blur.pTrackedMoby->modeBits & 0x8000) | 0x80a;
+			pMoby->collData = 0;
+			if (isPlayer2) SwitchMobyToCoOpArmor(pMoby);
+			pMoby->alpha = alpha;
+			blur.blurSteps[blur.blurCnt] = stepsBehindTarget;
+			blur.blurAlphas[blur.blurCnt] = alpha;
+			blur.gapReduction[blur.blurCnt] = gapReductionFactor;
+			blur.blurMobys[blur.blurCnt] = pMoby;
+			blur.blurCnt++;
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", UpdateMotionBlur);
 
@@ -1411,7 +1442,13 @@ JUNK_ASM(func_00479790,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AddVectorSphere);
+void MB_AddVectorSphere(vec4 &v, vec4 oldVec, float rad, float ang, float elv) __asm__("MB_AddVectorSphere");
+GAME_SECTION(MB_AddVectorSphere) void MB_AddVectorSphere(vec4 &v, vec4 oldVec, float rad, float ang, float elv)
+{
+	s128 r = MU.GetVectorSphere(rad, ang, elv);
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(r) : "j"(oldVec.v));
+	v.v = r;
+}
 
 JUNK_ASM(func_00479818,
 	"\tdaddu $2, $0, $0\n"
