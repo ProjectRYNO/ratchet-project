@@ -42,6 +42,8 @@ def single_word(op, args, small_symbols=()):
         return a[1] in small_symbols
     if op == 'nop':
         return not a
+    if GAME_MODE and op in {'movn', 'movz'}:
+        return len(a) == 3 and all(reg(x) is not None for x in a)
     if op == 'move':
         return len(a) == 2 and all(reg(x) is not None for x in a)
     if op == 'jal':

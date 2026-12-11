@@ -1,12 +1,12 @@
 {
-  "generated_utc": "2026-12-08T04:26:37.286977+00:00",
+  "generated_utc": "2026-12-11T19:58:14.990513+00:00",
   "game": "dl",
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "e4c085bdbf201fe1f28ba32d9213a868b2ce6294cc55dda074b68d3f30940b5c",
-  "source_functions": 8339,
-  "assembly": 5068,
-  "compiled": 3271,
-  "matching_slots": 3268,
+  "rebuilt_sha256": "7bb6eb8cd7b14de7f041151bd14448dc77b4aa46ab66e177cbd70f472100972e",
+  "source_functions": 8337,
+  "assembly": 5032,
+  "compiled": 3305,
+  "matching_slots": 3302,
   "nonmatching_slots": 3,
   "scope": "Source INCLUDE_ASM entries and manifest replacements only; not a complete retail symbol inventory. Test scope names suites, not proof of a new run."
 }

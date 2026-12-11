@@ -233,4 +233,30 @@ typedef struct tNW_Info { // 0x1680
 	/* 0x167c */ unsigned char fastNwUpdate;
 } tNW_Info;
 
+
+struct tNW_GameSettings { // 0x1c4
+	/* 0x000 */ char playerNames[10][16];
+	/* 0x0a0 */ char playerClanTags[10][8];
+	/* 0x0f0 */ char playerSkins[10];
+	/* 0x0fa */ char playerTeams[10];
+	/* 0x104 */ unsigned char playerClients[10];
+	/* 0x10e */ char playerState[10];
+	/* 0x118 */ char playerTypes[10];
+	/* 0x124 */ float playerRank[10];
+	/* 0x14c */ float playerRankDeviation[10];
+	/* 0x174 */ int accountIds[10];
+	/* 0x19c */ int gameStartTime;
+	/* 0x1a0 */ int gameLoadStartTime;
+	/* 0x1a4 */ short gameLevel;
+	/* 0x1a6 */ char numPlayers;
+	/* 0x1a7 */ char superCheat;
+	/* 0x1a8 */ char numPlayersAtStart;
+	/* 0x1a9 */ char gameRules;
+	/* 0x1aa */ char gameType;
+	/* 0x1ac */ unsigned short playerHeadSet;
+	/* 0x1ae */ char playerNamesOn;
+	/* 0x1af */ char teamSpawnPtIdx[10];
+	/* 0x1bc */ unsigned int spawnSeed;
+	/* 0x1c0 */ int netObjectIndex;
+};
 #endif

@@ -1,6 +1,19 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  Reset___dupe2: 0x004399a0
+  StopAll: 0x004394a8
+  IsLoaded: 0x00439d28
+  Load___dupe2: 0x00439b00
+  UnInitialize: 0x00439930
+  Initialize___dupe2: 0x00439810
+  gadgetCacheCallback_Unload: 0x004397e0
+  gadgetCacheCallback_Load: 0x004396f0
+  gadgetCacheUpdateSlot: 0x004395c0
+  BankLoadFromEE_SpuLoc_CB: 0x00439578
+  Process: 0x00439410
+  astrmCompleteProc_GetSpu2CoreStatus: 0x004393e8
+  astrmFreeCallback: 0x004393d0
 
   NAVG_SetTargetWp: 0x0048DEB0
   NAVG_WpSet: 0x0048EB98
@@ -94,6 +107,27 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  WPN_GetUp: 0x004EA1C8
+  navg_NodeGetDistSqr: 0x0048B580
+  SpawnPart_045: 0x00493040
+  TransitionMP_SetupSpinningMoby: 0x0054D2E0
+  AttachManipulator: 0x0046C718
+  SubRots: 0x00475C68
+  AccelDelt: 0x004758E8
+  Delt: 0x004757A0
+  GainDampLimit: 0x00475740
+  NormalizeColumns: 0x004FDD10
+  CS_ReflectVector: 0x0043F9C8
+  CS_RemoveRotationAroundAxis: 0x0043F8B8
+  MB_SphericalHeight: 0x0047AEB0
+  DrawQuad: 0x0044B278
+  JointCacheCleanup: 0x0046F998
+  DrawSprite___dupe2: 0x0044A238
+  DrawRectOverlay: 0x00449E98
+  music_UpdateStream: 0x004894D8
+  Camera_CopyGameCameraToRenderCamera: 0x0043D360
+  LoadHudBanks: 0x00462320
+  ControllerSettingsToLobbyStorage: 0x0045CC28
   FastGenerateVert: 0x0044BE88
   sound_setVolumes: 0x004E04E0
   sound_GetFade: 0x004E0148
@@ -6003,6 +6037,30 @@ objects:
     slots:
       - {object: game/tiefunc, section: .game_ResetTieLightingCache, start: 0x004E49D0, end: 0x004E4B38}
       - {object: game/tiefunc, section: .game_func_004E4B38, start: 0x004E4B38, end: 0x004E4B48}
+  game/astrm/ee/src/astrm:
+    text_start: 0x004393d0
+    text_end: 0x004395c0
+    slots:
+      - {object: game/astrm/ee/src/astrm, section: .game_astrmFreeCallback, start: 0x004393d0, end: 0x004393e8}
+      - {object: game/astrm/ee/src/astrm, section: .game_astrmCompleteProc_GetSpu2CoreStatus, start: 0x004393e8, end: 0x004393f8}
+      - {object: game/astrm/ee/src/astrm, section: .game_func_004393F8, start: 0x004393f8, end: 0x00439410}
+      - {object: game/astrm/ee/src/astrm, section: .game_Process, start: 0x00439410, end: 0x004394a0}
+      - {object: game/astrm/ee/src/astrm, section: .game_func_004394A0, start: 0x004394a0, end: 0x004394a8}
+      - {object: game/astrm/ee/src/astrm, section: .game_StopAll, start: 0x004394a8, end: 0x00439578}
+      - {object: game/astrm/ee/src/astrm, section: .game_BankLoadFromEE_SpuLoc_CB, start: 0x00439578, end: 0x004395c0}
+  game/astrm/ee/src/gadgetcache:
+    text_start: 0x004395c0
+    text_end: 0x00439ddc
+    slots:
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_gadgetCacheUpdateSlot, start: 0x004395c0, end: 0x004396f0}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_gadgetCacheCallback_Load, start: 0x004396f0, end: 0x004397e0}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_gadgetCacheCallback_Unload, start: 0x004397e0, end: 0x00439810}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_Initialize___dupe2, start: 0x00439810, end: 0x00439930}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_UnInitialize, start: 0x00439930, end: 0x004399a0}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_Reset___dupe2, start: 0x004399a0, end: 0x00439b00}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_Load___dupe2, start: 0x00439b00, end: 0x00439b28}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_Process___dupe2, start: 0x00439b28, end: 0x00439d28}
+      - {object: game/astrm/ee/src/gadgetcache, section: .game_IsLoaded, start: 0x00439d28, end: 0x00439ddc}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

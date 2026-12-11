@@ -2357,6 +2357,7 @@ CollMobyList = 0x0023EC00;
 Help = 0x0023F280;
 HelpQueue = 0x0023F2A8;
 Hud = 0x0023F430;
+hud_bank_lengths = 0x0023F458;
 LevelChunk = 0x00241B00;
 ViewerGsRegs = 0x00241B60;
 GlassGsRegs = 0x00241CF8;
@@ -3826,3 +3827,9 @@ sdkPadVersionFormat = 0x001950A0;
 sdkPadSendError = 0x001950C8;
 sdkPadAlignError = 0x001950E8;
 sdkPadOpenError = 0x00195118;
+
+g_astrmmgr = 0x00206dc0;
+
+g_s_astrm_callbacks = 0x002298a0;
+
+g_s_gc_wad = 0x0020ba10;

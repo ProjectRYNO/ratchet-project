@@ -13,6 +13,8 @@ build/
 src/games/dl/TESTS/*
 !src/games/dl/TESTS/check_989snd.py
 !src/games/dl/TESTS/check_libm.py
+!src/games/dl/TESTS/check_astrm.py
+!src/games/dl/TESTS/check_astrm_layouts.py
 !src/games/dl/TESTS/check_main_elf.py
 !src/games/dl/TESTS/check_global_map.py
 !src/games/dl/TESTS/check_main_link_guards.py

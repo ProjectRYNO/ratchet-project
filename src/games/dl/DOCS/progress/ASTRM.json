@@ -1,0 +1,124 @@
+{
+  "compiled_functions": 13,
+  "total_functions": 14,
+  "retained_functions": 1,
+  "module_bytes": 2572,
+  "differing_bytes": 0,
+  "debris_entries": 2,
+  "functions": [
+    {
+      "name": "astrmFreeCallback",
+      "source": "code/game/astrm/ee/src/astrm.cpp",
+      "address": "0x4393d0",
+      "end": "0x4393e8",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "astrmCompleteProc_GetSpu2CoreStatus",
+      "source": "code/game/astrm/ee/src/astrm.cpp",
+      "address": "0x4393e8",
+      "end": "0x4393f8",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "Process",
+      "source": "code/game/astrm/ee/src/astrm.cpp",
+      "address": "0x439410",
+      "end": "0x4394a0",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "StopAll",
+      "source": "code/game/astrm/ee/src/astrm.cpp",
+      "address": "0x4394a8",
+      "end": "0x439578",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "BankLoadFromEE_SpuLoc_CB",
+      "source": "code/game/astrm/ee/src/astrm.cpp",
+      "address": "0x439578",
+      "end": "0x4395c0",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "gadgetCacheUpdateSlot",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x4395c0",
+      "end": "0x4396f0",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "gadgetCacheCallback_Load",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x4396f0",
+      "end": "0x4397e0",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "gadgetCacheCallback_Unload",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x4397e0",
+      "end": "0x439810",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "Initialize___dupe2",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x439810",
+      "end": "0x439930",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "UnInitialize",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x439930",
+      "end": "0x4399a0",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "Reset___dupe2",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x4399a0",
+      "end": "0x439b00",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "Load___dupe2",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x439b00",
+      "end": "0x439b28",
+      "compiled": true,
+      "differing_bytes": 0
+    },
+    {
+      "name": "Process___dupe2",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x439b28",
+      "end": "0x439d28",
+      "compiled": false,
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsLoaded",
+      "source": "code/game/astrm/ee/src/gadgetcache.cpp",
+      "address": "0x439d28",
+      "end": "0x439ddc",
+      "compiled": true,
+      "differing_bytes": 0
+    }
+  ],
+  "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
+  "rebuilt_sha256": "a0bd09195efc349ab1726b2f54fe387cbc7d338b9a4620255b03b579deabad6c"
+}

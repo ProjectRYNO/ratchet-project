@@ -67,6 +67,9 @@ unsigned short NAVG_NodeFindClosestNode(unsigned short node, vec4 &pos, float *d
 void NAVG_NodeGetCenter(unsigned short node, vec4 &oPos) __asm__("NAVG_NodeGetCenter");
 
 float navg_CollideLineSegmentBoxLocalZeroVec(vec4f &start) __asm__("navg_CollideLineSegmentBoxLocalZeroVec");
+float navg_CollideLineSegmentSphereLocal(vec4 &start, vec4 &end) __asm__("navg_CollideLineSegmentSphereLocal");
+float navg_CollideLineSegmentCylinderLocal(vec4f &start, vec4f &end) __asm__("navg_CollideLineSegmentCylinderLocal");
+float navg_NodeGetDistSqr(navg_node *node, vec4 &pos, vec4 &lpoint) __asm__("navg_NodeGetDistSqr");
 
 
 
@@ -181,7 +184,53 @@ JUNK_ASM(func_0048B560,
 	"\taddiu $29, $29, 0x70\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_NodeGetDistSqr);
+GAME_SECTION(navg_NodeGetDistSqr) float navg_NodeGetDistSqr(navg_node *node, vec4 &pos, vec4 &lpoint)
+{
+	float t;
+	if (node->type == 1) {
+		t = navg_CollideLineSegmentBoxLocalZeroVec(*(vec4f *)&lpoint);
+	} else if (node->type == 2) {
+		vec4 zero;
+		register s128 xy __asm__("$2");
+		MMI_OP("addiu $4, $0, 0\n\taddiu $3, $0, 0\n\tpextlw %0, $4, $3" : "=r"(xy) : : "$3", "$4");
+		MMI_OP("pcpyld %0, %1, %1" : "=r"(xy) : "r"(xy));
+		zero.v = xy;
+		t = navg_CollideLineSegmentSphereLocal(lpoint, zero);
+	} else if (node->type == 3) {
+		vec4f zero;
+		zero.x = 0.0f;
+		zero.y = 0.0f;
+		zero.z = 0.0f;
+		zero.w = 0.0f;
+		t = navg_CollideLineSegmentCylinderLocal(*(vec4f *)&lpoint, zero);
+	} else if (node->type == 4) {
+		t = navg_CollideLineSegmentPath(pos, node->centroid, node->infolink, 1);
+	} else {
+		t = 1.0f;
+	}
+	{
+		s128 lenSq[1];
+		register s128 c __asm__("vf3") = node->centroid.v;
+		register s128 one __asm__("vf2");
+		register s128 d __asm__("vf1");
+		register s128 s __asm__("vf3");
+		s128 acc;
+		register long bits __asm__("$2");
+		register int ib __asm__("$3");
+		VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+		VU0_ASM("lqc2 %0, %1" : "=j"(d) : "m"(pos.v));
+		ib = floatBits(t);
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(c));
+		bits = ib;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(s));
+		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(d));
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(d), "j"(acc));
+		lenSq[0] = one;
+		return vecLowFloat(one);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_TestInside);
 

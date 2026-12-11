@@ -8,6 +8,7 @@
 #include "hud.h"
 #include "mobyfunc.h"
 #include "fs.h"
+#include "iopload.h"
 
 
 struct MobyClass;
@@ -125,6 +126,34 @@ extern unsigned long ChromeGsRegs[] __asm__("D_00241CE0");
 
 /* declared with a small-data size so GCC emits whole-address accesses (assembler macros), as retail does */
 extern volatile LevelLoadHead LevelLoadLa __asm__("LevelLoad");
+
+/* leveldatawad; type from dltypes.txt */
+struct leveldatawad { // 0x70
+	/* 0x00 */ datablock moby8355_pvars;
+	/* 0x08 */ datablock bin;
+	/* 0x10 */ datablock lwad0;
+	/* 0x18 */ datablock lwad1;
+	/* 0x20 */ datablock hudwad_c[6];
+	/* 0x50 */ datablock lwad2;
+	/* 0x58 */ datablock art_instances;
+	/* 0x60 */ datablock gameplay_core;
+	/* 0x68 */ datablock global_nav_data;
+};
+extern int hud_bank_lengths[5] __asm__("hud_bank_lengths");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
+extern const char HudLoadFile[] __asm__("D_21F0D8");
+extern const char HudBank0Comment[] __asm__("D_21F0E8");
+extern const char HudBank2Comment[] __asm__("D_21F0F8");
+extern const char HudBank3Comment[] __asm__("D_21F108");
+extern const char HudBank4Comment[] __asm__("D_21F118");
+void *Hud_HeapAlloc(unsigned int, char *, const char *, int) __asm__("Hud_HeapAlloc");
+void FastMemCopy16(void *, void *, int) __asm__("FastMemCopy16");
+int Stash_SendData(void *src, int data_qwc, int alloc_qwc, const char *comment) __asm__("Stash_SendData");
+void Hud_SendResidentBank(int bank, char *ram, int immediate) __asm__("Hud_SendResidentBank");
+void LinkHudBank(int bank, char *ram) __asm__("LinkHudBank");
+int Hud_GsStashFreeRam() __asm__("Hud_GsStashFreeRam");
+void LoadHudBanks() __asm__("LoadHudBanks");
+
 
 
 
@@ -319,7 +348,59 @@ GAME_SECTION(LoadDropshipTextures) void LoadDropshipTextures(int dropship_index)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadHudBanks);
+GAME_SECTION(LoadHudBanks) void LoadHudBanks()
+{
+	leveldatawad *leveldata = (leveldatawad *)LevelLoadHeadView.level_data;
+	hud_header_t *pFile;
+	char *pDecompress;
+	int ib;
+	int length;
+	char *pBlock1;
+	int bank0_qwc;
+	MEMSLOTS *slots;
+	int bank2_qwc;
+	int bank3_qwc;
+	int bank4_qwc;
+
+	for (ib = 0; ib < 5; ib++) {
+		hud_bank_lengths[ib] = (leveldata->hudwad_c[ib + 1].length + 0x3f) & 0xffffffc0;
+	}
+	length = (leveldata->hudwad_c[0].length + 0x3f) & 0xffffffc0;
+	slots = &MemSlots;
+	pFile = (hud_header_t *)Hud_HeapAlloc(length, 0, HudLoadFile, 0x411);
+	FastMemCopy16(pFile, (void *)(leveldata->hudwad_c[0].offset + (int)leveldata), length);
+	Hud.header = pFile;
+	pDecompress = (char *)slots->vu1_chain[1] + 0x30000;
+	Hud.iconTable = (icon_t *)((char *)pFile + pFile->icon_list_ofs);
+	Hud.frames = (frame_t *)((char *)pFile + pFile->frame_list_ofs);
+	Hud.pals = (framePal_t *)((char *)pFile + pFile->pal_list_ofs);
+	Hud.texs = (frameTex_t *)((char *)pFile + pFile->tex_list_ofs);
+	if (pFile->bank_size[0]) {
+		bank0_qwc = ((leveldata->hudwad_c[1].length + 0x3f) & 0xffffffc0) >> 4;
+		LoadCompressedHudBank(0, pDecompress);
+		Hud.header->bank_handle[0] = Stash_SendData((void *)(leveldata->hudwad_c[1].offset + (int)leveldata), bank0_qwc, bank0_qwc, HudBank0Comment);
+		Hud_SendResidentBank(0, pDecompress, 1);
+	}
+	if (Hud.header->bank_size[1]) {
+		pBlock1 = (char *)Hud_HeapAlloc(Hud.header->bank_size[1], 0, HudLoadFile, 0x43e);
+		LoadCompressedHudBank(1, pBlock1);
+		FlushCache(0);
+		LinkHudBank(1, pBlock1);
+	}
+	if (Hud.header->bank_size[2]) {
+		bank2_qwc = ((leveldata->hudwad_c[3].length + 0x3f) & 0xffffffc0) >> 4;
+		Hud.header->bank_handle[2] = Stash_SendData((void *)(leveldata->hudwad_c[3].offset + (int)leveldata), bank2_qwc, bank2_qwc, HudBank2Comment);
+	}
+	if (Hud.header->bank_size[3]) {
+		bank3_qwc = ((leveldata->hudwad_c[4].length + 0x3f) & 0xffffffc0) >> 4;
+		Hud.header->bank_handle[3] = Stash_SendData((void *)(leveldata->hudwad_c[4].offset + (int)leveldata), bank3_qwc, bank3_qwc, HudBank3Comment);
+	}
+	if (Hud.header->bank_size[4]) {
+		bank4_qwc = ((leveldata->hudwad_c[5].length + 0x3f) & 0xffffffc0) >> 4;
+		Hud.header->bank_handle[4] = Stash_SendData((void *)(leveldata->hudwad_c[5].offset + (int)leveldata), bank4_qwc, bank4_qwc, HudBank4Comment);
+	}
+	Hud_GsStashFreeRam();
+}
 
 GAME_SECTION(LoadCompressedHudBank) void LoadCompressedHudBank(int bank, char *decomp)
 {

@@ -302,4 +302,24 @@ struct BogeyVars { // 0x90
 	/* 0x70 */ float potentialLookAccum[8];
 };
 
+typedef int spherelink;
+typedef int cylinderlink;
+
+struct Sphere { // 0x80
+	/* 0x00 */ mtx3 matrix;
+	/* 0x30 */ vec4 pos;
+	/* 0x40 */ mtx3 imatrix;
+	/* 0x70 */ vec4 rot;
+};
+
+struct Cylinder { // 0x80
+	/* 0x00 */ mtx3 matrix;
+	/* 0x30 */ vec4 pos;
+	/* 0x40 */ mtx3 imatrix;
+	/* 0x70 */ vec4 rot;
+};
+
+extern Sphere *Spheres;
+extern Cylinder *Cylinders;
+
 #endif

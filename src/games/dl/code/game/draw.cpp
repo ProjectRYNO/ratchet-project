@@ -163,6 +163,11 @@ bool DrawSpriteFont(float, float, float, float, int, int, int, int, unsigned lon
 
 extern s128 GIFtag_PrimGquad __asm__("GIFtag_PrimGquad");
 
+extern s128 GIFtag_PrimRgba __asm__("GIFtag_PrimRgba");
+extern s128 GIFtag_Vert __asm__("GIFtag_Vert");
+extern s128 GIFtag_PrimSprite __asm__("GIFtag_PrimSprite");
+void DrawSprite(float, float, float, float, int, int, int, int, unsigned long, unsigned long) __asm__("DrawSprite___dupe2");
+
 GAME_SECTION(DrawIOPInfo) void DrawIOPInfo()
 {
 }
@@ -566,7 +571,31 @@ JUNK_ASM(func_00449BE8,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawScreenOverlay);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawRectOverlay);
+GAME_SECTION(DrawRectOverlay) void DrawRectOverlay(int top, int bot, int left, int right, unsigned long color)
+{
+	unsigned long *pd;
+	(*vu1_bufPtr)[0] = 0x10000005;
+	(*vu1_bufPtr)[1] = 0;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = 0x50000005;
+	vu1_bufPtr++;
+	*(s128 *)vu1_bufPtr = GIFtag_PrimRgba;
+	*(short *)vu1_bufPtr = 0x8001;
+	vu1_bufPtr++;
+	pd = (unsigned long *)vu1_bufPtr;
+	pd[0] = 0x144;
+	pd[1] = color;
+	vu1_bufPtr++;
+	*(s128 *)vu1_bufPtr = GIFtag_Vert;
+	*(short *)vu1_bufPtr = 0x8004;
+	vu1_bufPtr++;
+	pd = (unsigned long *)vu1_bufPtr;
+	pd[0] = (long)(left * 16 + Scrn.ofs_x - 8) | (long)(top * 16 + Scrn.ofs_y - 8) << 16 | 0xfffff000000000;
+	pd[1] = (long)(right * 16 + Scrn.ofs_x - 8) | (long)(top * 16 + Scrn.ofs_y - 8) << 16 | 0xfffff000000000;
+	pd[2] = (long)(left * 16 + Scrn.ofs_x - 8) | (long)(bot * 16 + Scrn.ofs_y - 8) << 16 | 0xfffff000000000;
+	pd[3] = (long)(right * 16 + Scrn.ofs_x - 8) | (long)(bot * 16 + Scrn.ofs_y - 8) << 16 | 0xfffff000000000;
+	vu1_bufPtr += 2;
+}
 
 JUNK_ASM(func_0044A070,
 	"\taddiu $29, $29, 0x20\n"
@@ -576,7 +605,49 @@ JUNK_ASM(func_0044A070,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSprite);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSprite___dupe2);
+GAME_SECTION(DrawSprite___dupe2) void DrawSprite(float sc_x, float sc_y, float sc_w, float sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long tex0)
+{
+	int ofs_x;
+	int ofs_y;
+	int tx_left;
+	int tx_right;
+	unsigned long *pd;
+	unsigned long x0;
+	unsigned long x1;
+	unsigned long y0;
+	unsigned long y1;
+
+	ofs_x = Scrn.ofs_x;
+	ofs_y = Scrn.ofs_y;
+	x0 = (long)((int)(sc_x * 16.0f) + ofs_x - 8);
+	y0 = (long)((int)(sc_y * 16.0f) + ofs_y - 8) << 16;
+	x1 = (long)((int)((sc_x + sc_w) * 16.0f) + ofs_x - 8);
+	y1 = (long)((int)((sc_y + sc_h) * 16.0f) + ofs_y - 8) << 16;
+	(*vu1_bufPtr)[0] = 0x10000007;
+	(*vu1_bufPtr)[1] = 0;
+	tx_right = (tx_u + tx_w) * 16;
+	tx_left = (tx_v + tx_h) << 20;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = 0x50000007;
+	vu1_bufPtr++;
+	*(s128 *)vu1_bufPtr = GIFtag_PrimSprite;
+	vu1_bufPtr++;
+	pd = (unsigned long *)vu1_bufPtr;
+	pd[0] = tex0;
+	pd[1] = 0x154;
+	pd[2] = rgba;
+	pd[3] = (tx_v << 20) + tx_u * 16;
+	pd[4] = x0 | y0 | 0xfffff000000000;
+	pd[5] = (tx_v << 20) + tx_right;
+	pd[6] = x1 | y0 | 0xfffff000000000;
+	pd[7] = tx_left + tx_u * 16;
+	pd[8] = x0 | y1 | 0xfffff000000000;
+	pd[9] = tx_left + tx_right;
+	pd[10] = x1 | y1 | 0xfffff000000000;
+	pd[11] = 0;
+	vu1_bufPtr += 6;
+	FXRegDraw.ZUpdateRegisterValue(6, tex0);
+}
 
 JUNK_ASM(func_0044A408,
 	"\taddiu $29, $29, 0x30\n"

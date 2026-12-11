@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+import sound_loop_compat as loop_profile
 from sound_loop_compat import adapt, branch_word, single_word
 
 ASSEMBLE = False
@@ -84,6 +86,57 @@ class LoopProfileTests(unittest.TestCase):
         self.assertFalse(single_word('ori', '$2,$2,65536'))
         self.assertIsNone(branch_word('beq', '$2,100,.Lagain'))
         self.assertEqual(branch_word('bltz', '$s0,.Lagain')[0], 0x06000000)
+
+    def test_game_conditional_move_delay(self):
+        for op in ('movn', 'movz'):
+            with self.subTest(op=op), patch.object(loop_profile, 'GAME_MODE', True):
+                body = '.set noreorder\n.Lagain:\n lb $2,0($3)\n addiu $16,$16,-1\n addiu $3,$3,16\n bgez $16,.Lagain\n ' + op + ' $17,$19,$2\n.set reorder\n'
+                output = self.transform(body)
+                self.assertEqual(output.count('\tnop\n'), 1)
+                self.assertIn('0x06010000', output)
+                self.assertEqual(output.count(op + ' $17,$19,$2'), 1)
+                self.assertEqual(adapt(output)[0], output)
+
+    def test_game_conditional_move_body(self):
+        for op in ('movn', 'movz'):
+            with self.subTest(op=op), patch.object(loop_profile, 'GAME_MODE', True):
+                output = self.transform('.Lagain:\n ' + op + ' $17,$19,$2\n bnez $16,.Lagain\n')
+                self.assertEqual(output.count('\tnop\n'), 4)
+                self.assertEqual(output.count(op + ' $17,$19,$2'), 1)
+                self.assertIn('0x16000000', output)
+
+    def test_game_conditional_move_operand_guards(self):
+        for op in ('movn', 'movz'):
+            with self.subTest(op=op), patch.object(loop_profile, 'GAME_MODE', True):
+                self.assertTrue(single_word(op, '$17,$19,$2'))
+                self.assertTrue(single_word(op, '$s1,$s3,$v0'))
+                for operands in ('$17,$19,1', '$17,$19', '$17,$19,$2,$3', '$32,$19,$2', '$f1,$19,$2', '$17,$f1,$2', '$17,$19,$f1'):
+                    self.assertFalse(single_word(op, operands), operands)
+                self.unchanged('.set noreorder\n.Lagain:\n bnez $16,.Lagain\n ' + op + ' $17,$19,1\n.set reorder\n')
+
+    def test_sound_conditional_move_remains_unsupported(self):
+        for op in ('movn', 'movz'):
+            with self.subTest(op=op), patch.object(loop_profile, 'GAME_MODE', False):
+                self.assertFalse(single_word(op, '$17,$19,$2'))
+                self.unchanged('.set noreorder\n.Lagain:\n bnez $16,.Lagain\n ' + op + ' $17,$19,$2\n.set reorder\n')
+
+    def test_assembled_game_conditional_move_vectors(self):
+        if not ASSEMBLE:
+            self.skipTest('use --assemble in the build container for SN assembler vectors')
+        from elftools.elf.elffile import ELFFile
+        with tempfile.TemporaryDirectory(prefix='game-move-loops-') as directory:
+            source, obj = Path(directory)/'fixture.s', Path(directory)/'fixture.o'
+            for op, last_word in (('movn', 0x0262880b), ('movz', 0x0262880a)):
+                with self.subTest(op=op), patch.object(loop_profile, 'GAME_MODE', True):
+                    body = '.set noreorder\n.Lagain:\n lb $2,0($3)\n addiu $16,$16,-1\n addiu $3,$3,16\n bgez $16,.Lagain\n ' + op + ' $17,$19,$2\n.set reorder\n'
+                    source.write_text(self.transform(body))
+                    subprocess.run(['/opt/wibo-1.2.0', '/opt/ee-gcc2.95.3-136/lib/gcc-lib/ee/2.95.3/Ps2EeAs.exe',
+                                    '-G8', str(source), '-o', str(obj)], check=True, capture_output=True)
+                    elf = ELFFile(io.BytesIO(obj.read_bytes()))
+                    data = elf.get_section_by_name('.text').data()
+                    expected = [0x80620000, 0x2610ffff, 0x24630010, 0, 0x0601fffb, last_word]
+                    self.assertEqual(data[:24], b''.join(w.to_bytes(4, 'little') for w in expected))
+                    self.assertFalse(any(data[24:]), 'unexpected extra instructions')
 
     def test_assembled_vectors(self):
         if not ASSEMBLE:

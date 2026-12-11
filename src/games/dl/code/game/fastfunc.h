@@ -9,4 +9,20 @@ static inline float fastSqrt(float f)
 	return res;
 }
 
+// D25: retail abs.s; SN GCC moves __builtin_fabsf into branch delay slots, which retail never does.
+static inline float fastAbs(float f)
+{
+	float res;
+	__asm__("abs.s %0, %1" : "=f"(res) : "f"(f));
+	return res;
+}
+
+// D25: a zero retail builds with addiu $x, $0, 0 (SN GCC emits daddu $x, $0, $0).
+static inline int fastZero(void)
+{
+	int res;
+	__asm__("addiu %0, $0, 0" : "=r"(res));
+	return res;
+}
+
 #endif

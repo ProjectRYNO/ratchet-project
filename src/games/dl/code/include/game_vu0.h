@@ -60,4 +60,26 @@
 #define VU0_ANIM_RESTORE_REGS (0xf0) /* _dma_1: AnimRestoreRegs */
 #define VU0_ANIM_RESOLVE_MATS (0x738) /* _dma_1: AnimResolveMats */
 
+/*
+ * D25: mtc1 of the low word of a 128-bit GPR value into an FPR, where retail moves a VU0 x field
+ * to a float with qmfc2 + mtc1 (the compiler emits the qmfc2 for the s128 operand).
+ */
+static inline float vecLowFloat(s128 v)
+{
+	float res;
+	__asm__("mtc1 %1, %0" : "=f"(res) : "r"(v));
+	return res;
+}
+
+/*
+ * D25: mfc1 of a float's bits into a GPR, where retail moves a float to VU0 with mfc1 + qmtc2
+ * and schedules the mfc1 as a separate instruction.
+ */
+static inline int floatBits(float f)
+{
+	int res;
+	__asm__("mfc1 %0, %1" : "=r"(res) : "f"(f));
+	return res;
+}
+
 #endif /* GAME_VU0_H */

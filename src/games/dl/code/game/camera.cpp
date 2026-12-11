@@ -115,6 +115,16 @@ int UpdateAllCameras(int) __asm__("UpdateAllCameras");
 
 
 
+
+/* retail render camera at the Camera label: position, rotation and camera matrix lead the 0xc0-byte object */
+struct RenderCameraView {
+	/* 0x00 */ vec4 pos;
+	/* 0x10 */ vec4 rot;
+	/* 0x20 */ mtx3 uMtx;
+};
+extern RenderCameraView Camera __asm__("Camera");
+void Camera_CopyGameCameraToRenderCamera(int cameraIndex) __asm__("Camera_CopyGameCameraToRenderCamera");
+
 GAME_SECTION(Camera_InitFovSystem) void Camera_InitFovSystem(int cameraIndex)
 {
 	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
@@ -443,7 +453,44 @@ GAME_SECTION(Camera_HandleScreenFlash) void Camera_HandleScreenFlash(int cameraI
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_CopyGameCameraToRenderCamera);
+GAME_SECTION(Camera_CopyGameCameraToRenderCamera) void Camera_CopyGameCameraToRenderCamera(int cameraIndex)
+{
+	GAMECAMERA *pcam;
+	float hTheta;
+	float ax, ay, az, bx, by, bz, cx, cy, cz;
+
+	if (g_nwInfo.NumLocalPlayers >= 2) {
+		if (GameCamera[cameraIndex].fov.state == 1) {
+			hTheta = GameCamera[cameraIndex].fov.actual * 0.5f;
+			VC.xratio = FastSin(hTheta) / FastCos(hTheta);
+		} else {
+			VC.xratio = 0.62f;
+		}
+	}
+	pcam = &GameCamera[cameraIndex];
+	ax = ((float *)&pcam->uMtx.m_v1)[0];
+	ay = ((float *)&pcam->uMtx.m_v1)[1];
+	az = ((float *)&pcam->uMtx.m_v1)[2];
+	bx = ((float *)&pcam->uMtx.m_v2)[0];
+	by = ((float *)&pcam->uMtx.m_v2)[1];
+	bz = ((float *)&pcam->uMtx.m_v2)[2];
+	cx = ((float *)&pcam->uMtx.m_v0)[0];
+	cy = ((float *)&pcam->uMtx.m_v0)[1];
+	cz = ((float *)&pcam->uMtx.m_v0)[2];
+	((float *)&pcam->bsMtx.m_v0)[0] = -ax;
+	((float *)&pcam->bsMtx.m_v1)[0] = -ay;
+	((float *)&pcam->bsMtx.m_v2)[0] = -az;
+	((float *)&pcam->bsMtx.m_v0)[1] = -bx;
+	((float *)&pcam->bsMtx.m_v1)[1] = -by;
+	((float *)&pcam->bsMtx.m_v2)[1] = -bz;
+	((float *)&pcam->bsMtx.m_v0)[2] = cx;
+	((float *)&pcam->bsMtx.m_v1)[2] = cy;
+	((float *)&pcam->bsMtx.m_v2)[2] = cz;
+	pcam->bsMtx.m_v3 = pcam->pos;
+	Camera.pos = GameCamera[cameraIndex].pos;
+	Camera.rot = *(vec4 *)&GameCamera[cameraIndex].rot;
+	FastMemCopy16(&Camera.uMtx, &GameCamera[cameraIndex].uMtx, sizeof(mtx3));
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", UpdateCamera);
 

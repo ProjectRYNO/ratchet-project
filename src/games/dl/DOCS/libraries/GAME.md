@@ -57,3 +57,16 @@ Objects opt in through `GAME_SN_NAMES` in the Makefile. Everything else stays as
 ## Verification
 
 Only the full checkpoint proves a match, because the per-function compare masks relocations and ignores jump table contents. It caught a wrong table entry in `MODELEVEL_HandleOcclusionExceptions` that the compare called exact. `check_main_elf` must report exactly 726 changed bytes.
+
+## Conditional moves in short game loops (2026-12-10)
+
+The game-mode short-loop profile recognizes `movn` and `movz` as one instruction
+only when all three operands are valid general-purpose registers. This lets the
+existing six-instruction normalization handle cache-reset scans whose explicit
+branch delay slot is a conditional move. It does not change the sound profile,
+read retail bytes, or special-case a source/function. The conditional move and
+all other instructions still come from compiled C++.
+
+`tools/test_sound_loop_compat.py --assemble` covers operand guards, loop bodies,
+delay slots, profile isolation, idempotence, and actual Ps2EeAs byte fixtures.
+See `ASTRM_WORK.md` for integration and full-build verification results.

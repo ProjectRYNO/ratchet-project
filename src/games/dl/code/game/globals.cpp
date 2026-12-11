@@ -79,6 +79,12 @@ struct LobbySettings {
 extern LobbySettings LobbyControllerSettings __asm__("LobbyControllerSettings");
 void InitializeLobbyControllerSettingsToDefaults() __asm__("InitializeLobbyControllerSettingsToDefaults");
 
+/* network game settings; type from dltypes.txt */
+extern tNW_Info g_nwInfo __asm__("g_nwInfo");
+extern tNW_GameSettings *g_NW_GameSettings __asm__("g_NW_GameSettings");
+extern int g_FirstPersonDesiredMode[10] __asm__("D_1711D0");
+void ControllerSettingsToLobbyStorage() __asm__("ControllerSettingsToLobbyStorage");
+
 
 GAME_SECTION(RebootToFrontEnd) void RebootToFrontEnd()
 {
@@ -255,7 +261,42 @@ GAME_SECTION(InitializeLobbyControllerSettingsToDefaults) void InitializeLobbyCo
 	LobbyControllerSettings.ids[3] = -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/globals", ControllerSettingsToLobbyStorage);
+GAME_SECTION(ControllerSettingsToLobbyStorage) void ControllerSettingsToLobbyStorage()
+{
+	int num_local_players = g_nwInfo.NumLocalPlayers;
+	int settingsIndex;
+	int i;
+	int foundLocal;
+	int nControllerIndex;
+	int j;
+
+	for (i = 0; i < num_local_players; i++) {
+		foundLocal = -1;
+		for (j = 0; j < 10; j++) {
+			if (g_NW_GameSettings->playerClients[j] == g_nwInfo.MyClientIndex) {
+				foundLocal++;
+				if (foundLocal == i) {
+					settingsIndex = j;
+					break;
+				}
+			}
+		}
+		nControllerIndex = LobbyControllerSettings.ids[i];
+		if (nControllerIndex != -1) {
+			LobbyControllerSettings.values[0][nControllerIndex] = bootSettings.CameraElevationDir[0][i];
+			LobbyControllerSettings.values[1][nControllerIndex] = bootSettings.CameraElevationDir[1][i];
+			LobbyControllerSettings.values[2][nControllerIndex] = bootSettings.CameraElevationDir[2][i];
+			LobbyControllerSettings.values[3][nControllerIndex] = bootSettings.CameraAzimuthDir[0][i];
+			LobbyControllerSettings.values[4][nControllerIndex] = bootSettings.CameraAzimuthDir[1][i];
+			LobbyControllerSettings.values[5][nControllerIndex] = bootSettings.CameraAzimuthDir[2][i];
+			LobbyControllerSettings.values[6][nControllerIndex] = bootSettings.CameraRotateSpeed[0][i];
+			LobbyControllerSettings.values[7][nControllerIndex] = bootSettings.CameraRotateSpeed[1][i];
+			LobbyControllerSettings.values[8][nControllerIndex] = bootSettings.CameraRotateSpeed[2][i];
+			LobbyControllerSettings.a[nControllerIndex] = g_FirstPersonDesiredMode[settingsIndex];
+			LobbyControllerSettings.b[nControllerIndex] = bootSettings.ControllerVibrationOn[nControllerIndex];
+		}
+	}
+}
 
 GAME_SECTION(GetCurrentThreadPriority) int GetCurrentThreadPriority()
 {

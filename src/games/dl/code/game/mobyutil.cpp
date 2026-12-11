@@ -722,13 +722,24 @@ GAME_SECTION(SubLerp) float SubLerp(float val, float min, float max)
 	return f <? 1.0f >? 0.0f;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", GainDampLimit);
+GAME_SECTION(GainDampLimit) void GainDampLimit(float &speed, float delt, float gain, float damp, float limit)
+{
+	float mx = fastAbs(delt);
+	speed = speed <? mx >? -mx;
+	speed += gain * delt - damp * speed;
+	if (limit > 0.0f) speed = speed <? limit >? -limit;
+	speed = speed <? mx >? -mx;
+}
 
 JUNK_ASM(func_00475798,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", Delt);
+GAME_SECTION(Delt) float Delt(float &cur, float target, float maxDelt)
+{
+	cur += (target - cur) <? maxDelt >? -maxDelt;
+	return fastAbs(target - cur);
+}
 
 JUNK_ASM(func_004757D8,
 	"\taddiu $29, $29, 0x20\n"
@@ -796,13 +807,31 @@ GAME_SECTION(SlideDelt___dupe2) int SlideDelt___dupe2(int &, int, float, int)
 		".set at\n.set reorder\n" GAME_ASM_TAIL(SlideDelt___dupe2) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", AccelDelt);
+GAME_SECTION(AccelDelt) float AccelDelt(float &val, float target, float &speed, float gain, float damp, float limit)
+{
+	GainDampLimit(speed, target - val, gain, damp, limit);
+	val += speed;
+	float f = target - val;
+	if (fastAbs(f) < limit * 0.01f) {
+		val = target;
+		speed = 0.0f;
+		return speed;
+	}
+	return f;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", AccelDelt___dupe2);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", OrganicDelt);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", SubRots);
+GAME_SECTION(SubRots) float SubRots(float a, float b, int turnDir)
+{
+	float delt = FastSubRots(a, b);
+	if (turnDir == 0 || delt * (float)turnDir > 0.0f) return delt;
+	if (fastAbs(delt) <= 0.0017453292f) return 0.0f;
+	if (delt > 0.0f) return delt - 6.2831855f;
+	return delt + 6.2831855f;
+}
 
 GAME_SECTION(DeltAng) float DeltAng(float &val, float target, float speed, int turnDir)
 {
@@ -1516,7 +1545,42 @@ JUNK_ASM(func_0047AEA8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_SphericalHeight);
+extern int SphericalCageMatch;
+/* SphericalCenter is followed by the cage-match center (prototype CageMatchCenter) */
+extern vec4 SphericalCenters[2] __asm__("SphericalCenter");
+/* Distance from v to center; with fromTop, the height below the cage-match top (100). */
+static inline float sphericalDistance(s128 v, const vec4 &center, int fromTop)
+{
+	s128 lenSq[1];
+	s128 res[1];
+	register s128 one __asm__("vf3");
+	register s128 c __asm__("vf1");
+	register s128 len __asm__("vf1");
+	register s128 sq __asm__("vf2");
+	s128 acc;
+	float top, dist;
+	VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	c = center.v;
+	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(c));
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(v));
+	VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+	VU0_ASM("vsqrt Q, %0x" : : "j"(one));
+	lenSq[0] = one;
+	VU0_ASM("vwaitq");
+	VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(len));
+	if (fromTop) top = 100.0f;
+	VU0_ASM("qmfc2.ni %0, %1" : "=r"(dist) : "j"(len));
+	res[0] = len;
+	if (fromTop) return top - dist;
+	return dist;
+}
+float MB_SphericalHeight(vec4 pos) __asm__("MB_SphericalHeight");
+GAME_SECTION(MB_SphericalHeight) float MB_SphericalHeight(vec4 pos)
+{
+	if (SphericalCageMatch) return sphericalDistance(pos.v, SphericalCenters[1], 1);
+	return sphericalDistance(pos.v, SphericalCenters[0], 0);
+}
 
 GAME_SECTION(MB_AlignWithGravity) void MB_AlignWithGravity(mtx3 &rMtx, s128 gravity, mtx3 *adjMtx)
 {

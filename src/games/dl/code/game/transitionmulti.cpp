@@ -438,7 +438,54 @@ GAME_SECTION(TransitionMP_DrawTitleText) void TransitionMP_DrawTitleText()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", TransitionMP_DrawWeaponsAndVehicleIcons);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", TransitionMP_SetupSpinningMoby);
+#include "game_section.h"
+#include "game_vu0.h"
+#include "gameglobals.h"
+#include "mobyutil.h"
+
+void Moby2dReset() __asm__("Moby2dReset");
+void Moby2dSetWindow(int, int, int, int) __asm__("Moby2dSetWindow");
+MobyInstance *Moby2dCreate(int, int, vec4 &) __asm__("Moby2dCreate");
+void UpdateMobyAnim(void *) __asm__("UpdateMobyAnim");
+void AnimEvaluateResolve(void *) __asm__("AnimEvaluateResolve");
+void PostUpdateMoby(void *) __asm__("PostUpdateMoby");
+/* Settings.Wide in the prototype (bootSettings + 0xb3) */
+extern unsigned char SettingsWide[] __asm__("D_171DEB");
+void TransitionMP_SetupSpinningMoby() __asm__("TransitionMP_SetupSpinningMoby");
+
+GAME_SECTION(TransitionMP_SetupSpinningMoby) void TransitionMP_SetupSpinningMoby()
+{
+	vec4 skin_pos;
+	MobyInstance *pMoby;
+	register s128 xy __asm__("$7");
+	register s128 zw __asm__("$2");
+	register s128 tmp __asm__("$2");
+	Moby2dReset();
+	Moby2dSetWindow(200, 500, 0, 400);
+	MMI_OP("lui $4, 0x3eb8
+	ori $4, $4, 0x51ec
+	lui $3, 0xc000
+	pextlw %0, $4, $3" : "=r"(xy) : : "$3", "$4");
+	MMI_OP("addiu $6, $0, 0
+	lui $5, 0xbf59
+	ori $5, $5, 0x999a
+	pextlw %0, $6, $5" : "=r"(zw) : : "$5", "$6");
+	MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(zw), "r"(xy));
+	skin_pos.v = tmp;
+	if (SettingsWide[0]) {
+		MMI_OP("addiu $4, $0, 0
+	lui $3, 0xbf33
+	ori $3, $3, 0x3333
+	pextlw %0, $4, $3" : "=r"(zw) : : "$3", "$4");
+		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(zw), "r"(xy));
+		skin_pos.v = tmp;
+	}
+	pMoby = Moby2dCreate(0, 0x255d, skin_pos);
+	pMoby->scale = pMoby->scale * 0.35f;
+	UpdateMobyAnim(pMoby);
+	AnimEvaluateResolve(pMoby);
+	PostUpdateMoby(pMoby);
+}
 
 GAME_SECTION(TransitionMP_UpdateMoby) void TransitionMP_UpdateMoby()
 {

@@ -11,6 +11,8 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | Header | Types |
 |---|---|
 | `actuator.h` | `actuatorWave` |
+| `astrm/ee/src/astrm.h` | `astrmCallback`, `astrmFlags`, `astrmManager` |
+| `astrm/ee/src/gadgetcache.h` | `gadgetCacheSlot`, `gadgetCacheMgr`, `gadgetWadEntry`, `gadgetwad`, `streamHost`, `streamCdDvd`, `streamFileDesc`, `gadgetCacheInitParams` |
 | `boot.h` | `GameBootOptions`, `blockhdr` |
 | `bootutil.h` | `ArmorVars` |
 | `camera.h` | `CameraControlActivation`, `UpdateCam`, `SUB_RETICULE`, `RETICULE`, `CAMERA`, `ImportCamera`, `Polar`, `PolarSm`, `CameraShake` |
@@ -40,14 +42,15 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `mathutil.h` | `MathUtilities` |
 | `memcard.h` | `memcard_saveinfo`, `memcard_data`, `memcard_globals` |
 | `missionfunc.h` | `MF_MissionSave`, `MF_LevelSave`, `MissionDef`, `MF_MissionRewardData`, `MF_MissionDepreciationData`, `MF_MissionRewards`, `SpawnPointData`, `LevelControllerInterface` |
-| `mobyanim_c.h` | `MobySeq` |
+| `mobyanim_c.h` | `MobySeq`, `JointCacheEntry` |
 | `mobyfunc.h` | `MobyClass`, `Manipulator`, `MobyLoadStack` |
 | `mobyupd.h` | `mobyfuncs`, `mobyVtblEntry` |
-| `mobyutil.h` | `MobyInstance`, `MotionBlur`, `TargetVars`, `FlashVars`, `_2legAnim`, `BotAbility`, `SubVars`, `IssuedCommand`, `COLL_DAM_OUT`, `Bot_Communication`, `BogeyVars`, `moby` |
+| `mobyutil.h` | `MobyInstance`, `MotionBlur`, `TargetVars`, `FlashVars`, `_2legAnim`, `BotAbility`, `SubVars`, `IssuedCommand`, `COLL_DAM_OUT`, `Bot_Communication`, `BogeyVars`, `Sphere`, `Cylinder`, `moby`, `arealink`, `spherelink`, `cylinderlink` |
+| `move.h` | `MoveVars_V2`, `navg_waypoint`, `AnimCacheBitField` |
 | `music.h` | `music_Playing` |
 | `navsysglobal.h` | `navg_edge`, `navg_path`, `navg_clusterPath`, `navg_neighbor`, `navg_node`, `navg_cluster`, `navg_pathList`, `navg_clusterPathList`, `navg_sector`, `navg_partition`, `navg_newPathElement`, `navg_newPathElement2`, `navg_system`, `NavigationVars`, `navg_hnode`, `navg_hedge`, `navg_hpath`, `navg_hcluster`, `navg_hclusterPath`, `navg_hsector` |
 | `navsyslocal.h` | `EffectorVars` |
-| `network/nw.h` | `tNW_Info`, `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations`, `NetTypeSystemMessageData`, `MediusSystemMessageEntry`, `MediusGameInfoResponse`, `TourneyRoundInfo`, `HDME` |
+| `network/nw.h` | `tNW_Info`, `tNW_GameSettings`, `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations`, `NetTypeSystemMessageData`, `MediusSystemMessageEntry`, `MediusGameInfoResponse`, `TourneyRoundInfo`, `HDME` |
 | `network/nwObjects.h` | `tGadgetConstants`, `tChecksumConstants` |
 | `npc.h` | `npcStep` |
 | `pad.h` | `PAD` |

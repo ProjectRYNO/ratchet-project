@@ -161,6 +161,8 @@ void GetMobyBangleStats(MobyInstance *pMoby, int &bangle_bits, int &bangle_cnt) 
 s128 *GetMobyAnimJointOffset(MobyInstance *, int) __asm__("GetMobyAnimJointOffset");
 void PostUpdateMoby(moby *) __asm__("PostUpdateMoby");
 
+void AttachManipulator(MobyInstance *pMoby, int animJoint, Manipulator *pManip) __asm__("AttachManipulator");
+
 GAME_SECTION(CreateMoby) MobyInstance *CreateMoby(int mClass, int var_size)
 {
 	moby *pMoby = MobyInstancePermEnd;
@@ -293,7 +295,35 @@ doit:
 	return out_buffer;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", AttachManipulator);
+GAME_SECTION(AttachManipulator) void AttachManipulator(MobyInstance *pMoby, int animJoint, Manipulator *pManip)
+{
+	if (pManip->state == 0) {
+		register s128 _xy __asm__("$3");
+		register s128 _zw __asm__("$2");
+		s128 tmp, sc;
+
+		MMI_OP("lui $6, 0x3f80
+	lui $5, 0x3f80
+	pextlw %0, $6, $5" : "=r"(_xy) : : "$5", "$6");
+		MMI_OP("addiu $8, $0, 0
+	lui $7, 0x3f80
+	pextlw %0, $8, $7" : "=r"(_zw) : : "$7", "$8");
+		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(_zw), "r"(_xy));
+		pMoby->animFlags |= 0x80;
+		((float *)&pManip->q)[3] = 1.0f;
+		sc = pManip->scale.v;
+		VU0_OP("vmove.xyz %0, %1" : "+j"(sc) : "j"(tmp));
+		pManip->state = 1;
+		pManip->scale.v = sc;
+		pManip->animJoint = animJoint;
+		if (animJoint < *(int *)pMoby->pClass->anim_joints) {
+			char *pAnimJoint = ((char **)pMoby->pClass->anim_joints)[pManip->animJoint + 1];
+			pManip->jointId = (unsigned char)pAnimJoint[(unsigned char)pAnimJoint[0] + 4] * 0x40 + 0x70000000;
+			pManip->pChain = pMoby->pManipulator;
+			pMoby->pManipulator = pManip;
+		}
+	}
+}
 
 GAME_SECTION(DetachManipulator) void DetachManipulator(MobyInstance *pMoby, Manipulator *pManip)
 {

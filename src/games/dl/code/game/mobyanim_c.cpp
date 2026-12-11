@@ -456,7 +456,44 @@ GAME_SECTION(JointCacheMarkDeleted) void JointCacheMarkDeleted(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", JointCacheCleanup);
+GAME_SECTION(JointCacheCleanup) void JointCacheCleanup()
+{
+	int compactedJointBase;
+	int i;
+	int compactedEntryBase;
+	int jointCnt;
+	MobyInstance *pMoby;
+	int j;
+	mtx4 *oldJointCache;
+
+	if (JointCacheNumEntriesDeleted < 0x400 - JointCacheNumEntries && JointCacheNumJointsDeleted < MobyJointCacheNumAvailableJoints) return;
+	compactedEntryBase = JointCache1stEntryDeleted;
+	compactedJointBase = JointCacheEntryList[compactedEntryBase].jointIndex;
+	for (i = compactedEntryBase + 1; i < JointCacheNumEntries; i++) {
+		if (!JointCacheEntryList[i].deleted) {
+			jointCnt = JointCacheEntryList[i].jointCnt;
+			pMoby = JointCacheEntryList[i].pMoby;
+			oldJointCache = pMoby->jointCache;
+			*(void **)&pMoby->jointCache = &MobyJointCache[compactedJointBase];
+			JointCacheEntryList[i].jointIndex = compactedJointBase;
+			for (j = 0; j < jointCnt; j++) {
+				u128 *d = (u128 *)((compactedJointBase++ << 6) + (int)MobyJointCache);
+				u128 *s = (u128 *)&oldJointCache[j];
+				d[0] = s[0];
+				d[1] = s[1];
+				d[2] = s[2];
+				d[3] = s[3];
+			}
+			JointCacheEntryList[compactedEntryBase++] = JointCacheEntryList[i];
+		}
+	}
+	MobyJointCacheNextAvailableJoint = &MobyJointCache[compactedJointBase];
+	MobyJointCacheNumAvailableJoints = 0x3094 - compactedJointBase;
+	JointCacheNumEntries = compactedEntryBase;
+	JointCache1stEntryDeleted = 0x7fffffff;
+	JointCacheNumEntriesDeleted = 0;
+	JointCacheNumJointsDeleted = 0;
+}
 
 GAME_SECTION(ResetPoseCache) void ResetPoseCache()
 {

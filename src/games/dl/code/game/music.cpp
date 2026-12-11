@@ -62,6 +62,18 @@ extern StreamInterface StreamSys __asm__("StreamSys");
 
 
 
+extern "C" {
+	void snd_StopSound(unsigned int);
+	void snd_PauseVAGStream(unsigned int);
+	void snd_ContinueVAGStream(unsigned int);
+	void snd_GetVAGStreamQueueCount_CB(unsigned int, void (*)(int, unsigned long), unsigned long);
+	void snd_GetVAGStreamTimeRemaining_CB(unsigned int, void (*)(unsigned int, unsigned long), unsigned long);
+	void snd_SoundIsStillPlaying_CB(unsigned int, void (*)(int, unsigned long), unsigned long);
+	void snd_IsVAGStreamBuffered_CB(unsigned int, void (*)(int, unsigned long), unsigned long);
+}
+int FastDecTimer(short *) __asm__("FastDecTimer___dupe2");
+void music_UpdateStream(music_Playing &stream) __asm__("music_UpdateStream");
+
 GAME_SECTION(music_LoadBankCB) void music_LoadBankCB(unsigned int handle, unsigned long user)
 {
 	unsigned int *p = (unsigned int *)(long)(int)user;
@@ -186,7 +198,62 @@ GAME_SECTION(music_UnpauseDelay) void music_UnpauseDelay(int time)
 	if (Music.speech.pause & 0x8000) Music.speech.unpause = time;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_UpdateStream);
+GAME_SECTION(music_UpdateStream) void music_UpdateStream(music_Playing &stream)
+{
+	unsigned int temp_handle;
+	short status = stream.status;
+
+	if (status != 9 && stream.handle != 0 && stream.handle != 0xffffffff) {
+		if (status == 5) {
+			if (!stream.handle) {
+				stream.status = 0;
+			} else {
+				snd_StopSound(stream.handle);
+				stream.status = 6;
+			}
+		} else if (status == 6) {
+			if (!stream.handle) stream.status = 0;
+			else snd_StopSound(stream.handle);
+		}
+		if (stream.handle) {
+			if (stream.pause & 0x8000) {
+				if (!(stream.status & 0x8000)) {
+					snd_PauseVAGStream(stream.handle);
+					stream.status |= 0x8000;
+				}
+				if (FastDecTimer(&stream.unpause) == 2) stream.pause = 4;
+			} else if (stream.status & 0x8000) {
+				snd_ContinueVAGStream(stream.handle);
+				stream.status ^= 0x8000;
+			}
+			if (!(stream.status & 0x8000)) {
+				if (stream.status != 1 && stream.status != 8 && stream.status != 9) {
+					if (stream.status != 2 && stream.status != 3) {
+						temp_handle = stream.handle;
+						stream.handle = 0xffffffff;
+						snd_GetVAGStreamQueueCount_CB(temp_handle, music_QueueLengthCB, (unsigned long)(unsigned int)&stream);
+						snd_GetVAGStreamTimeRemaining_CB(temp_handle, music_TimeRemainingCB, (unsigned long)(unsigned int)&stream);
+						snd_SoundIsStillPlaying_CB(temp_handle, music_FreshenCB, (unsigned long)(unsigned int)&stream);
+					} else if (stream.handle != 0xffffffff && stream.status == 2) {
+						snd_IsVAGStreamBuffered_CB(stream.handle, music_PreseekCB, (unsigned long)(unsigned int)&stream);
+					}
+					goto done;
+				}
+			}
+			if (g_gameType == 1 && stream.status == 8) {
+				unsigned int handle = stream.handle;
+				stream.handle = 0xffffffff;
+				snd_SoundIsStillPlaying_CB(handle, music_FreshenCB, (unsigned long)(unsigned int)&stream);
+			}
+		}
+	} else if (status == 7) {
+		stream.status = 0;
+	} else if (!stream.handle) {
+		stream.status = 0;
+	}
+done:
+	if (!stream.status) stream.track = -1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Update);
 

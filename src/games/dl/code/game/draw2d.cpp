@@ -1,14 +1,19 @@
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"
+#include "gameglobals.h"
 
 
-extern unsigned int Draw2DZ __asm__("D_21EC20");
+unsigned int Draw2DZ __asm__("D_21EC20") GAME_GP_DATA = 0xffffff;
 void ResetZ() __asm__("ResetZ");
 void SetZ(unsigned int) __asm__("SetZ");
 
 void PackQuadLTRB(vec2 *, float, float, float, float) __asm__("PackQuadLTRB");
-void DrawQuad(vec2 *, unsigned int *) __asm__("DrawQuad");
+void DrawQuad(vec2 *, unsigned int *, u64) __asm__("DrawQuad");
+extern qword *vu1_bufPtr __asm__("vu1_bufPtr");
+extern SCRN Scrn __asm__("Scrn");
+extern u128 GIFtag_PrimGSprite __asm__("GIFtag_PrimGSprite");
+extern u128 GIFtag_PrimGquad2 __asm__("GIFtag_PrimGquad2");
 void ScalePoints(vec2 *, int, float, float) __asm__("ScalePoints");
 void TranslatePoints(vec2 *, int, float, float) __asm__("TranslatePoints");
 float FastSin(float) __asm__("FastSin");
@@ -72,17 +77,79 @@ GAME_SECTION(PackQuadLTRB) void PackQuadLTRB(vec2 *vPoints, float fL, float fT, 
 	vPoints[3].y = fB;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", DrawQuad);
+GAME_SECTION(DrawQuad) void DrawQuad(vec2 *vPoints, unsigned int *vColors, u64 iTex0)
+{
+	int nqw;
+	int tw, th;
+	u128 *pTag;
+	u64 *q;
 
-void DrawQuad(vec2 *vPoints, unsigned int colour) __asm__("DrawQuad___dupe2");
-GAME_SECTION(DrawQuad___dupe2) void DrawQuad(vec2 *vPoints, unsigned int colour)
+	if (iTex0 != 0) {
+		nqw = 8;
+		tw = (iTex0 >> 26) & 0xf;
+		th = (iTex0 >> 30) & 0xf;
+		tw = 1 << tw;
+		th = 1 << th;
+		th <<= 20;
+		tw <<= 4;
+	} else {
+		nqw = 6;
+	}
+	(*vu1_bufPtr)[0] = nqw | 0x10000000;
+	(*vu1_bufPtr)[1] = 0;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = nqw | 0x50000000;
+	vu1_bufPtr++;
+	if (nqw == 8) pTag = &GIFtag_PrimGSprite;
+	else pTag = &GIFtag_PrimGquad2;
+	*(u128 *)vu1_bufPtr = *pTag;
+	q = (u64 *)vu1_bufPtr;
+	vu1_bufPtr++;
+	if (nqw == 8) {
+		u64 c0, c1, c2, c3;
+		q[2] = iTex0;
+		q[3] = 0x15c;
+		c0 = vColors[0];
+		q[5] = 0;
+		q[4] = c0;
+		q[6] = (long)((int)vPoints[0].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[0].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		c1 = vColors[1];
+		q[8] = tw;
+		q[7] = c1;
+		q[9] = (long)((int)vPoints[1].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[1].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		c2 = vColors[2];
+		q[11] = th;
+		q[10] = c2;
+		q[12] = (long)((int)vPoints[2].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[2].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		c3 = vColors[3];
+		q[14] = th + tw;
+		q[13] = c3;
+		q[15] = (long)((int)vPoints[3].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[3].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		vu1_bufPtr += 7;
+		return;
+	}
+	q[2] = 0x4c;
+	q[3] = vColors[0];
+	q[4] = (long)((int)vPoints[0].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[0].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	q[5] = vColors[1];
+	q[6] = (long)((int)vPoints[1].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[1].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	q[7] = vColors[2];
+	q[8] = (long)((int)vPoints[2].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[2].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	q[9] = vColors[3];
+	q[10] = (long)((int)vPoints[3].x * 16 + Scrn.ofs_x - 8) | (long)((int)vPoints[3].y * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	q[11] = 0;
+	vu1_bufPtr += 5;
+}
+
+void DrawQuad(vec2 *vPoints, unsigned int colour, u64 iTex0) __asm__("DrawQuad___dupe2");
+GAME_SECTION(DrawQuad___dupe2) void DrawQuad(vec2 *vPoints, unsigned int colour, u64 iTex0)
 {
 	unsigned int colours[4];
 	colours[0] = colour;
 	colours[1] = colour;
 	colours[2] = colour;
 	colours[3] = colour;
-	DrawQuad(vPoints, colours);
+	DrawQuad(vPoints, colours, iTex0);
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", CalcMapUvs);

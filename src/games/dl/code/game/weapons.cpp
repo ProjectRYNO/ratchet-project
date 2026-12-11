@@ -1,5 +1,7 @@
 #include "common.h"
 #include "game_section.h"
+#include "game_vu0.h"
+#include "fastfunc.h"
 #include "mobyutil.h"
 #include "vector.h"
 #include "gameglobals.h"
@@ -139,6 +141,12 @@ void WPN_drawIcon(void *) __asm__("WPN_drawIcon");
 
 
 
+extern int SphericalCageMatch;
+int SphericalWorld __asm__("SphericalWorld") GAME_GP_DATA = 0;
+/* small-size view (D23): retail builds the cage-match center address (SphericalCenter + 0x10) whole */
+extern int SphericalCenterLa[1] __asm__("SphericalCenter");
+void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
 JUNK_ASM(func_004E9490,
@@ -151,7 +159,111 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CalculateT
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_AddGravity);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_GetUp);
+GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
+{
+	if (pHero == 0) pHero = (Hero *)GB_GetLocalHeroFromSlot(0);
+	if (pHero->ground.magnetic != 0 && SphericalCageMatch == 0) {
+		up = pHero->pMoby->rMtx.m_v2;
+		return;
+	}
+	if (SphericalCageMatch != 0) {
+		vec4 n;
+		s128 lenSq[1];
+		vec4 ret[1];
+		vec4 *self = &n;
+		{
+			register vec4 *pc __asm__("$3") = &((vec4 *)SphericalCenterLa)[1];
+			register s128 p __asm__("vf2") = pos.v;
+			register s128 c __asm__("vf1") = pc->v;
+			register s128 z __asm__("vf4");
+			register s128 v __asm__("vf2");
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(c) : "j"(p));
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(z) : "r"(fastZero()));
+			up.v = c;
+			v = c;
+			VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(v) : "j"(z));
+			up.v = v;
+			n.v = v;
+		}
+		{
+			register s128 tmp1 __asm__("vf3");
+			register s128 tmp2 __asm__("vf4");
+			s128 acc;
+			int itmp;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(self->v));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			lenSq[0] = tmp1;
+			VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(tmp1));
+			if (itmp) {
+				register s128 r __asm__("vf1");
+				VU0_ASM("vwaitq");
+				r = self->v;
+				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(r));
+				self->v = r;
+			} else {
+				register s128 r __asm__("vf1");
+				VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(r));
+				ret[0].v = r;
+				n.v = r;
+			}
+		}
+		up = n;
+		return;
+	}
+	if (SphericalWorld != 0) {
+		s128 center = pHero->sphereCenter.v;
+		float gravScale = 1.0f;
+		s128 hi, w;
+		register s128 tmp __asm__("vf4");
+		register s128 vA_ __asm__("vf6");
+		register s128 ret __asm__("vf5");
+		register s128 tmp1 __asm__("vf2");
+		register s128 tmp2 __asm__("vf1");
+		s128 lenSq[1];
+		s128 acc;
+		int itmp;
+		{
+			float ret;
+			MMI_OP("pcpyud %1, %3, %3\n\tprot3w %2, %1\n\tmtc1 %2, %0" : "=f"(ret), "=&r"(hi), "=&r"(w) : "r"(center));
+			if (0.0f < ret) gravScale = -1.0f;
+		}
+		{
+			register s128 c __asm__("vf3") = center;
+			register s128 p __asm__("vf1") = pos.v;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(c) : "j"(p));
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(gravScale)));
+			up.v = c;
+			vA_ = c;
+		}
+		ret = vA_;
+		VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(ret));
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+		VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+		lenSq[0] = tmp1;
+		if (itmp) {
+			VU0_ASM("vwaitq");
+			ret = vA_;
+			VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+		} else {
+			VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(ret));
+		}
+		up.v = ret;
+		return;
+	}
+	{
+		register s128 r __asm__("vf1");
+		s128 res[1];
+		VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+		up.v = r;
+		res[0] = r;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_AddGravity);
 

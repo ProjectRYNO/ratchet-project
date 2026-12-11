@@ -234,6 +234,7 @@ struct Part034 {
 };
 int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
 float MB_randRot() __asm__("MB_randRot");
+int MB_rand(int) __asm__("MB_rand");
 float CollWaterHeight(vec4 pos, moby *) __asm__("CollWaterHeight");
 extern int g_gameType __asm__("g_gameType");
 extern Hero *g_Hero[10] __asm__("g_Hero");
@@ -333,7 +334,75 @@ JUNK_ASM(func_00493038,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_045);
+struct Part045 { // 0x20
+	/* 0x00 */ vec4 vel;
+	/* 0x10 */ float expandSpeed;
+	/* 0x14 */ float *zHeight;
+};
+part *SpawnPart_045(vec4 &pos, float size, float *zHeight, int useNewRGBA, float expandSpeed) __asm__("SpawnPart_045");
+GAME_SECTION(SpawnPart_045) part *SpawnPart_045(vec4 &pos, float size, float *zHeight, int useNewRGBA, float expandSpeed)
+{
+	Part *pPart = (Part *)CreatePart(0x2d);
+	if (pPart) {
+		float rr;
+		register float rs __asm__("$f0");
+		Part045 *pVar;
+		int rgba;
+		pPart->pos = pos.v;
+		rgba = (useNewRGBA == -1) ? ((MB_rand(6) + 0x14) << 24) | 0x808080 : useNewRGBA;
+		pPart->rgba = rgba;
+		pPart->draw_dist = 0x21;
+		pPart->gs_alpha = 0x48;
+		pPart->type = 1;
+		pPart->tex = *PartClassTexs[0x2d];
+		pVar = (Part045 *)pPart->update;
+		pPart->rot = rand();
+		pPart->scale = size * 210000.0f;
+		pPart->timer = 4;
+		rr = MB_randRot();
+		rs = MB_randRange(0.0015f, 0.0025f);
+		{
+			register s128 a __asm__("vf15");
+			register s128 sc __asm__("$4");
+			register s128 zw __asm__("$3");
+			register s128 xy __asm__("$2");
+			register s128 v __asm__("$3");
+			vec2 sincos;
+			register int bits __asm__("$4") = floatBits(rr);
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(a) : "r"(bits));
+			MMI_OP("addiu $4, $0, 0\n\taddiu $2, $0, 0\n\tpextlw %0, $4, $2" : "=r"(zw) : : "$2", "$4");
+			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sc), "+j"(a) : "i"(VU0_SIN_COS));
+			{
+				register s128 ry __asm__("$2");
+				register float sn __asm__("$f2");
+				register float cs __asm__("$f3");
+				float vx;
+				float vy;
+				sn = vecLowFloat(sc);
+				VU0_ASM("prot3w %0, %1" : "=r"(ry) : "r"(sc));
+				cs = vecLowFloat(ry);
+				vy = cs * rs;
+				vx = sn * rs;
+				sincos.x = sn;
+				sincos.y = cs;
+				{
+					register int bx __asm__("$7") = floatBits(vx);
+					register int by __asm__("$6") = floatBits(vy);
+					VU0_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(by), "r"(bx));
+				}
+			}
+			{
+				s128 vel = pVar->vel.v;
+				VU0_ASM("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+				VU0_OP("vmove.xyz %0, %1" : "+j"(vel) : "j"(v));
+				pVar->vel.v = vel;
+			}
+		}
+		pVar->expandSpeed = expandSpeed;
+		pVar->zHeight = zHeight;
+	}
+	return (part *)pPart;
+}
 
 struct Part046 {
 	/* 0x00 */ s128 vel;
@@ -341,7 +410,6 @@ struct Part046 {
 	/* 0x14 */ float rotSpeed;
 	/* 0x18 */ int lifespan;
 };
-int MB_rand(int) __asm__("MB_rand");
 part *SpawnPart_046(vec4 &pos, vec4 &vel, int lifespan, float scale, float rotSpeed) __asm__("SpawnPart_046");
 GAME_SECTION(SpawnPart_046) part *SpawnPart_046(vec4 &pos, vec4 &vel, int lifespan, float scale, float rotSpeed)
 {
