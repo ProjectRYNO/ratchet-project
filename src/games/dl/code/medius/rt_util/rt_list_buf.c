@@ -232,4 +232,21 @@ int MEDIUS_LIST_BUF_SECTION(rt_list_buf_resize_buffer) rt_list_buf_resize_buffer
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_list_buf", pool_alloc);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_list_buf", pool_free);
+void MEDIUS_LIST_BUF_SECTION(pool_free) pool_free(RT_LIST_BUF_POOL *pPool, unsigned char *pBuf)
+{
+    int offset;
+    int nBlk;
+    unsigned int nCount;
+    unsigned int i;
+
+    if (pPool && pBuf) {
+        offset = pBuf - pPool->pBuf;
+        if (offset % pPool->nBlkSize == 0) {
+            nBlk = offset / pPool->nBlkSize;
+            nCount = pPool->pTbl[nBlk] & 0x7F;
+            for (i = 0; i < nCount; i++) {
+                pPool->pTbl[nBlk + i] = 0;
+            }
+        }
+    }
+}

@@ -7,6 +7,7 @@
 typedef enum {
     MediusErrorNone = 0,
     MediusErrorSendingMessage = -5,
+    MediusErrorGeneral = -10,
     MediusErrorNotInitialized = -15,
     MediusErrorNotConnected = -16,
     MediusErrorFeatureNotEnabled = -20,

@@ -12,6 +12,10 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
+typedef void *(*SSL_MALLOC)(unsigned int);
+typedef void (*SSL_FREE)(void *);
+typedef unsigned int (*SSL_RANDOM)(void);
+typedef struct { unsigned char b[0x20]; } SSL_RANDOMBLOCK;
 typedef struct SSL {
     int eState;
     int ePendingCipher;
@@ -21,9 +25,30 @@ typedef struct SSL {
     unsigned int serverMsgLen;
     unsigned int nNetOutSize;
     unsigned int nAppOutSize;
-    unsigned int pad20[5];
+    unsigned int seqClientLo;
+    unsigned int seqClientHi;
+    unsigned int seqServerLo;
+    unsigned int seqServerHi;
+    void *pField30;
     void *pServerCert;
-    unsigned char pad38[0x414 - 0x38];
+    unsigned int pad38;
+    unsigned int timeNow;
+    SSL_MALLOC pMalloc;
+    SSL_FREE pFree;
+    SSL_RANDOM pRandom;
+    unsigned int sessionIdLen;
+    unsigned char sessionId[0x20];
+    unsigned char clientRandom[0x20];
+    SSL_RANDOMBLOCK serverRandom;
+    unsigned char preMaster[0x30];
+    unsigned char masterSecret[0x30];
+    unsigned char pad110[0x130 - 0x110];
+    unsigned char clientKey[0x10];
+    unsigned char serverKey[0x10];
+    unsigned char shaCtx[0x60];
+    unsigned char md5Ctx[0x60];
+    unsigned char clientRC4[0x102];
+    unsigned char serverRC4[0x102];
     unsigned int uiServerMessageSize;
     unsigned int uiAppoutMessageSize;
     unsigned char *serverMsg;
@@ -31,10 +56,10 @@ typedef struct SSL {
     unsigned char netoutMsg[2048];
 } SSL;
 
-typedef void *(*SSL_MALLOC)(unsigned int);
-typedef void (*SSL_FREE)(void *);
-typedef unsigned int (*SSL_RANDOM)(void);
 
+typedef struct TBSCERTIFICATE TBSCERTIFICATE;
+typedef void (*CERT_FREE)(TBSCERTIFICATE *);
+typedef void *(*CERT_ALLOC)(unsigned int);
 extern SSL_MALLOC gMallocFunc;
 extern SSL_FREE gFreeFunc;
 extern SSL_RANDOM gRandomFunc;
@@ -71,6 +96,26 @@ typedef void (*SSL_FREE)(void *);
 typedef unsigned int (*SSL_RANDOM)(void);
 // assert string "nMsgSize == 2" in ParseAlertMsg (0x0019A3B8)
 extern char mediusSSLAssertAlertMsgSize[];
+extern char mediusSSLAssertRootCertStatus[];
+extern char mediusSSLAssertMallocFunc[];
+extern char mediusSSLAssertChangeCipherSize[];
+extern char mediusSSLAssertChangeCipherByte[];
+extern char mediusSSLAssertZero[];
+void *memset(void *, int, unsigned int);
+void CalcMasterSecret(unsigned char *a, unsigned char *b, unsigned char *c, unsigned char *d);
+void CalcKeysFromMaster(SSL *pSSL);
+void RC4Init(void *state, void *key, int len);
+unsigned int CalculateMAC(SSL *pSSL, int bClient, unsigned char *out, unsigned char cType, unsigned char *pMsg, unsigned int nLen);
+TBSCERTIFICATE *CreateCertificate(unsigned int status, CERT_ALLOC pAlloc, CERT_FREE pFree, unsigned int time);
+unsigned int ParseCertificate(TBSCERTIFICATE *pCert, unsigned char *pData, unsigned int nSize);
+unsigned int AuthenticateCertificate(TBSCERTIFICATE *pCert);
+TBSCERTIFICATE *InsertCertificate(TBSCERTIFICATE *pCert);
+extern char mediusSSLAssertCertMsgSize[];
+extern char mediusSSLAssertCertParsed[];
+extern char mediusSSLAssertZero[];
+void RC4Code(void *state, unsigned char *data, unsigned int len);
+void md5Update(void *ctx, unsigned char *data, unsigned int len);
+void SHAUpdate(void *ctx, unsigned char *data, unsigned int len);
 
 void *MEDIUS_SSL_SECTION(MemAlloc) MemAlloc(unsigned int nSize)
 {
@@ -112,14 +157,50 @@ int MEDIUS_SSL_SECTION(SSL_Initialize) SSL_Initialize(SSL_MALLOC pMallocFunc, SS
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", SSL_AddRootCertificate);
+int MEDIUS_SSL_SECTION(SSL_AddRootCertificate) SSL_AddRootCertificate(unsigned char *pData, unsigned int nLen, unsigned int time)
+{
+    TBSCERTIFICATE *p;
+    unsigned int r;
+    p = CreateCertificate(0x80, (CERT_ALLOC)gMallocFunc, (CERT_FREE)gFreeFunc, time);
+    if (ParseCertificate(p, pData, nLen) != nLen) {
+        DestroyCertificate(p);
+        return -7;
+    }
+    r = AuthenticateCertificate(p);
+    if (InsertCertificate(p) == 0) {
+        DestroyCertificate(p);
+        return -6;
+    }
+    if (r != 0xD4)
+        __assert(mediusSSLLibSourceFile, 0xDF, mediusSSLAssertRootCertStatus);
+    return 0;
+}
 
 int MEDIUS_SSL_SECTION(SSL_AddCRL) SSL_AddCRL(unsigned char *pCRL, unsigned int nLen)
 {
     return 2;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", SSL_Create);
+int MEDIUS_SSL_SECTION(SSL_Create) SSL_Create(SSL **ppSSL)
+{
+    SSL *pSSL;
+    if (gMallocFunc == 0) __assert(mediusSSLLibSourceFile, 0xFA, mediusSSLAssertMallocFunc);
+    pSSL = (SSL *)gMallocFunc(0xC24);
+    *ppSSL = pSSL;
+    if (pSSL == 0) return -4;
+    memset(pSSL, 0, 0xC24);
+    pSSL->pMalloc = gMallocFunc;
+    pSSL->pFree = gFreeFunc;
+    pSSL->pRandom = gRandomFunc;
+    pSSL->eState = 1;
+    pSSL->uiServerMessageSize = guiServerMessageSize;
+    pSSL->uiAppoutMessageSize = guiAppoutMessageSize;
+    nSSLInstanceCount++;
+    pSSL->serverMsg = gMallocFunc(guiServerMessageSize);
+    pSSL->appoutMsg = gMallocFunc(guiAppoutMessageSize);
+    pSSL->pField30 = 0;
+    return 0;
+}
 
 int MEDIUS_SSL_SECTION(SSL_Destroy) SSL_Destroy(SSL *pSSL)
 {
@@ -152,7 +233,23 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", Pa
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseHandshake);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseChangeCipherSpec);
+unsigned int MEDIUS_SSL_SECTION(ParseChangeCipherSpec) ParseChangeCipherSpec(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize)
+{
+    if (nMsgSize != 1) __assert(mediusSSLLibSourceFile, 0x385, mediusSSLAssertChangeCipherSize);
+    if (pMsg[0] != 1) __assert(mediusSSLLibSourceFile, 0x386, mediusSSLAssertChangeCipherByte);
+    if (pSSL->eClientCipher == 0 && pSSL->eServerCipher == 0) {
+        CalcKeysFromMaster(pSSL);
+    }
+    pSSL->eServerCipher = pSSL->ePendingCipher;
+    if (pSSL->ePendingCipher == 3 || pSSL->ePendingCipher == 4) {
+        RC4Init(pSSL->serverRC4, pSSL->serverKey, 0x10);
+    } else {
+        __assert(mediusSSLLibSourceFile, 0x3AB, mediusSSLAssertZero);
+    }
+    pSSL->seqServerLo = 0;
+    pSSL->seqServerHi = 0;
+    return nMsgSize;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseServerHello);
 
@@ -179,7 +276,38 @@ unsigned int MEDIUS_SSL_SECTION(VerifyServerFinished) VerifyServerFinished(SSL *
     return memcmp(pMsg, buf, len | nMsgSize);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/SSLLib", ParseCertificateMsg);
+unsigned int MEDIUS_SSL_SECTION(ParseCertificateMsg) ParseCertificateMsg(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize)
+{
+    unsigned int i = 3;
+    unsigned int total, len, n;
+    TBSCERTIFICATE *pCert;
+    total = *pMsg++;
+    total <<= 8;
+    total += *pMsg++;
+    total <<= 8;
+    total += *pMsg++;
+    if (total + i != nMsgSize) __assert(mediusSSLLibSourceFile, 0x440, mediusSSLAssertCertMsgSize);
+    while (i < nMsgSize) {
+        len = *pMsg++;
+        len <<= 8;
+        len += *pMsg++;
+        len <<= 8;
+        len += *pMsg++;
+        pCert = CreateCertificate(0, (CERT_ALLOC)gMallocFunc, (CERT_FREE)gFreeFunc, pSSL->timeNow);
+        i += 3;
+        n = ParseCertificate(pCert, pMsg, len);
+        pMsg += len;
+        if (n != len) __assert(mediusSSLLibSourceFile, 0x451, mediusSSLAssertCertParsed);
+        i += len;
+        if (pSSL->pServerCert == 0) {
+            pSSL->pServerCert = pCert;
+        } else if (InsertCertificate(pCert) == 0) {
+            DestroyCertificate(pCert);
+        }
+    }
+    pSSL->eState = 8;
+    return i;
+}
 
 unsigned int MEDIUS_SSL_SECTION(ParseAppData) ParseAppData(SSL *pSSL, unsigned char *pMsg, unsigned int nMsgSize)
 {

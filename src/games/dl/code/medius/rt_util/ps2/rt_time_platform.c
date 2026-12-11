@@ -18,6 +18,8 @@
 #define RT_BCD(x) (((x) >> 4) * 10 + ((x) & 0xF))
 
 extern char rtTimeCdromDevice[];
+// Set once rt_time_platform_get_date_time has read the date.
+extern unsigned char rtTimePlatformDateValid;
 
 int MEDIUS_TIMEP_SECTION(rt_time_platform_get_time_stamp) rt_time_platform_get_time_stamp(RT_TIME_STAMP *pTimeStamp)
 {
@@ -50,7 +52,39 @@ int MEDIUS_TIMEP_SECTION(rt_time_platform_get_gmtime) rt_time_platform_get_gmtim
     return rt_time_platform_get_date_time(gmTime);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_time_platform", rt_time_platform_get_date_time);
+int MEDIUS_TIMEP_SECTION(rt_time_platform_get_date_time) rt_time_platform_get_date_time(RT_TIME_DATE *DateTime)
+{
+    RT_TIME_DATE date;
+    RT_TIME_VAL now;
+
+    if (!DateTime) return RT_INVALID_PARAM;
+    if (!rtTimePlatformDateValid) {
+        if (rt_time_platform_update_date_time()) return RT_TIME_ERROR;
+        rtTimePlatformDateValid = 1;
+    }
+    date = rtTimePlatformDate;
+    if (rt_time_get_msecs(&now)) return RT_TIME_ERROR;
+    date.MSec += now - rtTimePlatformDate.MSecsWhenAquired;
+    date.Sec += date.MSec / 1000;
+    date.MSec %= 1000;
+    date.Min += date.Sec / 60;
+    date.Sec %= 60;
+    date.Hour += date.Min / 60;
+    date.Min %= 60;
+    if (date.Hour >= 24) {
+        if (rt_time_platform_update_date_time()) return RT_TIME_ERROR;
+        date = rtTimePlatformDate;
+    }
+    DateTime->Year = date.Year;
+    DateTime->Month = date.Month;
+    DateTime->Day = date.Day;
+    DateTime->Hour = date.Hour;
+    DateTime->Min = date.Min;
+    DateTime->Sec = date.Sec;
+    DateTime->MSec = date.MSec;
+    DateTime->MSecsWhenAquired = date.MSecsWhenAquired;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_time_platform", func_01EABA68);
 

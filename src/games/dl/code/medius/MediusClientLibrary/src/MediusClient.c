@@ -14,8 +14,37 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
+typedef enum {
+    NetAddressTypeNone = 0,
+    NetAddressTypeExternal = 1,
+    NetAddressTypeInternal = 2,
+    ExtraNetAddressType = -1
+} NetAddressType;
+typedef struct { // 0x66
+    /* 0x00 */ char MessageID[21];
+    /* 0x15 */ char SessionKey[17];
+    /* 0x26 */ char AccountName[0x20];
+    /* 0x46 */ char Password[0x20];
+} MediusAccountLoginRequest;
+typedef struct { // 0xc4
+    /* 0x00 */ char MessageID[21];
+    /* 0x15 */ char SessionKey[17];
+    /* 0x26 */ char Name[0x2A];
+    /* 0x50 */ int AddressType;
+    /* 0x54 */ char pad54[0x70];
+} MediusJoinGameRequest;
+typedef void (*MediusTypeJoinGameCallback)(void);
+typedef struct {
+    int pad0;
+    int pad4;
+    int ConnectionHandle;
+    int pad;
+} NetConnectOutParams;
+typedef struct {
+    int ConnectionHandle;
+    int Result;
+} MediusConnectOutParams;
 extern short GlobalLobbyFilterFlag;
-extern MediusFilterMaskInfo MyFilterMaskInfo;
 // 1 when accounts are handled through MediusBilling; MediusAccountDelete is then not available.
 extern int mediusBillingEnabled;
 // Copy of the last logout request, resent by MediusAccountLogoutInternal.
@@ -23,21 +52,109 @@ extern MediusAccountLogoutRequest mediusBillingLogoutRequest;
 extern int printf(const char *, ...);
 
 
-typedef struct {
-    int AddressType;
-    char Address[20];
+typedef struct { // 0x18
+    /* 0x00 */ NetAddressType AddressType;
+    /* 0x04 */ char Address[16];
+    /* 0x14 */ unsigned int Port;
 } NetAddress;
+typedef struct { // 0x20
+    /* 0x00 */ int bDefaultSet;
+    /* 0x04 */ void (*pfCallback)(void *pData);
+    /* 0x08 */ NetAddress NatAddress;
+} MediusResolveInParams;
 
-typedef struct {
-    NetAddress aAddressList[2];
+typedef struct { // 0x30
+    /* 0x00 */ NetAddress aAddressList[2];
 } NetAddressList;
 
-typedef struct {
-    char pad[0x10];
-    void *pUserData;
+typedef struct { // 0x14
+    /* 0x00 */ int ConnectionHandle;
+    /* 0x04 */ int ConnectStatus;
+    /* 0x08 */ int FailureReason;
+    /* 0x0c */ int ErrorCode;
+    /* 0x10 */ void *pUserData;
 } NetTypeConnectCallbackData;
 
 typedef void (*MediusTypeConnectCallback)(void);
+typedef struct { // 0x9c
+    /* 0x00 */ int Type;
+    /* 0x04 */ NetAddressList AddressList;
+    /* 0x34 */ int WorldID;
+    /* 0x38 */ char ServerKey[0x40];
+    /* 0x78 */ char aSessionKey[17];
+    /* 0x89 */ char aAccessKey[17];
+} NetConnectionInfo;
+typedef struct { // 0x164
+    /* 0x000 */ int bDefaultSet;
+    /* 0x004 */ int MaxClients;
+    /* 0x008 */ NetConnectionInfo ConnectionInfo;
+    /* 0x0a4 */ MediusTypeConnectCallback ConnectCallback;
+    /* 0x0a8 */ char pada8[0xc];
+    /* 0x0b4 */ int fb4;
+    /* 0x0b8 */ int padb8;
+    /* 0x0bc */ int fbc;
+    /* 0x0c0 */ char padc0[0x14];
+    /* 0x0d4 */ char StreamMediaParams[0x70];
+    /* 0x144 */ char pad144[0x10];
+    /* 0x154 */ int f154;
+    /* 0x158 */ int f158;
+    /* 0x15c */ char pad15c[8];
+} NetConnectInParams;
+typedef void (*MediusTypeClientConnectCallback)(int hConnection, void *pUserData);
+typedef struct { // 0x10
+    /* 0x0 */ int ConnectionHandle;
+    /* 0x4 */ int DisconnectReason;
+    /* 0x8 */ void *pfDisconnectCallback;
+    /* 0xc */ void *pUserData;
+} NetDisconnectParams;
+typedef struct {
+    /* 0x00 */ MediusFilterMaskInfo Info;
+    /* 0x18 */ int bFilterSent;
+} MediusFilterMaskState;
+extern MediusFilterMaskState MyFilterMaskInfo;
+typedef struct { // 0x11c
+    /* 0x000 */ NetConnectionInfo ConnectionInfo;
+    /* 0x09c */ char StreamMediaParams[0x70];
+    /* 0x10c */ int SendBufferSize;
+    /* 0x110 */ int f110;
+    /* 0x114 */ int f114;
+    /* 0x118 */ int f118;
+} MediusConnectInParams;
+typedef struct { // 0x2c
+    /* 0x00 */ char MessageID[21];
+    /* 0x15 */ char SessionKey[17];
+    /* 0x28 */ int PolicyType;
+} MediusGetPolicyRequest;
+typedef void (*MediusTypeGetPolicyCallback)(void);
+typedef struct MediusGenericChatFwdMessage MediusGenericChatFwdMessage;
+typedef struct MediusBinaryFwdMessage MediusBinaryFwdMessage;
+typedef struct MediusAddToBuddyListFwdConfirmationRequest MediusAddToBuddyListFwdConfirmationRequest;
+typedef struct MediusErrorMessage MediusErrorMessage;
+typedef struct MediusReassignGameMediusWorldID MediusReassignGameMediusWorldID;
+typedef void (*MediusTypeGenericChatFwdMessageCallback)(MediusGenericChatFwdMessage *ThisPacket, void *pUserData);
+typedef void (*MediusTypeBinaryFwdMessageCallback)(MediusBinaryFwdMessage *ThisPacket, void *pUserData);
+typedef void (*MediusTypeAddToBuddyListFwdConfirmationRequestCallback)(MediusAddToBuddyListFwdConfirmationRequest *ThisPacket, void *pUserData);
+typedef void (*MediusTypeErrorMessageCallback)(MediusErrorMessage *ThisPacket, void *pUserData);
+typedef void (*MediusTypeReassignGameMediusWorldIDCallback)(MediusReassignGameMediusWorldID *ThisPacket, void *pUserData);
+typedef struct { // 0x2c
+    /* 0x00 */ MediusTypeGenericChatFwdMessageCallback GenericChatFwdCallback;
+    /* 0x04 */ void *GenericChatFwdUserData;
+    /* 0x08 */ MediusTypeBinaryFwdMessageCallback BinaryFwdCallback;
+    /* 0x0c */ void *BinaryFwdUserData;
+    /* 0x10 */ MediusTypeAddToBuddyListFwdConfirmationRequestCallback BuddyConfirmationCallback;
+    /* 0x14 */ void *BuddyConfirmationUserData;
+    /* 0x18 */ MediusTypeErrorMessageCallback ErrorMessageCallback;
+    /* 0x1c */ void *ErrorMessageUserData;
+    /* 0x20 */ MediusTypeReassignGameMediusWorldIDCallback ReassignGameWorldIDCallback;
+    /* 0x24 */ void *ReassignGameWorldIDUserData;
+    /* 0x28 */ int bBillingEnabled;
+} MediusInitializeParams;
+typedef void (*MediusCallback)(void *ThisPacket, void *UserArgument);
+// gMediusFunctionPointers as the prototype types it (dlglobals); with void * elements the
+// stores alias gUserArguments and MediusInitializeBare keeps them in order.
+typedef struct { // 0x1f8
+    /* 0x000 */ MediusCallback Callback[126];
+} MEDIUS_FUNCTION_POINTER;
 
 extern void *memcpy(void *, const void *, unsigned int);
 
@@ -60,6 +177,75 @@ extern char mediusQueuedJoinGameRequest[0xC4];
 extern char mediusQueuedCreateGameOnSelfRequest[0xEC];
 
 extern char CurrentSessionKey[];
+extern int LastDMENetError;
+extern void *memset(void *, int, unsigned int);
+extern int NetGetLocalTime(unsigned int *LocalTime);
+extern int NetUpdate(void);
+extern int MediusBillingUpdate(void);
+extern void MediusDListCleanUp(void);
+extern unsigned int strlen(const char *);
+extern char *strncpy(char *, const char *, unsigned int);
+extern char *strcpy(char *, const char *);
+extern int strcmp(const char *, const char *);
+extern int NetDisconnect(NetDisconnectParams *pParams);
+extern void NetSetDefaultConnectParams(NetConnectInParams *pParams);
+MediusTypeConnectCallback MediusGetClientConnectCallback(void);
+void *MediusGetClientConnectCallbackArg(void);
+void MediusDListCleanUpSubscriptions(void);
+void MediusDisconnectCB(NetTypeConnectCallbackData *pData);
+MediusErrorCode MediusAccountLogoutInternal(MediusAccountLogoutRequest *req);
+void MUISDisconnectCB(NetTypeConnectCallbackData *pData);
+extern char G_MCL_UsagePolicyMessageID[];
+extern char G_MCL_PrivacyPolicyMessageID[];
+extern int mediusBillingLoginValue;
+extern MediusTypeClientConnectCallback D_169D44;
+extern int D_169D4C;
+extern int D_169D58;
+extern MediusAccountLoginRequest mediusBillingLoginRequest;
+extern int sprintf(char *, const char *, ...);
+extern int iCreateAndAllocateMessageID(char *, int, int, char *);
+extern void MediusBillingClientVersion(char *buf, int size);
+extern void MediusBillingServerVersion(char *buf, int size);
+extern int NetConnect(NetConnectInParams *pInParams, NetConnectOutParams *pOutParams);
+extern int NetSetDefaultResolveAddrParams(void *pParams);
+extern int NetResolveAddr(void *pConnInfo, void *pParams);
+void MediusSetClientConnectCallback(MediusTypeConnectCallback pfMediusConnectCallback, void *pUserData);
+void MediusClearClientConnectCallback(void);
+void MediusLocalConnectCallback(NetTypeConnectCallbackData *pData);
+void MediusGetNatServiceAddress(NetAddress *pNatServiceAddress);
+int MediusSetQueuedRequest(int eMediusRequestType, void *pRequest);
+void MediusResolveAddrCallback(void *pData);
+MediusErrorCode MediusAccountLoginInternal(void *req);
+void BillingLoginCallback(void *pUnused, int *pStatus);
+void vLocalSetLobbyWorldFilter(void);
+int MediusCreateMessageID(char *SessionKey, int MessageType, void *pRequest);
+MediusErrorCode MediusSetLobbyWorldFilter(MediusSetLobbyWorldFilterRequest *req, MediusTypeSetLobbyWorldFilterCallback callback, void *pUserData);
+void MediusSetProcessingState(int state);
+int RegisterPackets(void);
+int MediusDListInit(void);
+int MediusCheckRequestQueue(void);
+extern int MediusBillingIsLoaded(void);
+extern int MediusBillingAccountLogin(void *pParams, void *pfCallback, void *pUserData);
+
+typedef struct { // 0x1B0
+    /* 0x000 */ int LoginValue;
+    /* 0x004 */ int pad4;
+    /* 0x008 */ char AccountName[0x100];
+    /* 0x108 */ char Password[0x40];
+    /* 0x148 */ char Extra[0x68];
+} MediusBillingLoginParams;
+
+typedef struct {
+    /* 0x00 */ int Status;
+    /* 0x04 */ int Error;
+    /* 0x08 */ NetAddressList List;
+} MediusResolveAddrData;
+
+typedef struct { // 0xc
+    /* 0x0 */ int ConnectionHandle;
+    /* 0x4 */ int DisconnectReason;
+    /* 0x8 */ MediusTypeConnectCallback MyDisconnectCallback;
+} MediusDisconnectParams;
 int NetSendMessage(int SendFlags, int hConnection, int TargetMask, int MessageClass, int MessageType, int MessageLength, void *MessageData);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", FUN_01ed5528);
@@ -96,7 +282,21 @@ void MEDIUS_CLIENT_SECTION(MediusGetClientAddrList) MediusGetClientAddrList(NetA
     memcpy(pAddressList, &mediusClientAddrList, sizeof(NetAddressList));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusResolveAddrCallback);
+void MEDIUS_CLIENT_SECTION(MediusResolveAddrCallback) MediusResolveAddrCallback(void *pd)
+{
+    MediusResolveAddrData *pData = pd;
+    if (pData->Error != 0) {
+        MediusSetProcessingState(2);
+        return;
+    }
+    if (pData->Status == 0) {
+        MediusSetProcessingState(2);
+        return;
+    }
+    MediusSetClientAddrList(pData->List);
+    MediusSetProcessingState(1);
+    mediusProcessingState = mediusProcessingState;
+}
 
 int MEDIUS_CLIENT_SECTION(MediusSetQueuedRequest) MediusSetQueuedRequest(int eMediusRequestType, void *pRequest)
 {
@@ -126,13 +326,145 @@ int MEDIUS_CLIENT_SECTION(MediusGetQueuedRequest) MediusGetQueuedRequest(void *p
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusCheckRequestQueue);
+int MEDIUS_CLIENT_SECTION(MediusCheckRequestQueue) MediusCheckRequestQueue(void)
+{
+    char joinReq[0xC4];
+    char createReq[0xEC];
+    int type;
+    int err;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", BillingLoginCallback);
+    err = 0;
+    if (MediusGetProcessingState() == 2) {
+        MediusSetProcessingState(0);
+        return -10;
+    }
+    if (MediusGetProcessingState() == 1) {
+        MediusSetProcessingState(0);
+        MediusGetQueuedRequestType(&type);
+        switch (type) {
+        case 0x2D:
+            MediusGetQueuedRequest(joinReq);
+            MediusGetClientAddrList((NetAddressList *)(joinReq + 0x94));
+            err = MediusSendMessage(1, 0xF3, 0xC4, joinReq);
+            break;
+        case 0x12:
+            MediusGetQueuedRequest(createReq);
+            MediusGetClientAddrList((NetAddressList *)(createReq + 0xBC));
+            err = MediusSendMessage(1, 0x1F, 0xEC, createReq);
+            break;
+        }
+    }
+    return err ? -10 : 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", BillingLogoutCallback);
+void MEDIUS_CLIENT_SECTION(BillingLoginCallback) BillingLoginCallback(void *pUnused, int *pStatus)
+{
+    char version[0x40];
+    char req[0xC4];
+    int err;
+    int ok;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusLocalConnectCallback);
+    err = -995;
+    printf("IDF... BillingLoginCallback\n");
+    MediusBillingClientVersion(version, 0x40);
+    printf("IDF...%s\n", version);
+    MediusBillingServerVersion(version, 0x40);
+    printf("IDF...%s\n", version);
+    printf("IDF...Billing Token Status %d.\n", *pStatus);
+    switch (*pStatus) {
+    case 0:
+        printf("MBILL...FAILURE.\n");
+        ok = 0;
+        break;
+    case 1:
+        printf("MBILL...REJECTED.\n");
+        ok = 0;
+        break;
+    case 2:
+        printf("MBILL...POSTED.\n");
+        ok = 1;
+        break;
+    case 3:
+        printf("MBILL...BUMPED.\n");
+        ok = 1;
+        break;
+    case 4:
+        err = -997;
+        printf("MBILL...INUSE.\n");
+        ok = 0;
+        break;
+    case 5:
+        err = -954;
+        printf("MBILL...INVALID TITLE.\n");
+        ok = 0;
+        break;
+    case 6:
+        err = -998;
+        printf("MBILL...INVALID_ACCOUNT.\n");
+        ok = 0;
+        break;
+    case 7:
+        err = -978;
+        printf("MBILL...INVALID PASSWORD.\n");
+        ok = 0;
+        break;
+    case 8:
+        printf("MBILL...INVALID PURCAHSE.\n");
+        ok = 0;
+        break;
+    case 9:
+        printf("MBILL...INVALID PRODUCT.\n");
+        ok = 0;
+        break;
+    case 10:
+        printf("MBILL...TOKEN TIMEOUT.\n");
+        ok = 0;
+        break;
+    default:
+        printf("MBILL...default.\n");
+        ok = 0;
+        break;
+    }
+    if (ok == 0 || MediusAccountLoginInternal(&mediusBillingLoginRequest) != 0) {
+        memset(req, 0, 0xC4);
+        *(int *)(req + 0x18) = err;
+        if (gMediusFunctionPointers[4] != 0) {
+            ((MediusCallback)gMediusFunctionPointers[4])(req, gUserArguments[4]);
+        }
+    }
+}
+
+void MEDIUS_CLIENT_SECTION(BillingLogoutCallback) BillingLogoutCallback(void)
+{
+    char buf[0x1C];
+
+    printf("IDF... BillingLogoutCallback\n");
+    if (MediusAccountLogoutInternal(&mediusBillingLogoutRequest) != 0) {
+        memset(buf, 0, 0x1C);
+        *(int *)(buf + 0x18) = 0;
+        if (gMediusFunctionPointers[5] != 0) {
+            ((MediusCallback)gMediusFunctionPointers[5])(buf, gUserArguments[5]);
+        }
+    }
+}
+
+void MEDIUS_CLIENT_SECTION(MediusLocalConnectCallback) MediusLocalConnectCallback(NetTypeConnectCallbackData *pData)
+{
+    void *pUserData;
+
+    if (pData->ConnectStatus == 1) {
+        ghMyConnection = pData->ConnectionHandle;
+        if (GlobalLobbyFilterFlag == 1) {
+            vLocalSetLobbyWorldFilter();
+        }
+    } else {
+        ghMyConnection = pData->ConnectionHandle;
+    }
+    if (MediusGetClientConnectCallback() != 0) {
+        pUserData = MediusGetClientConnectCallbackArg();
+        ((MediusTypeClientConnectCallback)MediusGetClientConnectCallback())(ghMyConnection, pUserData);
+    }
+}
 
 void MEDIUS_CLIENT_SECTION(MediusSetClientConnectCallback) MediusSetClientConnectCallback(MediusTypeConnectCallback pfMediusConnectCallback, void *pUserData)
 {
@@ -158,7 +490,38 @@ void MEDIUS_CLIENT_SECTION(MediusClearClientConnectCallback) MediusClearClientCo
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", func_01ED5B70);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusInitializeBare);
+int MEDIUS_CLIENT_SECTION(MediusInitializeBare) MediusInitializeBare(MediusInitializeParams *pParams, int *pResult)
+{
+    int result;
+
+    if (GlobalInitFlag == 1) {
+        *pResult = -1;
+        return -19;
+    }
+    mediusBillingEnabled = pParams->bBillingEnabled;
+    mediusBillingLoginValue = 0;
+    MediusSetProcessingState(0);
+    ((MEDIUS_FUNCTION_POINTER *)gMediusFunctionPointers)->Callback[26] = (MediusCallback)pParams->GenericChatFwdCallback;
+    gUserArguments[26] = pParams->GenericChatFwdUserData;
+    ((MEDIUS_FUNCTION_POINTER *)gMediusFunctionPointers)->Callback[69] = (MediusCallback)pParams->BinaryFwdCallback;
+    gUserArguments[69] = pParams->BinaryFwdUserData;
+    ((MEDIUS_FUNCTION_POINTER *)gMediusFunctionPointers)->Callback[30] = (MediusCallback)pParams->BuddyConfirmationCallback;
+    gUserArguments[30] = pParams->BuddyConfirmationUserData;
+    ((MEDIUS_FUNCTION_POINTER *)gMediusFunctionPointers)->Callback[0] = (MediusCallback)pParams->ErrorMessageCallback;
+    gUserArguments[0] = pParams->ErrorMessageUserData;
+    ((MEDIUS_FUNCTION_POINTER *)gMediusFunctionPointers)->Callback[49] = (MediusCallback)pParams->ReassignGameWorldIDCallback;
+    gUserArguments[49] = pParams->ReassignGameWorldIDUserData;
+    result = RegisterPackets();
+    if (MediusDListInit() != 0 || result != 0) {
+        *pResult = -1;
+        return -1;
+    }
+    GlobalInitFlag = 1;
+    *pResult = 0;
+    G_MCL_UsagePolicyMessageID[0] = 0;
+    G_MCL_PrivacyPolicyMessageID[0] = 0;
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", func_01ED5CA8);
 
@@ -181,18 +544,85 @@ int MEDIUS_CLIENT_SECTION(MediusGetMySessionKey) MediusGetMySessionKey(char *Ses
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusCloseBare);
+int MEDIUS_CLIENT_SECTION(MediusCloseBare) MediusCloseBare(void)
+{
+    memset(CurrentSessionKey, 0, 0x11);
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    MediusDListCleanUp();
+    GlobalInitFlag = 0;
+    ghMyConnection = 0;
+    GlobalLobbyFilterFlag = 0;
+    return 0;
+}
 
 int MEDIUS_CLIENT_SECTION(MediusSendMessage) MediusSendMessage(int MessageClass, int MessageType, int MessageLength, void *MessageData)
 {
     return NetSendMessage(0x40, ghMyConnection, 0xFFFF, MessageClass, MessageType, MessageLength, MessageData);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusConnect);
+int MEDIUS_CLIENT_SECTION(MediusConnect) MediusConnect(MediusConnectInParams *pParams, MediusConnectOutParams *pOut, void *pUserData)
+{
+    NetConnectInParams params;
+    NetConnectOutParams out;
+    int err;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusSetDefaultDisconnectParams);
+    if (pParams->f110 == 0) {
+        return 0x17;
+    }
+    if (GlobalInitFlag != 1) {
+        pOut->ConnectionHandle = 0;
+        pOut->Result = -15;
+        return -15;
+    }
+    if (ghMyConnection != 0) {
+        pOut->ConnectionHandle = 0;
+        pOut->Result = -17;
+        return -17;
+    }
+    NetSetDefaultConnectParams(&params);
+    memcpy(&params.ConnectionInfo, pParams, 0x9C);
+    params.MaxClients = pParams->SendBufferSize;
+    if (pParams->f110 != 0) {
+        MediusSetClientConnectCallback((MediusTypeConnectCallback)pParams->f110, pUserData);
+        params.ConnectCallback = (MediusTypeConnectCallback)MediusLocalConnectCallback;
+    } else {
+        MediusSetClientConnectCallback(0, 0);
+    }
+    params.fb4 = pParams->f114;
+    params.fbc = pParams->f118;
+    memcpy(params.StreamMediaParams, pParams->StreamMediaParams, 0x70);
+    params.f158 = 0;
+    params.f154 = 0;
+    err = NetConnect(&params, &out);
+    if (err != 0) {
+        LastDMENetError = err;
+        pOut->ConnectionHandle = out.ConnectionHandle;
+        pOut->Result = -2;
+        MediusClearClientConnectCallback();
+        return -2;
+    }
+    pOut->Result = 0;
+    pOut->ConnectionHandle = out.ConnectionHandle;
+    return err;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusDisconnectCB);
+int MEDIUS_CLIENT_SECTION(MediusSetDefaultDisconnectParams) MediusSetDefaultDisconnectParams(MediusDisconnectParams *pParams)
+{
+    if (!pParams) return MediusErrorInvalidParameter;
+    memset(pParams, 0, sizeof(MediusDisconnectParams));
+    pParams->ConnectionHandle = ghMyConnection;
+    pParams->DisconnectReason = 1;
+    return 0;
+}
+
+void MEDIUS_CLIENT_SECTION(MediusDisconnectCB) MediusDisconnectCB(NetTypeConnectCallbackData *pData)
+{
+    D_169D4C = 1;
+    if (D_169D44 != 0) {
+        D_169D44(pData->ConnectionHandle, pData->pUserData);
+    }
+    D_169D44 = 0;
+}
 
 void MEDIUS_CLIENT_SECTION(MUISDisconnectCB) MUISDisconnectCB(NetTypeConnectCallbackData *pData)
 {
@@ -201,11 +631,34 @@ void MEDIUS_CLIENT_SECTION(MUISDisconnectCB) MUISDisconnectCB(NetTypeConnectCall
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusDisconnect);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusUpdate);
+int MEDIUS_CLIENT_SECTION(MediusUpdate) MediusUpdate(void)
+{
+    unsigned int LocalTime = 0;
+    int result;
+
+    NetGetLocalTime(&LocalTime);
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    result = MediusCheckRequestQueue();
+    if (result) return result;
+    if (mediusBillingEnabled == 1) MediusBillingUpdate();
+    result = NetUpdate();
+    if (result) {
+        LastDMENetError = result;
+        return MediusErrorGeneral;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusUpdateUniverseInformation);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusUpdateBare);
+int MEDIUS_CLIENT_SECTION(MediusUpdateBare) MediusUpdateBare(void)
+{
+    unsigned int LocalTime = 0;
+
+    NetGetLocalTime(&LocalTime);
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    MediusCheckRequestQueue();
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusUpdateClientState) MediusUpdateClientState(MediusUpdateUserState *req)
 {
@@ -241,9 +694,48 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusDnasSignature) MediusDnasSignature(M
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusAccountLogin);
+MediusErrorCode MEDIUS_CLIENT_SECTION(MediusAccountLogin) MediusAccountLogin(MediusAccountLoginRequest *req, MediusCallback callback, void *pUserData)
+{
+    MediusBillingLoginParams params;
+    int ret;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusAccountLoginInternal);
+    req->MessageID[0x14] = 0;
+    req->SessionKey[0x10] = 0;
+    req->AccountName[0x1F] = 0;
+    req->Password[0x1F] = 0;
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    if (mediusBillingEnabled == 1 && MediusBillingIsLoaded() != 0) {
+        printf("IDF... MediusAccountLogin...MediusBilling not loaded\n");
+        return MediusErrorNotInitialized;
+    }
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    gMediusFunctionPointers[4] = callback;
+    gUserArguments[4] = pUserData;
+    if (mediusBillingEnabled == 1) {
+        params.LoginValue = mediusBillingLoginValue;
+        sprintf(params.Extra, "%04d", 0);
+        strncpy(params.AccountName, req->AccountName, 0x100);
+        strncpy(params.Password, req->Password, 0x40);
+        printf("IDF... MediusAccountLogin\n");
+        printf("IDF... Account: %s, Password: *****\n", params.AccountName);
+        mediusBillingLoginRequest = *req;
+        ret = MediusBillingAccountLogin(&params, BillingLoginCallback, 0);
+        if (ret != 0) return MediusErrorSendingMessage;
+        return MediusErrorNone;
+    } else {
+        ret = MediusSendMessage(1, 7, 0x66, req);
+        return ret != 0 ? MediusErrorSendingMessage : MediusErrorNone;
+    }
+}
+
+MediusErrorCode MEDIUS_CLIENT_SECTION(MediusAccountLoginInternal) MediusAccountLoginInternal(void *req)
+{
+    printf("IDF... MediusAccountLoginInternal\n");
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    if (MediusSendMessage(1, 7, 0x66, &mediusBillingLoginRequest) != 0) return MediusErrorSendingMessage;
+    return MediusErrorNone;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusAccountLogout);
 
@@ -352,7 +844,35 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusCreateChannel) MediusCreateChannel(M
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusJoinGame);
+MediusErrorCode MEDIUS_CLIENT_SECTION(MediusJoinGame) MediusJoinGame(MediusJoinGameRequest *req, MediusTypeJoinGameCallback callback, void *pUserData)
+{
+    MediusResolveInParams params;
+    char out[0x10];
+    int err;
+
+    req->MessageID[0x14] = 0;
+    req->SessionKey[0x10] = 0;
+    req->Name[0x29] = 0;
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    gMediusFunctionPointers[17] = callback;
+    gUserArguments[17] = pUserData;
+    if (req->AddressType == 2) {
+        if (NetSetDefaultResolveAddrParams(&params) != 0) return -2;
+        MediusGetNatServiceAddress(&params.NatAddress);
+        params.pfCallback = MediusResolveAddrCallback;
+        MediusSetProcessingState(3);
+        MediusSetQueuedRequest(0x2D, req);
+        err = NetResolveAddr(&params, out);
+        if (err != 0) {
+            MediusSetProcessingState(0);
+            return -2;
+        }
+        return err;
+    }
+    if (MediusSendMessage(1, 0xF3, 0xC4, req) != 0) return MediusErrorSendingMessage;
+    return MediusErrorNone;
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusJoinChannel) MediusJoinChannel(MediusJoinChannelRequest *MyJoinChannelRequest, MediusTypeJoinChannelCallback MyJoinChannelCallback,void *pUserData)
 {
@@ -515,7 +1035,32 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusRemoveFromIgnoreList) MediusRemoveFr
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusGetPolicy);
+MediusErrorCode MEDIUS_CLIENT_SECTION(MediusGetPolicy) MediusGetPolicy(MediusGetPolicyRequest *req, MediusTypeGetPolicyCallback callback, void *pUserData)
+{
+    req->MessageID[0x14] = 0;
+    req->SessionKey[0x10] = 0;
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    if (req->MessageID[0] == 0) return MediusErrorInvalidParameter;
+    switch (req->PolicyType) {
+    case 0:
+        if (strcmp(req->MessageID, G_MCL_PrivacyPolicyMessageID) == 0) return MediusErrorInvalidParameter;
+        strcpy(G_MCL_UsagePolicyMessageID, req->MessageID);
+        gMediusFunctionPointers[35] = callback;
+        gUserArguments[35] = pUserData;
+        break;
+    case 1:
+        if (strcmp(req->MessageID, G_MCL_UsagePolicyMessageID) == 0) return MediusErrorInvalidParameter;
+        strcpy(G_MCL_PrivacyPolicyMessageID, req->MessageID);
+        gMediusFunctionPointers[36] = callback;
+        gUserArguments[36] = pUserData;
+        break;
+    default:
+        return MediusErrorInvalidParameter;
+    }
+    if (MediusSendMessage(1, 0x47, 0x2C, req) != 0) return MediusErrorSendingMessage;
+    return MediusErrorNone;
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusSendPlayerReport) MediusSendPlayerReport(MediusPlayerReport *PlayerReport)
 {
@@ -604,7 +1149,18 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusGetGameListFilter) MediusGetGameList
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusCreateMessageID);
+int MEDIUS_CLIENT_SECTION(MediusCreateMessageID) MediusCreateMessageID(char *SessionKey, int MessageType, void *pRequest)
+{
+    ((char *)SessionKey)[0x10] = 0;
+    ((char *)pRequest)[0x14] = 0;
+    iCreateAndAllocateMessageID(SessionKey, D_169D58, MessageType, pRequest);
+    if (D_169D58 >= 999) {
+        D_169D58 = 0;
+    } else {
+        D_169D58++;
+    }
+    return 0;
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusGetMyIP) MediusGetMyIP(MediusGetMyIPRequest *MyGetMyIPRequest,MediusTypeGetMyIPCallback MyGetMyIPCallback, void *pUserData)
 {
@@ -660,7 +1216,33 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusGenericChatSetFilter) MediusGenericC
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", func_01ED7B70);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", MediusSetDefaultConnectInParams);
+void MEDIUS_CLIENT_SECTION(MediusSetDefaultConnectInParams) MediusSetDefaultConnectInParams(MediusConnectInParams *pParams, char *pSessionKey, char *pServerIP, int ServerPort, int WorldID)
+{
+    NetConnectInParams params;
+
+    memset(pParams, 0, sizeof(MediusConnectInParams));
+    NetSetDefaultConnectParams(&params);
+    memcpy(pParams->StreamMediaParams, params.StreamMediaParams, sizeof(params.StreamMediaParams));
+    pParams->ConnectionInfo.WorldID = WorldID;
+    pParams->ConnectionInfo.Type = 1;
+    if (pSessionKey) {
+        strncpy(pParams->ConnectionInfo.aSessionKey, pSessionKey, strlen(pSessionKey) + 1);
+    } else {
+        pParams->ConnectionInfo.aSessionKey[0] = 0;
+    }
+    pParams->SendBufferSize = 0x100;
+    memset(pParams->ConnectionInfo.ServerKey, 0, sizeof(pParams->ConnectionInfo.ServerKey));
+    pParams->ConnectionInfo.aAccessKey[0] = 0;
+    pParams->ConnectionInfo.AddressList.aAddressList[0].AddressType = NetAddressTypeExternal;
+    strncpy(pParams->ConnectionInfo.AddressList.aAddressList[0].Address, pServerIP, strlen(pServerIP) + 1);
+    pParams->ConnectionInfo.AddressList.aAddressList[0].Port = ServerPort;
+    pParams->ConnectionInfo.AddressList.aAddressList[1].AddressType = NetAddressTypeNone;
+    pParams->ConnectionInfo.AddressList.aAddressList[1].Address[0] = 0;
+    pParams->ConnectionInfo.AddressList.aAddressList[1].Port = 0;
+    pParams->f110 = 0;
+    pParams->f114 = 0;
+    pParams->f118 = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", func_01ED7C88);
 
@@ -801,20 +1383,36 @@ MediusErrorCode MEDIUS_CLIENT_SECTION(MediusSetLobbyWorldFilter) MediusSetLobbyW
     gMediusFunctionPointers[68] = callback;
     level = req->FilterMaskLevel;
     type = req->LobbyFilterType;
-    MyFilterMaskInfo.FilterMaskLevel = level;
-    MyFilterMaskInfo.LobbyFilterType = type;
+    MyFilterMaskInfo.Info.FilterMaskLevel = level;
+    MyFilterMaskInfo.Info.LobbyFilterType = type;
     gUserArguments[68] = pUserData;
-    MyFilterMaskInfo.FilterMask1 = req->FilterMask1;
-    MyFilterMaskInfo.FilterMask2 = req->FilterMask2;
-    MyFilterMaskInfo.FilterMask3 = req->FilterMask3;
-    MyFilterMaskInfo.FilterMask4 = req->FilterMask4;
+    MyFilterMaskInfo.Info.FilterMask1 = req->FilterMask1;
+    MyFilterMaskInfo.Info.FilterMask2 = req->FilterMask2;
+    MyFilterMaskInfo.Info.FilterMask3 = req->FilterMask3;
+    MyFilterMaskInfo.Info.FilterMask4 = req->FilterMask4;
     if (MediusSendMessage(4, 0x12, 0x30, req) != 0) return MediusErrorSendingMessage;
     return MediusErrorNone;
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", func_01ED8330);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusClient", vLocalSetLobbyWorldFilter);
+void MEDIUS_CLIENT_SECTION(vLocalSetLobbyWorldFilter) vLocalSetLobbyWorldFilter(void)
+{
+    MediusSetLobbyWorldFilterRequest req;
+
+    if (MyFilterMaskInfo.Info.FilterMaskLevel != 0) {
+        memset(&req, 0, sizeof(req));
+        MediusCreateMessageID(CurrentSessionKey, 0x8E, &req);
+        req.FilterMaskLevel = MyFilterMaskInfo.Info.FilterMaskLevel;
+        req.FilterMask1 = MyFilterMaskInfo.Info.FilterMask1;
+        req.FilterMask2 = MyFilterMaskInfo.Info.FilterMask2;
+        req.FilterMask3 = MyFilterMaskInfo.Info.FilterMask3;
+        req.FilterMask4 = MyFilterMaskInfo.Info.FilterMask4;
+        req.LobbyFilterType = MyFilterMaskInfo.Info.LobbyFilterType;
+        MyFilterMaskInfo.bFilterSent = 1;
+        MediusSetLobbyWorldFilter(&req, gMediusFunctionPointers[68], gUserArguments[68]);
+    }
+}
 
 MediusErrorCode MEDIUS_CLIENT_SECTION(MediusToken) MediusToken(MediusTokenRequest *MyTokenRequest,MediusTypeTokenCallback MyTokenCallback, void *pUserData)
 {

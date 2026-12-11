@@ -1487,6 +1487,7 @@ functions:
   rt_timebase_get_localtime: 0x01EABC68
   rt_timebase_restart: 0x01EABC80
   rt_timebase_reset_globaltime: 0x01EABCD0
+  rt_timebase_update_globaltime: 0x01EABCE0
   rt_timebase_get_percentiledelay: 0x01EABDA0
   rt_timebase_is_query_ready: 0x01EABE78
   rt_timebase_start: 0x01EABEE0
@@ -1497,11 +1498,17 @@ functions:
   rt_circ_buf_get_used: 0x01EA71C8
   rt_circ_buf_get_used_nowrap: 0x01EA71F0
   rt_circ_buf_get_avail: 0x01EA7248
+  rt_circ_buf_store: 0x01EA6EC0
+  rt_circ_buf_get_avail_nowrap: 0x01EA7278
+  rt_circ_buf_get_start_used_ptr: 0x01EA72C8
+  rt_circ_buf_get_start_avail_ptr: 0x01EA7338
+  rt_circ_buf_is_wrapped: 0x01EA73A8
   rt_ip_string2ip: 0x01EA9140
   rt_ip_ip2string: 0x01EA91C0
   rt_list_buf_create_pool: 0x01EB5FB0
   rt_list_buf_destroy_pool: 0x01EB60B8
   rt_list_buf_get_pool_used: 0x01EB6100
+  pool_free: 0x01EB6890
   rt_list_buf_create: 0x01EB6168
   rt_list_buf_destroy: 0x01EB61E0
   rt_list_buf_clear: 0x01EB6250
@@ -1524,6 +1531,7 @@ functions:
   rt_time_platform_get_time_stamp: 0x01EAB6A8
   rt_time_platform_update_date_time: 0x01EAB700
   rt_time_platform_get_gmtime: 0x01EAB860
+  rt_time_platform_get_date_time: 0x01EAB878
   rt_time_platform_fast_elapsed_msecs: 0x01EABA70
   rt_time_platform_init: 0x01EABA88
   rt_token_start: 0x01EABF38
@@ -1531,11 +1539,16 @@ functions:
   rt_token_is_valid: 0x01EABFD0
   rt_token_free_owner: 0x01EABFF8
   rt_token_check_ownership: 0x01EAC0A0
+  rt_token_grant_ownership: 0x01EAC128
+  rt_token_list_check_ownership: 0x01EAC3C0
+  rt_token_list_grant_ownership: 0x01EAC500
+  rt_token_list_update_ownership: 0x01EAC7D0
   rt_token_expand_table: 0x01EACA50
   rt_token_destroy_table: 0x01EACB10
   rt_token_add_ownership: 0x01EACB58
   rt_token_remove_ownership: 0x01EACB98
   rt_token_build_token_msg: 0x01EACBF0
+  rt_token_build_token_list_msg: 0x01EACCF8
   KM_MD5: 0x01EB1B30
   KM_Salted_MD5: 0x01EB1B90
   md5Init: 0x01EB1C20
@@ -1580,6 +1593,10 @@ functions:
   NetIRegisterApplicationMessage: 0x01EA62A8
   rt_parse_shutdown: 0x01EAA610
   rt_parse_update: 0x01EAAE98
+  rt_parse_fragment_handler: 0x01EAB0B8
+  rt_parse_reg_parser: 0x01EAA7B8
+  rt_parse_get_callback: 0x01EAAA90
+  rt_parse_timeout_frag_msg: 0x01EAADE8
   NetBitMaskIsSet: 0x01E9FF68
   NetBitMaskSet: 0x01E9FFD8
   MediusDListUpdatePack: 0x01EDA408
@@ -1588,6 +1605,47 @@ functions:
   DestroySequence: 0x01ED3AE0
   CreateVSequence: 0x01ED3EA8
   DestroyVSequence: 0x01ED3F20
+  CreateChangeCipherSpecMsg: 0x01EDF0D0
+  VerifyServerMAC: 0x01EDF348
+  dma_pump_get_local_proc_info: 0x01E9B240
+  dma_pump_set_remote_proc_info: 0x01E9B268
+  dma_pump_shutdown: 0x01E9B290
+  dma_pump_send_block: 0x01E9B460
+  rt_ac_get_total_interrupt_handlers: 0x01EC2BC0
+  rt_ac_get_active_thread_count: 0x01EC2D60
+  rt_ac_get_remenant_thread_count: 0x01EC2DE8
+  rt_ac_iop_memory_request: 0x01EC2F68
+  rt_ac_free_iop_data: 0x01EC3008
+  rt_ac_iop_relocatable_tweak: 0x01EC31C8
+  my_intc_handler: 0x01EC3238
+  get_n_intc: 0x01EC3240
+  getSize: 0x01ED90B8
+  getFieldId: 0x01ED9088
+  getTypeId: 0x01ED90A0
+  PrintValueByTypeId_: 0x01ED9230
+  print: 0x01ED9238
+  TokenNotifyEvent: 0x01EA6A58
+  SendLANFindResultsOnExchange: 0x01E9F690
+  rt_upnp_create: 0x01EC2618
+  rt_upnp_destroy: 0x01EC26C8
+  rt_upnp_resolve_external_address: 0x01EC2700
+  rt_upnp_get_external_address: 0x01EC27F8
+  rt_upnp_disable_natservice_heartbeat: 0x01EC2840
+  rt_upnp_uber_resolve: 0x01EC2868
+  rt_upnp_update: 0x01EC28B8
+  rt_upnp_set_memory_ceiling: 0x01EC2920
+  upnp_iresolve_cb: 0x01EC2928
+  process_heartbeat_timeslice: 0x01EC2960
+  NetIRegisterRemoteObjectCallback: 0x01ECFBD8
+  RegisterChildStructure: 0x01ECF810
+  NetIRegisterDataStream: 0x01ECFC30
+  NetInitializeClients: 0x01EC8E58
+  NetIGetClient: 0x01EC8EA8
+  NetIGetClientStatus: 0x01EC8F00
+  NetCreateClient: 0x01EC8F68
+  NetFreeClients: 0x01EC8FF0
+  NetFreeAllClients: 0x01EC9060
+  NetFreeClientPointers: 0x01EC90C0
   NetUseCrypt: 0x01EB2CB0
   IsNullRCKey: 0x01EB2EE0
   NewKeyChain: 0x01EB2F20
@@ -1603,14 +1661,18 @@ functions:
   KM_GetPublicKey: 0x01EB33E0
   KM_SetLocalKeyPair: 0x01EB3470
   KM_SetGameSessionKey: 0x01EB3558
+  KM_GetGameSessionKey: 0x01EB3628
   KM_AddSymmetricKey: 0x01EB36A0
   KM_CompareSymmetricKey: 0x01EB3838
   KM_DeleteSymmetricKey: 0x01EB38E0
+  KM_DigiSign: 0x01EB3A88
+  KM_DigiVerify: 0x01EB3B78
   KM_DeleteKeys: 0x01EB3C70
   KM_Destroy: 0x01EB3CE0
   InitializePRNG: 0x01EB3ED0
   KM_CreateRandomRCKey: 0x01EB3F10
   KM_RSAAdjust: 0x01EB4990
+  GetSoftwareKeyPair: 0x01EB4A28
   NetSetHeartbeatInterval: 0x01EA01F0
   NetUseDme: 0x01EA0200
   GetSoftwareID: 0x01EA0208
@@ -1629,10 +1691,18 @@ functions:
   NetIGetConnectStatus: 0x01EA0C48
   NetIGetValidClientCount: 0x01EA0CB0
   NetBitMaskToSendMask: 0x01EA0E50
+  NetSendMessageByUDP: 0x01EA0EB8
+  NetFragSendCB: 0x01EA11F8
+  NetISendMessage: 0x01EA1270
   ParseMessageList: 0x01EA1368
+  RemoteClientEvent: 0x01EA1730
+  NetIEnableUDP: 0x01EA1D30
   NetISetNATServiceAddr: 0x01EA3778
   NetISetDefaultResolveAddrParams: 0x01EA37B0
+  NetSetIncomingClient: 0x01EA3968
   NetIGetNetUpdateErrors: 0x01EA3F28
+  NetIClose: 0x01EA4150
+  NetMapRtError: 0x01EA42D8
   NetCleanupClientPingInfoArray: 0x01EA4520
   NetGetConnInfo: 0x01EA4570
   NetCreateConnInfoBare: 0x01EA4668
@@ -1642,9 +1712,12 @@ functions:
   NetDestroyClientInfo: 0x01EA48A8
   NetGetServerIpAddress: 0x01EA48D8
   NetSetServerIpAddress: 0x01EA4940
+  NetProcessEchoRequests: 0x01EA4B90
+  NetDisablePingIPs: 0x01EA4D10
   NetClientIndexToClientIndexPacket: 0x01EA4EE0
   NetGetNatService: 0x01EA4EE8
   NetConvertTransportFlags: 0x01EA4F08
+  p2p_connect_cb: 0x01EA4F68
   p2p_system_change_cb: 0x01EA5160
   NetGetMyWorldID: 0x01EA55E8
   udp_event_cb: 0x01EA5688
@@ -1653,26 +1726,59 @@ functions:
   MsgClientSystemMessageCallback: 0x01EA5760
   NetMutexLock: 0x01EA57B8
   NetMutexUnlock: 0x01EA57F8
+  NetSetDefaultConnectParams: 0x01EA2750
+  NetIConnect: 0x01EA2828
+  IncomingMessageFunc: 0x01EA2018
+  MapMsgClientFailureReason: 0x01EA20C0
+  NetProcessP2PDisconnect: 0x01EA4E10
+  p2p_host_change_cb: 0x01EA51A0
+  p2p_peer_update_cb: 0x01EA5370
+  p2p_incoming_data_cb: 0x01EA54F0
+  NetIGetMyIntIP: 0x01EA0218
+  NetIGetMyExtIP: 0x01EA02C8
+  SendMyClientStatus: 0x01EA0368
+  NetIGetMyNetAddress: 0x01EA0770
+  MsgClientDisconnectCallback: 0x01EA26E8
+  NetCleanupConnInfo: 0x01EA45A0
+  NetCreateConnInfo: 0x01EA46B0
+  NetCreateClientInfo: 0x01EA4810
+  p2p_disconnect_cb: 0x01EA50C0
+  udp_unconnected_data_cb: 0x01EA5618
+  NetDestroyConnInfo: 0x01EA4770
+  NetISetMyClientReceiveBroadcast: 0x01EA3B10
+  NetIUpdate: 0x01EA3E08
+  NetSetDefaultHostPeerToPeerParams: 0x01EA3348
+  NetISetSendAggregationInterval: 0x01EA0558
+  NetIGetAverageDelayToClient: 0x01EA04A0
   MediusSetNatServiceAddress: 0x01ED5548
   MediusGetNatServiceAddress: 0x01ED5570
   MediusSetProcessingState: 0x01ED5590
   MediusGetProcessingState: 0x01ED55A0
   MediusSetClientAddrList: 0x01ED55B0
   MediusGetClientAddrList: 0x01ED5638
+  MediusResolveAddrCallback: 0x01ED5658
   MediusSetQueuedRequest: 0x01ED56B8
   MediusGetQueuedRequestType: 0x01ED5710
   MediusGetQueuedRequest: 0x01ED5720
+  MediusCheckRequestQueue: 0x01ED5778
+  BillingLoginCallback: 0x01ED5860
+  BillingLogoutCallback: 0x01ED5A28
+  MediusLocalConnectCallback: 0x01ED5A90
   MediusSetClientConnectCallback: 0x01ED5B20
   MediusGetClientConnectCallback: 0x01ED5B38
   MediusGetClientConnectCallbackArg: 0x01ED5B48
   MediusClearClientConnectCallback: 0x01ED5B58
+  MediusInitializeBare: 0x01ED5B90
   MediusGetServerTime: 0x01ED5CB8
   MediusGetMySessionKey: 0x01ED5D30
   MediusSendMessage: 0x01ED5DD0
+  MediusConnect: 0x01ED5E08
   MUISDisconnectCB: 0x01ED5FD8
   MediusUpdateClientState: 0x01ED6258
   MediusSessionEnd: 0x01ED6380
   MediusDnasSignature: 0x01ED6418
+  MediusAccountLogin: 0x01ED6478
+  MediusAccountLoginInternal: 0x01ED66B0
   MediusAccountLogoutInternal: 0x01ED68A0
   MediusAccountRegistration: 0x01ED6910
   MediusAccountUpdateStats: 0x01ED6998
@@ -1681,6 +1787,7 @@ functions:
   MediusCreateGame: 0x01ED6B28
   MediusTextFilter: 0x01ED6BB0
   MediusCreateChannel: 0x01ED6C30
+  MediusJoinGame: 0x01ED6CB8
   MediusJoinChannel: 0x01ED6DB0
   MediusGetGamePlayers: 0x01ED6E48
   MediusGetPlayerInfo: 0x01ED6EC8
@@ -1694,6 +1801,7 @@ functions:
   MediusGetIgnoreList: 0x01ED72A0
   MediusAddToIgnoreList: 0x01ED7320
   MediusRemoveFromIgnoreList: 0x01ED73A0
+  MediusGetPolicy: 0x01ED7420
   MediusSendPlayerReport: 0x01ED7530
   MediusSendWorldReport: 0x01ED7590
   MediusSendEndGameReport: 0x01ED75F0
@@ -1702,10 +1810,12 @@ functions:
   MediusSetGameListFilter: 0x01ED7758
   MediusClearGameListFilter: 0x01ED77D0
   MediusGetGameListFilter: 0x01ED7848
+  MediusCreateMessageID: 0x01ED78C8
   MediusGetMyIP: 0x01ED7948
   MediusAccountGetID: 0x01ED79D8
   MediusGetLocations: 0x01ED7A58
   MediusGenericChatSetFilter: 0x01ED7AF0
+  MediusSetDefaultConnectInParams: 0x01ED7B80
   MediusSetLocalizationParams: 0x01ED7CA8
   MediusGetBuddyList_ExtraInfo: 0x01ED7E20
   MediusGetTotalRankings: 0x01ED7E98
@@ -1717,16 +1827,26 @@ functions:
   MediusUpdateLadderStatsWide: 0x01ED8178
   MediusGetLadderStatsWide: 0x01ED81F8
   MediusSetLobbyWorldFilter: 0x01ED8278
+  vLocalSetLobbyWorldFilter: 0x01ED8338
   MediusToken: 0x01ED83D8
   MediusSetAutoChatHistory: 0x01ED8450
+  MediusUpdateBare: 0x01ED6218
+  MediusUpdate: 0x01ED6098
+  MediusSetDefaultDisconnectParams: 0x01ED5F40
+  MediusDisconnectCB: 0x01ED5F90
+  MediusCloseBare: 0x01ED5D68
   MemAlloc: 0x01EDF418
   MemFree: 0x01EDF448
   SSL_Initialize: 0x01EDF470
+  SSL_AddRootCertificate: 0x01EDF4E8
   SSL_AddCRL: 0x01EDF5B8
+  SSL_Create: 0x01EDF5C0
   SSL_Destroy: 0x01EDF6C0
   SSL_Cleanup: 0x01EDFAE8
+  ParseChangeCipherSpec: 0x01EE00A0
   ParseServerHelloDone: 0x01EE0340
   VerifyServerFinished: 0x01EE03B8
+  ParseCertificateMsg: 0x01EE0430
   ParseAppData: 0x01EE05B8
   ParseAlertMsg: 0x01EE0D90
   CreateAlertMsg: 0x01EE0E18
@@ -1739,28 +1859,46 @@ functions:
   rt_time_elapsed_usecs: 0x01EAB310
   rt_time_delay: 0x01EAB360
   rt_time_initialize: 0x01EAB3C0
+  rt_time_calc_diff: 0x01EAB420
   rt_time_timestamp_to_msecs: 0x01EAB500
   rt_time_timestamp_to_usecs: 0x01EAB570
   rt_time_get_base_diff: 0x01EAB5B8
   rt_time_elapsed_timestamp: 0x01EAB610
   rt_time_get_gmtime: 0x01EAB690
   DeleteNetObjectPacketHandler: 0x01ECDCD8
+  FindFreeDataStreamBlock: 0x01ECE588
+  GrantOwnershipPacketHandler: 0x01ECE8F8
+  DataStreamEndPacketHandler: 0x01ECED98
   SMMigrateOrderPacketHandler: 0x01ECEF80
+  AcceptClientPacketHandler: 0x01ECF3E0
   ClientLeavesPacketHandler: 0x01ECF548
   NetIStreamMediaGetChannelInfo: 0x01ECFE78
+  NetIStreamMediaGetClientInfo: 0x01ECFF10
+  NetIStreamMediaGetCurrentChannelState: 0x01ED01C0
+  NetIStreamMediaSetIgnoreState: 0x01ED02D8
+  NetIStreamMediaJoinChannel: 0x01ECFCD8
+  NetIStreamMediaQuitChannel: 0x01ECFD78
   NetStreamMediaResolveAddrCB: 0x01ED1320
   NetStreamMediaDisableOnConnection: 0x01ED14A8
   NetStreamMediaHost: 0x01ED1508
   NetStreamMediaIsEnabledOnConnection: 0x01ED1570
+  StreamMediaClientInfoPacketHandler: 0x01ED1590
+  StreamMediaHostInfoPacketHandler: 0x01ED1610
   StreamMediaIndexInfoPacketHandler: 0x01ED1718
   StreamMediaIndexInfoResponse: 0x01ED17A8
+  StreamMediaBufferGrantedHandler: 0x01ED1B28
+  StreamMediaBufferReleaseHandler: 0x01ED1C78
   NetStreamMediaDisconnect: 0x01ED1D98
+  NetStreamMediaDestroyInfo: 0x01ED2260
   NetStreamMediaGetValidInfo: 0x01ED2458
+  NetStreamMediaRemoteClientConnects: 0x01ED2488
+  NetStreamMediaRemoteClientDisconnects: 0x01ED2538
   NetStreamMediaSetMyPeerIndex: 0x01ED2798
   StreamMediaHostResponseHandler: 0x01ED2DC0
   NetUseStreamMedia: 0x01ED2DF8
   NetGetClientVersion: 0x01E9DD90
   NetSetDefaultInitializeParams: 0x01E9DDD0
+  NetClose: 0x01E9DF88
   NetGetAverageDelayToClient: 0x01E9E060
   NetSetSendAggregationInterval: 0x01E9E0C0
   NetRegisterApplicationMessage: 0x01E9E138
@@ -1786,10 +1924,18 @@ functions:
   NetStreamMediaGetChannelInfo: 0x01E9E990
   NetStreamMediaEndRecording: 0x01E9EA18
   NetStreamMediaGetCurrentChannelState: 0x01E9EA88
+  NetStreamMediaGetMyPeerIndex: 0x01ED2808
+  p2p_overlay_data_cb: 0x01ED2850
+  StreamMediaHostQueryHandler: 0x01ED2CA0
   NetJoin: 0x01E9EB08
   NetSetDefaultNetUsePeerToPeerInParams: 0x01E9EB98
+  NetSetDefaultStreamMediaParams: 0x01E9E710
   ServerVersionPacketHandler: 0x01EA5948
+  ServerResponsePacketHandler: 0x01EA5AB0
+  RegisterDMEmessages: 0x01EA5EC8
+  ClientConnectsPacketHandler: 0x01EA5840
   rt_udp_mgr_create: 0x01EC2310
+  rt_udp_mgr_destroy: 0x01EC2388
   rt_udp_mgr_release_channel_ref: 0x01EC24C0
   rt_udp_mgr_find_channel_ref: 0x01EC2558
   GetNextInstanceId_: 0x01ED92C8
@@ -1814,55 +1960,123 @@ functions:
   ServiceTransaction_: 0x01EDA0B8
   CallbackDListResponseHandler_: 0x01EDA3C0
   NetUsePeerToPeer: 0x01EB6918
+  rt_p2p_resolve_interface: 0x01EB6978
+  rt_p2p_destroy: 0x01EB6F70
   rt_p2p_get_current_address_type: 0x01EB70F0
   rt_p2p_get_my_address: 0x01EB7220
   rt_p2p_get_my_peer_index: 0x01EB7288
   rt_p2p_get_host_index: 0x01EB72B0
   rt_p2p_get_virtual_port: 0x01EB72D8
+  rt_p2p_get_buffer_stats: 0x01EB7300
+  rt_p2p_get_peer_buffer_stats: 0x01EB7560
   rt_p2p_set_send_aggregation: 0x01EB7770
+  rt_p2p_host: 0x01EB7798
+  rt_p2p_disconnect: 0x01EB7DB8
   rt_p2p_tick: 0x01EB7ED0
+  rt_p2p_update: 0x01EB7EE0
+  rt_p2p_receive_broadcasts: 0x01EB83D8
   rt_p2p_send_to: 0x01EB8488
   rt_p2p_get_max_peers: 0x01EB84B8
   rt_p2p_set_max_peers: 0x01EB84E0
+  rt_p2p_set_overlay_type: 0x01EB84F8
+  rt_p2p_join_overlay: 0x01EB8608
+  rt_p2p_quit_all_overlays: 0x01EB8908
+  rt_p2p_ignore_peer_in_overlay: 0x01EB89E0
   rt_p2p_get_overlay_peer_count: 0x01EB8B08
   rt_p2p_is_peer_in_overlay: 0x01EB8B60
   rt_p2p_pack_type: 0x01EB8E98
   rt_p2p_get_peer_by_connection: 0x01EB9820
   rt_p2p_get_my_peer_status: 0x01EB9880
+  rt_p2p_find_free_peer_index: 0x01EB9918
+  rt_p2p_fill_new_peer_struct: 0x01EB9990
+  rt_p2p_process_coordinate_data: 0x01EBA0D0
+  rt_p2p_process_connect_complete: 0x01EBA1B0
   rt_p2p_process_broadcast_update: 0x01EBA250
+  rt_p2p_process_connection_detached: 0x01EBA2B0
   rt_p2p_process_broadcast_disconnect: 0x01EBA388
   rt_p2p_process_local_broadcast_test: 0x01EBA420
+  rt_p2p_process_overlay_type: 0x01EBA450
+  rt_p2p_process_ignore_update: 0x01EBA758
+  rt_p2p_send_local_broadcast_tests: 0x01EBAD88
   rt_p2p_isend: 0x01EBAE58
+  rt_p2p_send_my_broadcast_flag: 0x01EBB030
+  rt_p2p_send_connection_detached_to_host: 0x01EBB618
+  rt_p2p_send_broadcast_disconnect: 0x01EBB6D0
+  rt_p2p_notify_peers_disconnect_forwarding: 0x01EBB778
+  rt_p2p_notify_peers_disconnect: 0x01EBB818
   rt_p2p_save_backlog_connection: 0x01EBB8E0
+  rt_p2p_find_backlog_connection: 0x01EBB980
+  rt_p2p_timeout_backlog_connection: 0x01EBBA48
   rt_p2p_generate_grid: 0x01EBBDC0
+  rt_p2p_timebase_query: 0x01EBCB40
   rt_p2p_get_latency_info: 0x01EBCE60
+  rt_p2p_set_host_invactivity_timeout_session: 0x01EBCEE0
   rt_p2p_set_host_inactivity_timeout_connection: 0x01EBCF88
+  rt_p2p_set_peer_update_bit: 0x01EBCFD8
+  rt_p2p_send_peer_updates: 0x01EBD2A8
+  rt_p2p_reset_peer_info: 0x01EBD390
+  rt_p2p_process_peer_host_query: 0x01EBD450
+  rt_p2p_unpack_type: 0x01EB8EB0
+  rt_udp_event_cb: 0x01EB8EF8
+  rt_udp_data_cb: 0x01EB9000
+  rt_p2p_handle_connected_event: 0x01EB94B0
+  rt_p2p_handle_timeout_event: 0x01EB9578
+  rt_p2p_handle_closed_event: 0x01EB96C0
+  rt_p2p_handle_reset_event: 0x01EB96E0
+  rt_p2p_handle_error_event: 0x01EB9700
+  rt_p2p_get_peer_by_address: 0x01EB9720
   rt_udp_enable_unexpected_port: 0x01EBD5B8
   rt_udp_get_first_sub_header: 0x01EBD718
   FUN_01ebd750: 0x01EBD750
   randomNonZero: 0x01EBD758
   NetUseUDP: 0x01EBD798
+  rt_udp_resolve_interface: 0x01EBD7B8
   rt_udp_get_version_string: 0x01EBD9F8
+  rt_udp_destroy: 0x01EBDCA8
   rt_udp_set_buffer_size: 0x01EBDDE8
   rt_udp_set_aggregation_interval: 0x01EBDE60
   rt_udp_get_aggregation_interval: 0x01EBDED0
   rt_udp_get_virtual_port: 0x01EBDEF0
+  rt_udp_get_buffer_stats: 0x01EBDF10
+  rt_udp_resolve_address: 0x01EBE028
   rt_udp_get_resolved_address: 0x01EBE0F0
   rt_udp_get_local_address: 0x01EBE188
+  rt_udp_get_address: 0x01EBE1B8
   rt_udp_disable_nat_service_heartbeat: 0x01EBE220
+  rt_udp_disconnect: 0x01EBE4D8
   rt_udp_set_peer_id: 0x01EBE608
   rt_udp_listen: 0x01EBF088
   rt_udp_accept: 0x01EBF0A0
   rt_udp_deny: 0x01EBF100
+  rt_udp_event_process: 0x01EBF278
   rt_udp_add_conn_to_list: 0x01EBF968
   rt_udp_process_reset: 0x01EC13E8
   rt_udp_send_reset: 0x01EC1D40
   rt_udp_send_ack: 0x01EC1DB8
+  rt_udp_is_duplicate_packet: 0x01EC1DF8
+  rt_udp_create_shared_channel_data: 0x01EC20E8
   rt_udp_destroy_shared_channel_data: 0x01EC21C8
   rt_udp_uber_resolve_cb: 0x01EC2228
   rt_udp_get_inactivity_timeout: 0x01EC2268
   rt_udp_set_connection_inactivity_timeout: 0x01EC2280
   rt_udp_get_latency_info: 0x01EC2298
+  rt_udp_get_pool_used: 0x01EC22E0
+  rt_udp_get_sequence_id: 0x01EBD5C8
+  rt_udp_get_buffer_size: 0x01EBDE78
+  rt_udp_del_conn_from_list: 0x01EBF978
+  rt_udp_ack_list_flush: 0x01EBD5E8
+  rt_udp_find_free_connection: 0x01EBF9D0
+  rt_udp_setup_packet_sub_header: 0x01EBFA50
+  rt_udp_buffer_data_for_send: 0x01EBFB30
+  rt_udp_append_data_to_packet: 0x01EBFCC0
+  rt_udp_get_packet_seed: 0x01EBFD78
+  rt_udp_set_packet_seed: 0x01EBFE28
+  rt_udp_remove_non_delivery_critical_packets: 0x01EC0410
+  rt_udp_process_heartbeat: 0x01EC1438
+  rt_udp_process_acknowlege: 0x01EC14B8
+  rt_udp_process_unconnected_data: 0x01EC19D0
+  rt_udp_receive_messages: 0x01EC0580
+  rt_udp_process_disconnect: 0x01EC1310
   construct: 0x01ED84C8
   destruct: 0x01ED8500
   FindFirstFieldId_: 0x01ED8528
@@ -1878,6 +2092,8 @@ functions:
   destroy: 0x01EDA770
   getThisField: 0x01EDA798
   libnetb_mem_free: 0x01E9DD18
+  libnetb_mem_align_alloc: 0x01E9DD40
+  libnetb_mem_alloc: 0x01E9DCF0
   libnetb_mem_align_free: 0x01E9DD68
   GetMediusDPlayerListMetaType: 0x01EDA870
   DestroyPlayerListMetaType: 0x01EDA8C0
@@ -1902,17 +2118,34 @@ functions:
   rt_comm_platform_linkaddress_tostr: 0x01EB4E10
   rt_comm_platform_linkaddress_toext: 0x01EB4E40
   rt_comm_platform_linkaddress_toint: 0x01EB4E68
+  rt_comm_platform_startup: 0x01EB4E98
   rt_comm_platform_shutdown: 0x01EB4F80
   rt_comm_platform_update: 0x01EB4FF0
   rt_comm_platform_destroy: 0x01EB5398
   rt_comm_platform_get_local_ip: 0x01EB5A28
   rt_comm_platform_get_broadcast_ip: 0x01EB5A58
   rt_comm_platform_display_state: 0x01EB5B88
+  rt_comm_platform_send: 0x01EB53D8
+  rt_comm_platform_send_to: 0x01EB5458
+  rt_comm_platform_vsend: 0x01EB5540
+  rt_comm_platform_vsend_to: 0x01EB55C0
+  rt_comm_platform_send_echo: 0x01EB56A0
+  rt_comm_platform_receive: 0x01EB5758
+  rt_comm_platform_receive_from: 0x01EB5810
+  rt_comm_platform_receive_echo: 0x01EB58E8
+  rt_comm_platform_get_avail_bytes_to_read: 0x01EB59A0
+  rt_comm_platform_get_host_by_name: 0x01EB5A88
+  rt_comm_platform_get_remote_ip: 0x01EB5B08
+  rt_comm_platform_is_connected: 0x01EB5BC8
+  rt_comm_platform_get_local_ip_from_stack: 0x01EB5D90
+  rt_comm_platform_get_broadcast_ip_from_stack: 0x01EB5E08
+  rt_comm_platform_get_dns_servers: 0x01EB5EA0
   CallRpc: 0x01E9B788
   StrcpyD: 0x01E9B8E8
   sceInetCreate: 0x01E9BA68
   sceInetOpen: 0x01E9BAE0
   sceInetClose: 0x01E9BB28
+  sceInetRecv: 0x01E9BB70
   sceInetSend: 0x01E9BC38
   sceInetAbort: 0x01E9BCE8
   sceInetControl: 0x01E9BD30
@@ -1923,6 +2156,7 @@ functions:
   sceLibnetUnregisterHandler: 0x01E9C170
   WaitInterface: 0x01E9C1B8
   WaitInterfaceStarted: 0x01E9C240
+  GetInterfaceID: 0x01E9C258
   GetMyAddress: 0x01E9C338
   WaitGetAddressAutoUpIf: 0x01E9C358
   WaitGetAddressNoAutoUpIf: 0x01E9C3F0
@@ -1930,6 +2164,7 @@ functions:
   InsertCertificate: 0x01EE15D8
   NotSameX509Name: 0x01EE1758
   FindCertificate: 0x01EE1770
+  CreateCertificate: 0x01EE18D0
   DestroyCertificate: 0x01EE1A10
   CleanupCertificates: 0x01EE1A60
   GetCertificatePubKeyLen: 0x01EE2FE0
@@ -1941,24 +2176,39 @@ functions:
   sceBInetGetAvailBytesToRead: 0x01E9D348
   sceBInetDisplayLibnetbState: 0x01E9D378
   sceBInetIsOpened: 0x01E9D380
+  sceBLibnetTerminate: 0x01E9D740
   process_create_block: 0x01E9D9F8
   process_open_response: 0x01E9DA40
   process_sync_block: 0x01E9DCA8
   InitObjectUpdateList: 0x01EC97B8
   RemoveFromObjectUpdateList: 0x01EC9858
   NetIGetObject: 0x01EC98E8
+  NetGetMyPersistantObjectCount: 0x01EC9920
+  NetGetStreamChannel: 0x01EC9A28
   NetIGetSessionMasterClientIndex: 0x01EC9B08
   RemoteObjectCreation: 0x01EC9B30
   RemoteObjectUpdate: 0x01EC9BA0
   RemoteObjectDelete: 0x01EC9C40
+  NetFreeRemoteObject: 0x01EC9CB0
+  NetFreeLocalObject: 0x01EC9DD0
   NetIFreeObject: 0x01EC9E90
   FindFreeLocalObject: 0x01EC9FE8
+  NetIFreeAllObjects: 0x01ECA098
   NetIJoin: 0x01ECA120
+  NetIOpenDataStream: 0x01ECAA58
   NetIEndDataStream: 0x01ECAC60
+  NetIAddToDataStream: 0x01ECB988
+  NetGetDataStreamPacket: 0x01ECC1C0
+  NetIDataStreamBytesFree: 0x01ECC410
   NetISendFieldUpdates: 0x01ECC7E0
+  SendClientNetObjectUpdates: 0x01ECC808
   NetSetSessionMasterClientIndex: 0x01ECC958
+  NetCompleteJoin: 0x01ECC970
+  NetFreeAllDataStreams: 0x01ECCA90
+  NetClientJoins: 0x01ECCD48
   ReserveNetObjectsAndDataStreamsForClient: 0x01ECCE40
   NetISetMyClientObject: 0x01ECD2D0
+  NetClientLeaves: 0x01ECD368
   rt_msg_mutex_unlock: 0x01EC3498
   rt_msg_client_calc_connect_aux_udp_msg_size: 0x01EC54F0
   FUN_01ec78c8: 0x01EC78C8
@@ -1976,6 +2226,36 @@ functions:
   rt_comm_linkaddress_toext: 0x01EA8C38
   rt_comm_linkaddress_toint: 0x01EA8C68
   rt_comm_get_dns_servers: 0x01EA8DC8
+  rt_comm_destroy: 0x01EA76E8
+  rt_comm_get_interface_data: 0x01EA7E28
+  rt_comm_get_local_port: 0x01EA7E78
+  rt_comm_is_connected: 0x01EA7EC8
+  rt_comm_is_valid_channel: 0x01EA8928
+  rt_comm_metric_add_data: 0x01EA89E0
+  rt_comm_metric_update: 0x01EA8A50
+  rt_comm_startup: 0x01EA7408
+  rt_comm_shutdown: 0x01EA74A0
+  rt_comm_update: 0x01EA7538
+  rt_comm_metric_init: 0x01EA8968
+  rt_comm_echo_send: 0x01EA8CA0
+  rt_comm_echo_update: 0x01EA8CF0
+  rt_comm_echo_shutdown: 0x01EA8D80
+  rt_comm_create: 0x01EA75F8
+  rt_comm_send: 0x01EA7740
+  rt_comm_send_to: 0x01EA7830
+  rt_comm_vsend_to: 0x01EA7920
+  rt_comm_send_echo: 0x01EA79F8
+  rt_comm_receive: 0x01EA7AC8
+  rt_comm_receive_from: 0x01EA7BC8
+  rt_comm_receive_echo: 0x01EA7C98
+  rt_comm_resend_lookup_query: 0x01EA8270
+  rt_comm_generate_lookup_query: 0x01EA80F8
+  rt_comm_process_response_header: 0x01EA8518
+  rt_comm_process_rr: 0x01EA8720
+  rt_isdigit: 0x01EA88A0
+  rt_comm_check_for_query_response: 0x01EA8350
+  rt_comm_linkaddress_isequal: 0x01EA8BD0
+  rt_comm_metric_update_single: 0x01EA8AC8
   MediusUniqueCallbackErrorMessageHandler: 0x01EDBB28
   MediusUniqueCallbackSessionBeginResponseHandler: 0x01EDBB60
   MediusUniqueCallbackSessionEndResponseHandler: 0x01EDBBC0
@@ -2114,11 +2394,21 @@ functions:
   MediusUniqueCallbackAccountUpdateStats_OpenAccessResponseHandler: 0x01EDDED0
   MediusUniqueCallbackAddPlayerToClan_ByClanOfficerResponseHandler: 0x01EDDF08
   MediusMessageDestCreate: 0x01EDB3E0
+  _getTransactionId: 0x01EDB438
   _packTransaction: 0x01EDB478
+  _packMessage: 0x01EDB5C0
+  constructIn: 0x01EDB658
+  constructOut: 0x01EDB6F8
+  sendResponse: 0x01EDB8B8
+  sendRequest: 0x01EDB908
+  sendResult: 0x01EDB980
+  sendException: 0x01EDBA40
   getObjectSize___dupe3: 0x01EDBB20
   NetRegisterObjectStart: 0x01EC9238
   NetSetDefaultNetUseObjectsInParams: 0x01EC9288
   NetUseObjects: 0x01EC92E8
+  NetObjectField: 0x01EC9340
+  NetCreateObject: 0x01EC93E8
   NetGetObject: 0x01EC94C0
   NetSetMyClientObject: 0x01EC9530
   NetReleaseObjectPrivateOwnership: 0x01EC9580
@@ -2183,6 +2473,7 @@ functions:
   MediusClanLadderPosition: 0x01ED5428
   MediusGetClanMemberList_ExtraInfo: 0x01ED54A8
   InitSequence: 0x01ED3B08
+  AddSequence: 0x01ED3B60
   DefaultInit___dupe3: 0x01EF3780
   FreeContexts: 0x01EF3CF0
   GetDimensions: 0x01EF3C2C
@@ -9367,6 +9658,113 @@ objects:
       - {object: medius/rt_crypt/src/rt_crypt, section: .medius_crypt_KM_Decrypt2, start: 0x01EB4778, end: 0x01EB4990}
       - {object: medius/rt_crypt/src/rt_crypt, section: .medius_crypt_KM_RSAAdjust, start: 0x01EB4990, end: 0x01EB4A28}
       - {object: medius/rt_crypt/src/rt_crypt, section: .medius_crypt_GetSoftwareKeyPair, start: 0x01EB4A28, end: 0x01EB4B40}
+  medius/dme_object/src/ClientMgr:
+    text_start: 0x01EC8E58
+    text_end: 0x01EC9238
+    slots:
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetInitializeClients, start: 0x01EC8E58, end: 0x01EC8EA8}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetIGetClient, start: 0x01EC8EA8, end: 0x01EC8F00}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetIGetClientStatus, start: 0x01EC8F00, end: 0x01EC8F68}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetCreateClient, start: 0x01EC8F68, end: 0x01EC8FB8}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetFreeClient, start: 0x01EC8FB8, end: 0x01EC8FF0}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetFreeClients, start: 0x01EC8FF0, end: 0x01EC9060}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetFreeAllClients, start: 0x01EC9060, end: 0x01EC90C0}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetFreeClientPointers, start: 0x01EC90C0, end: 0x01EC90E0}
+      - {object: medius/dme_object/src/ClientMgr, section: .medius_clientmgr_NetISendMyClientUpdate, start: 0x01EC90E0, end: 0x01EC9238}
+  medius/dme_object/src/DmeObjectRegister:
+    text_start: 0x01ECF658
+    text_end: 0x01ECFCD8
+    slots:
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIRegisterObjectStart, start: 0x01ECF658, end: 0x01ECF6B8}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIObjectField, start: 0x01ECF6B8, end: 0x01ECF810}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_RegisterChildStructure, start: 0x01ECF810, end: 0x01ECF968}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIRegisterStructure, start: 0x01ECF968, end: 0x01ECFB68}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIRegisterObjectFilter, start: 0x01ECFB68, end: 0x01ECFBD8}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIRegisterRemoteObjectCallback, start: 0x01ECFBD8, end: 0x01ECFC30}
+      - {object: medius/dme_object/src/DmeObjectRegister, section: .medius_objreg_NetIRegisterDataStream, start: 0x01ECFC30, end: 0x01ECFCD8}
+  medius/rt_upnp/src/rt_upnp:
+    text_start: 0x01EC2618
+    text_end: 0x01EC2BC0
+    slots:
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_create, start: 0x01EC2618, end: 0x01EC26C8}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_destroy, start: 0x01EC26C8, end: 0x01EC2700}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_resolve_external_address, start: 0x01EC2700, end: 0x01EC27F8}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_get_external_address, start: 0x01EC27F8, end: 0x01EC2840}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_disable_natservice_heartbeat, start: 0x01EC2840, end: 0x01EC2868}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_uber_resolve, start: 0x01EC2868, end: 0x01EC28B8}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_update, start: 0x01EC28B8, end: 0x01EC2920}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_rt_upnp_set_memory_ceiling, start: 0x01EC2920, end: 0x01EC2928}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_upnp_iresolve_cb, start: 0x01EC2928, end: 0x01EC2960}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_process_heartbeat_timeslice, start: 0x01EC2960, end: 0x01EC29E8}
+      - {object: medius/rt_upnp/src/rt_upnp, section: .medius_upnp_process_nat_resolution_timeslice, start: 0x01EC29E8, end: 0x01EC2BC0}
+  medius/dme_client/src/DmeGameFind:
+    text_start: 0x01E9F050
+    text_end: 0x01E9FF08
+    slots:
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_LANFindGetMyPeerDesc, start: 0x01E9F050, end: 0x01E9F218}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_LANFindPacketHandler, start: 0x01E9F218, end: 0x01E9F498}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_LANFindResultsPacketHandler, start: 0x01E9F498, end: 0x01E9F690}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_SendLANFindResultsOnExchange, start: 0x01E9F690, end: 0x01E9F728}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_SendLANFindReply, start: 0x01E9F728, end: 0x01E9F928}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_InitLANFindReply, start: 0x01E9F928, end: 0x01E9FB40}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_OnReceivedLANFindRequest, start: 0x01E9FB40, end: 0x01E9FCF8}
+      - {object: medius/dme_client/src/DmeGameFind, section: .medius_gamefind_OnReceivedLANFindReply, start: 0x01E9FCF8, end: 0x01E9FF08}
+  medius/dme_client/src/DmeToken:
+    text_start: 0x01EA62C8
+    text_end: 0x01EA6C3C
+    slots:
+      - {object: medius/dme_client/src/DmeToken, section: .medius_dmetoken_HostProcessTokenMessage, start: 0x01EA62C8, end: 0x01EA6470}
+      - {object: medius/dme_client/src/DmeToken, section: .medius_dmetoken_TokenEvent, start: 0x01EA6470, end: 0x01EA67C0}
+      - {object: medius/dme_client/src/DmeToken, section: .medius_dmetoken_TokenHostEvent, start: 0x01EA67C0, end: 0x01EA6A58}
+      - {object: medius/dme_client/src/DmeToken, section: .medius_dmetoken_TokenNotifyEvent, start: 0x01EA6A58, end: 0x01EA6C3C}
+  medius/MediusDList/src/MediusDField:
+    text_start: 0x01ED9088
+    text_end: 0x01ED92C4
+    slots:
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_getFieldId, start: 0x01ED9088, end: 0x01ED90A0}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_getTypeId, start: 0x01ED90A0, end: 0x01ED90B8}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_getSize, start: 0x01ED90B8, end: 0x01ED90D8}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_copy, start: 0x01ED90D8, end: 0x01ED9148}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_get, start: 0x01ED9148, end: 0x01ED91C8}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_set, start: 0x01ED91C8, end: 0x01ED9230}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_PrintValueByTypeId_, start: 0x01ED9230, end: 0x01ED9238}
+      - {object: medius/MediusDList/src/MediusDField, section: .medius_dfield_print, start: 0x01ED9238, end: 0x01ED92C4}
+  medius/rt_util/ps2/rt_ac_util:
+    text_start: 0x01EC2BC0
+    text_end: 0x01EC3288
+    slots:
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_get_total_interrupt_handlers, start: 0x01EC2BC0, end: 0x01EC2D60}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_get_active_thread_count, start: 0x01EC2D60, end: 0x01EC2DE8}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_get_remenant_thread_count, start: 0x01EC2DE8, end: 0x01EC2E80}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_get_thread_info, start: 0x01EC2E80, end: 0x01EC2F68}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_iop_memory_request, start: 0x01EC2F68, end: 0x01EC3008}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_free_iop_data, start: 0x01EC3008, end: 0x01EC3028}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_iop_query, start: 0x01EC3028, end: 0x01EC31C8}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_rt_ac_iop_relocatable_tweak, start: 0x01EC31C8, end: 0x01EC3238}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_my_intc_handler, start: 0x01EC3238, end: 0x01EC3240}
+      - {object: medius/rt_util/ps2/rt_ac_util, section: .medius_acutil_get_n_intc, start: 0x01EC3240, end: 0x01EC3288}
+  medius/rt_libnet/common/src/dma_pump:
+    text_start: 0x01E9B0F0
+    text_end: 0x01E9B784
+    slots:
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_startup, start: 0x01E9B0F0, end: 0x01E9B240}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_get_local_proc_info, start: 0x01E9B240, end: 0x01E9B268}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_set_remote_proc_info, start: 0x01E9B268, end: 0x01E9B290}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_shutdown, start: 0x01E9B290, end: 0x01E9B2D0}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_request_block, start: 0x01E9B2D0, end: 0x01E9B460}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_send_block, start: 0x01E9B460, end: 0x01E9B468}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_update, start: 0x01E9B468, end: 0x01E9B640}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_get_block, start: 0x01E9B640, end: 0x01E9B700}
+      - {object: medius/rt_libnet/common/src/dma_pump, section: .medius_dmapump_dma_pump_release_block, start: 0x01E9B700, end: 0x01E9B784}
+  medius/rt_ssl/src/ClientMsg:
+    text_start: 0x01EDEB80
+    text_end: 0x01EDF418
+    slots:
+      - {object: medius/rt_ssl/src/ClientMsg, section: .medius_clientmsg_CreateClientHelloMsg, start: 0x01EDEB80, end: 0x01EDEEB8}
+      - {object: medius/rt_ssl/src/ClientMsg, section: .medius_clientmsg_CreateClientKeyExchangeMsg, start: 0x01EDEEB8, end: 0x01EDF0D0}
+      - {object: medius/rt_ssl/src/ClientMsg, section: .medius_clientmsg_CreateChangeCipherSpecMsg, start: 0x01EDF0D0, end: 0x01EDF1A0}
+      - {object: medius/rt_ssl/src/ClientMsg, section: .medius_clientmsg_CreateClientFinishedMsg, start: 0x01EDF1A0, end: 0x01EDF348}
+      - {object: medius/rt_ssl/src/ClientMsg, section: .medius_clientmsg_VerifyServerMAC, start: 0x01EDF348, end: 0x01EDF418}
   sdk/libezcnf:
     text_start: 0x01E9A000
     text_end: 0x01E9A4A0
@@ -9472,8 +9870,18 @@ rodata:
       - {object: svo3/UTF8_Util, function: UTF8_CountCharacters, section: .svo_utf8_UTF8_CountCharacters.rodata, start: 0x0019D780, end: 0x0019D798}
       - {object: medius/MediusClientLibrary/src/MediusBilling, function: MediusBillingClientVersion, section: .medius_billing_MediusBillingClientVersion.rodata, start: 0x00197DF8, end: 0x00197E22}
       - {object: medius/MediusClientLibrary/src/MediusClient, function: MediusAccountLogoutInternal, section: .medius_client_MediusAccountLogoutInternal.rodata, start: 0x001984F8, end: 0x0019851C}
+      - {object: medius/MediusClientLibrary/src/MediusClient, function: BillingLoginCallback, section: .medius_client_BillingLoginCallback.rodata, start: 0x001981E8, end: 0x0019836A}
+      - {object: medius/MediusClientLibrary/src/MediusClient, function: BillingLoginCallback, section: .medius_client_BillingLoginCallback.rodata.1, start: 0x00198370, end: 0x0019839C}
+      - {object: medius/MediusClientLibrary/src/MediusClient, function: BillingLogoutCallback, section: .medius_client_BillingLogoutCallback.rodata, start: 0x001983A0, end: 0x001983BE}
+      - {object: medius/MediusClientLibrary/src/MediusClient, function: MediusAccountLoginInternal, section: .medius_client_MediusAccountLoginInternal.rodata, start: 0x00198478, end: 0x0019849C}
+      - {object: medius/MediusClientLibrary/src/MediusClient, function: MediusAccountLogin, section: .medius_client_MediusAccountLogin.rodata, start: 0x001983F0, end: 0x00198478}
       - {object: medius/dme_client/src/DmeLocal, function: DMEmalloc, section: .medius_dmelocal_DMEmalloc.rodata, start: 0x00195DF0, end: 0x00195E0C}
+      - {object: medius/dme_client/src/DmeLocal, function: MapMsgClientFailureReason, section: .medius_dmelocal_MapMsgClientFailureReason.rodata, start: 0x00195E40, end: 0x00195E68}
+      - {object: medius/dme_client/src/DmeLocal, function: NetSetIncomingClient, section: .medius_dmelocal_NetSetIncomingClient.rodata, start: 0x00195E90, end: 0x00195EB0}
+      - {object: medius/dme_client/src/DmeLocal, function: NetProcessEchoRequests, section: .medius_dmelocal_NetProcessEchoRequests.rodata, start: 0x00195EB0, end: 0x00195EC4}
+      - {object: medius/rt_util/ps2/rt_ac_util, function: rt_ac_iop_relocatable_tweak, section: .medius_acutil_rt_ac_iop_relocatable_tweak.rodata, start: 0x00197790, end: 0x001977E0}
       - {object: medius/dme_client/src/Dme, function: NetGetClientVersion, section: .medius_dme_NetGetClientVersion.rodata, start: 0x00195B58, end: 0x00195B65}
       - {object: medius/rt_libnet/ee/src/libnet, function: CallRpc, section: .medius_libnet_CallRpc.rodata, start: 0x00195858, end: 0x001958B9}
       - {object: medius/dme_client/src/DmeAddress, function: BinaryAddressToNetAddress, section: .medius_dmeaddr_BinaryAddressToNetAddress.rodata, start: 0x00195B70, end: 0x00195B94}
       - {object: medius/dme_client/src/DmeAddress, function: NetAddressToBinaryAddress, section: .medius_dmeaddr_NetAddressToBinaryAddress.rodata, start: 0x00195BD0, end: 0x00195BF4}
+      - {object: medius/rt_udp/src/rt_p2p, function: rt_udp_event_cb, section: .medius_p2p_rt_udp_event_cb.rodata, start: 0x00197330, end: 0x00197348}

@@ -48,7 +48,26 @@ void MEDIUS_TIMEBASE_SECTION(rt_timebase_reset_globaltime) rt_timebase_reset_glo
     rtTimebaseGlobalTime = time;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_timebase", rt_timebase_update_globaltime);
+int MEDIUS_TIMEBASE_SECTION(rt_timebase_update_globaltime) rt_timebase_update_globaltime(RT_TIME_VAL roundTrip, RT_TIME_VAL serverTime)
+{
+    int half;
+    int index;
+    int percentile;
+    RT_TIME_VAL global;
+
+    if (!rtTimebaseStarted) return 1;
+    half = roundTrip >> 1;
+    index = rtTimebaseDelays.index;
+    rtTimebaseDelays.delay[index] = half;
+    if (rtTimebaseDelays.count < RT_TIMEBASE_HISTORY) rtTimebaseDelays.count++;
+    index++;
+    rt_timebase_get_percentiledelay((RT_TIME_VAL *)&percentile);
+    rt_timebase_get_globaltime(&global);
+    if (percentile >= half) rt_timebase_reset_globaltime(serverTime + half);
+    if (index >= RT_TIMEBASE_HISTORY) index = 0;
+    rtTimebaseDelays.index = index;
+    return 0;
+}
 
 // Bubble-sorts a copy of the history and returns the 5th-percentile delay (at least entry 1).
 int MEDIUS_TIMEBASE_SECTION(rt_timebase_get_percentiledelay) rt_timebase_get_percentiledelay(RT_TIME_VAL *delay)
