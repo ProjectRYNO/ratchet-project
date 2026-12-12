@@ -1,6 +1,96 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  FUN_00516140: 0x00516140
+  FUN_00527050: 0x00527050
+  FUN_00527310: 0x00527310
+  IsGadgetQuickSelectable: 0x00547ac8
+  HasMod: 0x00549b38
+  RemovePoolMod___dupe2: 0x0054a038
+  GB_UpdatePlayerHillReward: 0x00546d90
+  GB_UpdateNodeLockDown: 0x005471b0
+  SpawnWaterRings: 0x00513ab8
+  DropFlag: 0x00522bf8
+  FUN_00525c00: 0x00525c00
+  GadgetAmmoAdd: 0x00547f58
+  HandleClassEvent: 0x00540308
+  FUN_0051a638: 0x0051a638
+  MakeVisible: 0x005239c8
+  Update___dupe108: 0x0053feb0
+  GetPadFly: 0x00513570
+  ScaleAnim: 0x00513628
+  ScaleGetHitMomentum: 0x00517b28
+  HandleStrafeMovement: 0x0051afd8
+  ApplyTaper: 0x0051fb80
+  GetSnapJumpDir: 0x005210b0
+  StateChangeIsLegal: 0x00521358
+  QueueRespawnHelpMess: 0x00525cb0
+  GiveMeRandomWeapons: 0x00525ee0
+  GetObject___dupe2: 0x00511060
+  CoreIdle: 0x00512650
+  DecHitPoints: 0x005127a8
+  PosEffects: 0x00513278
+  RotEffects: 0x005132f8
+  EndFiringAnim: 0x005168e0
+  StrafeTurnTowardCam: 0x0051aef8
+  GetIdealThrustForWalk: 0x0051b668
+  Turn: 0x0051bb40
+  CrouchJumpTransitions: 0x00522380
+  IdleCycleFiringTransition: 0x005225d0
+  FUN_00522868: 0x00522868
+  GB_DisplayHelpMsgs: 0x00522a30
+  FUN_00522af8: 0x00522af8
+  IsFPSModeActive: 0x00525190
+  mpFPSCam_NetTargetingAnnoyingSpecialCases: 0x00526d38
+  DeleteMaster: 0x00511520
+  GB_GameControllerDisplayKillMessage: 0x005431c8
+  GB_UpdateNodesOwnedList: 0x00546c48
+  GadgetHasAmmo: 0x00547ec8
+  AddGadgetXP: 0x005481a8
+  GetGadgetLevelProgress: 0x00548280
+  GetGadgetDamageDirectly: 0x00548398
+  GetGadgetPowerDirectly: 0x005484c8
+  GetGadgetRefireRate: 0x00548580
+  FUN_00548df8: 0x00548df8
+  AddPoolMod: 0x00549d20
+  AddPoolMod___dupe3: 0x00549f08
+  GadgetIsModSupported: 0x0054a0c0
+  GadgetIsModSupported___dupe2: 0x0054a190
+  ActivateMod___dupe2: 0x0054a370
+  ActivateMod___dupe3: 0x0054a400
+  FUN_0054a4a0: 0x0054a4a0
+  FUN_0054a580: 0x0054a580
+  GB_DisplayDroppedPlayerMsg: 0x005419d0
+  GB_IsWeaponEnabled: 0x00546a20
+  GB_StartGameStatsAdjust: 0x00546a68
+  GB_GetPlayerScore: 0x00546bc0
+  CreateReservedObject: 0x005111d0
+  FPS_ResetCameraHeight: 0x00525650
+  CreateMaster: 0x00511450
+  GetTeamCount: 0x0053fac8
+  FeetSounds: 0x00512dc0
+  UpdateCameraData: 0x00513018
+  GetSpecialIdle: 0x00521eb0
+  IsLoopingAnim: 0x00523090
+  ResetTweakers: 0x00512940
+  ClearIdleTweakVals: 0x00514a58
+  UpdateStateHistory: 0x00521250
+  TransBackpackAnim: 0x00522d00
+  IsPlayerLinkHealthy: 0x00526470
+  DeIceMe: 0x0051a790
+  LookmodeTransition: 0x00534c40
+  GetJuggSafeTeam: 0x00512748
+  ZeroMovement: 0x00517af0
+  QueueGadgetEvent: 0x00522928
+  PeekGadgetEvent: 0x005229a0
+  GetGadgetEvent: 0x005229e0
+  PlayBackpackIdle: 0x00522c70
+  GetBackpackAnim: 0x00522e18
+  SnapAnim: 0x00523210
+  GetStartWeaponGadgetId: 0x00525e30
+  CreateSheepDeathEvent: 0x005263e0
+  mp_PlayControllerHelp: 0x00526fd8
+  TryFlailAttack: 0x0053b4c0
   HasGadget: 0x00548da0
   FindMaxGadgetLevel: 0x00547c10
   RemoveGadget: 0x00548f48
@@ -3806,6 +3896,17 @@ functions:
   ShadowClipPolyNoNear: 0x004DE628
 
 objects:
+  game/guber/HeroTransitions:
+    text_start: 0x00534c40
+    text_end: 0x0053c8f8
+    slots:
+      - {object: game/guber/HeroTransitions, section: .game_LookmodeTransition, start: 0x00534c40, end: 0x00534d70}
+      - {object: game/guber/HeroTransitions, section: .game_Transitions, start: 0x00534d70, end: 0x0053b4c0}
+      - {object: game/guber/HeroTransitions, section: .game_TryFlailAttack, start: 0x0053b4c0, end: 0x0053b578}
+      - {object: game/guber/HeroTransitions, section: .game_GadgetTransitions, start: 0x0053b578, end: 0x0053c3d8}
+      - {object: game/guber/HeroTransitions, section: .game_SwimSurfTransition, start: 0x0053c3d8, end: 0x0053c800}
+      - {object: game/guber/HeroTransitions, section: .game_UnderwaterTransitions, start: 0x0053c800, end: 0x0053c8c0}
+      - {object: game/guber/HeroTransitions, section: .game_func_0053C8C0, start: 0x0053c8c0, end: 0x0053c8f8}
   game/guber/GameController:
     text_start: 0x00540b40
     text_end: 0x005479f0
@@ -10476,6 +10577,9 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/guber/GuberMoby, function: HandleClassEvent, section: .game_HandleClassEvent.rodata, start: 0x003d4b50, end: 0x003d4b64}
+      - {object: game/guber/Hero, function: FeetSounds, section: .game_FeetSounds.rodata, start: 0x003d3c10, end: 0x003d3d84}
+      - {object: game/guber/Hero, function: GetStartWeaponGadgetId, section: .game_GetStartWeaponGadgetId.rodata, start: 0x003d3dc8, end: 0x003d3de8}
       - {object: game/guber/GameController, function: GB_GadgetIdToIndex, section: .game_GB_GadgetIdToIndex.rodata, start: 0x003d4cd0, end: 0x003d4d0c}
       - {object: game/guber/GameController, function: GB_IndexToGadgetId, section: .game_GB_IndexToGadgetId.rodata, start: 0x003d4d10, end: 0x003d4d34}
       - {object: game/sound, function: lineEmitterSetAttrib, section: .game_lineEmitterSetAttrib.rodata, start: 0x003D2D10, end: 0x003D2D2C}

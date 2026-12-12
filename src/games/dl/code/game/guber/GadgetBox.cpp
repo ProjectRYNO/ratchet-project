@@ -1,6 +1,23 @@
 #include "common.h"
 #include "game_section.h"
 #include "GadgetBox.h"
+#include "../network/nw.h"
+bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
+void AddPoolMod(GadgetBox *, modBasicType_e, s32, s32) __asm__("AddPoolMod");
+bool ActivateMod(GadgetBox *, s32, modPostFXType_e) __asm__("ActivateMod___dupe2");
+bool ActivateMod(GadgetBox *, modWeaponType_e) __asm__("ActivateMod___dupe3");
+extern nwGameOptions_t *g_NW_GameOptions;
+bool GadgetHasAmmo(GadgetBox *, s32) __asm__("GadgetHasAmmo");
+bool ActivateMod(GadgetBox *, s32, modBasicType_e) __asm__("ActivateMod");
+void GB_QueueGiveModMsg(s16, s32, s32) __asm__("GB_QueueGiveModMsg");
+s32 M4265_GetHoloshieldDuration(s32) __asm__("FUN_004332b0");
+float GetGadgetRefireRate(s32) __asm__("GetGadgetRefireRate");
+extern GadgetMegaLevelInfo g_GadgetMegaLevelInfos[];
+s32 GetLevelUpXP(s32, s32) __asm__("FUN_005480a8");
+float GetGadgetLevelProgress(GadgetBox *, s32) __asm__("GetGadgetLevelProgress");
+bool AddGadgetXP(GadgetBox *, s32, s32) __asm__("AddGadgetXP");
+bool DeactivateBasicMod(GadgetBox *, s32, modBasicType_e, bool) __asm__("FUN_0054a4a0");
+void MakeAvailable(GadgetBox *, s32, s32, s32, s32) __asm__("FUN_00548df8");
 extern s32 g_GadgetLevels[][10];
 extern s32 g_BasicModUpgChart[][10];
 extern s32 g_PostFXFlags[];
@@ -32,7 +49,7 @@ float GetGadgetDamage(GadgetBox *box, s32 rootID, s32 damageType, s32 multiplier
 s32 GetGadgetPower(GadgetBox *box, s32 rootID) __asm__("GetGadgetPower");
 float GetGadgetSpeed(s32 rootID) __asm__("GetGadgetSpeed");
 GadgetLevelDef & GetGadgetLevelDef(s32 rootID, s32 level) __asm__("GetGadgetLevelDef");
-u8 HasGadget(GadgetBox *box, s32 rootID) __asm__("HasGadget");
+u64 HasGadget(GadgetBox *box, s32 rootID) __asm__("HasGadget");
 bool IsGadgetUpgraded(GadgetBox *box, s32 rootID) __asm__("IsGadgetUpgraded");
 void UpgradeGadget(GadgetBox *box, s32 rootID) __asm__("UpgradeGadget___dupe2");
 s32 NumPoolMod(GadgetBox *box, modBasicType_e modID) __asm__("NumPoolMod");
@@ -92,7 +109,14 @@ GAME_SECTION(IsGadgetCoopOnly) bool IsGadgetCoopOnly(s32 rootID)
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", IsGadgetQuickSelectable);
+GAME_SECTION(IsGadgetQuickSelectable) bool IsGadgetQuickSelectable(s32 rootID)
+{
+	bool ok = false;
+	if (rootID == 1) return false;
+	s32 type = GadgetBox::GetGadgetDef(rootID, 0).type;
+	if (!type) return true;
+	return ok;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GB_QueuePrintMsg);
 
@@ -166,9 +190,25 @@ GAME_SECTION(GetGadgetMaxAmmo) s16 GetGadgetMaxAmmo(GadgetBox *box, s32 rootID)
 	return maxAmmoBase + ammoMods * g_AmmoModChart[rootID];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GadgetHasAmmo);
+GAME_SECTION(GadgetHasAmmo) bool GadgetHasAmmo(GadgetBox *box, s32 rootID)
+{
+	if (!GadgetBox::GetGadgetDef(rootID, 0).maxAmmo) return true;
+	return GetGadgetAmmo(box, rootID) > 0 || (g_gameType == 1 && g_NW_GameOptions->gameFlags[0x20]);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GadgetAmmoAdd);
+GAME_SECTION(GadgetAmmoAdd) s32 GadgetAmmoAdd(GadgetBox *box, s32 rootID, s32 ammo)
+{
+	s32 maxAmmo = GetGadgetMaxAmmo(box, rootID);
+	if (!maxAmmo) return 0;
+	s32 currentAmmo = GetGadgetAmmo(box, rootID);
+	s32 newAmmo = currentAmmo + ammo;
+	if (newAmmo > maxAmmo) newAmmo = maxAmmo;
+	SetGadgetAmmo(box, rootID, newAmmo);
+	s32 left = currentAmmo - maxAmmo;
+	if (left > 0) SetGadgetAmmo(box, rootID, maxAmmo);
+	else left = 0;
+	return left;
+}
 
 GAME_SECTION(GadgetAmmoSub) void GadgetAmmoSub(GadgetBox *box, s32 rootID, s32 ammo)
 {
@@ -197,18 +237,56 @@ GAME_SECTION(GetGadgetXP) s32 GetGadgetXP(GadgetBox *box, s32 rootID)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_005480a8);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", AddGadgetXP);
+GAME_SECTION(AddGadgetXP) bool AddGadgetXP(GadgetBox *box, s32 rootID, s32 iXP)
+{
+	clampIndex(rootID);
+	if (rootID < 0) rootID = 0;
+	if (GetGadgetLevel(box, rootID) < 0 || !GadgetBox::GetGadgetDef(rootID, 0).isWeapon) return false;
+	s32 curLevel = GetGadgetLevel(box, rootID);
+	if (curLevel == 98 || curLevel == 9) return false;
+	s32 iNewXP = GetGadgetXP(box, rootID) + iXP;
+	SetGadgetXP(box, rootID, iNewXP);
+	return iNewXP >= GetLevelUpXP(rootID, curLevel);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetLevelProgress);
+GAME_SECTION(GetGadgetLevelProgress) float GetGadgetLevelProgress(GadgetBox *box, s32 rootID)
+{
+	if (!rootID) return 0.0f;
+	clampIndex(rootID);
+	if (rootID < 0) rootID = 0;
+	if (!GadgetBox::GetGadgetDef(rootID, 0).isWeapon) return 0.0f;
+	s32 curLevel = GetGadgetLevel(box, rootID);
+	s32 prevLevel = GetGadgetPrevLevel(box, rootID);
+	if (curLevel == FindMaxGadgetLevel(rootID) || curLevel == 9) return 1.0f;
+	s32 iLower = curLevel == 0 ? 0 : GetLevelUpXP(rootID, prevLevel);
+	s32 iUpper = GetLevelUpXP(rootID, curLevel) - iLower;
+	s32 iCurXP = GetGadgetXP(box, rootID) - iLower;
+	return (float)iCurXP / (float)iUpper;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetDamageDirectly);
+GAME_SECTION(GetGadgetDamageDirectly) float GetGadgetDamageDirectly(s32 rootID, s32 level, s32 gDamageType, s32 multiplier)
+{
+	if (g_gameType == 1) {
+		if (!gDamageType) gDamageType = 2;
+		else if (gDamageType == 1) gDamageType = 3;
+	}
+	float fDamage = GetGadgetLevelDef(rootID, level).gadgetDamage[gDamageType] * multiplier;
+	if (IsGameInChallengeMode() && level >= 10) {
+		fDamage += (level - 9) * g_GadgetMegaLevelInfos[rootID].damageIncrement;
+	}
+	return fDamage;
+}
 
 GAME_SECTION(GetGadgetDamage) float GetGadgetDamage(GadgetBox *box, s32 rootID, s32 damageType, s32 multiplier)
 {
 	return GetGadgetDamageDirectly(rootID, GetGadgetLevel(box, rootID), damageType, multiplier);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetPowerDirectly);
+GAME_SECTION(GetGadgetPowerDirectly) s32 GetGadgetPowerDirectly(s32 rootID, s32 level)
+{
+	if (rootID == 8) return M4265_GetHoloshieldDuration(level);
+	return (s32)(GetGadgetDamageDirectly(rootID, level, 0, 1) * 10.0f);
+}
 
 GAME_SECTION(GetGadgetPower) s32 GetGadgetPower(GadgetBox *box, s32 rootID)
 {
@@ -222,7 +300,18 @@ GAME_SECTION(GetGadgetSpeed) float GetGadgetSpeed(s32 rootID)
 	return GadgetBox::GetGadgetDef(rootID, 0).metersPerSec1 * (1.0f / 60.0f);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetRefireRate);
+GAME_SECTION(GetGadgetRefireRate) float GetGadgetRefireRate(s32 rootID)
+{
+	float shotsPerSec = GadgetBox::GetGadgetDef(rootID, 0).shotsPerSec1;
+	if (g_gameType == 1) {
+		switch (rootID) {
+		case 9: shotsPerSec = GadgetBox::GetGadgetDef(7, 0).shotsPerSec1; break;
+		case 3: shotsPerSec = 1.5f; break;
+		case 2: shotsPerSec = 8.5f; break;
+		}
+	}
+	return 1.0f / shotsPerSec;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_00548620);
 
@@ -251,7 +340,7 @@ GAME_SECTION(GetGadgetDef) GadgetDef &GadgetBox::GetGadgetDef(int gadgetID, int 
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetLevelDef);
 
-GAME_SECTION(HasGadget) u8 HasGadget(GadgetBox *box, s32 rootID)
+GAME_SECTION(HasGadget) u64 HasGadget(GadgetBox *box, s32 rootID)
 {
 	clampIndex(rootID);
 	if (rootID < 0) rootID = 0;
@@ -265,7 +354,20 @@ GAME_SECTION(IsGadgetUpgraded) bool IsGadgetUpgraded(GadgetBox *box, s32 rootID)
 	return GetGadgetLevel(box, rootID) > 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_00548df8);
+GAME_SECTION(FUN_00548df8) void MakeAvailable(GadgetBox *box, s32 rootID, s32 level, s32 giveMaxAmmo, s32 giveMod)
+{
+	if (HasGadget(box, rootID)) return;
+	SetGadgetLevel(box, rootID, level);
+	GadgetDef &gadgetDef = GadgetBox::GetGadgetDef(rootID, 0);
+	modBasicType_e defaultBasicMod = (modBasicType_e)GadgetBox::GetDefaultBasicMod(rootID, 0);
+	if (g_gameType != 1 && !level && !NumModActive(box, rootID, defaultBasicMod)) {
+		if (!giveMod && NumPoolMod(box, defaultBasicMod)) ActivateMod(box, rootID, defaultBasicMod);
+		else AddPoolMod(box, defaultBasicMod, -1, rootID);
+	}
+	if (gadgetDef.isWeapon && (!GetGadgetAmmo(box, rootID) || giveMaxAmmo)) {
+		SetGadgetAmmo(box, rootID, GetGadgetMaxAmmo(box, rootID));
+	}
+}
 
 GAME_SECTION(RemoveGadget) void RemoveGadget(GadgetBox *box, s32 rootID)
 {
@@ -316,7 +418,14 @@ GAME_SECTION(GetModWeaponDefDirectly) modWeaponDef_t &GetModWeaponDefDirectly(s3
 
 JUNK_ASM(func_00549B30, "\taddiu $29, $29, 0x10\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", HasMod);
+GAME_SECTION(HasMod) bool HasMod(GadgetBox *box, s32 modID)
+{
+	if ((u32)(modID - 1) >= 8) return false;
+	if (NumPoolMod(box, (modPostFXType_e)modID)) return true;
+	for (s32 i = 1; i < 20; ++i)
+		if (GetActivePostFXMod(box, i) == modID) return true;
+	return false;
+}
 
 GAME_SECTION(NumPoolMod) s32 NumPoolMod(GadgetBox *box, modBasicType_e modID)
 {
@@ -349,11 +458,31 @@ GAME_SECTION(NumModTotal) s32 NumModTotal(GadgetBox *box, s32 modID)
 	return count;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", AddPoolMod);
+GAME_SECTION(AddPoolMod) void AddPoolMod(GadgetBox *box, modBasicType_e modID, s32 iCanvasID, s32 activateRootID)
+{
+	if ((u32)(modID - 1) >= 8) return;
+	++box->modBasic[modID - 1];
+	if (iCanvasID >= 0) GB_QueueGiveModMsg(GadgetBox::GetModBasicDefDirectly(modID).sModTag, iCanvasID, 200);
+	if (activateRootID >= 2) ActivateMod(box, activateRootID, modID);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", AddPoolMod___dupe2);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", AddPoolMod___dupe3);
+GAME_SECTION(AddPoolMod___dupe3) void AddPoolMod(GadgetBox *box, modWeaponType_e modID, s32 iCanvasID, s32 activateRootID)
+{
+	if ((u32)(modID - 1) >= 6) return;
+	s32 rootID = (u8)GetModWeaponDefDirectly(modID).supportedRootID;
+	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);
+	const u32 offset = (u32)&((GadgetBox *)0)->gadgets[0].modWeapon;
+	for (s32 i = 0; i < 2; ++i, cursor += sizeof(ModWeaponEntry)) {
+		if (!cursor[offset]) {
+			cursor[offset] = modID;
+			if (iCanvasID >= 0) GB_QueueGiveModMsg(GetModWeaponDefDirectly(modID).sModTag, iCanvasID, 200);
+			if (activateRootID >= 2) ActivateMod(box, modID);
+			return;
+		}
+	}
+}
 
 GAME_SECTION(RemovePoolMod) bool RemovePoolMod(GadgetBox *box, modBasicType_e modID)
 {
@@ -364,11 +493,35 @@ GAME_SECTION(RemovePoolMod) bool RemovePoolMod(GadgetBox *box, modBasicType_e mo
 
 JUNK_ASM(func_0054A030, "\taddiu $29, $29, 0x20\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", RemovePoolMod___dupe2);
+GAME_SECTION(RemovePoolMod___dupe2) bool RemovePoolMod(GadgetBox *box, modWeaponType_e modID)
+{
+	if ((u32)(modID - 1) >= 6 || !NumPoolMod(box, modID)) return false;
+	s32 rootID = (u8)GetModWeaponDefDirectly(modID).rootID;
+	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);
+	const u32 offset = (u32)&((GadgetBox *)0)->gadgets[0].modWeapon;
+	for (s32 i = 1; i >= 0; --i, cursor += sizeof(ModWeaponEntry)) {
+		if (cursor[offset] == modID) cursor[offset] = 0;
+	}
+	return true;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GadgetIsModSupported);
+GAME_SECTION(GadgetIsModSupported) bool GadgetIsModSupported(s32 rootID, s32 modID)
+{
+	ModBasicDef def = GadgetBox::GetModBasicDefDirectly(modID);
+	for (s32 i = 0; i < 10; ++i) {
+		if (def.supportedRootID[i] == rootID) return true;
+	}
+	return false;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GadgetIsModSupported___dupe2);
+GAME_SECTION(GadgetIsModSupported___dupe2) bool GadgetIsModSupported(s32 rootID, modPostFXType_e modID)
+{
+	modPostFXDef_t def = GetModPostFXDefDirectly(modID);
+	for (s32 i = 0; i < 10; ++i) {
+		if ((u8)def.supportedRootID[i] == rootID) return true;
+	}
+	return false;
+}
 
 JUNK_ASM(func_0054A260, "\taddiu $29, $29, 0x40\n\tnop\n");
 
@@ -379,13 +532,64 @@ GAME_SECTION(GetDefaultBasicMod) s32 GadgetBox::GetDefaultBasicMod(int rootID, i
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", ActivateMod);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", ActivateMod___dupe2);
+GAME_SECTION(ActivateMod___dupe2) bool ActivateMod(GadgetBox *box, s32 rootID, modPostFXType_e modID)
+{
+	if ((u32)(modID - 1) >= 8) return false;
+	DeactivatePostFXMod(box, rootID, true);
+	if (NumPoolMod(box, modID) || !modID) {
+		*(u8 *)&box->gadgets[rootID].modActivePostFX.ID = modID;
+		return true;
+	}
+	return false;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", ActivateMod___dupe3);
+GAME_SECTION(ActivateMod___dupe3) bool ActivateMod(GadgetBox *box, modWeaponType_e modID)
+{
+	if ((u32)(modID - 1) >= 6) return false;
+	s32 rootID = (u8)GetModWeaponDefDirectly(modID).rootID;
+	DeactivateWeaponMod(box, rootID, true);
+	if (NumPoolMod(box, modID) || !modID) {
+		*(u8 *)&box->gadgets[rootID].modActiveWeapon.ID = modID;
+		RemovePoolMod(box, modID);
+		return true;
+	}
+	return false;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_0054a4a0);
+GAME_SECTION(FUN_0054a4a0) bool DeactivateBasicMod(GadgetBox *box, s32 rootID, modBasicType_e modID, bool repool)
+{
+	if ((u32)(modID - 1) >= 8) return false;
+	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);
+	const u32 offset = (u32)&((GadgetBox *)0)->gadgets[0].modActiveBasic;
+	for (s32 i = 0; i < 10; ++i, cursor += sizeof(ModBasicEntry)) {
+		if (cursor[offset] == modID) {
+			cursor[offset] = 0;
+			if (repool) AddPoolMod(box, modID, -1, 0);
+			if (modID == 2) {
+				s32 maxAmmo = GetGadgetMaxAmmo(box, rootID);
+				if (GetGadgetAmmo(box, rootID) > maxAmmo) SetGadgetAmmo(box, rootID, maxAmmo);
+			}
+			return true;
+		}
+	}
+	return false;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_0054a580);
+GAME_SECTION(FUN_0054a580) bool DeactivateBasicMods(GadgetBox *box, s32 rootID, bool repool)
+{
+	bool changed = false;
+	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);
+	const u32 offset = (u32)&((GadgetBox *)0)->gadgets[0].modActiveBasic;
+	for (s32 i = 0; i < 10; ++i, cursor += sizeof(ModBasicEntry)) {
+		s32 modID = cursor[offset];
+		if (modID > 0) {
+			cursor[offset] = 0;
+			if (repool) AddPoolMod(box, (modBasicType_e)modID, -1, 0);
+			changed = true;
+		}
+	}
+	return changed;
+}
 
 GAME_SECTION(DeactivatePostFXMod) bool DeactivatePostFXMod(GadgetBox *box, s32 rootID, bool repool)
 {

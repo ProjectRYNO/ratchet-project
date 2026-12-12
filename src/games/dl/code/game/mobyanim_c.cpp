@@ -14,10 +14,6 @@ struct PoseCacheEntry {
 	/* 0x05 */ unsigned char nextIndex;
 	/* 0x06 */ char unk06[2];
 };
-struct MobyAnimLayerCommon {
-	/* 0x00 */ char unk00[0xe];
-	/* 0x0e */ short poseIndex;
-};
 extern PoseCacheEntry PoseCacheEntryList[] __asm__("PoseCacheEntryList");
 extern unsigned char MobyAnimLayerCacheUsed[] __asm__("D_266F00");
 extern MEMSLOTS MemSlots __asm__("D_0023AB00");
@@ -30,7 +26,7 @@ extern int JointCacheNumEntriesDeleted __asm__("JointCacheNumEntriesDeleted");
 extern int JointCacheNumJointsDeleted __asm__("JointCacheNumJointsDeleted");
 unsigned char *AnimGetSubskeleton(int, void *) __asm__("AnimGetSubskeleton");
 void ResetPoseCache() __asm__("ResetPoseCache");
-void FreePoseCacheEntry(MobyAnimLayerCommon *) __asm__("FreePoseCacheEntry");
+void FreePoseCacheEntry(MobyAnimLayer *) __asm__("FreePoseCacheEntry");
 void MobyResetAnimLayerCache() __asm__("MobyResetAnimLayerCache");
 void *GetMobyAnimJointMat(moby *, int) __asm__("GetMobyAnimJointMat");
 void *GetMobyAnimJointOffset(moby *, int) __asm__("GetMobyAnimJointOffset");
@@ -43,20 +39,6 @@ struct JointMat {
 	/* 0x30 */ vec4 offset;
 };
 
-struct MobyAnimLayer {
-	/* 0x00 */ struct MobySeq *animSeq;
-	/* 0x04 */ float animSeqT;
-	/* 0x08 */ float animSpeed;
-	/* 0x0c */ unsigned short animIScale;
-	/* 0x0e */ char unk0e[2];
-	/* 0x10 */ MobyAnimLayer *next;
-	/* 0x14 */ char unk14;
-	/* 0x15 */ unsigned char flags;
-	/* 0x16 */ char animJointIndexA;
-	/* 0x17 */ char animJointIndexB;
-	/* 0x18 */ float blendWeight;
-	/* 0x1c */ float blendFade;
-};
 extern unsigned char MobyAnimLayerCacheUsed[] __asm__("D_266F00");
 extern MobyAnimLayer MobyAnimLayerCache[] __asm__("D_266B00");
 void AnimEvaluate(moby *, int) __asm__("AnimEvaluate");
@@ -189,7 +171,7 @@ GAME_SECTION(AnimEvaluate) void AnimEvaluate(moby *pMoby, int QST)
 		AnimEvaluate_LowLevel(pMoby->animSeq, pMoby->animSeqT);
 	}
 	MobyAnimLayer *pLayer;
-	for (pLayer = pMoby->animLayers; pLayer; pLayer = pLayer->next) {
+	for (pLayer = pMoby->animLayers; pLayer; pLayer = pLayer->nextLayer) {
 		unsigned char *pFrameData = (unsigned char *)pLayer->animSeq->frameData;
 		if ((unsigned char)pLayer->animJointIndexA == 0xff) {
 			AnimPreprocessSubskeleton(pFrameData[6], pFrameData[7], 0, 0);
@@ -198,8 +180,8 @@ GAME_SECTION(AnimEvaluate) void AnimEvaluate(moby *pMoby, int QST)
 		} else {
 			AnimPreprocessSubskeleton(pFrameData[6], pFrameData[7], pClass->anim_joints[(unsigned char)pLayer->animJointIndexA + 1], pClass->anim_joints[(unsigned char)pLayer->animJointIndexB + 1]);
 		}
-		if (pLayer->flags & 4) {
-			PoseCacheEntry *p_entry = &PoseCacheEntryList[((MobyAnimLayerCommon *)pLayer)->poseIndex];
+		if (pLayer->animFlags & 4) {
+			PoseCacheEntry *p_entry = &PoseCacheEntryList[pLayer->poseCacheEntryIndex];
 			AnimDecompBlendCached(PoseCache + p_entry->cacheIndex * 0x20, p_entry->jointCnt, pLayer->blendWeight);
 		} else {
 			AnimEvaluateBlend_LowLevel(pLayer->animSeq, pLayer->animSeqT, pLayer->blendWeight);
@@ -239,7 +221,7 @@ GAME_SECTION(MobyAllocAnimLayer) MobyAnimLayer *MobyAllocAnimLayer(moby *pMoby)
 
 GAME_SECTION(MobyFreeAnimLayer) void MobyFreeAnimLayer(MobyAnimLayer *pLayer)
 {
-	if (pLayer->flags & 4) FreePoseCacheEntry((MobyAnimLayerCommon *)pLayer);
+	if (pLayer->animFlags & 4) FreePoseCacheEntry(pLayer);
 	MobyAnimLayerCacheUsed[pLayer - MobyAnimLayerCache] = 0;
 	FastMemZero16(pLayer, 0x20);
 }
@@ -263,19 +245,19 @@ GAME_SECTION(MobyAttachAnimLayer) MobyAnimLayer *MobyAttachAnimLayer(moby *pMoby
 		MobyAnimLayer **ppNewLayer;
 		pNewLayer->animJointIndexA = jointIdA;
 		pNewLayer->animJointIndexB = jointIdB;
-		pNewLayer->unk14 = seqId;
+		pNewLayer->animSeqId = seqId;
 		pNewLayer->animSeq = seq;
 		pNewLayer->animSeqT = seqT;
-		pNewLayer->flags = 0;
+		pNewLayer->animFlags = 0;
 		pNewLayer->animIScale = ((MobySeqFrames *)seq)->frames[(int)seqT].iscale;
 		pNewLayer->animSpeed = 1.0f;
 		pNewLayer->blendFade = 0.0f;
 		if (fadeSteps > 0) pNewLayer->blendFade = -1.0f / (float)fadeSteps;
 		pNewLayer->blendWeight = -pNewLayer->blendFade;
 		ppNewLayer = &pMoby->animLayers;
-		while (*ppNewLayer) ppNewLayer = &(*ppNewLayer)->next;
+		while (*ppNewLayer) ppNewLayer = &(*ppNewLayer)->nextLayer;
 		*ppNewLayer = pNewLayer;
-		pNewLayer->next = 0;
+		pNewLayer->nextLayer = 0;
 	}
 	return pNewLayer;
 }
@@ -291,11 +273,11 @@ GAME_SECTION(MobyDetachAnimLayer) void MobyDetachAnimLayer(moby *pMoby, MobyAnim
 	ppLayer = &pMoby->animLayers;
 	while (*ppLayer) {
 		if (*ppLayer == pLayer) {
-			*ppLayer = pLayer->next;
+			*ppLayer = pLayer->nextLayer;
 			MobyFreeAnimLayer(pLayer);
 			break;
 		}
-		ppLayer = &(*ppLayer)->next;
+		ppLayer = &(*ppLayer)->nextLayer;
 	}
 }
 
@@ -308,7 +290,7 @@ GAME_SECTION(MobyTransitionSequence) void MobyTransitionSequence(moby *pMoby, Mo
 	if (fadeSteps >= 2) {
 		MobyAnimLayer *pNewLayer = MobyAllocAnimLayer(pMoby);
 		if (pNewLayer) {
-			pNewLayer->next = pMoby->animLayers;
+			pNewLayer->nextLayer = pMoby->animLayers;
 			pMoby->animLayers = pNewLayer;
 			pNewLayer->animSeq = pMoby->animSeq;
 			float t = pMoby->animSeqT;
@@ -317,7 +299,7 @@ GAME_SECTION(MobyTransitionSequence) void MobyTransitionSequence(moby *pMoby, Mo
 			pNewLayer->animIScale = pMoby->animIScale;
 			unsigned char flags = pMoby->animFlags;
 			pNewLayer->blendWeight = 1.0f - 1.0f / (float)fadeSteps;
-			pNewLayer->flags = flags;
+			pNewLayer->animFlags = flags;
 			*(unsigned char *)&pNewLayer->animJointIndexA = 0xff;
 			*(unsigned char *)&pNewLayer->animJointIndexB = 0xff;
 			pNewLayer->blendFade = 1.0f / (float)fadeSteps;
@@ -328,10 +310,10 @@ GAME_SECTION(MobyTransitionSequence) void MobyTransitionSequence(moby *pMoby, Mo
 		while (*ppLayer) {
 			MobyAnimLayer *pLayer = *ppLayer;
 			if (pLayer->blendFade > 0.0f) {
-				*ppLayer = pLayer->next;
+				*ppLayer = pLayer->nextLayer;
 				MobyFreeAnimLayer(pLayer);
 			} else {
-				ppLayer = &pLayer->next;
+				ppLayer = &pLayer->nextLayer;
 			}
 		}
 	}
@@ -351,7 +333,7 @@ GAME_SECTION(CleanupAnimLayers) void CleanupAnimLayers(moby *pMoby)
 {
 	MobyAnimLayer *pLayer = pMoby->animLayers;
 	while (pLayer) {
-		MobyAnimLayer *pNext = pLayer->next;
+		MobyAnimLayer *pNext = pLayer->nextLayer;
 		MobyFreeAnimLayer(pLayer);
 		pLayer = pNext;
 	}
@@ -539,11 +521,11 @@ GAME_SECTION(AllocPoseCacheEntry) void AllocPoseCacheEntry(MobyAnimLayer *pLayer
 	InitQSTBuffer(joint_cnt);
 	AnimEvaluate_LowLevel(pLayer->animSeq, pLayer->animSeqT);
 	AnimCachePose(PoseCache + pEntry->cacheIndex * 0x20, joint_cnt);
-	((MobyAnimLayerCommon *)pLayer)->poseIndex = index;
-	pLayer->flags |= 4;
+	pLayer->poseCacheEntryIndex = index;
+	pLayer->animFlags |= 4;
 }
 
-GAME_SECTION(FreePoseCacheEntry) void FreePoseCacheEntry(MobyAnimLayerCommon *pLayer)
+GAME_SECTION(FreePoseCacheEntry) void FreePoseCacheEntry(MobyAnimLayer *pLayer)
 {
-	PoseCacheEntryList[pLayer->poseIndex].used = 0;
+	PoseCacheEntryList[pLayer->poseCacheEntryIndex].used = 0;
 }

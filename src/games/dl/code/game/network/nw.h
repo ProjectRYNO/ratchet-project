@@ -148,7 +148,7 @@ typedef struct tNW_Info { // 0x1680
 	/* 0x0149 */ char MyIp[20];
 	/* 0x0160 */ tNW_PlayerInfoStats MyStats;
 	/* 0x0194 */ char MyStatsHaveDropPenalty;
-	/* 0x0195 */ char IsGameRanked;
+	/* 0x0195 */ u8 IsGameRanked;
 	/* 0x0198 */ int GameLevel;
 	/* 0x019c */ char GameName[64];
 	/* 0x01dc */ char GamePassword[32];

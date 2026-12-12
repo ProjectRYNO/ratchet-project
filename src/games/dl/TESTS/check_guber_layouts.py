@@ -5,9 +5,71 @@ import struct
 import tempfile
 from check_astrm_layouts import compile_object, check_section
 
-HEADERS = ['guber/GuberMoby.h', 'guber/GuberEvent.h', 'guber/Master.h', 'guber/LevelBox.h', 'guber/GadgetBox.h', 'network/nwObjects.h', 'dead_reckon.h', 'react.h', 'FXSpawn.h', 'guber/Vehicle.h', 'guber/GameController.h', 'network/nw.h']
+HEADERS = ['update/moby4244.h', 'tuning.h', 'mobyanim_c.h', 'guber/GuberMoby.h', 'guber/GuberEvent.h', 'guber/Master.h', 'guber/LevelBox.h', 'guber/GadgetBox.h', 'network/nwObjects.h', 'dead_reckon.h', 'react.h', 'FXSpawn.h', 'guber/Vehicle.h', 'guber/GameController.h', 'network/nw.h']
 # Expected offsets from prototype dltypes, checked against retail accesses where used.
 LAYOUTS = {
+	'playerHillTime_t': (0x10, {
+		'captureTime': 0x00,
+		'lastUpdateTime': 0x04,
+		'gadgetId': 0x08,
+		'gadgetAmmo': 0x0c,
+	}),
+	'update4244_t': (0x70, {
+		'barrelPosTop': 0x00,
+		'fireDir': 0x10,
+		'vAimPos': 0x20,
+		'targetPos': 0x30,
+		'elecTimer': 0x40,
+		'M4244_ButtonTimer': 0x42,
+		'actuatorIdx': 0x44,
+		'pUser': 0x48,
+		'targetUid': 0x4c,
+		'M4244_PointLight': 0x50,
+		'M4244_FireFromTopBarrel': 0x54,
+		'M4244_OutAmmoFirstTime': 0x56,
+		'M4244_ScopeAng1': 0x58,
+		'offButtonTimer': 0x5c,
+		'pTarget': 0x60,
+		'pOtherGun': 0x64,
+		'cIsMainGun': 0x68,
+		'cpad': 0x69,
+		'ipad': 0x6c,
+	}),
+	'TN_Data': (0xb8, {
+		'killedHp': 0x00,
+		'info': 0x04,
+	}),
+	'TN_Info': (0x24, {
+		'heroDamageFactor': 0x00,
+		'enemyDamageFactor': 0x04,
+		'botThreatFactor': 0x08,
+		'crateHealthFactor': 0x0c,
+		'crateAmmoPercent': 0x10,
+		'ammoFromEnemyFactor': 0x14,
+		'speedFactor': 0x18,
+		'accuracyFactor': 0x1c,
+		'vehicleDamageFactor': 0x20,
+	}),
+	'nodesOwned_t': (0x10, {
+		'UID': 0x00,
+		'captureTime': 0x04,
+		'lastUpdateTime': 0x08,
+		'team': 0x0c,
+	}),
+	'MobyAnimLayer': (0x20, {
+		'animSeq': 0x00,
+		'animSeqT': 0x04,
+		'animSpeed': 0x08,
+		'animIScale': 0x0c,
+		'poseCacheEntryIndex': 0x0e,
+		'nextLayer': 0x10,
+		'animSeqId': 0x14,
+		'animFlags': 0x15,
+		'animJointIndexA': 0x16,
+		'animJointIndexB': 0x17,
+		'blendWeight': 0x18,
+		'blendFade': 0x1c,
+	}),
 	'Gid': (0x4, {
 	}),
 	'Guber': (0x18, {

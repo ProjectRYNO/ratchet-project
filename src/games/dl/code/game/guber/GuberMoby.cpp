@@ -10,6 +10,16 @@
 #include "../mobyupd.h"
 #include "../network/nw.h"
 
+namespace GuberMoby {
+	extern guberMoby_t ObjectMemory[512] __asm__("_9GuberMoby_ObjectMemory");
+}
+s32 kGidObjectTypeShift GAME_GP_DATA = 0;
+extern s32 *gNumLocalHeroes;
+extern s32 worldUpdateTime;
+s32 sLastPlayerDroppedTime GAME_GP_DATA = 0;
+float gNetMobyKeepMasterScore GAME_GP_DATA = 0;
+s32 GetBestMaster(guberMoby_t *, float &, float &) __asm__("GetBestMaster");
+void Update(guberMoby_t *) __asm__("Update___dupe108");
 extern tNW_Info g_nwInfo;
 extern Hero *g_Hero[10];
 s32 GetMasterHandler(guberMoby_t *) __asm__("GetMasterHandler");
@@ -22,7 +32,7 @@ void MB_SpawnInit(MobyInstance *, MobyInstance *) __asm__("MB_SpawnInit");
 mobyfuncs *GetMobyFunctions(MobyInstance *) __asm__("GetMobyFunctions");
 u32 CreateSpawned(s16, s16, guberEvent_t **, Guber *) __asm__("CreateSpawned");
 guberMoby_t *SpawnInit(s32, s32, u32, MobyInstance *, bool) __asm__("SpawnInit");
-void MakeNewTransferMasterEvent(guberMoby_t *, u8, u8, u8) __asm__("MakeNewTransferMasterEvent");
+void MakeNewTransferMasterEvent(guberMoby_t *, s32, u8, u8) __asm__("MakeNewTransferMasterEvent");
 void MakeNewNoMasterEvent(guberMoby_t *, u8, u8) __asm__("MakeNewNoMasterEvent");
 
 static inline void write(guberEvent_t *event, u32 data)
@@ -68,7 +78,7 @@ GAME_SECTION(SpawnInit) guberMoby_t *SpawnInit(s32 oClass, s32 pvarSize, u32 new
 	return self;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", func_0053FD48);
+JUNK_ASM(func_0053FD48, "\taddiu $29, $29, 0x20\n\tnop\n");
 
 GAME_SECTION(InitInstance___dupe4) void InitInstance(guberMoby_t *self)
 {
@@ -92,9 +102,38 @@ GAME_SECTION(InitInstance___dupe4) void InitInstance(guberMoby_t *self)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", GetMasterHandler);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", func_0053FEA8);
+JUNK_ASM(func_0053FEA8, "\taddiu $29, $29, 0x10\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", Update___dupe108);
+GAME_SECTION(Update___dupe108) void Update(guberMoby_t *self)
+{
+	if (!self->pMoby) return;
+	if (self->pNetUpdateFunc) ((void (*)(MobyInstance *))self->pNetUpdateFunc)(self->pMoby);
+	if (!self->enableAutoMigrateMaster || self->State == 2 || g_nwInfo.NetFrameTime <= sLastPlayerDroppedTime + 3000) return;
+	if (self->masterHandler == -1) self->masterHandler = GetMasterHandler(self);
+	s64 handleUpdate = true;
+	if (*gNumLocalHeroes > 2) handleUpdate = (s32)((((s32)self->pMoby >> 8) ^ worldUpdateTime) & 15) == 0;
+	if (!handleUpdate || self->masterHandler != g_nwInfo.MyClientIndex) return;
+	if (g_nwInfo.NetFrameTime <= self->lastMasterMigrateTime + 3000 && self->assignedMaster != -1) return;
+	float bestScore, currentMasterScore;
+	s32 bestMaster = GetBestMaster(self, bestScore, currentMasterScore);
+	if (self->assignedMaster == -1 && bestMaster != -1) {
+		MakeNewMasterEvent(self, bestMaster, self->messageNum, g_nwInfo.MyClientIndex);
+		self->assignedMaster = bestMaster;
+		++self->messageNum;
+		self->lastAssignedTransferMaster = -1;
+	} else if (self->assignedMaster != -1 && bestMaster == -1) {
+		MakeNewNoMasterEvent(self, self->messageNum, g_nwInfo.MyClientIndex);
+		self->assignedMaster = bestMaster;
+		++self->messageNum;
+		self->lastAssignedTransferMaster = bestMaster;
+	} else if (self->assignedMaster != bestMaster && self->assignedMaster != -1 && bestMaster != -1 &&
+		currentMasterScore > gNetMobyKeepMasterScore && (bestScore < gNetMobyKeepMasterScore || bestScore < currentMasterScore * 0.5f)) {
+		MakeNewTransferMasterEvent(self, bestMaster, self->messageNum, g_nwInfo.MyClientIndex);
+		self->lastAssignedTransferMaster = self->assignedMaster;
+		self->assignedMaster = bestMaster;
+		++self->messageNum;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", GetBestMaster);
 
@@ -108,7 +147,86 @@ GAME_SECTION(HandleEvent___dupe3) void HandleEvent(guberMoby_t *self, guberEvent
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", HandleClassEvent);
+static inline void eventRead(guberEvent_t *event, char *value, u32 size)
+{
+	read(event, value, size);
+}
+
+GAME_SECTION(HandleClassEvent) void HandleClassEvent(guberMoby_t *self, guberEvent_t *event)
+{
+	switch (event->netEvent.eventID) {
+	case 0: {
+		u32 newUid, parentUid;
+		s16 oClass, pvarSize;
+		eventRead(event, (char *)&newUid, 4);
+		eventRead(event, (char *)&oClass, 2);
+		eventRead(event, (char *)&pvarSize, 2);
+		eventRead(event, (char *)&parentUid, 4);
+		guberMoby_t *pNetMoby = SpawnInit(oClass, pvarSize, newUid, 0, true);
+		pNetMoby->masterHandler = event->netEvent.originClientIdx;
+		((void (*)(guberMoby_t *, guberEvent_t *))((void **)pNetMoby->__vtable)[5])(pNetMoby, event);
+		Guber *pParent = GetObject(parentUid);
+		if (pParent) ((void (*)(Guber *, Guber *))((void **)pParent->__vtable)[6])(pParent, pNetMoby);
+		break;
+	}
+	case 1: {
+		s32 UID;
+		u8 msgNum, reqClient;
+		eventRead(event, (char *)&UID, 4);
+		eventRead(event, (char *)&msgNum, 1);
+		eventRead(event, (char *)&reqClient, 1);
+		guberMoby_t *pNetMoby = (guberMoby_t *)GetObject(UID);
+		if (pNetMoby && ((pNetMoby->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 6 && pNetMoby->State != 2)
+			OnBecomeMasterEvent(pNetMoby, msgNum, reqClient);
+		break;
+	}
+	case 2: {
+		s32 UID;
+		u8 msgNum, reqClient;
+		eventRead(event, (char *)&UID, 4);
+		eventRead(event, (char *)&msgNum, 1);
+		eventRead(event, (char *)&reqClient, 1);
+		guberMoby_t *pNetMoby = (guberMoby_t *)GetObject(UID);
+		if (pNetMoby && ((pNetMoby->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 6 && pNetMoby->State != 2)
+			OnNoMasterEvent(pNetMoby, msgNum, reqClient);
+		break;
+	}
+	case 3: {
+		s32 UID;
+		u8 newMasterClientIdx, msgNum, reqClient;
+		eventRead(event, (char *)&UID, 4);
+		eventRead(event, (char *)&newMasterClientIdx, 1);
+		eventRead(event, (char *)&msgNum, 1);
+		eventRead(event, (char *)&reqClient, 1);
+		guberMoby_t *pNetMoby = (guberMoby_t *)GetObject(UID);
+		if (pNetMoby && ((pNetMoby->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 6 && pNetMoby->State != 2)
+			OnTransferMasterEvent(pNetMoby, newMasterClientIdx, msgNum, reqClient);
+		break;
+	}
+	case 4: {
+		u8 oldHandler, newHandler;
+		eventRead(event, (char *)&oldHandler, 1);
+		eventRead(event, (char *)&newHandler, 1);
+		for (s32 i = 0; i < 512; ++i) {
+			guberMoby_t *pNetMoby = &GuberMoby::ObjectMemory[i];
+			if (!pNetMoby->enableAutoMigrateMaster) continue;
+			if (pNetMoby->masterHandler == oldHandler) {
+				pNetMoby->MasterHostId = -1;
+				pNetMoby->currentMaster = -1;
+				pNetMoby->assignedMaster = -1;
+				pNetMoby->lastMessageNum = 0;
+				pNetMoby->messageNum = 1;
+				pNetMoby->masterHandler = newHandler;
+			} else if (pNetMoby->assignedMaster == oldHandler) {
+				pNetMoby->MasterHostId = -1;
+				pNetMoby->currentMaster = -1;
+				pNetMoby->assignedMaster = -1;
+			}
+		}
+		break;
+	}
+	}
+}
 
 GAME_SECTION(isNewMessage) bool isNewMessage(guberMoby_t *self, u8 msgNum, u8 reqClient)
 {
@@ -168,12 +286,13 @@ GAME_SECTION(MakeNewMasterEvent) void MakeNewMasterEvent(guberMoby_t *self, s32 
 	self->lastMasterMigrateTime = event->netEvent.createTime + event->netEvent.relDispatchTime;
 }
 
-GAME_SECTION(MakeNewTransferMasterEvent) void MakeNewTransferMasterEvent(guberMoby_t *self, u8 newClientIdx, u8 msgNum, u8 reqClient)
+GAME_SECTION(MakeNewTransferMasterEvent) void MakeNewTransferMasterEvent(guberMoby_t *self, s32 newClientIdx, u8 msgNum, u8 reqClient)
 {
+	u8 client = newClientIdx;
 	guberEvent_t *event = CreateEvent(pNetMobyClassEventHandler, 3, 0, 0);
 	event->netSendTo = self->assignedMaster;
 	write(event, self->UID);
-	write(event, newClientIdx);
+	write(event, client);
 	write(event, msgNum);
 	write(event, reqClient);
 	self->lastMasterMigrateTime = event->netEvent.createTime + event->netEvent.relDispatchTime;
@@ -188,7 +307,7 @@ GAME_SECTION(MakeNewNoMasterEvent) void MakeNewNoMasterEvent(guberMoby_t *self, 
 	write(event, reqClient);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", func_00540A90);
+JUNK_ASM(func_00540A90, "\taddiu $29, $29, 0x20\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
 GAME_SECTION(GetMoby___dupe3) MobyInstance *GetMoby(guberMoby_t *self)
 {
@@ -202,4 +321,4 @@ GAME_SECTION(GetTeam___dupe4) s32 GetTeam(guberMoby_t *self)
 	return self->teamNum;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", func_00540AE0);
+JUNK_ASM(func_00540AE0, "\tsw $2, -0x4000($28)\n\tnop\n\tdaddu $2, $0, $0\n\tnop\n\tsw $5, -0x4000($28)\n\tnop\n\taddiu $29, $29, 0x100\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x80\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x40\n\tnop\n\tnop\n\tnop\n\tsw $2, 0x1d8($4)\n\tnop\n\taddiu $29, $29, 0x60\n\tnop\n\taddiu $29, $29, 0x50\n\tnop\n");

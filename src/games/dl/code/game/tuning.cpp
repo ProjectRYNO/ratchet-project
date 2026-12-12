@@ -1,24 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "guber/LocalHero.h"
-
-
-struct TN_Info { // 0x24
-	/* 0x00 */ float heroDamageFactor;
-	/* 0x04 */ float enemyDamageFactor;
-	/* 0x08 */ float botThreatFactor;
-	/* 0x0c */ float crateHealthFactor;
-	/* 0x10 */ float crateAmmoPercent;
-	/* 0x14 */ float ammoFromEnemyFactor;
-	/* 0x18 */ float speedFactor;
-	/* 0x1c */ float accuracyFactor;
-	/* 0x20 */ float vehicleDamageFactor;
-};
-
-struct TN_Data { // 0xb8
-	/* 0x00 */ float killedHp;
-	/* 0x04 */ TN_Info info[5];
-};
+#include "tuning.h"
 extern TN_Data TN_difficultyTuning __asm__("TN_difficultyTuning");
 extern int TN_difficultyLevel __asm__("TN_difficultyLevel");
 extern Hero *g_Hero[10] __asm__("g_Hero");

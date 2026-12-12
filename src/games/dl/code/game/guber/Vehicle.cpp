@@ -43,7 +43,7 @@ fail:
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053CCE0);
+JUNK_ASM(func_0053CCE0, "\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
 GAME_SECTION(GB_VehicleSendMessage) void GB_VehicleSendMessage(VehicleBase *pVehicle, u32 uid, u16 flags, s32 client)
 {
@@ -154,11 +154,11 @@ GAME_SECTION(ClearLocalPlayersWithThisFlag) void ClearLocalPlayersWithThisFlag(s
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053D7E8);
+JUNK_ASM(func_0053D7E8, "\taddiu $29, $29, 0x50\n\tnop\n");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", HandleEvent___dupe2);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053E0D0);
+JUNK_ASM(func_0053E0D0, "\taddiu $29, $29, 0x40\n\tnop\n");
 
 GAME_SECTION(GB_GetVehicleFromUID) VehicleBase *GB_GetVehicleFromUID(u32 uid)
 {
@@ -170,7 +170,7 @@ GAME_SECTION(GB_GetVehicleFromUID) VehicleBase *GB_GetVehicleFromUID(u32 uid)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053E118);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053E158);
+JUNK_ASM(func_0053E158, "\taddiu $29, $29, 0x100\n\tnop\n");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", GB_VehicleHandleDamage);
 
@@ -178,7 +178,7 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", GB_Vehic
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", GB_VehicleCheckAllowPassenger);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053F538);
+JUNK_ASM(func_0053F538, "\taddiu $29, $29, 0x80\n\tnop\n\taddiu $29, $29, 0x30\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
 GAME_SECTION(GB_VehicleIsHeroInDeadVehicle) bool GB_VehicleIsHeroInDeadVehicle(Hero *pHero)
 {
@@ -195,7 +195,7 @@ GAME_SECTION(GB_VehicleCleanModReactions) void GB_VehicleCleanModReactions(Vehic
 	MB_EndColorFlash(pVehicle->pMoby, 0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053F5D0);
+JUNK_ASM(func_0053F5D0, "\taddiu $29, $29, 0x30\n\tnop\n\taddiu $29, $29, 0x50\n\tnop\n\taddiu $29, $29, 0x50\n\tnop\n\taddiu $29, $29, 0x130\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
 GAME_SECTION(GB_VehicleShouldBeTargetedByTeam) bool GB_VehicleShouldBeTargetedByTeam(MobyInstance *pMoby, s32 team)
 {
@@ -219,7 +219,7 @@ fail:
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", FUN_0053f6b0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053F9D0);
+JUNK_ASM(func_0053F9D0, "\taddiu $29, $29, 0x50\n\tnop\n");
 
 GAME_SECTION(GB_VehicleHasPlayerLockedIn) bool GB_VehicleHasPlayerLockedIn()
 {
@@ -247,4 +247,4 @@ GAME_SECTION(GetMoby___dupe2) MobyInstance *GetMoby(VehicleBase *pVehicle)
 	return pVehicle->pMoby;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053FAA8);
+JUNK_ASM(func_0053FAA8, "\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\tsw $3, 0x18($4)\n\tnop\n\tor $2, $2, $6\n\tnop\n");

@@ -137,4 +137,18 @@ struct GameData { // 0x664
 	/* 0x660 */ DeathMatchGameData *deathMatchGameData;
 };
 
+typedef struct playerHillTime {
+	/* 0x00 */ s32 captureTime;
+	/* 0x04 */ s32 lastUpdateTime;
+	/* 0x08 */ s32 gadgetId;
+	/* 0x0c */ float gadgetAmmo;
+} playerHillTime_t;
+
+typedef struct nodesOwned {
+	/* 0x00 */ s32 UID;
+	/* 0x04 */ s32 captureTime;
+	/* 0x08 */ s32 lastUpdateTime;
+	/* 0x0c */ s32 team;
+} nodesOwned_t;
+
 #endif

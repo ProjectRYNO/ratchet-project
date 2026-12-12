@@ -58,7 +58,7 @@ fail:
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", func_00510C50);
+JUNK_ASM(func_00510C50, "\taddiu $2, $0, -0x1\n\tnop\n");
 
 GAME_SECTION(GB_GetHeroFromUID) Hero *GB_GetHeroFromUID(u32 uid)
 {
@@ -87,11 +87,11 @@ GAME_SECTION(GB_IsMobyAHero) bool GB_IsMobyAHero(MobyInstance *pMoby)
 	else return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", func_00510D18);
+JUNK_ASM(func_00510D18, "\tsw $2, 0($28)\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\tnop\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", GB_GetDistSquaredToClosestPlayer3D);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", func_00510DD8);
+JUNK_ASM(func_00510DD8, "\tlw $2, 0xe0($4)\n\tnop\n");
 
 GAME_SECTION(GB_GetHeroMobyController) Hero *GB_GetHeroMobyController(MobyInstance *pMoby)
 {
@@ -125,14 +125,14 @@ GAME_SECTION(GB_AssignLocalPlayerToWeapon) void GB_AssignLocalPlayerToWeapon(Mob
 	*ppHero = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", func_00510EA8);
+JUNK_ASM(func_00510EA8, "\taddiu $29, $29, 0x50\n\tnop\n");
 
 GAME_SECTION(GB_IsCoopLevel) bool GB_IsCoopLevel()
 {
 	return (u32)(Level - 21) < 15;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", func_00510EC8);
+JUNK_ASM(func_00510EC8, "\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x50\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n");
 
 GAME_SECTION(FUN_00510ee0) Guber *GB_GetDamager(MobyInstance *pMoby)
 {

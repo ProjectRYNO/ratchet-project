@@ -2,15 +2,29 @@
 #include "game_section.h"
 #include "Guber.h"
 #include "Master.h"
+#include "Vehicle.h"
 #include "../mobyutil.h"
 #include "../mobyupd.h"
 
-Guber *GB_GetHeroFromUID(u32 uid) __asm__("GB_GetHeroFromUID");
-Guber *GB_GetVehicleFromUID(u32 uid) __asm__("GB_GetVehicleFromUID");
+Hero *GB_GetHeroFromUID(u32 uid) __asm__("GB_GetHeroFromUID");
+VehicleBase *GB_GetVehicleFromUID(u32 uid) __asm__("GB_GetVehicleFromUID");
 mobyfuncs *GetMobyFunctions(MobyInstance *moby) __asm__("GetMobyFunctions");
 typedef void (*guberInitInstance_t)(Guber *);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Guber", GetObject___dupe2);
+GAME_SECTION(GetObject___dupe2) Guber *GetObject(u32 uid)
+{
+	if (uid == 0xffffffff) return 0;
+	s32 object_type = (uid >> 24) & 15;
+	s32 object_index = uid & 0xfff;
+	if (object_type == 0) return GB_GetHeroFromUID(uid);
+	if (object_type == 2) return GB_GetVehicleFromUID(uid);
+	Guber *object = (Guber *)((char *)ObjectMemory[object_type] + object_index * kObjectSizes[object_type]);
+	if (object->UID == uid && object->State != 2) return object;
+	for (object = ObjectList[0][object_type]; object; object = object->pNext) {
+		if (object->UID == uid && object->State != 2) return object;
+	}
+	return 0;
+}
 
 GAME_SECTION(ReserveObject) u32 ReserveObject(s32 object_type, s32 creator_id)
 {
@@ -23,7 +37,28 @@ GAME_SECTION(ReserveObject) u32 ReserveObject(s32 object_type, s32 creator_id)
 	return uid;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Guber", CreateReservedObject);
+GAME_SECTION(CreateReservedObject) Guber *CreateReservedObject(u32 uid, s32 master_id)
+{
+	s32 object_type = (uid >> 24) & 15;
+	Guber *&free_list = ObjectList[1][object_type];
+	Guber *object = free_list;
+	Guber *&active_list = ObjectList[0][object_type];
+	if (object) {
+		free_list = object->pNext;
+		free_list->pPrev = 0;
+		object->pPrev = 0;
+		object->pNext = active_list;
+		if (active_list) active_list->pPrev = object;
+		active_list = object;
+		object->State = 1;
+		object->UID = uid;
+		object->MasterHostId = master_id;
+		((guberInitInstance_t *)object->__vtable)[2](object);
+		if (LocalHostId != -1 && master_id == LocalHostId) CreateMaster(object, true);
+		return object;
+	}
+	return 0;
+}
 
 GAME_SECTION(GetUID) u32 GetUID(MobyInstance *moby)
 {

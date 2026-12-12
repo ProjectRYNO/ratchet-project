@@ -169,3 +169,211 @@ The strict whole-game command is expected to report the documented 726 existing
 differences; the Guber checker must pass with zero differences. Saved baseline
 comparison, split/build and slot-audit logs are in `build/guber-work/` along with
 `checkpoint.sh`, `baseline.elf`, `rebuilt.elf`, and `checkpoint-root.txt`.
+
+## Active Hero continuation (2026-12-12)
+
+User committed the 155-function checkpoint and requested Hero files first.
+Lead owns Hero.cpp integration, manifests, and linked verification.
+Parallel workers own scratch event/backpack helpers, multiplayer/help helpers,
+and HeroTransitions.cpp respectively. Root game files remain outside this batch.
+Ghidra retail metadata confirmed; decompiler currently throws Java RMI NoSuchObjectException.
+Retail split instructions and prototype evidence remain available.
+
+## Hero restart handoff (2026-12-12)
+
+User requested a safe breaking point before restarting VSCode. All three workers
+finished and stopped. New source batch: Hero.cpp gains GetJuggSafeTeam,
+ZeroMovement, QueueGadgetEvent, PeekGadgetEvent, GetGadgetEvent, PlayBackpackIdle,
+GetBackpackAnim, SnapAnim, GetStartWeaponGadgetId, CreateSheepDeathEvent, and
+mp_PlayControllerHelp; HeroTransitions.cpp gains TryFlailAttack. Original names
+and existing public addresses are retained. No new runtime globals.
+
+Recovery details needed for continuation:
+- Hero.cpp combined local check: 40/40 exact. HeroTransitions: 1/1 exact.
+- GetStartWeaponGadgetId local initializer is compiled into its original
+  32-byte constant slot 0x3d3dc8..0x3d3de8: 2,3,7,5,6,4,15,8.
+- GetBackpackAnim retains original prototype local `int candidates[20]`
+  (game_dl/guber/Hero.cpp lines18486..18493); this produces the retail0x50
+  stack frame. No invented padding.
+- ZeroMovement uses the established zero-quadword register idiom documented in
+  GAME_VU0.md, without inline instructions; independent speed-store source order
+  determines retail scheduling.
+- QueueGadgetEvent loads isLocal/mpIndex before resolving gadgetID -1.
+- CreateSheepDeathEvent serializes u8 locals: this compiler's bool is4bytes.
+- GetJuggSafeTeam calls verified GetTeam vtable offset0x24; TryFlailAttack calls
+  verified InitBodyState offset0x3c with four state arguments. No invented vtable
+  struct or guessed callback members.
+- SnapAnim preserves retail free-then-read-nextLayer order. Full MobyAnimLayer
+  is in owner mobyanim_c.h (0x20). Existing private root mobyanim_c.cpp duplicate
+  and partial pose-index view were merged into this header; field accesses use
+  original names. This is the only required root implementation edit.
+- Layer evidence: prototype mobyanim_c.h22..35 / dltypes.txt841;
+  MobyAllocAnimLayer stride0x20; MobyFreeAnimLayer clears0x20;
+  MobyAttachAnimLayer0x46f100 verifies all fields except pose index;
+  AllocPoseCacheEntry0x46fce4 and FreePoseCacheEntry0x46fd10 verify signed16 at0x0e.
+  Actual SN checks cover size and all12fields (586 total layout checks).
+
+Remaining scratch research (all near-matches still explicit assembly):
+- TransBackpackAnim0x110 vs retail0x114: fallback sequence/register/control flow.
+  Do not assume cvt.w.s versus objdump trunc.w.s text alone implies byte mismatch;
+  compare encoded instruction words.
+- LookmodeTransition has matching0x130 size, six timeout-selection words differ.
+- UnderwaterTransitions0xb8 vs0xc0: byte normalization and floating branch schedule.
+- DeIceMe0x8c and IsPlayerLinkHealthy0xa8: register/store scheduling differs.
+- Earlier UpdateStateHistory, PlayFootStep, KillLoopingSounds, ScaleMotion probes
+  remain nonmatching; do not integrate them from candidate files.
+- func_0053C8C0 and other Hero split remnants were not reclassified without a
+  complete reference/boundary audit.
+
+Local detailed evidence persists under build/guber-work/hero-events/NOTES.md,
+hero-helpers/NOTES.md, hero-transitions/NOTES.md, and hero-main/NOTES.md.
+Worker exact.cpp files are ready references; candidates.cpp may include failures.
+The Ghidra bridge metadata works for the correct retail program, but decompile
+calls fail Java RMI NoSuchObjectException. No Ghidra database edits were made.
+Continue with Hero files first after restart, using independent scratch batches.
+No commit, ISO packaging, emulator boot, or gameplay test performed.
+
+Final restart checkpoint: /tmp/guber-checkpoint.LYczp1.
+- 167 compiled functions across14modules; 14debris; 290assembly entries remain.
+- Hero.cpp40compiled/170assembly; HeroTransitions1compiled/6assembly.
+- All238,404 Guber module bytes and all128bytes in three compiled tables match retail.
+- Isolated split, forced build, compiled-definition/slot/runtime-header audits PASS.
+- Strict whole-game comparator still reports726 pre-existing differing bytes outside
+  Guber. Entire loaded image equals the previous ASTRM/Guber baseline; root animation
+  type merge therefore introduces zero executable differences.
+- 586 actual SN layout/offset checks and18bitfield vectors PASS; diff whitespace PASS.
+- GUBER.json, progress README and recovered-header index updated.
+- All agents/probes/builds stopped. Changes are saved but NOT committed.
+
+## Hero continuation after restart
+
+Checkpoint /tmp/guber-checkpoint.zDSPbT supersedes the previous counts.
+DeIceMe (0x51a790, 0x8c) matches with radius, radiusSqd, top, ideal_top,
+bot, ideal_bot store order. LookmodeTransition (0x534c40, 0x130) matches
+with explicit timeout assignments in both branches. Both linked exactly.
+Hero.cpp now has 41 compiled functions and HeroTransitions.cpp has two.
+Guber has 169 compiled, 14 debris and 288 assembly entries. All 238,404
+module bytes and three tables match. Clean split, forced link, slot audit and
+baseline comparison passed. Strict comparison still has 726 differences
+in bytes outside Guber. Gameplay untested. No workers active.
+RotateAroundCG remains assembly. The nonvolatile paired VU transfer probe
+in hero-main/rotate.cpp matched size but had six scheduling differences
+before the volatile variant (seven). Resume with the original Hero priority.
+
+## Hero.cpp priority checkpoint, 2026-12-12
+
+The lead integrated UpdateStateHistory and the workers' four Hero.cpp matches.
+All workers finished. Continue Hero.cpp first. This file now has 46 compiled
+and 164 assembly entries. Guber has 174 compiled, 14 debris and 283 retained.
+Snapshot /tmp/guber-checkpoint.GHxNcu passed split, forced rebuild, slot audit,
+all 238,404 Guber module bytes and all three tables. Strict comparison retains
+726 prior differing bytes elsewhere. Loaded image equals baseline. No gameplay test.
+
+- UpdateStateHistory snapshots previous state and type before stores. The two
+  identical timer values need separate stores in the verified source order.
+- IsPlayerLinkHealthy uses the prototype timeDT local and explicit <= 1500 test.
+- TransBackpackAnim uses long for the constant fallback animSwitch instead of
+  prototype int to preserve the second comparison's independent register.
+- ClearIdleTweakVals uses the member offset with a byte cursor to retain the
+  Hero base in the loop. ResetTweakers uses both pointer and index induction
+  across all 18 elements and the documented zero quadword register.
+- Scratch evidence is in build/guber-work/hero-main/history.cpp, idle.cpp,
+  hero-helpers/link.cpp and hero-events/verified.cpp. Earlier mismatch notes
+  for these five functions are superseded. No compiler or layout changes.
+
+## Larger Hero.cpp routines, 2026-12-12
+
+Checkpoint /tmp/guber-checkpoint.Uq4Xay. All workers finished.
+Hero.cpp now has 50 of 210 entries compiled, covering 5,556 of 89,264
+inventory body bytes. This batch adds 2,032 bytes. Keep prioritizing larger
+Hero.cpp functions before other files.
+
+- FeetSounds (428 bytes) uses a 93-entry switch at 0x3d3c10..0x3d3d84.
+  Checked the twelve non-default cases against retail and all linked table bytes.
+- UpdateCameraData (608 bytes) uses the camera data pointer for the matrix and
+  scalars, direct camera fields for vectors, and vehicle callback slot 18.
+  The 16-byte jump gravity copy spans adjacent fields as in retail.
+- GetSpecialIdle (612 bytes) shares the index across three loops.
+- IsLoopingAnim (384 bytes) preserves retail order for all 46 animation IDs.
+
+50/50 combined compiler check. Split, forced build, slot audit and baseline
+comparison passed. All 238,404 Guber bytes and four tables totaling 500 bytes
+match retail. 178 compiled, 14 debris and 279 remaining assembly entries.
+Strict whole-game comparison retains 726 prior differing bytes. No gameplay test.
+
+Resume under build/guber-work with anim2/trans.cpp (TransAnim six differences
+around table lookup at +0x48, investigate PlayerAnimEnvTickCnts at 0x220cf8),
+jump2/jump2.cpp (JumpLandTransitions seven differences +0xd4..+0xec, verify
+PlayerWalkStartFrames before mapping), hero-main/init3.cpp (InitTweakers
+0x31c vs 0x310, game type selection and store scheduling). All three remain
+assembly. Camera and idle evidence in camera2 and jump2.
+
+## Guber 50% function checkpoint, 2026-12-12
+
+Snapshot /tmp/guber-checkpoint.AsS04d. All workers finished. This checkpoint
+supersedes earlier totals. 203 compiled C++ functions, 197 retained assembly
+entries, 71 preserved non-function regions. Of 471 original split entries,
+400 are currently counted as functions. 203/400 = 50.75%. The 25 new matches
+alone give 203/457 on the former denominator. Compiled function bodies account
+for 21,632 of 236,300 bytes (9.15%), excluding alignment and debris.
+Hero.cpp has 51 compiled, 124 assembly, 35 remnants. Continue larger Hero work
+first. 5,700 of 88,876 Hero function bytes are compiled.
+
+- Hero.cpp gained FPS_ResetCameraHeight. A local height before the state-type
+  override recovers the branch and store order. DropFlag and DecHitPoints
+  remain unmatched in build/guber-work/hero-main.
+- GadgetBox gained 15 matches including ammo, mod, power and XP logic.
+  g_GadgetMegaLevelInfos at 0x3de168 uses the existing 16-byte record.
+- Guber and Master gained CreateReservedObject and CreateMaster. References
+  to both list heads before the conditional reproduce register allocation.
+- GameController gained six matches and Team gained GetTeamCount. NumTeams
+  at 0x220dd8, sDroppedPlayerMsg at 0x354c98, sNumDroppedPlayerMsgs at
+  0x222060 and g_NodesOwnedList at 0x355080 name existing storage.
+  Node stride is 0x10. IsGameRanked uses the unsigned byte loaded in
+  GB_StartGameStatsAdjust. See controller50, box50 and vehicle50 scratch notes.
+
+Remnant audit (local build/guber-work/audit50.py, applied to pre-batch report):
+57 newly classified regions comprise Hero 35, HeroTransitions 1, GameController 2,
+GuberFunc 5, GuberMoby 4, Master 2 and Vehicle 8. These orphaned instructions
+follow jr ra and its delay slot, with zero alignment where applicable. They
+lack control flow and have no aligned absolute pointer or direct jump/branch
+target into their ranges in the scanned ELF. Indirect use cannot be ruled
+out by a static scan alone. All bytes remain at their original addresses.
+0x53e0d0 follows the return, stack restoration and three zero words.
+Keep 0x53e118 in assembly because a real predicate starts inside it.
+Two GP stores use the original signed displacements -0x4000 and 0 in
+retained assembly. Hero remnant declarations go last so the original
+GetStartWeaponGadgetId initializer remains attached to its compiler section.
+
+Clean split, forced build, slot/runtime audit and Guber verifier passed.
+All 238,404 module bytes and 500 compiled table bytes match retail including
+retained assembly. Whole-game strict comparison still reports 726 differing
+bytes elsewhere. Baseline loaded comparison passed. 591 SN layout checks
+and 18 bitfield vectors passed. No boot or gameplay tests. No commit.
+
+## Follow-up toward 75% (2026-12-12)
+
+Verified 245/400 (61.25%), 32,808/236,300 body bytes. Need 55 more
+functions to reach 75%. Same inventory and exclusions. See GUBER.json for
+the exact symbol list. Guber and Master now complete. Hero gains include
+DecHitPoints, HandleStrafeMovement, MakeVisible, SpawnWaterRings, DropFlag
+and GiveMeRandomWeapons. Shared tuning declarations live in tuning.h.
+MakeVisible uses update/moby4244.h for pOtherGun at +0x64. GuberMoby
+HandleClassEvent owns the table at 0x3d4b50 through 0x3d4b63.
+GameController gains GB_UpdateNodeLockDown and GB_UpdatePlayerHillReward.
+
+Clean isolated split and forced ELF build passed. Slot and runtime header
+audit passed. All 238,404 Guber bytes and 520 table bytes match retail.
+Whole-game strict still differs by 726 bytes outside Guber, unchanged from
+baseline. 629 SN layout checks and 18 bitfield vectors passed. No gameplay
+tests or commit.
+
+Resume Hero first. InitGadgetBox and UnconvertJuggernaut verified.
+HasGadget uses inferred u64 return with u8 caller narrowing. An s32 return
+with explicit narrowing in the callee also matched in scratch.
+Review b75/cleanexact.cpp before integrating CleanTemporaryWeapons.
+The four iterations index two-slot arrays. Verify bounds and adjacent
+storage for g_LastGadgetEquipped at 0x00220d70 first. GadgetBox GetGadgetLevelDef has a late scheduling
+difference. ActivateMod has the right size but the slot address calculation
+and loop setup still differ. Scratch variants are ignored. Recheck all
+direct calls after linking since game_test masks relocations.

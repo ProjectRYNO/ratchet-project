@@ -26,7 +26,7 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `group_control.h` | `Cuboid`, `GC_EnemyAttackInformation` |
 | `guber/Gadget.h` | `GadgetDef`, `GadgetPrice`, `GadgetLevelDef`, `GadgetMegaLevelInfo` |
 | `guber/GadgetBox.h` | `ModBasicDef`, `modPostFXDef`, `modWeaponDef`, `ModBasicEntry`, `ModPostFXEntry`, `ModWeaponEntry`, `GadgetEntry`, `GadgetEvent`, `GadgetBox`, `ModPrices` |
-| `guber/GameController.h` | `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `DeathMatchGameData`, `tNW_GameStateMessage` |
+| `guber/GameController.h` | `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `playerHillTime`, `nodesOwned`, `DeathMatchGameData`, `tNW_GameStateMessage` |
 | `guber/GuberEvent.h` | `netEvent`, `guberEvent` |
 | `guber/GuberMoby.h` | `Gid`, `Guber` |
 | `guber/Hero.h` | `tNW_GetHitMessage`, `GadgetFPSData`, `Gadget`, `HeroAnim`, `HeroAnimLayers`, `HeroAttack`, `HeroCharge`, `HeroColl`, `HeroCommand`, `HeroDust`, `HeroDynamo`, `HeroEyes`, `HeroFall`, `HeroFireDir`, `FpsCamVars`, `HeroFps`, `HeroGrapple`, `HeroGrind`, `HeroGround`, `HeroHeadIdle`, `HeroHotspots`, `HeroJoints`, `HeroJumpNonParab`, `HeroJump`, `HeroLedge`, `HeroLockOn`, `HeroMobys`, `HeroMove`, `HeroPullShot`, `HeroQueuedSound`, `HeroQuickSand`, `HeroShadow`, `HeroSpecialIdleDef`, `HeroSurf`, `HeroSwim`, `HeroSwing`, `HeroTailIdle`, `HeroThrust`, `HeroTimers`, `HeroTrack`, `HeroTractorBeam`, `HeroTurn`, `HeroTweaker`, `HeroWalk`, `HeroWalkToPos`, `HeroWeaponPosRec`, `HeroWind`, `HeroZip`, `tNW_PlayerStateMessage`, `HeroAttackDef`, `HeroPlayerConstants`, `tNW_KillDeathMessage` |
@@ -46,7 +46,7 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `mathutil.h` | `MathUtilities` |
 | `memcard.h` | `memcard_saveinfo`, `memcard_data`, `memcard_globals` |
 | `missionfunc.h` | `MF_MissionSave`, `MF_LevelSave`, `MissionDef`, `MF_MissionRewardData`, `MF_MissionDepreciationData`, `MF_MissionRewards`, `SpawnPointData`, `LevelControllerInterface` |
-| `mobyanim_c.h` | `MobySeq`, `JointCacheEntry` |
+| `mobyanim_c.h` | `MobySeq`, `MobyAnimLayer`, `JointCacheEntry` |
 | `mobyfunc.h` | `MobyClass`, `Manipulator`, `MobyLoadStack` |
 | `mobyupd.h` | `mobyfuncs`, `mobyVtblEntry` |
 | `mobyutil.h` | `MobyInstance`, `MotionBlur`, `TargetVars`, `FlashVars`, `_2legAnim`, `BotAbility`, `SubVars`, `IssuedCommand`, `COLL_DAM_OUT`, `Bot_Communication`, `BogeyVars`, `Sphere`, `Cylinder`, `moby`, `arealink`, `spherelink`, `cylinderlink` |
@@ -70,9 +70,10 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `tables.h` | `vec4a`, `EnemyTypeTag` |
 | `tfragfunc.h` | `TfragPatch` |
 | `tiefunc.h` | `TieInstance`, `TieLod` |
+| `tuning.h` | `TN_Info`, `TN_Data` |
 | `ubersound.h` | `UberSound` |
 | `update/moby167.h` | `Part074_fixed` |
-| `update/moby4244.h` | `tNW_GadgetEventMessage`, `Weapon_ThirdPerson` |
+| `update/moby4244.h` | `tNW_GadgetEventMessage`, `update4244`, `Weapon_ThirdPerson` |
 | `update/moby4249.h` | `tNW_ShotSpawnMessage` |
 | `update/moby8454.h` | `M8454_WhipParameters` |
 | `update/moby9738.h` | `FXU_DistortionShellStyle_t` |
