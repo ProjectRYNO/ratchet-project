@@ -1,3 +1,9 @@
 #include "common.h"
+#include "game_section.h"
+#include "LocalHero.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/LocalHero", UpdateCommand);
+void UpdateCommand(LocalHero *) __asm__("UpdateCommand");
+
+GAME_SECTION(UpdateCommand) void UpdateCommand(LocalHero *self)
+{
+}

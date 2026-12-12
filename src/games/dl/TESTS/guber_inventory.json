@@ -1,0 +1,2476 @@
+[
+  {
+    "module": "GadgetBox",
+    "entries": [
+      {
+        "name": "AddToQuickSelect",
+        "start": 5536320,
+        "size": 84
+      },
+      {
+        "name": "IsGadgetCoopOnly",
+        "start": 5536408,
+        "size": 44
+      },
+      {
+        "name": "IsGadgetQuickSelectable",
+        "start": 5536456,
+        "size": 64
+      },
+      {
+        "name": "GB_QueuePrintMsg",
+        "start": 5536520,
+        "size": 136
+      },
+      {
+        "name": "func_00547B90",
+        "start": 5536656,
+        "size": 28
+      },
+      {
+        "name": "GetGadgetLevelID",
+        "start": 5536688,
+        "size": 76
+      },
+      {
+        "name": "IsValidGadgetID",
+        "start": 5536768,
+        "size": 12
+      },
+      {
+        "name": "FindMaxGadgetLevel",
+        "start": 5536784,
+        "size": 124
+      },
+      {
+        "name": "FUN_00547c90",
+        "start": 5536912,
+        "size": 200
+      },
+      {
+        "name": "GetGadgetLevel",
+        "start": 5537112,
+        "size": 20
+      },
+      {
+        "name": "GetGadgetNextLevel",
+        "start": 5537136,
+        "size": 40
+      },
+      {
+        "name": "GetGadgetPrevLevel",
+        "start": 5537176,
+        "size": 44
+      },
+      {
+        "name": "SetGadgetAmmo",
+        "start": 5537224,
+        "size": 56
+      },
+      {
+        "name": "GetGadgetAmmo",
+        "start": 5537280,
+        "size": 44
+      },
+      {
+        "name": "GetGadgetMaxAmmo",
+        "start": 5537328,
+        "size": 152
+      },
+      {
+        "name": "GadgetHasAmmo",
+        "start": 5537480,
+        "size": 144
+      },
+      {
+        "name": "GadgetAmmoAdd",
+        "start": 5537624,
+        "size": 160
+      },
+      {
+        "name": "GadgetAmmoSub",
+        "start": 5537784,
+        "size": 28
+      },
+      {
+        "name": "GadgetHasInfiniteAmmo",
+        "start": 5537816,
+        "size": 36
+      },
+      {
+        "name": "SetGadgetXP",
+        "start": 5537856,
+        "size": 56
+      },
+      {
+        "name": "GetGadgetXP",
+        "start": 5537912,
+        "size": 44
+      },
+      {
+        "name": "FUN_005480a8",
+        "start": 5537960,
+        "size": 256
+      },
+      {
+        "name": "AddGadgetXP",
+        "start": 5538216,
+        "size": 216
+      },
+      {
+        "name": "GetGadgetLevelProgress",
+        "start": 5538432,
+        "size": 276
+      },
+      {
+        "name": "GetGadgetDamageDirectly",
+        "start": 5538712,
+        "size": 224
+      },
+      {
+        "name": "GetGadgetDamage",
+        "start": 5538936,
+        "size": 80
+      },
+      {
+        "name": "GetGadgetPowerDirectly",
+        "start": 5539016,
+        "size": 80
+      },
+      {
+        "name": "GetGadgetPower",
+        "start": 5539096,
+        "size": 48
+      },
+      {
+        "name": "func_00548548",
+        "start": 5539144,
+        "size": 4
+      },
+      {
+        "name": "GetGadgetSpeed",
+        "start": 5539152,
+        "size": 48
+      },
+      {
+        "name": "GetGadgetRefireRate",
+        "start": 5539200,
+        "size": 160
+      },
+      {
+        "name": "FUN_00548620",
+        "start": 5539360,
+        "size": 1004
+      },
+      {
+        "name": "GadgetBox_ShouldDebrisGadgetsBail",
+        "start": 5540368,
+        "size": 8
+      },
+      {
+        "name": "PeekGadgetEvent___dupe2",
+        "start": 5540376,
+        "size": 232
+      },
+      {
+        "name": "FUN_00548b00",
+        "start": 5540608,
+        "size": 540
+      },
+      {
+        "name": "func_00548D20",
+        "start": 5541152,
+        "size": 4
+      },
+      {
+        "name": "GetGadgetDef",
+        "start": 5541160,
+        "size": 60
+      },
+      {
+        "name": "GetGadgetLevelDef",
+        "start": 5541224,
+        "size": 56
+      },
+      {
+        "name": "HasGadget",
+        "start": 5541280,
+        "size": 52
+      },
+      {
+        "name": "IsGadgetUpgraded",
+        "start": 5541336,
+        "size": 32
+      },
+      {
+        "name": "FUN_00548df8",
+        "start": 5541368,
+        "size": 336
+      },
+      {
+        "name": "RemoveGadget",
+        "start": 5541704,
+        "size": 144
+      },
+      {
+        "name": "StripGadgets",
+        "start": 5541848,
+        "size": 84
+      },
+      {
+        "name": "func_00549030",
+        "start": 5541936,
+        "size": 4
+      },
+      {
+        "name": "GB_QueueUpgradeMsg",
+        "start": 5541944,
+        "size": 196
+      },
+      {
+        "name": "UpgradeGadget",
+        "start": 5542144,
+        "size": 812
+      },
+      {
+        "name": "UpgradeGadget___dupe2",
+        "start": 5542960,
+        "size": 40
+      },
+      {
+        "name": "MPUpgradeGadget",
+        "start": 5543000,
+        "size": 996
+      },
+      {
+        "name": "BangelizeWeapons",
+        "start": 5544000,
+        "size": 500
+      },
+      {
+        "name": "GB_QueueGiveModMsg",
+        "start": 5544504,
+        "size": 176
+      },
+      {
+        "name": "GetModBasicDefDirectly",
+        "start": 5544680,
+        "size": 24
+      },
+      {
+        "name": "GetModPostFXDefDirectly",
+        "start": 5544704,
+        "size": 24
+      },
+      {
+        "name": "GetModWeaponDefDirectly",
+        "start": 5544728,
+        "size": 24
+      },
+      {
+        "name": "func_00549B30",
+        "start": 5544752,
+        "size": 4
+      },
+      {
+        "name": "HasMod",
+        "start": 5544760,
+        "size": 128
+      },
+      {
+        "name": "NumPoolMod",
+        "start": 5544888,
+        "size": 32
+      },
+      {
+        "name": "NumPoolMod___dupe2",
+        "start": 5544920,
+        "size": 60
+      },
+      {
+        "name": "NumPoolMod___dupe3",
+        "start": 5544984,
+        "size": 136
+      },
+      {
+        "name": "NumModTotal",
+        "start": 5545120,
+        "size": 128
+      },
+      {
+        "name": "AddPoolMod",
+        "start": 5545248,
+        "size": 156
+      },
+      {
+        "name": "AddPoolMod___dupe2",
+        "start": 5545408,
+        "size": 328
+      },
+      {
+        "name": "AddPoolMod___dupe3",
+        "start": 5545736,
+        "size": 200
+      },
+      {
+        "name": "RemovePoolMod",
+        "start": 5545936,
+        "size": 96
+      },
+      {
+        "name": "func_0054A030",
+        "start": 5546032,
+        "size": 4
+      },
+      {
+        "name": "RemovePoolMod___dupe2",
+        "start": 5546040,
+        "size": 136
+      },
+      {
+        "name": "GadgetIsModSupported",
+        "start": 5546176,
+        "size": 204
+      },
+      {
+        "name": "GadgetIsModSupported___dupe2",
+        "start": 5546384,
+        "size": 204
+      },
+      {
+        "name": "func_0054A260",
+        "start": 5546592,
+        "size": 4
+      },
+      {
+        "name": "GetDefaultBasicMod",
+        "start": 5546600,
+        "size": 36
+      },
+      {
+        "name": "ActivateMod",
+        "start": 5546640,
+        "size": 224
+      },
+      {
+        "name": "ActivateMod___dupe2",
+        "start": 5546864,
+        "size": 140
+      },
+      {
+        "name": "ActivateMod___dupe3",
+        "start": 5547008,
+        "size": 160
+      },
+      {
+        "name": "FUN_0054a4a0",
+        "start": 5547168,
+        "size": 224
+      },
+      {
+        "name": "FUN_0054a580",
+        "start": 5547392,
+        "size": 136
+      },
+      {
+        "name": "DeactivatePostFXMod",
+        "start": 5547528,
+        "size": 124
+      },
+      {
+        "name": "DeactivateWeaponMod",
+        "start": 5547656,
+        "size": 124
+      },
+      {
+        "name": "StripMods",
+        "start": 5547784,
+        "size": 128
+      },
+      {
+        "name": "NumModActive",
+        "start": 5547912,
+        "size": 84
+      },
+      {
+        "name": "GetActivePostFXMod",
+        "start": 5548000,
+        "size": 44
+      },
+      {
+        "name": "GetActiveWeaponMod",
+        "start": 5548048,
+        "size": 64
+      },
+      {
+        "name": "GrindRailAttach",
+        "start": 5548112,
+        "size": 32
+      },
+      {
+        "name": "GrindRailDetach",
+        "start": 5548144,
+        "size": 28
+      },
+      {
+        "name": "GrindRailIsAttached",
+        "start": 5548176,
+        "size": 28
+      },
+      {
+        "name": "Init___dupe38",
+        "start": 5548208,
+        "size": 204
+      }
+    ],
+    "start": 5536320,
+    "end": 5548412
+  },
+  {
+    "module": "GameController",
+    "entries": [
+      {
+        "name": "GB_SendGameStateCallback",
+        "start": 5507904,
+        "size": 1300
+      },
+      {
+        "name": "func_00541058",
+        "start": 5509208,
+        "size": 4
+      },
+      {
+        "name": "GB_DisplayFragMess",
+        "start": 5509216,
+        "size": 572
+      },
+      {
+        "name": "GB_DisplayGameOverMsg",
+        "start": 5509792,
+        "size": 1836
+      },
+      {
+        "name": "GB_DisplayDroppedPlayerMsg",
+        "start": 5511632,
+        "size": 360
+      },
+      {
+        "name": "ClearJuggernaut",
+        "start": 5511992,
+        "size": 48
+      },
+      {
+        "name": "FUN_00541b68",
+        "start": 5512040,
+        "size": 796
+      },
+      {
+        "name": "GB_CheckForCheaters",
+        "start": 5512840,
+        "size": 580
+      },
+      {
+        "name": "GB_GetNumStartPlayersAndTeams",
+        "start": 5513424,
+        "size": 152
+      },
+      {
+        "name": "FUN_00542168",
+        "start": 5513576,
+        "size": 4192
+      },
+      {
+        "name": "GB_GameControllerDisplayKillMessage",
+        "start": 5517768,
+        "size": 364
+      },
+      {
+        "name": "GB_GameControllerHandleReceivedKillMessages",
+        "start": 5518136,
+        "size": 92
+      },
+      {
+        "name": "GB_GameControllerKillReceieved",
+        "start": 5518232,
+        "size": 68
+      },
+      {
+        "name": "_GameControllerHandleReceivedKillMessage",
+        "start": 5518304,
+        "size": 3024
+      },
+      {
+        "name": "GB_GameControllerSessionMasterEndGame",
+        "start": 5521328,
+        "size": 1428
+      },
+      {
+        "name": "FUN_00544548",
+        "start": 5522760,
+        "size": 3796
+      },
+      {
+        "name": "GB_CheckResurrectionSpot",
+        "start": 5526560,
+        "size": 184
+      },
+      {
+        "name": "GB_FindValidResurrectionSpot",
+        "start": 5526744,
+        "size": 672
+      },
+      {
+        "name": "GB_GetRandomFirstRez",
+        "start": 5527416,
+        "size": 572
+      },
+      {
+        "name": "GB_GetResurrectionSpot",
+        "start": 5527992,
+        "size": 3972
+      },
+      {
+        "name": "GB_GadgetIdToIndex",
+        "start": 5531968,
+        "size": 120
+      },
+      {
+        "name": "GB_IndexToGadgetId",
+        "start": 5532088,
+        "size": 100
+      },
+      {
+        "name": "GB_IsWeaponEnabled",
+        "start": 5532192,
+        "size": 60
+      },
+      {
+        "name": "func_00546A60",
+        "start": 5532256,
+        "size": 4
+      },
+      {
+        "name": "GB_StartGameStatsAdjust",
+        "start": 5532264,
+        "size": 336
+      },
+      {
+        "name": "GB_EndGameStatsAdjust",
+        "start": 5532600,
+        "size": 8
+      },
+      {
+        "name": "GB_GetPlayerScore",
+        "start": 5532608,
+        "size": 124
+      },
+      {
+        "name": "GB_UpdateNodesOwnedList",
+        "start": 5532744,
+        "size": 320
+      },
+      {
+        "name": "GB_UpdatePlayerHillReward",
+        "start": 5533072,
+        "size": 536
+      },
+      {
+        "name": "GB_UpdatePlayerHillTimeList",
+        "start": 5533608,
+        "size": 516
+      },
+      {
+        "name": "GB_UpdateNodeLockDown",
+        "start": 5534128,
+        "size": 464
+      },
+      {
+        "name": "GB_SetupMPHud",
+        "start": 5534592,
+        "size": 752
+      },
+      {
+        "name": "GB_UpdateMPHud",
+        "start": 5535344,
+        "size": 896
+      }
+    ],
+    "start": 5507904,
+    "end": 5536240
+  },
+  {
+    "module": "Guber",
+    "entries": [
+      {
+        "name": "GetObject___dupe2",
+        "start": 5312608,
+        "size": 240
+      },
+      {
+        "name": "ReserveObject",
+        "start": 5312848,
+        "size": 124
+      },
+      {
+        "name": "CreateReservedObject",
+        "start": 5312976,
+        "size": 200
+      },
+      {
+        "name": "GetUID",
+        "start": 5313176,
+        "size": 44
+      },
+      {
+        "name": "GetObject___dupe3",
+        "start": 5313224,
+        "size": 68
+      },
+      {
+        "name": "SetMobyObjectPtrToMe",
+        "start": 5313296,
+        "size": 8
+      },
+      {
+        "name": "NewUniqueId",
+        "start": 5313304,
+        "size": 88
+      },
+      {
+        "name": "NotifyChildSpawned",
+        "start": 5313392,
+        "size": 8
+      },
+      {
+        "name": "GetTeam",
+        "start": 5313400,
+        "size": 8
+      },
+      {
+        "name": "InitInstance___dupe2",
+        "start": 5313408,
+        "size": 8
+      },
+      {
+        "name": "Update___dupe107",
+        "start": 5313416,
+        "size": 8
+      }
+    ],
+    "start": 5312608,
+    "end": 5313424
+  },
+  {
+    "module": "GuberEvent",
+    "entries": [
+      {
+        "name": "CreateEvent",
+        "start": 5490976,
+        "size": 200
+      },
+      {
+        "name": "func_0053C9E8",
+        "start": 5491176,
+        "size": 4
+      },
+      {
+        "name": "FindEvent",
+        "start": 5491184,
+        "size": 76
+      },
+      {
+        "name": "EventExists",
+        "start": 5491264,
+        "size": 32
+      },
+      {
+        "name": "func_0053CA60",
+        "start": 5491296,
+        "size": 28
+      },
+      {
+        "name": "AllocEvent",
+        "start": 5491328,
+        "size": 32
+      },
+      {
+        "name": "func_0053CAA0",
+        "start": 5491360,
+        "size": 4
+      },
+      {
+        "name": "write___dupe2",
+        "start": 5491368,
+        "size": 120
+      },
+      {
+        "name": "read___dupe2",
+        "start": 5491488,
+        "size": 76
+      },
+      {
+        "name": "setEventTimes",
+        "start": 5491568,
+        "size": 96
+      },
+      {
+        "name": "func_0053CBD0",
+        "start": 5491664,
+        "size": 124
+      },
+      {
+        "name": "FUN_0053cc50",
+        "start": 5491792,
+        "size": 8
+      }
+    ],
+    "start": 5490976,
+    "end": 5491800
+  },
+  {
+    "module": "GuberFunc",
+    "entries": [
+      {
+        "name": "GB_GetLocalHeroFromSlot",
+        "start": 5311464,
+        "size": 24
+      },
+      {
+        "name": "GB_GetSingleHero",
+        "start": 5311488,
+        "size": 12
+      },
+      {
+        "name": "GB_GetLocalBotFromSlot",
+        "start": 5311504,
+        "size": 8
+      },
+      {
+        "name": "GB_GetHeroFromPlayerIndex",
+        "start": 5311512,
+        "size": 24
+      },
+      {
+        "name": "GB_GetLocalHeroFromHero",
+        "start": 5311536,
+        "size": 32
+      },
+      {
+        "name": "func_00510C50",
+        "start": 5311568,
+        "size": 4
+      },
+      {
+        "name": "GB_GetHeroFromUID",
+        "start": 5311576,
+        "size": 80
+      },
+      {
+        "name": "GB_IsMobyAHero",
+        "start": 5311656,
+        "size": 108
+      },
+      {
+        "name": "func_00510D18",
+        "start": 5311768,
+        "size": 52
+      },
+      {
+        "name": "GB_GetDistSquaredToClosestPlayer3D",
+        "start": 5311824,
+        "size": 136
+      },
+      {
+        "name": "func_00510DD8",
+        "start": 5311960,
+        "size": 4
+      },
+      {
+        "name": "GB_GetHeroMobyController",
+        "start": 5311968,
+        "size": 68
+      },
+      {
+        "name": "GB_AssignLocalPlayerToWeapon",
+        "start": 5312040,
+        "size": 128
+      },
+      {
+        "name": "func_00510EA8",
+        "start": 5312168,
+        "size": 4
+      },
+      {
+        "name": "GB_IsCoopLevel",
+        "start": 5312176,
+        "size": 20
+      },
+      {
+        "name": "func_00510EC8",
+        "start": 5312200,
+        "size": 20
+      },
+      {
+        "name": "FUN_00510ee0",
+        "start": 5312224,
+        "size": 216
+      },
+      {
+        "name": "GB_GetHeroDamager",
+        "start": 5312440,
+        "size": 68
+      },
+      {
+        "name": "GB_IsClientAlive",
+        "start": 5312512,
+        "size": 72
+      }
+    ],
+    "start": 5311464,
+    "end": 5312584
+  },
+  {
+    "module": "GuberMoby",
+    "entries": [
+      {
+        "name": "CreateSpawned",
+        "start": 5503912,
+        "size": 244
+      },
+      {
+        "name": "SpawnInit",
+        "start": 5504160,
+        "size": 168
+      },
+      {
+        "name": "func_0053FD48",
+        "start": 5504328,
+        "size": 4
+      },
+      {
+        "name": "InitInstance___dupe4",
+        "start": 5504336,
+        "size": 76
+      },
+      {
+        "name": "GetMasterHandler",
+        "start": 5504416,
+        "size": 260
+      },
+      {
+        "name": "func_0053FEA8",
+        "start": 5504680,
+        "size": 4
+      },
+      {
+        "name": "Update___dupe108",
+        "start": 5504688,
+        "size": 540
+      },
+      {
+        "name": "GetBestMaster",
+        "start": 5505232,
+        "size": 468
+      },
+      {
+        "name": "HandleEvent___dupe3",
+        "start": 5505704,
+        "size": 92
+      },
+      {
+        "name": "HandleClassEvent",
+        "start": 5505800,
+        "size": 840
+      },
+      {
+        "name": "isNewMessage",
+        "start": 5506640,
+        "size": 176
+      },
+      {
+        "name": "OnBecomeMasterEvent",
+        "start": 5506816,
+        "size": 108
+      },
+      {
+        "name": "OnNoMasterEvent",
+        "start": 5506928,
+        "size": 104
+      },
+      {
+        "name": "OnTransferMasterEvent",
+        "start": 5507032,
+        "size": 124
+      },
+      {
+        "name": "MakeNewMasterEvent",
+        "start": 5507160,
+        "size": 188
+      },
+      {
+        "name": "MakeNewTransferMasterEvent",
+        "start": 5507352,
+        "size": 212
+      },
+      {
+        "name": "MakeNewNoMasterEvent",
+        "start": 5507568,
+        "size": 160
+      },
+      {
+        "name": "func_00540A90",
+        "start": 5507728,
+        "size": 20
+      },
+      {
+        "name": "GetMoby___dupe3",
+        "start": 5507752,
+        "size": 8
+      },
+      {
+        "name": "FriendlyToTeam___dupe3",
+        "start": 5507760,
+        "size": 36
+      },
+      {
+        "name": "GetTeam___dupe4",
+        "start": 5507800,
+        "size": 8
+      },
+      {
+        "name": "func_00540AE0",
+        "start": 5507808,
+        "size": 92
+      }
+    ],
+    "start": 5503912,
+    "end": 5507904
+  },
+  {
+    "module": "Hero",
+    "entries": [
+      {
+        "name": "ResetHero",
+        "start": 5314056,
+        "size": 4104
+      },
+      {
+        "name": "IsTired",
+        "start": 5318160,
+        "size": 60
+      },
+      {
+        "name": "CoreIdle",
+        "start": 5318224,
+        "size": 248
+      },
+      {
+        "name": "GetJuggSafeTeam",
+        "start": 5318472,
+        "size": 92
+      },
+      {
+        "name": "DecHitPoints",
+        "start": 5318568,
+        "size": 264
+      },
+      {
+        "name": "IncHitPoints",
+        "start": 5318832,
+        "size": 88
+      },
+      {
+        "name": "TweakerMoby",
+        "start": 5318920,
+        "size": 56
+      },
+      {
+        "name": "ResetTweakers",
+        "start": 5318976,
+        "size": 176
+      },
+      {
+        "name": "InitTweakers",
+        "start": 5319152,
+        "size": 784
+      },
+      {
+        "name": "func_00512D00",
+        "start": 5319936,
+        "size": 4
+      },
+      {
+        "name": "PlayJumpLandSound",
+        "start": 5319944,
+        "size": 72
+      },
+      {
+        "name": "PlayFootStep",
+        "start": 5320016,
+        "size": 108
+      },
+      {
+        "name": "FeetSounds",
+        "start": 5320128,
+        "size": 428
+      },
+      {
+        "name": "KillLoopingSounds",
+        "start": 5320560,
+        "size": 168
+      },
+      {
+        "name": "UpdateCameraData",
+        "start": 5320728,
+        "size": 608
+      },
+      {
+        "name": "PosEffects",
+        "start": 5321336,
+        "size": 124
+      },
+      {
+        "name": "RotEffects",
+        "start": 5321464,
+        "size": 184
+      },
+      {
+        "name": "func_005133B0",
+        "start": 5321648,
+        "size": 20
+      },
+      {
+        "name": "MapToMoby",
+        "start": 5321672,
+        "size": 412
+      },
+      {
+        "name": "func_00513568",
+        "start": 5322088,
+        "size": 4
+      },
+      {
+        "name": "GetPadFly",
+        "start": 5322096,
+        "size": 184
+      },
+      {
+        "name": "ScaleAnim",
+        "start": 5322280,
+        "size": 188
+      },
+      {
+        "name": "GetAnimScaledVal",
+        "start": 5322472,
+        "size": 100
+      },
+      {
+        "name": "RotateAroundPoint",
+        "start": 5322576,
+        "size": 804
+      },
+      {
+        "name": "RotateAroundCG",
+        "start": 5323384,
+        "size": 48
+      },
+      {
+        "name": "func_00513AA8",
+        "start": 5323432,
+        "size": 4
+      },
+      {
+        "name": "SpawnWaterRings",
+        "start": 5323448,
+        "size": 208
+      },
+      {
+        "name": "SpawnWaterWake",
+        "start": 5323656,
+        "size": 528
+      },
+      {
+        "name": "SpawnWaterDrops",
+        "start": 5324184,
+        "size": 528
+      },
+      {
+        "name": "SpawnWaterBubbles",
+        "start": 5324712,
+        "size": 804
+      },
+      {
+        "name": "SpawnWaterSplash",
+        "start": 5325520,
+        "size": 672
+      },
+      {
+        "name": "SpawnLavaAssParticles",
+        "start": 5326192,
+        "size": 828
+      },
+      {
+        "name": "CheckWall",
+        "start": 5327024,
+        "size": 416
+      },
+      {
+        "name": "func_00514A50",
+        "start": 5327440,
+        "size": 4
+      },
+      {
+        "name": "ClearIdleTweakVals",
+        "start": 5327448,
+        "size": 48
+      },
+      {
+        "name": "func_00514A88",
+        "start": 5327496,
+        "size": 20
+      },
+      {
+        "name": "UpdateLedge",
+        "start": 5327520,
+        "size": 2416
+      },
+      {
+        "name": "CheckGrindAtPos",
+        "start": 5329936,
+        "size": 768
+      },
+      {
+        "name": "func_00515710",
+        "start": 5330704,
+        "size": 4
+      },
+      {
+        "name": "HandGadgetID",
+        "start": 5330712,
+        "size": 32
+      },
+      {
+        "name": "func_00515738",
+        "start": 5330744,
+        "size": 4
+      },
+      {
+        "name": "IsSwimming",
+        "start": 5330752,
+        "size": 72
+      },
+      {
+        "name": "func_00515788",
+        "start": 5330824,
+        "size": 4
+      },
+      {
+        "name": "RotZRingVal",
+        "start": 5330832,
+        "size": 80
+      },
+      {
+        "name": "ComputeTargetScore",
+        "start": 5330912,
+        "size": 780
+      },
+      {
+        "name": "ComputeTargetScoreSpherical",
+        "start": 5331696,
+        "size": 820
+      },
+      {
+        "name": "GetAutoTargetMoby",
+        "start": 5332520,
+        "size": 688
+      },
+      {
+        "name": "SendConvertToJuggernaut",
+        "start": 5333208,
+        "size": 100
+      },
+      {
+        "name": "FUN_00516140",
+        "start": 5333312,
+        "size": 388
+      },
+      {
+        "name": "ConvertToJuggernaut",
+        "start": 5333704,
+        "size": 788
+      },
+      {
+        "name": "func_005165E0",
+        "start": 5334496,
+        "size": 20
+      },
+      {
+        "name": "FUN_005165f8",
+        "start": 5334520,
+        "size": 744
+      },
+      {
+        "name": "EndFiringAnim",
+        "start": 5335264,
+        "size": 456
+      },
+      {
+        "name": "func_00516AA8",
+        "start": 5335720,
+        "size": 12
+      },
+      {
+        "name": "KillGadget",
+        "start": 5335736,
+        "size": 372
+      },
+      {
+        "name": "FUN_00516c30",
+        "start": 5336112,
+        "size": 3764
+      },
+      {
+        "name": "func_00517AE8",
+        "start": 5339880,
+        "size": 4
+      },
+      {
+        "name": "ZeroMovement",
+        "start": 5339888,
+        "size": 52
+      },
+      {
+        "name": "ScaleGetHitMomentum",
+        "start": 5339944,
+        "size": 132
+      },
+      {
+        "name": "WhoHitMe",
+        "start": 5340080,
+        "size": 892
+      },
+      {
+        "name": "ResetWhoHitMe",
+        "start": 5340976,
+        "size": 28
+      },
+      {
+        "name": "UpdateReactionEffects",
+        "start": 5341008,
+        "size": 1652
+      },
+      {
+        "name": "func_005185C8",
+        "start": 5342664,
+        "size": 4
+      },
+      {
+        "name": "FUN_005185d0",
+        "start": 5342672,
+        "size": 4840
+      },
+      {
+        "name": "FUN_005198b8",
+        "start": 5347512,
+        "size": 148
+      },
+      {
+        "name": "func_00519950",
+        "start": 5347664,
+        "size": 4
+      },
+      {
+        "name": "Death",
+        "start": 5347672,
+        "size": 1972
+      },
+      {
+        "name": "FUN_0051a110",
+        "start": 5349648,
+        "size": 1316
+      },
+      {
+        "name": "FUN_0051a638",
+        "start": 5350968,
+        "size": 340
+      },
+      {
+        "name": "DeIceMe",
+        "start": 5351312,
+        "size": 140
+      },
+      {
+        "name": "SpawnBackpack",
+        "start": 5351456,
+        "size": 372
+      },
+      {
+        "name": "FUN_0051a998",
+        "start": 5351832,
+        "size": 1108
+      },
+      {
+        "name": "MobyIsWrench",
+        "start": 5352944,
+        "size": 32
+      },
+      {
+        "name": "func_0051AE10",
+        "start": 5352976,
+        "size": 20
+      },
+      {
+        "name": "OutsideStrafeDirTolerance",
+        "start": 5353000,
+        "size": 196
+      },
+      {
+        "name": "func_0051AEF0",
+        "start": 5353200,
+        "size": 4
+      },
+      {
+        "name": "StrafeTurnTowardCam",
+        "start": 5353208,
+        "size": 224
+      },
+      {
+        "name": "HandleStrafeMovement",
+        "start": 5353432,
+        "size": 336
+      },
+      {
+        "name": "func_0051B128",
+        "start": 5353768,
+        "size": 4
+      },
+      {
+        "name": "MayaFrameTrigger",
+        "start": 5353776,
+        "size": 56
+      },
+      {
+        "name": "GetIdealThrustFromPad",
+        "start": 5353832,
+        "size": 1276
+      },
+      {
+        "name": "GetIdealThrustForWalk",
+        "start": 5355112,
+        "size": 196
+      },
+      {
+        "name": "Turn3D_XYZ",
+        "start": 5355312,
+        "size": 820
+      },
+      {
+        "name": "Turn3D",
+        "start": 5356136,
+        "size": 216
+      },
+      {
+        "name": "Turn",
+        "start": 5356352,
+        "size": 296
+      },
+      {
+        "name": "func_0051BC68",
+        "start": 5356648,
+        "size": 4
+      },
+      {
+        "name": "GunTurnWalk",
+        "start": 5356656,
+        "size": 592
+      },
+      {
+        "name": "ThrustModeAccel",
+        "start": 5357248,
+        "size": 76
+      },
+      {
+        "name": "ThrustToMotion",
+        "start": 5357328,
+        "size": 224
+      },
+      {
+        "name": "ThrustToMotion___dupe2",
+        "start": 5357552,
+        "size": 100
+      },
+      {
+        "name": "WallSloopMotion",
+        "start": 5357656,
+        "size": 508
+      },
+      {
+        "name": "KneeBumpMotion",
+        "start": 5358168,
+        "size": 1280
+      },
+      {
+        "name": "GetGroundCollTestVecs",
+        "start": 5359448,
+        "size": 488
+      },
+      {
+        "name": "GetGroundInfo",
+        "start": 5359936,
+        "size": 3256
+      },
+      {
+        "name": "func_0051D5F8",
+        "start": 5363192,
+        "size": 4
+      },
+      {
+        "name": "ForwardComponent",
+        "start": 5363200,
+        "size": 92
+      },
+      {
+        "name": "func_0051D660",
+        "start": 5363296,
+        "size": 4
+      },
+      {
+        "name": "ScaleMotion",
+        "start": 5363304,
+        "size": 88
+      },
+      {
+        "name": "JumpTranslation",
+        "start": 5363392,
+        "size": 1332
+      },
+      {
+        "name": "JumpThrustGrav",
+        "start": 5364728,
+        "size": 1472
+      },
+      {
+        "name": "JumpTurnTrans",
+        "start": 5366200,
+        "size": 3196
+      },
+      {
+        "name": "SetAttackRot",
+        "start": 5369400,
+        "size": 372
+      },
+      {
+        "name": "SetBankTwistSway",
+        "start": 5369776,
+        "size": 2488
+      },
+      {
+        "name": "GetHeroRelativeGroundAngs",
+        "start": 5372264,
+        "size": 508
+      },
+      {
+        "name": "func_0051FB68",
+        "start": 5372776,
+        "size": 20
+      },
+      {
+        "name": "ApplyTaper",
+        "start": 5372800,
+        "size": 184
+      },
+      {
+        "name": "ZRotDiffSpherical",
+        "start": 5372984,
+        "size": 112
+      },
+      {
+        "name": "PlaySound",
+        "start": 5373096,
+        "size": 40
+      },
+      {
+        "name": "KillSoundByID",
+        "start": 5373136,
+        "size": 36
+      },
+      {
+        "name": "KillLongSounds",
+        "start": 5373176,
+        "size": 28
+      },
+      {
+        "name": "PlayLoopSound",
+        "start": 5373208,
+        "size": 84
+      },
+      {
+        "name": "QueueSound",
+        "start": 5373296,
+        "size": 68
+      },
+      {
+        "name": "func_0051FDB8",
+        "start": 5373368,
+        "size": 4
+      },
+      {
+        "name": "Warp",
+        "start": 5373376,
+        "size": 2304
+      },
+      {
+        "name": "EdgeStop",
+        "start": 5375680,
+        "size": 540
+      },
+      {
+        "name": "SpawnLavaDeathParts",
+        "start": 5376224,
+        "size": 564
+      },
+      {
+        "name": "ThrowWrench",
+        "start": 5376792,
+        "size": 1360
+      },
+      {
+        "name": "func_00521068",
+        "start": 5378152,
+        "size": 12
+      },
+      {
+        "name": "GetSnapJumpSnapWindow",
+        "start": 5378168,
+        "size": 56
+      },
+      {
+        "name": "GetSnapJumpDir",
+        "start": 5378224,
+        "size": 416
+      },
+      {
+        "name": "UpdateStateHistory",
+        "start": 5378640,
+        "size": 156
+      },
+      {
+        "name": "CheckStateHistory",
+        "start": 5378800,
+        "size": 104
+      },
+      {
+        "name": "StateChangeIsLegal",
+        "start": 5378904,
+        "size": 344
+      },
+      {
+        "name": "SurfBob",
+        "start": 5379248,
+        "size": 620
+      },
+      {
+        "name": "JumpOrSnapJumpCheck",
+        "start": 5379872,
+        "size": 248
+      },
+      {
+        "name": "FUN_00521818",
+        "start": 5380120,
+        "size": 1688
+      },
+      {
+        "name": "GetSpecialIdle",
+        "start": 5381808,
+        "size": 612
+      },
+      {
+        "name": "JumpLandTransitions",
+        "start": 5382424,
+        "size": 616
+      },
+      {
+        "name": "CrouchJumpTransitions",
+        "start": 5383040,
+        "size": 184
+      },
+      {
+        "name": "CheckFloorOkAhead",
+        "start": 5383224,
+        "size": 404
+      },
+      {
+        "name": "IdleCycleFiringTransition",
+        "start": 5383632,
+        "size": 300
+      },
+      {
+        "name": "HandleLockon",
+        "start": 5383936,
+        "size": 360
+      },
+      {
+        "name": "FUN_00522868",
+        "start": 5384296,
+        "size": 184
+      },
+      {
+        "name": "func_00522920",
+        "start": 5384480,
+        "size": 4
+      },
+      {
+        "name": "QueueGadgetEvent",
+        "start": 5384488,
+        "size": 120
+      },
+      {
+        "name": "PeekGadgetEvent",
+        "start": 5384608,
+        "size": 64
+      },
+      {
+        "name": "GetGadgetEvent",
+        "start": 5384672,
+        "size": 80
+      },
+      {
+        "name": "GB_DisplayHelpMsgs",
+        "start": 5384752,
+        "size": 196
+      },
+      {
+        "name": "FUN_00522af8",
+        "start": 5384952,
+        "size": 252
+      },
+      {
+        "name": "DropFlag",
+        "start": 5385208,
+        "size": 116
+      },
+      {
+        "name": "PlayBackpackIdle",
+        "start": 5385328,
+        "size": 140
+      },
+      {
+        "name": "TransBackpackAnim",
+        "start": 5385472,
+        "size": 276
+      },
+      {
+        "name": "GetBackpackAnim",
+        "start": 5385752,
+        "size": 24
+      },
+      {
+        "name": "func_00522E30",
+        "start": 5385776,
+        "size": 4
+      },
+      {
+        "name": "TransAnim",
+        "start": 5385784,
+        "size": 600
+      },
+      {
+        "name": "IsLoopingAnim",
+        "start": 5386384,
+        "size": 384
+      },
+      {
+        "name": "SnapAnim",
+        "start": 5386768,
+        "size": 172
+      },
+      {
+        "name": "PredictLand",
+        "start": 5386944,
+        "size": 1212
+      },
+      {
+        "name": "MakeInvisible",
+        "start": 5388160,
+        "size": 580
+      },
+      {
+        "name": "MakeVisible",
+        "start": 5388744,
+        "size": 312
+      },
+      {
+        "name": "SetDust",
+        "start": 5389056,
+        "size": 60
+      },
+      {
+        "name": "RelativeZAngle",
+        "start": 5389120,
+        "size": 1664
+      },
+      {
+        "name": "AddGravity",
+        "start": 5390784,
+        "size": 452
+      },
+      {
+        "name": "GetHeroRelativePolarVector",
+        "start": 5391240,
+        "size": 184
+      },
+      {
+        "name": "ForwardThrust",
+        "start": 5391424,
+        "size": 576
+      },
+      {
+        "name": "VerticalThrust",
+        "start": 5392000,
+        "size": 440
+      },
+      {
+        "name": "CancelGravity",
+        "start": 5392440,
+        "size": 300
+      },
+      {
+        "name": "RelativeXYComponent",
+        "start": 5392744,
+        "size": 540
+      },
+      {
+        "name": "RelativeZComponent",
+        "start": 5393288,
+        "size": 104
+      },
+      {
+        "name": "ScaleRelativeZ",
+        "start": 5393392,
+        "size": 172
+      },
+      {
+        "name": "ScaleRelativeXY",
+        "start": 5393568,
+        "size": 288
+      },
+      {
+        "name": "MulScalarRelativeZ",
+        "start": 5393856,
+        "size": 172
+      },
+      {
+        "name": "MulScalarRelativeXY",
+        "start": 5394032,
+        "size": 204
+      },
+      {
+        "name": "GetJumpPeak",
+        "start": 5394240,
+        "size": 252
+      },
+      {
+        "name": "Slope",
+        "start": 5394496,
+        "size": 212
+      },
+      {
+        "name": "func_00525118",
+        "start": 5394712,
+        "size": 4
+      },
+      {
+        "name": "WalkToPosStatus",
+        "start": 5394720,
+        "size": 76
+      },
+      {
+        "name": "func_00525170",
+        "start": 5394800,
+        "size": 28
+      },
+      {
+        "name": "IsFPSModeActive",
+        "start": 5394832,
+        "size": 188
+      },
+      {
+        "name": "FPS_SetCamera",
+        "start": 5395024,
+        "size": 1020
+      },
+      {
+        "name": "FPS_ResetCameraHeight",
+        "start": 5396048,
+        "size": 144
+      },
+      {
+        "name": "ToggleFPSMode",
+        "start": 5396192,
+        "size": 552
+      },
+      {
+        "name": "func_00525908",
+        "start": 5396744,
+        "size": 4
+      },
+      {
+        "name": "PlayGetHitSound",
+        "start": 5396752,
+        "size": 744
+      },
+      {
+        "name": "func_00525BF8",
+        "start": 5397496,
+        "size": 8
+      },
+      {
+        "name": "FUN_00525c00",
+        "start": 5397504,
+        "size": 56
+      },
+      {
+        "name": "func_00525C38",
+        "start": 5397560,
+        "size": 28
+      },
+      {
+        "name": "DeleteGadgets",
+        "start": 5397592,
+        "size": 80
+      },
+      {
+        "name": "func_00525CA8",
+        "start": 5397672,
+        "size": 4
+      },
+      {
+        "name": "QueueRespawnHelpMess",
+        "start": 5397680,
+        "size": 384
+      },
+      {
+        "name": "GetStartWeaponGadgetId",
+        "start": 5398064,
+        "size": 176
+      },
+      {
+        "name": "GiveMeRandomWeapons",
+        "start": 5398240,
+        "size": 432
+      },
+      {
+        "name": "HandleEvent",
+        "start": 5398672,
+        "size": 848
+      },
+      {
+        "name": "CreateSheepDeathEvent",
+        "start": 5399520,
+        "size": 136
+      },
+      {
+        "name": "func_00526468",
+        "start": 5399656,
+        "size": 4
+      },
+      {
+        "name": "IsPlayerLinkHealthy",
+        "start": 5399664,
+        "size": 168
+      },
+      {
+        "name": "func_00526518",
+        "start": 5399832,
+        "size": 2076
+      },
+      {
+        "name": "mpFPSCam_NetTargetingAnnoyingSpecialCases",
+        "start": 5401912,
+        "size": 136
+      },
+      {
+        "name": "mp_IsHelpPlayed",
+        "start": 5402048,
+        "size": 188
+      },
+      {
+        "name": "mp_MarkHelpPlayed",
+        "start": 5402240,
+        "size": 156
+      },
+      {
+        "name": "mp_PlayHelp",
+        "start": 5402400,
+        "size": 180
+      },
+      {
+        "name": "mp_PlayControllerHelp",
+        "start": 5402584,
+        "size": 112
+      },
+      {
+        "name": "func_00527048",
+        "start": 5402696,
+        "size": 4
+      },
+      {
+        "name": "FUN_00527050",
+        "start": 5402704,
+        "size": 368
+      },
+      {
+        "name": "IsOnHoverBike",
+        "start": 5403072,
+        "size": 40
+      },
+      {
+        "name": "FUN_005271e8",
+        "start": 5403112,
+        "size": 292
+      },
+      {
+        "name": "FUN_00527310",
+        "start": 5403408,
+        "size": 48
+      },
+      {
+        "name": "IsWeaponTemp",
+        "start": 5403456,
+        "size": 64
+      },
+      {
+        "name": "FriendlyToTeam",
+        "start": 5403520,
+        "size": 36
+      },
+      {
+        "name": "GetTeam___dupe2",
+        "start": 5403560,
+        "size": 8
+      },
+      {
+        "name": "InitInstance___dupe3",
+        "start": 5403568,
+        "size": 8
+      },
+      {
+        "name": "func_005273B8",
+        "start": 5403576,
+        "size": 44
+      },
+      {
+        "name": "GetMoby",
+        "start": 5403624,
+        "size": 8
+      },
+      {
+        "name": "GetVehicleMoby",
+        "start": 5403632,
+        "size": 8
+      },
+      {
+        "name": "func_005273F8",
+        "start": 5403640,
+        "size": 44
+      },
+      {
+        "name": "getSlot",
+        "start": 5403688,
+        "size": 8
+      },
+      {
+        "name": "IsMyLookCamDisabled",
+        "start": 5403696,
+        "size": 40
+      },
+      {
+        "name": "func_00527458",
+        "start": 5403736,
+        "size": 28
+      },
+      {
+        "name": "AllowRemoteLedgeGrab",
+        "start": 5403768,
+        "size": 8
+      },
+      {
+        "name": "AllowRemoteDeath",
+        "start": 5403776,
+        "size": 8
+      }
+    ],
+    "start": 5314056,
+    "end": 5403784
+  },
+  {
+    "module": "HeroBehavior",
+    "entries": [
+      {
+        "name": "DoBehavior",
+        "start": 5403808,
+        "size": 18004
+      },
+      {
+        "name": "DoBehavior_NonMoving",
+        "start": 5421816,
+        "size": 1864
+      },
+      {
+        "name": "DoBehavior_Walk",
+        "start": 5423680,
+        "size": 2404
+      },
+      {
+        "name": "FUN_0052cba8",
+        "start": 5426088,
+        "size": 2544
+      },
+      {
+        "name": "DoBehavior_Swing",
+        "start": 5428632,
+        "size": 3056
+      },
+      {
+        "name": "DoBehavior_JumpAttack",
+        "start": 5431688,
+        "size": 1660
+      },
+      {
+        "name": "DoBehavior_ComboAttack",
+        "start": 5433352,
+        "size": 1500
+      },
+      {
+        "name": "DoBehavior_FlailAttack",
+        "start": 5434856,
+        "size": 1640
+      },
+      {
+        "name": "DoBehavior_IceCube",
+        "start": 5436496,
+        "size": 404
+      },
+      {
+        "name": "DoBehavior_Swim",
+        "start": 5436904,
+        "size": 3088
+      }
+    ],
+    "start": 5403808,
+    "end": 5439992
+  },
+  {
+    "module": "HeroInitBodyState",
+    "entries": [
+      {
+        "name": "InitBodyState",
+        "start": 5439992,
+        "size": 18460
+      },
+      {
+        "name": "CheckForSquattingYourAss",
+        "start": 5458456,
+        "size": 544
+      }
+    ],
+    "start": 5439992,
+    "end": 5459000
+  },
+  {
+    "module": "HeroTransitions",
+    "entries": [
+      {
+        "name": "LookmodeTransition",
+        "start": 5459008,
+        "size": 304
+      },
+      {
+        "name": "Transitions",
+        "start": 5459312,
+        "size": 26444
+      },
+      {
+        "name": "TryFlailAttack",
+        "start": 5485760,
+        "size": 180
+      },
+      {
+        "name": "GadgetTransitions",
+        "start": 5485944,
+        "size": 3676
+      },
+      {
+        "name": "SwimSurfTransition",
+        "start": 5489624,
+        "size": 1064
+      },
+      {
+        "name": "UnderwaterTransitions",
+        "start": 5490688,
+        "size": 192
+      },
+      {
+        "name": "func_0053C8C0",
+        "start": 5490880,
+        "size": 52
+      }
+    ],
+    "start": 5459008,
+    "end": 5490936
+  },
+  {
+    "module": "LevelBox",
+    "entries": [
+      {
+        "name": "GetLevelDef",
+        "start": 5548416,
+        "size": 24
+      },
+      {
+        "name": "GetMissionDef",
+        "start": 5548440,
+        "size": 24
+      },
+      {
+        "name": "GetSkillPointDef",
+        "start": 5548464,
+        "size": 24
+      },
+      {
+        "name": "func_0054A9C8",
+        "start": 5548488,
+        "size": 4
+      },
+      {
+        "name": "GetCurrentLevelIndex",
+        "start": 5548496,
+        "size": 36
+      },
+      {
+        "name": "func_0054A9F8",
+        "start": 5548536,
+        "size": 4
+      },
+      {
+        "name": "GetCurrentMissionIndex",
+        "start": 5548544,
+        "size": 44
+      },
+      {
+        "name": "GetCurrentMissionDef",
+        "start": 5548592,
+        "size": 36
+      },
+      {
+        "name": "GetLevelMissionCount",
+        "start": 5548632,
+        "size": 72
+      },
+      {
+        "name": "func_0054AAA0",
+        "start": 5548704,
+        "size": 52
+      },
+      {
+        "name": "ConvertLevelIndex",
+        "start": 5548760,
+        "size": 48
+      },
+      {
+        "name": "ConvertMissionIndex",
+        "start": 5548808,
+        "size": 52
+      },
+      {
+        "name": "ConvertSkillPointIndex",
+        "start": 5548864,
+        "size": 56
+      },
+      {
+        "name": "ConvertToLevelIndex",
+        "start": 5548920,
+        "size": 32
+      },
+      {
+        "name": "ConvertToMissionIndex",
+        "start": 5548952,
+        "size": 80
+      },
+      {
+        "name": "CheckVisibleLevel",
+        "start": 5549032,
+        "size": 52
+      },
+      {
+        "name": "CheckUnlockLevel",
+        "start": 5549088,
+        "size": 52
+      },
+      {
+        "name": "CheckUnlockMission",
+        "start": 5549144,
+        "size": 144
+      },
+      {
+        "name": "CheckBasicUnlock",
+        "start": 5549288,
+        "size": 224
+      },
+      {
+        "name": "CheckBadgeUnlock",
+        "start": 5549512,
+        "size": 208
+      }
+    ],
+    "start": 5548416,
+    "end": 5549720
+  },
+  {
+    "module": "LocalHero",
+    "entries": [
+      {
+        "name": "UpdateCommand",
+        "start": 5490936,
+        "size": 8
+      }
+    ],
+    "start": 5490936,
+    "end": 5490944
+  },
+  {
+    "module": "Master",
+    "entries": [
+      {
+        "name": "GetMaster",
+        "start": 5313432,
+        "size": 176
+      },
+      {
+        "name": "func_00511448",
+        "start": 5313608,
+        "size": 4
+      },
+      {
+        "name": "CreateMaster",
+        "start": 5313616,
+        "size": 204
+      },
+      {
+        "name": "DeleteMaster",
+        "start": 5313824,
+        "size": 200
+      },
+      {
+        "name": "func_005115E8",
+        "start": 5314024,
+        "size": 28
+      }
+    ],
+    "start": 5313432,
+    "end": 5314056
+  },
+  {
+    "module": "MessageHandlers",
+    "entries": [
+      {
+        "name": "GB_ConvertToJuggernautMsgCB",
+        "start": 5550008,
+        "size": 68
+      }
+    ],
+    "start": 5550008,
+    "end": 5550076
+  },
+  {
+    "module": "Targeting",
+    "entries": [
+      {
+        "name": "GB_SetGunpointMobyIfTarget",
+        "start": 5549728,
+        "size": 168
+      },
+      {
+        "name": "func_0054AF48",
+        "start": 5549896,
+        "size": 108
+      }
+    ],
+    "start": 5549728,
+    "end": 5550008
+  },
+  {
+    "module": "Team",
+    "entries": [
+      {
+        "name": "GetTeamCount",
+        "start": 5503688,
+        "size": 160
+      },
+      {
+        "name": "GetTeamColorStr",
+        "start": 5503848,
+        "size": 44
+      }
+    ],
+    "start": 5503688,
+    "end": 5503892
+  },
+  {
+    "module": "Vehicle",
+    "entries": [
+      {
+        "name": "GB_GetVehicle",
+        "start": 5491800,
+        "size": 44
+      },
+      {
+        "name": "GB_GetVehicleForMoby",
+        "start": 5491848,
+        "size": 84
+      },
+      {
+        "name": "func_0053CCE0",
+        "start": 5491936,
+        "size": 12
+      },
+      {
+        "name": "GB_VehicleSendMessage",
+        "start": 5491952,
+        "size": 184
+      },
+      {
+        "name": "GB_VehicleAssignPassenger",
+        "start": 5492136,
+        "size": 436
+      },
+      {
+        "name": "GB_VehicleExitPassenger",
+        "start": 5492576,
+        "size": 620
+      },
+      {
+        "name": "GB_VehicleAssignDriver",
+        "start": 5493200,
+        "size": 636
+      },
+      {
+        "name": "GB_VehicleExitDriver",
+        "start": 5493840,
+        "size": 656
+      },
+      {
+        "name": "ClearLocalPlayersWithThisFlag",
+        "start": 5494496,
+        "size": 260
+      },
+      {
+        "name": "func_0053D7E8",
+        "start": 5494760,
+        "size": 4
+      },
+      {
+        "name": "HandleEvent___dupe2",
+        "start": 5494768,
+        "size": 2260
+      },
+      {
+        "name": "func_0053E0D0",
+        "start": 5497040,
+        "size": 4
+      },
+      {
+        "name": "GB_GetVehicleFromUID",
+        "start": 5497048,
+        "size": 64
+      },
+      {
+        "name": "func_0053E118",
+        "start": 5497112,
+        "size": 64
+      },
+      {
+        "name": "func_0053E158",
+        "start": 5497176,
+        "size": 4
+      },
+      {
+        "name": "GB_VehicleHandleDamage",
+        "start": 5497184,
+        "size": 3628
+      },
+      {
+        "name": "GB_VehicleCheckAllowDriver",
+        "start": 5500816,
+        "size": 708
+      },
+      {
+        "name": "GB_VehicleCheckAllowPassenger",
+        "start": 5501528,
+        "size": 736
+      },
+      {
+        "name": "func_0053F538",
+        "start": 5502264,
+        "size": 20
+      },
+      {
+        "name": "GB_VehicleIsHeroInDeadVehicle",
+        "start": 5502288,
+        "size": 64
+      },
+      {
+        "name": "GB_VehicleCleanModReactions",
+        "start": 5502352,
+        "size": 60
+      },
+      {
+        "name": "func_0053F5D0",
+        "start": 5502416,
+        "size": 44
+      },
+      {
+        "name": "GB_VehicleShouldBeTargetedByTeam",
+        "start": 5502464,
+        "size": 176
+      },
+      {
+        "name": "FUN_0053f6b0",
+        "start": 5502640,
+        "size": 800
+      },
+      {
+        "name": "func_0053F9D0",
+        "start": 5503440,
+        "size": 4
+      },
+      {
+        "name": "GB_VehicleHasPlayerLockedIn",
+        "start": 5503448,
+        "size": 148
+      },
+      {
+        "name": "FriendlyToTeam___dupe2",
+        "start": 5503600,
+        "size": 36
+      },
+      {
+        "name": "GetTeam___dupe3",
+        "start": 5503640,
+        "size": 8
+      },
+      {
+        "name": "GetMoby___dupe2",
+        "start": 5503648,
+        "size": 8
+      },
+      {
+        "name": "func_0053FAA8",
+        "start": 5503656,
+        "size": 28
+      }
+    ],
+    "start": 5491800,
+    "end": 5503688
+  }
+]

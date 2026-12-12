@@ -97,3 +97,7 @@ __pycache__/
 !src/games/dl/TESTS/test_989snd_interpreter.py
 !src/games/dl/TESTS/sdk_dma_test.c
 !src/games/dl/TESTS/sdk_mtap_test.c
+
+!src/games/dl/TESTS/check_guber.py
+!src/games/dl/TESTS/guber_inventory.json
+!src/games/dl/TESTS/check_guber_layouts.py

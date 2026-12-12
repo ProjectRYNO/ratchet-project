@@ -10,12 +10,14 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 
 | Header | Types |
 |---|---|
+| `FXSpawn.h` | `fxSpawningInterface` |
 | `actuator.h` | `actuatorWave` |
 | `astrm/ee/src/astrm.h` | `astrmCallback`, `astrmFlags`, `astrmManager` |
 | `astrm/ee/src/gadgetcache.h` | `gadgetCacheSlot`, `gadgetCacheMgr`, `gadgetWadEntry`, `gadgetwad`, `streamHost`, `streamCdDvd`, `streamFileDesc`, `gadgetCacheInitParams` |
 | `boot.h` | `GameBootOptions`, `blockhdr` |
 | `bootutil.h` | `ArmorVars` |
 | `camera.h` | `CameraControlActivation`, `UpdateCam`, `SUB_RETICULE`, `RETICULE`, `CAMERA`, `ImportCamera`, `Polar`, `PolarSm`, `CameraShake` |
+| `dead_reckon.h` | `tDR_PositionHistory`, `tDR_Vars` |
 | `draw.h` | `SceneDef`, `ViewContext`, `EffectTex`, `GifLoad`, `Subtitle`, `FrustumDef` |
 | `fonts.h` | `FontWindow`, `fontLetter` |
 | `fs.h` | `Fs` |
@@ -23,15 +25,17 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `globals.h` | `QueueNode`, `MovieQueue`, `tTriMode`, `MEMSLOTS`, `MemSlotsUpper`, `COLLOUTPUT` |
 | `group_control.h` | `Cuboid`, `GC_EnemyAttackInformation` |
 | `guber/Gadget.h` | `GadgetDef`, `GadgetPrice`, `GadgetLevelDef`, `GadgetMegaLevelInfo` |
-| `guber/GadgetBox.h` | `ModBasicDef`, `ModBasicEntry`, `ModPostFXEntry`, `ModWeaponEntry`, `GadgetEntry`, `GadgetEvent`, `GadgetBox`, `ModPrices` |
+| `guber/GadgetBox.h` | `ModBasicDef`, `modPostFXDef`, `modWeaponDef`, `ModBasicEntry`, `ModPostFXEntry`, `ModWeaponEntry`, `GadgetEntry`, `GadgetEvent`, `GadgetBox`, `ModPrices` |
 | `guber/GameController.h` | `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `DeathMatchGameData`, `tNW_GameStateMessage` |
+| `guber/GuberEvent.h` | `netEvent`, `guberEvent` |
 | `guber/GuberMoby.h` | `Gid`, `Guber` |
 | `guber/Hero.h` | `tNW_GetHitMessage`, `GadgetFPSData`, `Gadget`, `HeroAnim`, `HeroAnimLayers`, `HeroAttack`, `HeroCharge`, `HeroColl`, `HeroCommand`, `HeroDust`, `HeroDynamo`, `HeroEyes`, `HeroFall`, `HeroFireDir`, `FpsCamVars`, `HeroFps`, `HeroGrapple`, `HeroGrind`, `HeroGround`, `HeroHeadIdle`, `HeroHotspots`, `HeroJoints`, `HeroJumpNonParab`, `HeroJump`, `HeroLedge`, `HeroLockOn`, `HeroMobys`, `HeroMove`, `HeroPullShot`, `HeroQueuedSound`, `HeroQuickSand`, `HeroShadow`, `HeroSpecialIdleDef`, `HeroSurf`, `HeroSwim`, `HeroSwing`, `HeroTailIdle`, `HeroThrust`, `HeroTimers`, `HeroTrack`, `HeroTractorBeam`, `HeroTurn`, `HeroTweaker`, `HeroWalk`, `HeroWalkToPos`, `HeroWeaponPosRec`, `HeroWind`, `HeroZip`, `tNW_PlayerStateMessage`, `HeroAttackDef`, `HeroPlayerConstants`, `tNW_KillDeathMessage` |
-| `guber/LevelBox.h` | `UnlockData`, `RewardData`, `VendorData` |
+| `guber/LevelBox.h` | `levelDef`, `skillPointDef`, `UnlockData`, `RewardData`, `VendorData` |
 | `guber/LocalHero.h` | `tDR_Profile` |
+| `guber/Master.h` | `master` |
 | `guber/PadStream.h` | `PadStream`, `pad_frame` |
 | `guber/RemoteHero.h` | `CamBlenderPolarQuat`, `CamBlenderPosQuat`, `CamBlenderData`, `CamBlender`, `CameraExternal`, `CameraFov`, `CameraHeroData`, `CameraStatics`, `CameraWidget`, `GAMECAMERA` |
-| `guber/Vehicle.h` | `tNW_VehiclePosRotUpdateMessage` |
+| `guber/Vehicle.h` | `vehicleInterface`, `tNW_VehiclePosRotUpdateMessage`, `vehicleInterface_t` |
 | `gui/graphicObjects.h` | `Channel4f` |
 | `help.h` | `HelpMsg`, `HelpDef` |
 | `hud.h` | `hud_header_t`, `icon_t`, `frame_t`, `frameTex_t`, `framePal_t`, `hudGlobals` |
@@ -50,14 +54,15 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `music.h` | `music_Playing` |
 | `navsysglobal.h` | `navg_edge`, `navg_path`, `navg_clusterPath`, `navg_neighbor`, `navg_node`, `navg_cluster`, `navg_pathList`, `navg_clusterPathList`, `navg_sector`, `navg_partition`, `navg_newPathElement`, `navg_newPathElement2`, `navg_system`, `NavigationVars`, `navg_hnode`, `navg_hedge`, `navg_hpath`, `navg_hcluster`, `navg_hclusterPath`, `navg_hsector` |
 | `navsyslocal.h` | `EffectorVars` |
-| `network/nw.h` | `tNW_Info`, `tNW_GameSettings`, `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations`, `NetTypeSystemMessageData`, `MediusSystemMessageEntry`, `MediusGameInfoResponse`, `TourneyRoundInfo`, `HDME` |
-| `network/nwObjects.h` | `tGadgetConstants`, `tChecksumConstants` |
+| `network/nw.h` | `tNW_Info`, `nwGameOptions`, `tNW_GameSettings`, `tNW_DownloadedTweaks`, `tNW_PlayerInfoStats`, `tReservations`, `NetTypeSystemMessageData`, `MediusSystemMessageEntry`, `MediusGameInfoResponse`, `TourneyRoundInfo`, `HDME` |
+| `network/nwObjects.h` | `nwPlayerPadInputMessage`, `nwPlayerWarpMessage`, `nwPlayerData`, `nwPlayerPadInputMessageListElem`, `tNW_Player`, `tGadgetConstants`, `tChecksumConstants` |
 | `npc.h` | `npcStep` |
 | `pad.h` | `PAD` |
 | `path.h` | `Path` |
 | `projectgui/guimain.h` | `MPTeamData_s` |
 | `projectgui/projectgui.h` | `HudState_State` |
 | `quad.h` | `QuadDef` |
+| `react.h` | `reactVars` |
 | `sound.h` | `SoundDef`, `SoundData`, `SoundGlobals` |
 | `stash.h` | `StashBlock` |
 | `stats.h` | `ST_SkillPointInfo` |

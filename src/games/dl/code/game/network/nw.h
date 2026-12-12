@@ -1,6 +1,8 @@
 #ifndef NETWORK_NW_H
 #define NETWORK_NW_H
 
+#include "types.h"
+
 #include "../../medius/MediusClientLibrary/src/MediusRequests.h"
 
 // Recovered data layouts from dltypes.txt and the prototype sources.
@@ -233,6 +235,13 @@ typedef struct tNW_Info { // 0x1680
 	/* 0x167c */ unsigned char fastNwUpdate;
 } tNW_Info;
 
+
+typedef struct nwGameOptions { // 0x58, PS2 ABI
+	/* 0x00 */ signed char gameFlags[59];
+	/* 0x3c */ u32 weaponFlags;
+	/* 0x40 */ signed char pointValues[11];
+	/* 0x4b */ u8 upgradeTimerMultipliers[11];
+} nwGameOptions_t;
 
 struct tNW_GameSettings { // 0x1c4
 	/* 0x000 */ char playerNames[10][16];

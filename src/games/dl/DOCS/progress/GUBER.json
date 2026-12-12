@@ -1,0 +1,3794 @@
+{
+  "compiled_functions": 155,
+  "total_entries": 471,
+  "classified_debris": 14,
+  "retained_assembly_entries": 302,
+  "module_bytes": 238404,
+  "differing_bytes": 0,
+  "compiled_tables": [
+    {
+      "section": ".game_GB_GadgetIdToIndex.rodata",
+      "start": "0x3d4cd0",
+      "end": "0x3d4d0c",
+      "differing_bytes": 0
+    },
+    {
+      "section": ".game_GB_IndexToGadgetId.rodata",
+      "start": "0x3d4d10",
+      "end": "0x3d4d34",
+      "differing_bytes": 0
+    }
+  ],
+  "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
+  "rebuilt_sha256": "86924358b09d878b5854da9992db6ca810e65ef54fdfd346b3b8e8aba0a8e15f",
+  "entries": [
+    {
+      "name": "AddToQuickSelect",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547a40",
+      "size": "0x54",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsGadgetCoopOnly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547a98",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsGadgetQuickSelectable",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547ac8",
+      "size": "0x40",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_QueuePrintMsg",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547b08",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00547B90",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547b90",
+      "size": "0x1c",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetLevelID",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547bb0",
+      "size": "0x4c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsValidGadgetID",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547c00",
+      "size": "0xc",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FindMaxGadgetLevel",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547c10",
+      "size": "0x7c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00547c90",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547c90",
+      "size": "0xc8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetLevel",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547d58",
+      "size": "0x14",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetNextLevel",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547d70",
+      "size": "0x28",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetPrevLevel",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547d98",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetGadgetAmmo",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547dc8",
+      "size": "0x38",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetAmmo",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547e00",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetMaxAmmo",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547e30",
+      "size": "0x98",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetHasAmmo",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547ec8",
+      "size": "0x90",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetAmmoAdd",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547f58",
+      "size": "0xa0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetAmmoSub",
+      "module": "game/guber/GadgetBox",
+      "address": "0x547ff8",
+      "size": "0x1c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetHasInfiniteAmmo",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548018",
+      "size": "0x24",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetGadgetXP",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548040",
+      "size": "0x38",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetXP",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548078",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_005480a8",
+      "module": "game/guber/GadgetBox",
+      "address": "0x5480a8",
+      "size": "0x100",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AddGadgetXP",
+      "module": "game/guber/GadgetBox",
+      "address": "0x5481a8",
+      "size": "0xd8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetLevelProgress",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548280",
+      "size": "0x114",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetDamageDirectly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548398",
+      "size": "0xe0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetDamage",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548478",
+      "size": "0x50",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetPowerDirectly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x5484c8",
+      "size": "0x50",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetPower",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548518",
+      "size": "0x30",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00548548",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548548",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetSpeed",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548550",
+      "size": "0x30",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetRefireRate",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548580",
+      "size": "0xa0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00548620",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548620",
+      "size": "0x3ec",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetBox_ShouldDebrisGadgetsBail",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548a10",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PeekGadgetEvent___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548a18",
+      "size": "0xe8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00548b00",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548b00",
+      "size": "0x21c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00548D20",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548d20",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetDef",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548d28",
+      "size": "0x3c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetLevelDef",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548d68",
+      "size": "0x38",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HasGadget",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548da0",
+      "size": "0x34",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsGadgetUpgraded",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548dd8",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00548df8",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548df8",
+      "size": "0x150",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RemoveGadget",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548f48",
+      "size": "0x90",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "StripGadgets",
+      "module": "game/guber/GadgetBox",
+      "address": "0x548fd8",
+      "size": "0x54",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00549030",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549030",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_QueueUpgradeMsg",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549038",
+      "size": "0xc4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpgradeGadget",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549100",
+      "size": "0x32c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpgradeGadget___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549430",
+      "size": "0x28",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MPUpgradeGadget",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549458",
+      "size": "0x3e4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "BangelizeWeapons",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549840",
+      "size": "0x1f4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_QueueGiveModMsg",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549a38",
+      "size": "0xb0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetModBasicDefDirectly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549ae8",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetModPostFXDefDirectly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549b00",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetModWeaponDefDirectly",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549b18",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00549B30",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549b30",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HasMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549b38",
+      "size": "0x80",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NumPoolMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549bb8",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NumPoolMod___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549bd8",
+      "size": "0x3c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NumPoolMod___dupe3",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549c18",
+      "size": "0x88",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NumModTotal",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549ca0",
+      "size": "0x80",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AddPoolMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549d20",
+      "size": "0x9c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AddPoolMod___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549dc0",
+      "size": "0x148",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AddPoolMod___dupe3",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549f08",
+      "size": "0xc8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RemovePoolMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x549fd0",
+      "size": "0x60",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054A030",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a030",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RemovePoolMod___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a038",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetIsModSupported",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a0c0",
+      "size": "0xcc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetIsModSupported___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a190",
+      "size": "0xcc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054A260",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a260",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetDefaultBasicMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a268",
+      "size": "0x24",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ActivateMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a290",
+      "size": "0xe0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ActivateMod___dupe2",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a370",
+      "size": "0x8c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ActivateMod___dupe3",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a400",
+      "size": "0xa0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0054a4a0",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a4a0",
+      "size": "0xe0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0054a580",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a580",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DeactivatePostFXMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a608",
+      "size": "0x7c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DeactivateWeaponMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a688",
+      "size": "0x7c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "StripMods",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a708",
+      "size": "0x80",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NumModActive",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a788",
+      "size": "0x54",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetActivePostFXMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a7e0",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetActiveWeaponMod",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a810",
+      "size": "0x40",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GrindRailAttach",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a850",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GrindRailDetach",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a870",
+      "size": "0x1c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GrindRailIsAttached",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a890",
+      "size": "0x1c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Init___dupe38",
+      "module": "game/guber/GadgetBox",
+      "address": "0x54a8b0",
+      "size": "0xcc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_SendGameStateCallback",
+      "module": "game/guber/GameController",
+      "address": "0x540b40",
+      "size": "0x514",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00541058",
+      "module": "game/guber/GameController",
+      "address": "0x541058",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_DisplayFragMess",
+      "module": "game/guber/GameController",
+      "address": "0x541060",
+      "size": "0x23c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_DisplayGameOverMsg",
+      "module": "game/guber/GameController",
+      "address": "0x5412a0",
+      "size": "0x72c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_DisplayDroppedPlayerMsg",
+      "module": "game/guber/GameController",
+      "address": "0x5419d0",
+      "size": "0x168",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ClearJuggernaut",
+      "module": "game/guber/GameController",
+      "address": "0x541b38",
+      "size": "0x30",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00541b68",
+      "module": "game/guber/GameController",
+      "address": "0x541b68",
+      "size": "0x31c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_CheckForCheaters",
+      "module": "game/guber/GameController",
+      "address": "0x541e88",
+      "size": "0x244",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetNumStartPlayersAndTeams",
+      "module": "game/guber/GameController",
+      "address": "0x5420d0",
+      "size": "0x98",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00542168",
+      "module": "game/guber/GameController",
+      "address": "0x542168",
+      "size": "0x1060",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GameControllerDisplayKillMessage",
+      "module": "game/guber/GameController",
+      "address": "0x5431c8",
+      "size": "0x16c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GameControllerHandleReceivedKillMessages",
+      "module": "game/guber/GameController",
+      "address": "0x543338",
+      "size": "0x5c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GameControllerKillReceieved",
+      "module": "game/guber/GameController",
+      "address": "0x543398",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "_GameControllerHandleReceivedKillMessage",
+      "module": "game/guber/GameController",
+      "address": "0x5433e0",
+      "size": "0xbd0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GameControllerSessionMasterEndGame",
+      "module": "game/guber/GameController",
+      "address": "0x543fb0",
+      "size": "0x594",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00544548",
+      "module": "game/guber/GameController",
+      "address": "0x544548",
+      "size": "0xed4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_CheckResurrectionSpot",
+      "module": "game/guber/GameController",
+      "address": "0x545420",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_FindValidResurrectionSpot",
+      "module": "game/guber/GameController",
+      "address": "0x5454d8",
+      "size": "0x2a0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetRandomFirstRez",
+      "module": "game/guber/GameController",
+      "address": "0x545778",
+      "size": "0x23c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetResurrectionSpot",
+      "module": "game/guber/GameController",
+      "address": "0x5459b8",
+      "size": "0xf84",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GadgetIdToIndex",
+      "module": "game/guber/GameController",
+      "address": "0x546940",
+      "size": "0x78",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_IndexToGadgetId",
+      "module": "game/guber/GameController",
+      "address": "0x5469b8",
+      "size": "0x64",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_IsWeaponEnabled",
+      "module": "game/guber/GameController",
+      "address": "0x546a20",
+      "size": "0x3c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00546A60",
+      "module": "game/guber/GameController",
+      "address": "0x546a60",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_StartGameStatsAdjust",
+      "module": "game/guber/GameController",
+      "address": "0x546a68",
+      "size": "0x150",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_EndGameStatsAdjust",
+      "module": "game/guber/GameController",
+      "address": "0x546bb8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetPlayerScore",
+      "module": "game/guber/GameController",
+      "address": "0x546bc0",
+      "size": "0x7c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_UpdateNodesOwnedList",
+      "module": "game/guber/GameController",
+      "address": "0x546c48",
+      "size": "0x140",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_UpdatePlayerHillReward",
+      "module": "game/guber/GameController",
+      "address": "0x546d90",
+      "size": "0x218",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_UpdatePlayerHillTimeList",
+      "module": "game/guber/GameController",
+      "address": "0x546fa8",
+      "size": "0x204",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_UpdateNodeLockDown",
+      "module": "game/guber/GameController",
+      "address": "0x5471b0",
+      "size": "0x1d0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_SetupMPHud",
+      "module": "game/guber/GameController",
+      "address": "0x547380",
+      "size": "0x2f0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_UpdateMPHud",
+      "module": "game/guber/GameController",
+      "address": "0x547670",
+      "size": "0x380",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetObject___dupe2",
+      "module": "game/guber/Guber",
+      "address": "0x511060",
+      "size": "0xf0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ReserveObject",
+      "module": "game/guber/Guber",
+      "address": "0x511150",
+      "size": "0x7c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CreateReservedObject",
+      "module": "game/guber/Guber",
+      "address": "0x5111d0",
+      "size": "0xc8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetUID",
+      "module": "game/guber/Guber",
+      "address": "0x511298",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetObject___dupe3",
+      "module": "game/guber/Guber",
+      "address": "0x5112c8",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetMobyObjectPtrToMe",
+      "module": "game/guber/Guber",
+      "address": "0x511310",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NewUniqueId",
+      "module": "game/guber/Guber",
+      "address": "0x511318",
+      "size": "0x58",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "NotifyChildSpawned",
+      "module": "game/guber/Guber",
+      "address": "0x511370",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeam",
+      "module": "game/guber/Guber",
+      "address": "0x511378",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "InitInstance___dupe2",
+      "module": "game/guber/Guber",
+      "address": "0x511380",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Update___dupe107",
+      "module": "game/guber/Guber",
+      "address": "0x511388",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CreateEvent",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53c920",
+      "size": "0xc8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053C9E8",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53c9e8",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FindEvent",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53c9f0",
+      "size": "0x4c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "EventExists",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53ca40",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053CA60",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53ca60",
+      "size": "0x1c",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AllocEvent",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53ca80",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053CAA0",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53caa0",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "write___dupe2",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53caa8",
+      "size": "0x78",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "read___dupe2",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53cb20",
+      "size": "0x4c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "setEventTimes",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53cb70",
+      "size": "0x60",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053CBD0",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53cbd0",
+      "size": "0x7c",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0053cc50",
+      "module": "game/guber/GuberEvent",
+      "address": "0x53cc50",
+      "size": "0x8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetLocalHeroFromSlot",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510be8",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetSingleHero",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c00",
+      "size": "0xc",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetLocalBotFromSlot",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c10",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetHeroFromPlayerIndex",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c18",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetLocalHeroFromHero",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c30",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00510C50",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c50",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetHeroFromUID",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510c58",
+      "size": "0x50",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_IsMobyAHero",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510ca8",
+      "size": "0x6c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00510D18",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510d18",
+      "size": "0x34",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetDistSquaredToClosestPlayer3D",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510d50",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00510DD8",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510dd8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetHeroMobyController",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510de0",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_AssignLocalPlayerToWeapon",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510e28",
+      "size": "0x80",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00510EA8",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510ea8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_IsCoopLevel",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510eb0",
+      "size": "0x14",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00510EC8",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510ec8",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00510ee0",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510ee0",
+      "size": "0xd8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetHeroDamager",
+      "module": "game/guber/GuberFunc",
+      "address": "0x510fb8",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_IsClientAlive",
+      "module": "game/guber/GuberFunc",
+      "address": "0x511000",
+      "size": "0x48",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CreateSpawned",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fba8",
+      "size": "0xf4",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnInit",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fca0",
+      "size": "0xa8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053FD48",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fd48",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "InitInstance___dupe4",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fd50",
+      "size": "0x4c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMasterHandler",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fda0",
+      "size": "0x104",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053FEA8",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53fea8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Update___dupe108",
+      "module": "game/guber/GuberMoby",
+      "address": "0x53feb0",
+      "size": "0x21c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetBestMaster",
+      "module": "game/guber/GuberMoby",
+      "address": "0x5400d0",
+      "size": "0x1d4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleEvent___dupe3",
+      "module": "game/guber/GuberMoby",
+      "address": "0x5402a8",
+      "size": "0x5c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleClassEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540308",
+      "size": "0x348",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "isNewMessage",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540650",
+      "size": "0xb0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "OnBecomeMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540700",
+      "size": "0x6c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "OnNoMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540770",
+      "size": "0x68",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "OnTransferMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x5407d8",
+      "size": "0x7c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MakeNewMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540858",
+      "size": "0xbc",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MakeNewTransferMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540918",
+      "size": "0xd4",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MakeNewNoMasterEvent",
+      "module": "game/guber/GuberMoby",
+      "address": "0x5409f0",
+      "size": "0xa0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00540A90",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540a90",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMoby___dupe3",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540aa8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FriendlyToTeam___dupe3",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540ab0",
+      "size": "0x24",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeam___dupe4",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540ad8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00540AE0",
+      "module": "game/guber/GuberMoby",
+      "address": "0x540ae0",
+      "size": "0x5c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ResetHero",
+      "module": "game/guber/Hero",
+      "address": "0x511608",
+      "size": "0x1008",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsTired",
+      "module": "game/guber/Hero",
+      "address": "0x512610",
+      "size": "0x3c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CoreIdle",
+      "module": "game/guber/Hero",
+      "address": "0x512650",
+      "size": "0xf8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetJuggSafeTeam",
+      "module": "game/guber/Hero",
+      "address": "0x512748",
+      "size": "0x5c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DecHitPoints",
+      "module": "game/guber/Hero",
+      "address": "0x5127a8",
+      "size": "0x108",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IncHitPoints",
+      "module": "game/guber/Hero",
+      "address": "0x5128b0",
+      "size": "0x58",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "TweakerMoby",
+      "module": "game/guber/Hero",
+      "address": "0x512908",
+      "size": "0x38",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ResetTweakers",
+      "module": "game/guber/Hero",
+      "address": "0x512940",
+      "size": "0xb0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "InitTweakers",
+      "module": "game/guber/Hero",
+      "address": "0x5129f0",
+      "size": "0x310",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00512D00",
+      "module": "game/guber/Hero",
+      "address": "0x512d00",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlayJumpLandSound",
+      "module": "game/guber/Hero",
+      "address": "0x512d08",
+      "size": "0x48",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlayFootStep",
+      "module": "game/guber/Hero",
+      "address": "0x512d50",
+      "size": "0x6c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FeetSounds",
+      "module": "game/guber/Hero",
+      "address": "0x512dc0",
+      "size": "0x1ac",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "KillLoopingSounds",
+      "module": "game/guber/Hero",
+      "address": "0x512f70",
+      "size": "0xa8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpdateCameraData",
+      "module": "game/guber/Hero",
+      "address": "0x513018",
+      "size": "0x260",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PosEffects",
+      "module": "game/guber/Hero",
+      "address": "0x513278",
+      "size": "0x7c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RotEffects",
+      "module": "game/guber/Hero",
+      "address": "0x5132f8",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005133B0",
+      "module": "game/guber/Hero",
+      "address": "0x5133b0",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MapToMoby",
+      "module": "game/guber/Hero",
+      "address": "0x5133c8",
+      "size": "0x19c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00513568",
+      "module": "game/guber/Hero",
+      "address": "0x513568",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetPadFly",
+      "module": "game/guber/Hero",
+      "address": "0x513570",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ScaleAnim",
+      "module": "game/guber/Hero",
+      "address": "0x513628",
+      "size": "0xbc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetAnimScaledVal",
+      "module": "game/guber/Hero",
+      "address": "0x5136e8",
+      "size": "0x64",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RotateAroundPoint",
+      "module": "game/guber/Hero",
+      "address": "0x513750",
+      "size": "0x324",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RotateAroundCG",
+      "module": "game/guber/Hero",
+      "address": "0x513a78",
+      "size": "0x30",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00513AA8",
+      "module": "game/guber/Hero",
+      "address": "0x513aa8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnWaterRings",
+      "module": "game/guber/Hero",
+      "address": "0x513ab8",
+      "size": "0xd0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnWaterWake",
+      "module": "game/guber/Hero",
+      "address": "0x513b88",
+      "size": "0x210",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnWaterDrops",
+      "module": "game/guber/Hero",
+      "address": "0x513d98",
+      "size": "0x210",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnWaterBubbles",
+      "module": "game/guber/Hero",
+      "address": "0x513fa8",
+      "size": "0x324",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnWaterSplash",
+      "module": "game/guber/Hero",
+      "address": "0x5142d0",
+      "size": "0x2a0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnLavaAssParticles",
+      "module": "game/guber/Hero",
+      "address": "0x514570",
+      "size": "0x33c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckWall",
+      "module": "game/guber/Hero",
+      "address": "0x5148b0",
+      "size": "0x1a0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00514A50",
+      "module": "game/guber/Hero",
+      "address": "0x514a50",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ClearIdleTweakVals",
+      "module": "game/guber/Hero",
+      "address": "0x514a58",
+      "size": "0x30",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00514A88",
+      "module": "game/guber/Hero",
+      "address": "0x514a88",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpdateLedge",
+      "module": "game/guber/Hero",
+      "address": "0x514aa0",
+      "size": "0x970",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckGrindAtPos",
+      "module": "game/guber/Hero",
+      "address": "0x515410",
+      "size": "0x300",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00515710",
+      "module": "game/guber/Hero",
+      "address": "0x515710",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandGadgetID",
+      "module": "game/guber/Hero",
+      "address": "0x515718",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00515738",
+      "module": "game/guber/Hero",
+      "address": "0x515738",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsSwimming",
+      "module": "game/guber/Hero",
+      "address": "0x515740",
+      "size": "0x48",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00515788",
+      "module": "game/guber/Hero",
+      "address": "0x515788",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RotZRingVal",
+      "module": "game/guber/Hero",
+      "address": "0x515790",
+      "size": "0x50",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ComputeTargetScore",
+      "module": "game/guber/Hero",
+      "address": "0x5157e0",
+      "size": "0x30c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ComputeTargetScoreSpherical",
+      "module": "game/guber/Hero",
+      "address": "0x515af0",
+      "size": "0x334",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetAutoTargetMoby",
+      "module": "game/guber/Hero",
+      "address": "0x515e28",
+      "size": "0x2b0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SendConvertToJuggernaut",
+      "module": "game/guber/Hero",
+      "address": "0x5160d8",
+      "size": "0x64",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00516140",
+      "module": "game/guber/Hero",
+      "address": "0x516140",
+      "size": "0x184",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertToJuggernaut",
+      "module": "game/guber/Hero",
+      "address": "0x5162c8",
+      "size": "0x314",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005165E0",
+      "module": "game/guber/Hero",
+      "address": "0x5165e0",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_005165f8",
+      "module": "game/guber/Hero",
+      "address": "0x5165f8",
+      "size": "0x2e8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "EndFiringAnim",
+      "module": "game/guber/Hero",
+      "address": "0x5168e0",
+      "size": "0x1c8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00516AA8",
+      "module": "game/guber/Hero",
+      "address": "0x516aa8",
+      "size": "0xc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "KillGadget",
+      "module": "game/guber/Hero",
+      "address": "0x516ab8",
+      "size": "0x174",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00516c30",
+      "module": "game/guber/Hero",
+      "address": "0x516c30",
+      "size": "0xeb4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00517AE8",
+      "module": "game/guber/Hero",
+      "address": "0x517ae8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ZeroMovement",
+      "module": "game/guber/Hero",
+      "address": "0x517af0",
+      "size": "0x34",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ScaleGetHitMomentum",
+      "module": "game/guber/Hero",
+      "address": "0x517b28",
+      "size": "0x84",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "WhoHitMe",
+      "module": "game/guber/Hero",
+      "address": "0x517bb0",
+      "size": "0x37c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ResetWhoHitMe",
+      "module": "game/guber/Hero",
+      "address": "0x517f30",
+      "size": "0x1c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpdateReactionEffects",
+      "module": "game/guber/Hero",
+      "address": "0x517f50",
+      "size": "0x674",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005185C8",
+      "module": "game/guber/Hero",
+      "address": "0x5185c8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_005185d0",
+      "module": "game/guber/Hero",
+      "address": "0x5185d0",
+      "size": "0x12e8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_005198b8",
+      "module": "game/guber/Hero",
+      "address": "0x5198b8",
+      "size": "0x94",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00519950",
+      "module": "game/guber/Hero",
+      "address": "0x519950",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Death",
+      "module": "game/guber/Hero",
+      "address": "0x519958",
+      "size": "0x7b4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0051a110",
+      "module": "game/guber/Hero",
+      "address": "0x51a110",
+      "size": "0x524",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0051a638",
+      "module": "game/guber/Hero",
+      "address": "0x51a638",
+      "size": "0x154",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DeIceMe",
+      "module": "game/guber/Hero",
+      "address": "0x51a790",
+      "size": "0x8c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnBackpack",
+      "module": "game/guber/Hero",
+      "address": "0x51a820",
+      "size": "0x174",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0051a998",
+      "module": "game/guber/Hero",
+      "address": "0x51a998",
+      "size": "0x454",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MobyIsWrench",
+      "module": "game/guber/Hero",
+      "address": "0x51adf0",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051AE10",
+      "module": "game/guber/Hero",
+      "address": "0x51ae10",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "OutsideStrafeDirTolerance",
+      "module": "game/guber/Hero",
+      "address": "0x51ae28",
+      "size": "0xc4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051AEF0",
+      "module": "game/guber/Hero",
+      "address": "0x51aef0",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "StrafeTurnTowardCam",
+      "module": "game/guber/Hero",
+      "address": "0x51aef8",
+      "size": "0xe0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleStrafeMovement",
+      "module": "game/guber/Hero",
+      "address": "0x51afd8",
+      "size": "0x150",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051B128",
+      "module": "game/guber/Hero",
+      "address": "0x51b128",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MayaFrameTrigger",
+      "module": "game/guber/Hero",
+      "address": "0x51b130",
+      "size": "0x38",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetIdealThrustFromPad",
+      "module": "game/guber/Hero",
+      "address": "0x51b168",
+      "size": "0x4fc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetIdealThrustForWalk",
+      "module": "game/guber/Hero",
+      "address": "0x51b668",
+      "size": "0xc4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Turn3D_XYZ",
+      "module": "game/guber/Hero",
+      "address": "0x51b730",
+      "size": "0x334",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Turn3D",
+      "module": "game/guber/Hero",
+      "address": "0x51ba68",
+      "size": "0xd8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Turn",
+      "module": "game/guber/Hero",
+      "address": "0x51bb40",
+      "size": "0x128",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051BC68",
+      "module": "game/guber/Hero",
+      "address": "0x51bc68",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GunTurnWalk",
+      "module": "game/guber/Hero",
+      "address": "0x51bc70",
+      "size": "0x250",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ThrustModeAccel",
+      "module": "game/guber/Hero",
+      "address": "0x51bec0",
+      "size": "0x4c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ThrustToMotion",
+      "module": "game/guber/Hero",
+      "address": "0x51bf10",
+      "size": "0xe0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ThrustToMotion___dupe2",
+      "module": "game/guber/Hero",
+      "address": "0x51bff0",
+      "size": "0x64",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "WallSloopMotion",
+      "module": "game/guber/Hero",
+      "address": "0x51c058",
+      "size": "0x1fc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "KneeBumpMotion",
+      "module": "game/guber/Hero",
+      "address": "0x51c258",
+      "size": "0x500",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGroundCollTestVecs",
+      "module": "game/guber/Hero",
+      "address": "0x51c758",
+      "size": "0x1e8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGroundInfo",
+      "module": "game/guber/Hero",
+      "address": "0x51c940",
+      "size": "0xcb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051D5F8",
+      "module": "game/guber/Hero",
+      "address": "0x51d5f8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ForwardComponent",
+      "module": "game/guber/Hero",
+      "address": "0x51d600",
+      "size": "0x5c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051D660",
+      "module": "game/guber/Hero",
+      "address": "0x51d660",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ScaleMotion",
+      "module": "game/guber/Hero",
+      "address": "0x51d668",
+      "size": "0x58",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "JumpTranslation",
+      "module": "game/guber/Hero",
+      "address": "0x51d6c0",
+      "size": "0x534",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "JumpThrustGrav",
+      "module": "game/guber/Hero",
+      "address": "0x51dbf8",
+      "size": "0x5c0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "JumpTurnTrans",
+      "module": "game/guber/Hero",
+      "address": "0x51e1b8",
+      "size": "0xc7c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetAttackRot",
+      "module": "game/guber/Hero",
+      "address": "0x51ee38",
+      "size": "0x174",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetBankTwistSway",
+      "module": "game/guber/Hero",
+      "address": "0x51efb0",
+      "size": "0x9b8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetHeroRelativeGroundAngs",
+      "module": "game/guber/Hero",
+      "address": "0x51f968",
+      "size": "0x1fc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051FB68",
+      "module": "game/guber/Hero",
+      "address": "0x51fb68",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ApplyTaper",
+      "module": "game/guber/Hero",
+      "address": "0x51fb80",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ZRotDiffSpherical",
+      "module": "game/guber/Hero",
+      "address": "0x51fc38",
+      "size": "0x70",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlaySound",
+      "module": "game/guber/Hero",
+      "address": "0x51fca8",
+      "size": "0x28",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "KillSoundByID",
+      "module": "game/guber/Hero",
+      "address": "0x51fcd0",
+      "size": "0x24",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "KillLongSounds",
+      "module": "game/guber/Hero",
+      "address": "0x51fcf8",
+      "size": "0x1c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlayLoopSound",
+      "module": "game/guber/Hero",
+      "address": "0x51fd18",
+      "size": "0x54",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "QueueSound",
+      "module": "game/guber/Hero",
+      "address": "0x51fd70",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0051FDB8",
+      "module": "game/guber/Hero",
+      "address": "0x51fdb8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Warp",
+      "module": "game/guber/Hero",
+      "address": "0x51fdc0",
+      "size": "0x900",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "EdgeStop",
+      "module": "game/guber/Hero",
+      "address": "0x5206c0",
+      "size": "0x21c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SpawnLavaDeathParts",
+      "module": "game/guber/Hero",
+      "address": "0x5208e0",
+      "size": "0x234",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ThrowWrench",
+      "module": "game/guber/Hero",
+      "address": "0x520b18",
+      "size": "0x550",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00521068",
+      "module": "game/guber/Hero",
+      "address": "0x521068",
+      "size": "0xc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetSnapJumpSnapWindow",
+      "module": "game/guber/Hero",
+      "address": "0x521078",
+      "size": "0x38",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetSnapJumpDir",
+      "module": "game/guber/Hero",
+      "address": "0x5210b0",
+      "size": "0x1a0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpdateStateHistory",
+      "module": "game/guber/Hero",
+      "address": "0x521250",
+      "size": "0x9c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckStateHistory",
+      "module": "game/guber/Hero",
+      "address": "0x5212f0",
+      "size": "0x68",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "StateChangeIsLegal",
+      "module": "game/guber/Hero",
+      "address": "0x521358",
+      "size": "0x158",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SurfBob",
+      "module": "game/guber/Hero",
+      "address": "0x5214b0",
+      "size": "0x26c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "JumpOrSnapJumpCheck",
+      "module": "game/guber/Hero",
+      "address": "0x521720",
+      "size": "0xf8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00521818",
+      "module": "game/guber/Hero",
+      "address": "0x521818",
+      "size": "0x698",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetSpecialIdle",
+      "module": "game/guber/Hero",
+      "address": "0x521eb0",
+      "size": "0x264",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "JumpLandTransitions",
+      "module": "game/guber/Hero",
+      "address": "0x522118",
+      "size": "0x268",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CrouchJumpTransitions",
+      "module": "game/guber/Hero",
+      "address": "0x522380",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckFloorOkAhead",
+      "module": "game/guber/Hero",
+      "address": "0x522438",
+      "size": "0x194",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IdleCycleFiringTransition",
+      "module": "game/guber/Hero",
+      "address": "0x5225d0",
+      "size": "0x12c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleLockon",
+      "module": "game/guber/Hero",
+      "address": "0x522700",
+      "size": "0x168",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00522868",
+      "module": "game/guber/Hero",
+      "address": "0x522868",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00522920",
+      "module": "game/guber/Hero",
+      "address": "0x522920",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "QueueGadgetEvent",
+      "module": "game/guber/Hero",
+      "address": "0x522928",
+      "size": "0x78",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PeekGadgetEvent",
+      "module": "game/guber/Hero",
+      "address": "0x5229a0",
+      "size": "0x40",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetGadgetEvent",
+      "module": "game/guber/Hero",
+      "address": "0x5229e0",
+      "size": "0x50",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_DisplayHelpMsgs",
+      "module": "game/guber/Hero",
+      "address": "0x522a30",
+      "size": "0xc4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00522af8",
+      "module": "game/guber/Hero",
+      "address": "0x522af8",
+      "size": "0xfc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DropFlag",
+      "module": "game/guber/Hero",
+      "address": "0x522bf8",
+      "size": "0x74",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlayBackpackIdle",
+      "module": "game/guber/Hero",
+      "address": "0x522c70",
+      "size": "0x8c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "TransBackpackAnim",
+      "module": "game/guber/Hero",
+      "address": "0x522d00",
+      "size": "0x114",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetBackpackAnim",
+      "module": "game/guber/Hero",
+      "address": "0x522e18",
+      "size": "0x18",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00522E30",
+      "module": "game/guber/Hero",
+      "address": "0x522e30",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "TransAnim",
+      "module": "game/guber/Hero",
+      "address": "0x522e38",
+      "size": "0x258",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsLoopingAnim",
+      "module": "game/guber/Hero",
+      "address": "0x523090",
+      "size": "0x180",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SnapAnim",
+      "module": "game/guber/Hero",
+      "address": "0x523210",
+      "size": "0xac",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PredictLand",
+      "module": "game/guber/Hero",
+      "address": "0x5232c0",
+      "size": "0x4bc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MakeInvisible",
+      "module": "game/guber/Hero",
+      "address": "0x523780",
+      "size": "0x244",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MakeVisible",
+      "module": "game/guber/Hero",
+      "address": "0x5239c8",
+      "size": "0x138",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SetDust",
+      "module": "game/guber/Hero",
+      "address": "0x523b00",
+      "size": "0x3c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RelativeZAngle",
+      "module": "game/guber/Hero",
+      "address": "0x523b40",
+      "size": "0x680",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AddGravity",
+      "module": "game/guber/Hero",
+      "address": "0x5241c0",
+      "size": "0x1c4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetHeroRelativePolarVector",
+      "module": "game/guber/Hero",
+      "address": "0x524388",
+      "size": "0xb8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ForwardThrust",
+      "module": "game/guber/Hero",
+      "address": "0x524440",
+      "size": "0x240",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "VerticalThrust",
+      "module": "game/guber/Hero",
+      "address": "0x524680",
+      "size": "0x1b8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CancelGravity",
+      "module": "game/guber/Hero",
+      "address": "0x524838",
+      "size": "0x12c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RelativeXYComponent",
+      "module": "game/guber/Hero",
+      "address": "0x524968",
+      "size": "0x21c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "RelativeZComponent",
+      "module": "game/guber/Hero",
+      "address": "0x524b88",
+      "size": "0x68",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ScaleRelativeZ",
+      "module": "game/guber/Hero",
+      "address": "0x524bf0",
+      "size": "0xac",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ScaleRelativeXY",
+      "module": "game/guber/Hero",
+      "address": "0x524ca0",
+      "size": "0x120",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MulScalarRelativeZ",
+      "module": "game/guber/Hero",
+      "address": "0x524dc0",
+      "size": "0xac",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "MulScalarRelativeXY",
+      "module": "game/guber/Hero",
+      "address": "0x524e70",
+      "size": "0xcc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetJumpPeak",
+      "module": "game/guber/Hero",
+      "address": "0x524f40",
+      "size": "0xfc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Slope",
+      "module": "game/guber/Hero",
+      "address": "0x525040",
+      "size": "0xd4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525118",
+      "module": "game/guber/Hero",
+      "address": "0x525118",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "WalkToPosStatus",
+      "module": "game/guber/Hero",
+      "address": "0x525120",
+      "size": "0x4c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525170",
+      "module": "game/guber/Hero",
+      "address": "0x525170",
+      "size": "0x1c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsFPSModeActive",
+      "module": "game/guber/Hero",
+      "address": "0x525190",
+      "size": "0xbc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FPS_SetCamera",
+      "module": "game/guber/Hero",
+      "address": "0x525250",
+      "size": "0x3fc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FPS_ResetCameraHeight",
+      "module": "game/guber/Hero",
+      "address": "0x525650",
+      "size": "0x90",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ToggleFPSMode",
+      "module": "game/guber/Hero",
+      "address": "0x5256e0",
+      "size": "0x228",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525908",
+      "module": "game/guber/Hero",
+      "address": "0x525908",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "PlayGetHitSound",
+      "module": "game/guber/Hero",
+      "address": "0x525910",
+      "size": "0x2e8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525BF8",
+      "module": "game/guber/Hero",
+      "address": "0x525bf8",
+      "size": "0x8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00525c00",
+      "module": "game/guber/Hero",
+      "address": "0x525c00",
+      "size": "0x38",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525C38",
+      "module": "game/guber/Hero",
+      "address": "0x525c38",
+      "size": "0x1c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DeleteGadgets",
+      "module": "game/guber/Hero",
+      "address": "0x525c58",
+      "size": "0x50",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00525CA8",
+      "module": "game/guber/Hero",
+      "address": "0x525ca8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "QueueRespawnHelpMess",
+      "module": "game/guber/Hero",
+      "address": "0x525cb0",
+      "size": "0x180",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetStartWeaponGadgetId",
+      "module": "game/guber/Hero",
+      "address": "0x525e30",
+      "size": "0xb0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GiveMeRandomWeapons",
+      "module": "game/guber/Hero",
+      "address": "0x525ee0",
+      "size": "0x1b0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleEvent",
+      "module": "game/guber/Hero",
+      "address": "0x526090",
+      "size": "0x350",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CreateSheepDeathEvent",
+      "module": "game/guber/Hero",
+      "address": "0x5263e0",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00526468",
+      "module": "game/guber/Hero",
+      "address": "0x526468",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsPlayerLinkHealthy",
+      "module": "game/guber/Hero",
+      "address": "0x526470",
+      "size": "0xa8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00526518",
+      "module": "game/guber/Hero",
+      "address": "0x526518",
+      "size": "0x81c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "mpFPSCam_NetTargetingAnnoyingSpecialCases",
+      "module": "game/guber/Hero",
+      "address": "0x526d38",
+      "size": "0x88",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "mp_IsHelpPlayed",
+      "module": "game/guber/Hero",
+      "address": "0x526dc0",
+      "size": "0xbc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "mp_MarkHelpPlayed",
+      "module": "game/guber/Hero",
+      "address": "0x526e80",
+      "size": "0x9c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "mp_PlayHelp",
+      "module": "game/guber/Hero",
+      "address": "0x526f20",
+      "size": "0xb4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "mp_PlayControllerHelp",
+      "module": "game/guber/Hero",
+      "address": "0x526fd8",
+      "size": "0x70",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00527048",
+      "module": "game/guber/Hero",
+      "address": "0x527048",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00527050",
+      "module": "game/guber/Hero",
+      "address": "0x527050",
+      "size": "0x170",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsOnHoverBike",
+      "module": "game/guber/Hero",
+      "address": "0x5271c0",
+      "size": "0x28",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_005271e8",
+      "module": "game/guber/Hero",
+      "address": "0x5271e8",
+      "size": "0x124",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_00527310",
+      "module": "game/guber/Hero",
+      "address": "0x527310",
+      "size": "0x30",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsWeaponTemp",
+      "module": "game/guber/Hero",
+      "address": "0x527340",
+      "size": "0x40",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FriendlyToTeam",
+      "module": "game/guber/Hero",
+      "address": "0x527380",
+      "size": "0x24",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeam___dupe2",
+      "module": "game/guber/Hero",
+      "address": "0x5273a8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "InitInstance___dupe3",
+      "module": "game/guber/Hero",
+      "address": "0x5273b0",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005273B8",
+      "module": "game/guber/Hero",
+      "address": "0x5273b8",
+      "size": "0x2c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMoby",
+      "module": "game/guber/Hero",
+      "address": "0x5273e8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetVehicleMoby",
+      "module": "game/guber/Hero",
+      "address": "0x5273f0",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005273F8",
+      "module": "game/guber/Hero",
+      "address": "0x5273f8",
+      "size": "0x2c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "getSlot",
+      "module": "game/guber/Hero",
+      "address": "0x527428",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "IsMyLookCamDisabled",
+      "module": "game/guber/Hero",
+      "address": "0x527430",
+      "size": "0x28",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00527458",
+      "module": "game/guber/Hero",
+      "address": "0x527458",
+      "size": "0x1c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AllowRemoteLedgeGrab",
+      "module": "game/guber/Hero",
+      "address": "0x527478",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "AllowRemoteDeath",
+      "module": "game/guber/Hero",
+      "address": "0x527480",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x5274a0",
+      "size": "0x4654",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_NonMoving",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52baf8",
+      "size": "0x748",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_Walk",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52c240",
+      "size": "0x964",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0052cba8",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52cba8",
+      "size": "0x9f0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_Swing",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52d598",
+      "size": "0xbf0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_JumpAttack",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52e188",
+      "size": "0x67c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_ComboAttack",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52e808",
+      "size": "0x5dc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_FlailAttack",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52ede8",
+      "size": "0x668",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_IceCube",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52f450",
+      "size": "0x194",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DoBehavior_Swim",
+      "module": "game/guber/HeroBehavior",
+      "address": "0x52f5e8",
+      "size": "0xc10",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "InitBodyState",
+      "module": "game/guber/HeroInitBodyState",
+      "address": "0x5301f8",
+      "size": "0x481c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckForSquattingYourAss",
+      "module": "game/guber/HeroInitBodyState",
+      "address": "0x534a18",
+      "size": "0x220",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "LookmodeTransition",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x534c40",
+      "size": "0x130",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "Transitions",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x534d70",
+      "size": "0x674c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "TryFlailAttack",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x53b4c0",
+      "size": "0xb4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GadgetTransitions",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x53b578",
+      "size": "0xe5c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "SwimSurfTransition",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x53c3d8",
+      "size": "0x428",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UnderwaterTransitions",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x53c800",
+      "size": "0xc0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053C8C0",
+      "module": "game/guber/HeroTransitions",
+      "address": "0x53c8c0",
+      "size": "0x34",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetLevelDef",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a980",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMissionDef",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a998",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetSkillPointDef",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a9b0",
+      "size": "0x18",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054A9C8",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a9c8",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetCurrentLevelIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a9d0",
+      "size": "0x24",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054A9F8",
+      "module": "game/guber/LevelBox",
+      "address": "0x54a9f8",
+      "size": "0x4",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetCurrentMissionIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54aa00",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetCurrentMissionDef",
+      "module": "game/guber/LevelBox",
+      "address": "0x54aa30",
+      "size": "0x24",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetLevelMissionCount",
+      "module": "game/guber/LevelBox",
+      "address": "0x54aa58",
+      "size": "0x48",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054AAA0",
+      "module": "game/guber/LevelBox",
+      "address": "0x54aaa0",
+      "size": "0x34",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertLevelIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54aad8",
+      "size": "0x30",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertMissionIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ab08",
+      "size": "0x34",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertSkillPointIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ab40",
+      "size": "0x38",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertToLevelIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ab78",
+      "size": "0x20",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ConvertToMissionIndex",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ab98",
+      "size": "0x50",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckVisibleLevel",
+      "module": "game/guber/LevelBox",
+      "address": "0x54abe8",
+      "size": "0x34",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckUnlockLevel",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ac20",
+      "size": "0x34",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckUnlockMission",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ac58",
+      "size": "0x90",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckBasicUnlock",
+      "module": "game/guber/LevelBox",
+      "address": "0x54ace8",
+      "size": "0xe0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CheckBadgeUnlock",
+      "module": "game/guber/LevelBox",
+      "address": "0x54adc8",
+      "size": "0xd0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "UpdateCommand",
+      "module": "game/guber/LocalHero",
+      "address": "0x53c8f8",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMaster",
+      "module": "game/guber/Master",
+      "address": "0x511398",
+      "size": "0xb0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_00511448",
+      "module": "game/guber/Master",
+      "address": "0x511448",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "CreateMaster",
+      "module": "game/guber/Master",
+      "address": "0x511450",
+      "size": "0xcc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "DeleteMaster",
+      "module": "game/guber/Master",
+      "address": "0x511520",
+      "size": "0xc8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_005115E8",
+      "module": "game/guber/Master",
+      "address": "0x5115e8",
+      "size": "0x1c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_ConvertToJuggernautMsgCB",
+      "module": "game/guber/MessageHandlers",
+      "address": "0x54afb8",
+      "size": "0x44",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_SetGunpointMobyIfTarget",
+      "module": "game/guber/Targeting",
+      "address": "0x54aea0",
+      "size": "0xa8",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0054AF48",
+      "module": "game/guber/Targeting",
+      "address": "0x54af48",
+      "size": "0x6c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeamCount",
+      "module": "game/guber/Team",
+      "address": "0x53fac8",
+      "size": "0xa0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeamColorStr",
+      "module": "game/guber/Team",
+      "address": "0x53fb68",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetVehicle",
+      "module": "game/guber/Vehicle",
+      "address": "0x53cc58",
+      "size": "0x2c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetVehicleForMoby",
+      "module": "game/guber/Vehicle",
+      "address": "0x53cc88",
+      "size": "0x54",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053CCE0",
+      "module": "game/guber/Vehicle",
+      "address": "0x53cce0",
+      "size": "0xc",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleSendMessage",
+      "module": "game/guber/Vehicle",
+      "address": "0x53ccf0",
+      "size": "0xb8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleAssignPassenger",
+      "module": "game/guber/Vehicle",
+      "address": "0x53cda8",
+      "size": "0x1b4",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleExitPassenger",
+      "module": "game/guber/Vehicle",
+      "address": "0x53cf60",
+      "size": "0x26c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleAssignDriver",
+      "module": "game/guber/Vehicle",
+      "address": "0x53d1d0",
+      "size": "0x27c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleExitDriver",
+      "module": "game/guber/Vehicle",
+      "address": "0x53d450",
+      "size": "0x290",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "ClearLocalPlayersWithThisFlag",
+      "module": "game/guber/Vehicle",
+      "address": "0x53d6e0",
+      "size": "0x104",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053D7E8",
+      "module": "game/guber/Vehicle",
+      "address": "0x53d7e8",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "HandleEvent___dupe2",
+      "module": "game/guber/Vehicle",
+      "address": "0x53d7f0",
+      "size": "0x8d4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053E0D0",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e0d0",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_GetVehicleFromUID",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e0d8",
+      "size": "0x40",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053E118",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e118",
+      "size": "0x40",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053E158",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e158",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleHandleDamage",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e160",
+      "size": "0xe2c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleCheckAllowDriver",
+      "module": "game/guber/Vehicle",
+      "address": "0x53ef90",
+      "size": "0x2c4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleCheckAllowPassenger",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f258",
+      "size": "0x2e0",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053F538",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f538",
+      "size": "0x14",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleIsHeroInDeadVehicle",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f550",
+      "size": "0x40",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleCleanModReactions",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f590",
+      "size": "0x3c",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053F5D0",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f5d0",
+      "size": "0x2c",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleShouldBeTargetedByTeam",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f600",
+      "size": "0xb0",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FUN_0053f6b0",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f6b0",
+      "size": "0x320",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053F9D0",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f9d0",
+      "size": "0x4",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleHasPlayerLockedIn",
+      "module": "game/guber/Vehicle",
+      "address": "0x53f9d8",
+      "size": "0x94",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "FriendlyToTeam___dupe2",
+      "module": "game/guber/Vehicle",
+      "address": "0x53fa70",
+      "size": "0x24",
+      "status": "assembly",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetTeam___dupe3",
+      "module": "game/guber/Vehicle",
+      "address": "0x53fa98",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GetMoby___dupe2",
+      "module": "game/guber/Vehicle",
+      "address": "0x53faa0",
+      "size": "0x8",
+      "status": "compiled",
+      "differing_bytes": 0
+    },
+    {
+      "name": "func_0053FAA8",
+      "module": "game/guber/Vehicle",
+      "address": "0x53faa8",
+      "size": "0x1c",
+      "status": "assembly",
+      "differing_bytes": 0
+    }
+  ]
+}

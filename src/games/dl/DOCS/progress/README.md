@@ -179,3 +179,15 @@ verification are in [ASTRM_WORK.md](../libraries/ASTRM_WORK.md);
 [ASTRM.json](ASTRM.json) records the exact compiled slots and ELF hashes.
 Gameplay was not tested. This scoped report preserves concurrent root-game
 progress instead of rewriting its shared snapshot.
+
+The 2026-12-12 Guber checkpoint recovers **155 byte-exact C++ functions** across
+13 source modules. All **238,404 bytes** across the 17 Guber modules and both
+compiled switch tables match retail. The inventory has 471 split entries:
+155 compiled, 14 classified debris regions preserved, and 302 retained assembly
+entries. Original recovered function and variable names are retained.
+Full isolated split/build and slot/runtime-header audit pass; whole-game strict
+comparison retains 726 existing differing bytes and the loaded image equals the
+previous baseline. 573 SN layout/offset checks and 18 bitfield vectors pass.
+See [GUBER_WORK.md](../libraries/GUBER_WORK.md) for ownership, remaining work and
+matching evidence; [GUBER.json](GUBER.json) records the exact definitions and hashes.
+Gameplay was not tested. Shared root-game progress snapshots were preserved.

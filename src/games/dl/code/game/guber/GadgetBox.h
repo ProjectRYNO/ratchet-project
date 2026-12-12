@@ -5,6 +5,46 @@
 #include "../update/moby4244.h"
 #include "Gadget.h"
 
+typedef enum modBasicType {
+	MOD_BSC_UNDEFINED = 0,
+	MOD_BSC_SPEED = 1,
+	MOD_BSC_AMMO = 2,
+	MOD_BSC_AIMING = 3,
+	MOD_BSC_IMPACT = 4,
+	MOD_BSC_AREA = 5,
+	MOD_BSC_XP = 6,
+	MOD_BSC_JACKPOT = 7,
+	MOD_BSC_NANOLEECH = 8,
+	TOTAL_BASIC_MODS = 9,
+	TOTAL_MOD_BSC_DEFS_SIZE = 9
+} modBasicType_e;
+
+typedef enum modPostFXType {
+	MOD_PFX_UNDEFINED = 0,
+	MOD_PFX_NAPALM = 1,
+	MOD_PFX_ELECTRICDOOM = 2,
+	MOD_PFX_FREEZING = 3,
+	MOD_PFX_BOMBLETS = 4,
+	MOD_PFX_MORPHING = 5,
+	MOD_PFX_INFECTION = 6,
+	MOD_PFX_PLAGUE = 7,
+	MOD_PFX_SHOCK = 8,
+	TOTAL_POSTFX_MODS = 9,
+	TOTAL_MOD_PFX_DEFS_SIZE = 9
+} modPostFXType_e;
+
+typedef enum modWeaponType {
+	MOD_WPN_UNDEFINED = 0,
+	MOD_WPN_ROCKET_GUIDANCE = 1,
+	MOD_WPN_SHOTGUN_WIDTH = 2,
+	MOD_WPN_SHOTGUN_LENGTH = 3,
+	MOD_WPN_GRENADE_MANUALDET = 4,
+	MOD_WPN_MACHGUN_BEAM = 5,
+	MOD_WPN_SNIPER_PIERCING = 6,
+	TOTAL_WPN_MODS = 7,
+	TOTAL_MOD_WPN_DEFS_SIZE = 7
+} modWeaponType_e;
+
 // dltypes.txt:2758; ghidra-layout.
 typedef struct { // 0x8
     /* 0x0 */ unsigned int purchase_price;
@@ -30,6 +70,45 @@ struct ModBasicDef { // 0x38
 	/* 0x2c */ short plateID;
 	/* 0x30 */ ModPrices modPrices;
 };
+
+typedef struct modPostFXDef { // 0x38, PS2 ABI
+	/* 0x00 */ s32 modType;
+	/* 0x04 */ s16 mobyClass;
+	/* 0x06 */ s16 pvarSize;
+	/* 0x08 */ char rootID;
+	/* 0x09 */ char supportedRootID[10];
+	/* 0x14 */ u16 icon;
+	/* 0x16 */ s16 sUCNameTag;
+	/* 0x18 */ s16 sModTag;
+	/* 0x1a */ s16 sWpnTag;
+	/* 0x1c */ s16 sQuickSelectTag;
+	/* 0x1e */ s16 sAmmoTag;
+	/* 0x20 */ s16 sUpgradeMsg;
+	/* 0x22 */ s16 description;
+	/* 0x24 */ s16 plateId;
+	/* 0x26 */ s16 sFXtimer;
+	/* 0x28 */ float fModifier;
+	/* 0x2c */ float fDamage;
+	/* 0x30 */ ModPrices modPrices;
+} modPostFXDef_t;
+
+typedef struct modWeaponDef { // 0x28, PS2 ABI
+	/* 0x00 */ s32 modType;
+	/* 0x04 */ s16 mobyClass;
+	/* 0x06 */ s16 pvarSize;
+	/* 0x08 */ char rootID;
+	/* 0x09 */ char supportedRootID;
+	/* 0x0c */ float fModifier;
+	/* 0x10 */ u16 icon;
+	/* 0x12 */ s16 sUCNameTag;
+	/* 0x14 */ s16 sModTag;
+	/* 0x16 */ s16 sWpnTag;
+	/* 0x18 */ s16 sQuickSelectTag;
+	/* 0x1a */ s16 sAmmoTag;
+	/* 0x1c */ s16 description;
+	/* 0x1e */ s16 plateID;
+	/* 0x20 */ ModPrices modPrices;
+} modWeaponDef_t;
 
 struct ModBasicEntry { // 0x4
 	/* 0x0 */ int ID;

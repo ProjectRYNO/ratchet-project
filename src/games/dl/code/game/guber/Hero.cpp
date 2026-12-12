@@ -1,4 +1,58 @@
 #include "common.h"
+#include "game_section.h"
+#include "Hero.h"
+#include "RemoteHero.h"
+#include "Vehicle.h"
+#include "../network/nwObjects.h"
+#include "../network/nw.h"
+#include "../gameglobals.h"
+
+s32 Cam4_IsLookCamDisabled(s32) __asm__("Cam4_IsLookCamDisabled");
+void PlayFootStep(Hero *, s32, s32, s32, s32) __asm__("PlayFootStep");
+void QueueSound(Hero *hero, s32 sound, s32 timer, s32 flags) __asm__("QueueSound");
+void SetDust(Hero *hero, s16 timer, u8 rate, u8 set_flags, u8 clear_flags, float velocity, float variation) __asm__("SetDust");
+MobyInstance *TweakerMoby(Hero *hero, s32 type) __asm__("TweakerMoby");
+void PlayJumpLandSound(Hero *hero) __asm__("PlayJumpLandSound");
+float RotZRingVal(Hero *hero, s32 frame) __asm__("RotZRingVal");
+bool IsMyLookCamDisabled(Hero *hero) __asm__("IsMyLookCamDisabled");
+
+extern tNW_Info g_nwInfo;
+extern u32 g_NetMessageId[19];
+s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *) __asm__("NetSendApplicationMessage");
+s32 GB_ConvertToJuggernautMsgCB(NetTypeConnectionInfo *, s32, s32, void *) __asm__("GB_ConvertToJuggernautMsgCB");
+float Delt(float &, float, float) __asm__("Delt");
+void IncHitPoints(Hero *hero, float hp) __asm__("IncHitPoints");
+void ThrustModeAccel(Hero *hero, float accel, float decel) __asm__("ThrustModeAccel");
+bool IsOnHoverBike(Hero *hero) __asm__("IsOnHoverBike");
+s32 CheckStateHistory(Hero *hero, s32 state, s32 frames) __asm__("CheckStateHistory");
+void SendConvertToJuggernaut(Hero *hero) __asm__("SendConvertToJuggernaut");
+
+extern u32 kInvalidUID;
+extern _HeroSave HeroSave;
+extern s32 gsFrame;
+short sound_MobyPlay(u32 sound, u32 flags, MobyInstance *moby) __asm__("sound_MobyPlay");
+void sound_KillById(s32 sound, MobyInstance *moby) __asm__("sound_KillById");
+void SOUND_PLAY_LOOP(s32 &, MobyInstance *, s32) __asm__("SOUND_PLAY_LOOP");
+void KillGadget(Hero *, s32, s32) __asm__("KillGadget");
+
+bool AllowRemoteDeath(Hero *hero, s32 state) __asm__("AllowRemoteDeath");
+bool AllowRemoteLedgeGrab(Hero *hero) __asm__("AllowRemoteLedgeGrab");
+MobyInstance *GetMoby(Hero *hero) __asm__("GetMoby");
+s32 GetTeam(Hero *hero) __asm__("GetTeam___dupe2");
+MobyInstance *GetVehicleMoby(Hero *hero) __asm__("GetVehicleMoby");
+void InitInstance(Hero *hero) __asm__("InitInstance___dupe3");
+s32 getSlot(Hero *hero) __asm__("getSlot");
+void KillLongSounds(Hero *hero) __asm__("KillLongSounds");
+s32 HandGadgetID(Hero *hero) __asm__("HandGadgetID");
+void KillSoundByID(Hero *hero, s32 sound) __asm__("KillSoundByID");
+s32 PlaySound(Hero *hero, s32 sound, s32 flags) __asm__("PlaySound");
+bool IsWeaponTemp(Hero *hero, s32 weapon) __asm__("IsWeaponTemp");
+void ResetWhoHitMe(Hero *hero) __asm__("ResetWhoHitMe");
+s32 MobyIsWrench(Hero *hero, MobyInstance *moby) __asm__("MobyIsWrench");
+s32 MayaFrameTrigger(Hero *hero, float frame) __asm__("MayaFrameTrigger");
+s32 IsSwimming(Hero *hero) __asm__("IsSwimming");
+void PlayLoopSound(Hero *hero, s32 index, MobyInstance *moby, s32 sound) __asm__("PlayLoopSound");
+void DeleteGadgets(Hero *hero) __asm__("DeleteGadgets");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ResetHero);
 
@@ -10,9 +64,23 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetJuggSafe
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", DecHitPoints);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", IncHitPoints);
+GAME_SECTION(IncHitPoints) void IncHitPoints(Hero *hero, float hp)
+{
+	if (!hero->isLocal || hp <= 0.0f) return;
+	float new_hp = hero->hitPoints + hp;
+	hp = new_hp <? hero->maxHP;
+	hero->hudHealthTimer = 360;
+	hero->hitPoints = hp;
+	if (hero->pNetPlayer && hero->pNetPlayer->pNetPlayerData) hero->pNetPlayer->pNetPlayerData->hitPoints = hp;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", TweakerMoby);
+GAME_SECTION(TweakerMoby) MobyInstance *TweakerMoby(Hero *hero, s32 type)
+{
+	if (type == 0) return hero->pMoby;
+	if (type == 1) return hero->gadgets[3].pMoby2;
+	if (type == 2) return hero->gadgets[0].pMoby;
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ResetTweakers);
 
@@ -20,7 +88,11 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", InitTweaker
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00512D00);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlayJumpLandSound);
+GAME_SECTION(PlayJumpLandSound) void PlayJumpLandSound(Hero *hero)
+{
+	PlayFootStep(hero, hero->hotspots.groundType, 0, 1, 50);
+	QueueSound(hero, 28, 7, 0);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlayFootStep);
 
@@ -78,15 +150,28 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", CheckGrindA
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00515710);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", HandGadgetID);
+GAME_SECTION(HandGadgetID) s32 HandGadgetID(Hero *hero)
+{
+	if (hero->gadgets[0].state == 2) return hero->gadgets[0].id;
+	return -1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00515738);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", IsSwimming);
+GAME_SECTION(IsSwimming) s32 IsSwimming(Hero *hero)
+{
+	if (hero->stateType == 17 || hero->stateType == 18 || hero->state == 106 || hero->state == 129 || hero->state == 117 || hero->state == 116) return 1;
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00515788);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RotZRingVal);
+GAME_SECTION(RotZRingVal) float RotZRingVal(Hero *hero, s32 frame)
+{
+	if (frame > 31) frame = 31;
+	if (frame > hero->rotZringValidSize) frame = hero->rotZringValidSize;
+	return hero->rotZRing[(hero->rotZringIndex - frame + 31) % 32];
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ComputeTargetScore);
 
@@ -94,7 +179,12 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ComputeTarg
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetAutoTargetMoby);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", SendConvertToJuggernaut);
+GAME_SECTION(SendConvertToJuggernaut) void SendConvertToJuggernaut(Hero *hero)
+{
+	u8 player_index = hero->mpIndex;
+	if (!g_nwInfo.onlyLocalPlayers) NetSendApplicationMessage((u8)g_nwInfo.m_RussiaHouseTransportFlagHack | 0x40, g_nwInfo.MyConnectionIndex, -1, g_NetMessageId[11], 1, (const void *)&player_index);
+	GB_ConvertToJuggernautMsgCB(0, 0, 0, &player_index);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00516140);
 
@@ -120,7 +210,12 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ScaleGetHit
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", WhoHitMe);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ResetWhoHitMe);
+GAME_SECTION(ResetWhoHitMe) void ResetWhoHitMe(Hero *hero)
+{
+	hero->pWhoHitMe = 0;
+	hero->lastDamagedMeOwnerUID = kInvalidUID;
+	hero->lastDamagedMeGadgetId = -1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", UpdateReactionEffects);
 
@@ -144,7 +239,11 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", SpawnBackpa
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_0051a998);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", MobyIsWrench);
+GAME_SECTION(MobyIsWrench) s32 MobyIsWrench(Hero *hero, MobyInstance *moby)
+{
+	if (!moby) return 0;
+	return moby->oClass == 0x23fa;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_0051AE10);
 
@@ -158,7 +257,11 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", HandleStraf
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_0051B128);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", MayaFrameTrigger);
+GAME_SECTION(MayaFrameTrigger) s32 MayaFrameTrigger(Hero *hero, float frame)
+{
+	if (frame < hero->anim.mayaFrm && hero->anim.mayaFrm - frame <= hero->anim.mayaFrmDelt) return 1;
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetIdealThrustFromPad);
 
@@ -174,7 +277,11 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_0051BC
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GunTurnWalk);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ThrustModeAccel);
+GAME_SECTION(ThrustModeAccel) void ThrustModeAccel(Hero *hero, float accel, float decel)
+{
+	if (hero->thrust.actual < hero->thrust.ideal) Delt(hero->thrust.actual, hero->thrust.ideal, accel);
+	else Delt(hero->thrust.actual, hero->thrust.ideal, decel);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ThrustToMotion);
 
@@ -214,15 +321,40 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ApplyTaper)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ZRotDiffSpherical);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlaySound);
+GAME_SECTION(PlaySound) s32 PlaySound(Hero *hero, s32 sound, s32 flags)
+{
+	return sound_MobyPlay(sound, flags, hero->pMoby);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", KillSoundByID);
+GAME_SECTION(KillSoundByID) void KillSoundByID(Hero *hero, s32 sound)
+{
+	sound_KillById(sound, hero->pMoby);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", KillLongSounds);
+GAME_SECTION(KillLongSounds) void KillLongSounds(Hero *hero)
+{
+	KillSoundByID(hero, 25);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlayLoopSound);
+GAME_SECTION(PlayLoopSound) void PlayLoopSound(Hero *hero, s32 index, MobyInstance *moby, s32 sound)
+{
+	SOUND_PLAY_LOOP(hero->loopingSounds[index], moby, sound);
+	hero->loopingSoundMobys[index] = moby;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", QueueSound);
+GAME_SECTION(QueueSound) void QueueSound(Hero *hero, s32 sound, s32 timer, s32 flags)
+{
+	for (s32 i = 0; i < 2; ++i) {
+		HeroQueuedSound *queued = &hero->queuedSounds[i];
+		if (!queued->active) {
+			queued->active = 1;
+			queued->flags = flags;
+			queued->timer = timer;
+			queued->sound = sound;
+			return;
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_0051FDB8);
 
@@ -242,7 +374,16 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetSnapJump
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", UpdateStateHistory);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", CheckStateHistory);
+GAME_SECTION(CheckStateHistory) s32 CheckStateHistory(Hero *hero, s32 state, s32 frames)
+{
+	s32 accumulated = hero->timers.state;
+	for (s32 i = 0; i < hero->stateHistoryLen; ++i) {
+		if (accumulated > frames) return 0;
+		if (hero->stateHistory[i] == state) return 1;
+		accumulated += hero->stateTimerHistory[i];
+	}
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", StateChangeIsLegal);
 
@@ -300,7 +441,14 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", MakeInvisib
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", MakeVisible);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", SetDust);
+GAME_SECTION(SetDust) void SetDust(Hero *hero, s16 timer, u8 rate, u8 set_flags, u8 clear_flags, float velocity, float variation)
+{
+	hero->dust.timer = timer;
+	hero->dust.rate = rate;
+	hero->dust.flags = (hero->dust.flags & ~clear_flags) | set_flags;
+	hero->dust.vel = velocity;
+	hero->dust.velvar = variation;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RelativeZAngle);
 
@@ -354,7 +502,10 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00525c0
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00525C38);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", DeleteGadgets);
+GAME_SECTION(DeleteGadgets) void DeleteGadgets(Hero *hero)
+{
+	for (s32 i = 0; i < 6; ++i) KillGadget(hero, i, gsFrame);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00525CA8);
 
@@ -388,34 +539,47 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_005270
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00527050);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", IsOnHoverBike);
+GAME_SECTION(IsOnHoverBike) bool IsOnHoverBike(Hero *hero)
+{
+	if (hero->pVehicle && hero->pVehicle->pInterface->iVehicleType == 6) return true;
+	return false;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_005271e8);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00527310);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", IsWeaponTemp);
+GAME_SECTION(IsWeaponTemp) bool IsWeaponTemp(Hero *hero, s32 weapon)
+{
+	for (s32 i = 0; i < 4; ++i) {
+		if (HeroSave.tempWeapons[i] && HeroSave.tempWeapons[i] == weapon) return true;
+	}
+	return false;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FriendlyToTeam);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetTeam___dupe2);
+GAME_SECTION(GetTeam___dupe2) s32 GetTeam(Hero *hero) { return hero->mpTeam; }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", InitInstance___dupe3);
+GAME_SECTION(InitInstance___dupe3) void InitInstance(Hero *hero) {}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_005273B8);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetMoby);
+GAME_SECTION(GetMoby) MobyInstance *GetMoby(Hero *hero) { return hero->pMoby; }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetVehicleMoby);
+GAME_SECTION(GetVehicleMoby) MobyInstance *GetVehicleMoby(Hero *hero) { return 0; }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_005273F8);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", getSlot);
+GAME_SECTION(getSlot) s32 getSlot(Hero *hero) { return -1; }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", IsMyLookCamDisabled);
+GAME_SECTION(IsMyLookCamDisabled) bool IsMyLookCamDisabled(Hero *hero)
+{
+	return Cam4_IsLookCamDisabled(hero->camera->pCurrentUpdCam->gameCamIdx);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00527458);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", AllowRemoteLedgeGrab);
+GAME_SECTION(AllowRemoteLedgeGrab) bool AllowRemoteLedgeGrab(Hero *hero) { return true; }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", AllowRemoteDeath);
+GAME_SECTION(AllowRemoteDeath) bool AllowRemoteDeath(Hero *hero, s32 state) { return true; }
