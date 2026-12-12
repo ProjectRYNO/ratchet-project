@@ -169,13 +169,13 @@ splits are preserved. Existing whole-game differences outside libm are unchanged
 See [source/compiler evidence](../libraries/NEWLIB_LIBM.md), [LIBM.json](LIBM.json),
 and [LIBM.csv](LIBM.csv).
 
-The 2026-12-10 ASTRM checkpoint recovers **13/14 real functions (92.86%)**
+The 2026-12-12 ASTRM checkpoint recovers **14/14 real functions (100%)**
 as byte-exact C++ across `astrm.cpp` and `gadgetcache.cpp`. All 2,572 module
-bytes match retail, including the one retained function; two dead-stripped
-stack-adjust regions are excluded from function counts. Whole-game strict
-comparison retains 726 pre-existing differing bytes and matches the prior
-loaded-image baseline. Scope, compiler details, tests and the remaining
-`Process___dupe2` blocker are in [ASTRM_WORK.md](../libraries/ASTRM_WORK.md);
+bytes match retail; two stack-adjust debris regions are preserved and excluded
+from function counts. The isolated split, forced build and slot/runtime audit
+pass. Whole-game strict comparison retains 726 pre-existing differing bytes
+and matches the prior loaded-image baseline. Scope, compiler details and
+verification are in [ASTRM_WORK.md](../libraries/ASTRM_WORK.md);
 [ASTRM.json](ASTRM.json) records the exact compiled slots and ELF hashes.
 Gameplay was not tested. This scoped report preserves concurrent root-game
 progress instead of rewriting its shared snapshot.

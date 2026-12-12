@@ -1,7 +1,7 @@
 {
-  "compiled_functions": 13,
+  "compiled_functions": 14,
   "total_functions": 14,
-  "retained_functions": 1,
+  "retained_functions": 0,
   "module_bytes": 2572,
   "differing_bytes": 0,
   "debris_entries": 2,
@@ -107,7 +107,7 @@
       "source": "code/game/astrm/ee/src/gadgetcache.cpp",
       "address": "0x439b28",
       "end": "0x439d28",
-      "compiled": false,
+      "compiled": true,
       "differing_bytes": 0
     },
     {
@@ -120,5 +120,5 @@
     }
   ],
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "a0bd09195efc349ab1726b2f54fe387cbc7d338b9a4620255b03b579deabad6c"
+  "rebuilt_sha256": "988d5be69bad328945c349169bef4b084ef663e375cef2ef97823b26b4cd3edf"
 }

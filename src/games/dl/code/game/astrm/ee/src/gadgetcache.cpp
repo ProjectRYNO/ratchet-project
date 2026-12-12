@@ -10,6 +10,8 @@ extern SoundGlobals Sound;
 extern MobyClass *MobyClasses[] __asm__("MobyClassPtrs");
 extern u8 MobyClassLookup[];
 extern wadinfo g_wad __asm__("D_001C2040");
+int snd_FlushSoundCommands() __asm__("snd_FlushSoundCommands");
+
 typedef void (*soundCompleteProc_t)(u32, u64);
 void snd_UnloadBank_CB(u32, soundCompleteProc_t, u64) __asm__("snd_UnloadBank_CB");
 u32 snd_DoExternCall(u32, int, int, int, int, int, int) __asm__("snd_DoExternCall");
@@ -152,7 +154,52 @@ GAME_SECTION(Load___dupe2) void gadgetCacheLoad(s32 moby_class, u32 player)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/astrm/ee/src/gadgetcache", Process___dupe2);
+GAME_SECTION(Process___dupe2) void gadgetCacheProcess()
+{
+	register s32 i;
+	if (g_s_gc_mgr.b_is_initialized) {
+		snd_FlushSoundCommands();
+		for (i = 0; i < 3; ++i) {
+			gadgetCacheSlot_t *p_slot = &g_s_gc_mgr.cache_slots[i];
+			gadgetCacheUpdateSlot(p_slot);
+		}
+		register s32 r = 0;
+		s64 no_request = -1;
+		do {
+			if ((s64)g_s_gc_mgr.load_requests[r] != no_request) {
+				gadgetCacheSlot_t *p_new_slot = 0;
+				gadgetCacheSlot_t *p_old_slot = 0;
+				for (s32 i = 0; i < 3; ++i) {
+					gadgetCacheSlot_t *p_slot = &g_s_gc_mgr.cache_slots[i];
+					bool occupied = p_new_slot;
+					if (!occupied) occupied = p_slot->state;
+					if (!occupied) p_new_slot = p_slot;
+					else if (!p_old_slot && r == p_slot->player) {
+						s32 slot_state = p_slot->state;
+						if (slot_state == 5) p_old_slot = p_slot;
+					}
+				}
+				if (p_new_slot) {
+					p_new_slot->moby_class = g_s_gc_mgr.load_requests[r];
+					p_new_slot->player = r;
+					snd_DoExternCall_CB(0xbfe87362, 12, p_new_slot->moby_class, p_new_slot->index, 0, 0, 0, gadgetCacheCallback_Load, (u64)(s32)p_new_slot);
+					p_new_slot->state = 4;
+					g_s_gc_mgr.load_requests[r] = -1;
+				}
+				if (p_old_slot) {
+					if (p_new_slot) p_old_slot->state = 1;
+					else p_old_slot->state = 2;
+					p_old_slot->unload_timer = 30;
+				}
+			}
+			++r;
+		} while (r < 2);
+		for (i = 0; i < 3; ++i) {
+			gadgetCacheSlot_t *p_slot = &g_s_gc_mgr.cache_slots[i];
+			gadgetCacheUpdateSlot(p_slot);
+		}
+	}
+}
 
 GAME_SECTION(IsLoaded) u32 gadgetCacheIsLoaded(s32 moby_class)
 {

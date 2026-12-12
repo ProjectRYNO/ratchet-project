@@ -76,4 +76,20 @@ GAME_SECTION(MB_randSphere) void MB_randSphere(vec4 &v, float minRad, float maxR
 	v.v = MU.GetVectorSphere(r, a, b);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/bootutil", FUN_00472818);
+GAME_SECTION(FUN_00472818) int FUN_00472818(moby *pMoby)
+{
+	MobyInterface *pIface;
+	MoveVars *pMove;
+	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd) {
+		return 1;
+	}
+	pIface = MobyGetInterface(pMoby->oClass, 0xe, 0x1c);
+	if (pIface && pIface->check && pIface->check(pMoby)) {
+		return 1;
+	}
+	pMove = MB_GetMoveVars(pMoby);
+	if (pMove && (pMove->flags & 0x100)) {
+		return 1;
+	}
+	return 0;
+}

@@ -313,6 +313,14 @@ static inline moby *RootParentL0(moby *p)
 
 
 
+s128 Lerp___dupe3(s128 v0, s128 v1, float alpha) __asm__("Lerp___dupe3");
+s128 MB_GetLocalSpaceVector(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB_GetLocalSpaceVector");
+float MB_relativeXYComponent(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB_relativeXYComponent");
+
+extern int SphericalWorld;
+s128 MB_FindGravity(vec4 referencePos, int up) __asm__("MB_FindGravity");
+s128 MB_AddGravity(vec4 referencePos, vec4 input, float magnitude) __asm__("MB_AddGravity");
+
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
 	int i;
@@ -351,7 +359,24 @@ GAME_SECTION(MB_AddHoloshieldGadgetXP) bool MB_AddHoloshieldGadgetXP()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_standardDeath);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_BundleDamage);
+GAME_SECTION(MB_BundleDamage) int MB_BundleDamage(moby *pMoby, unsigned int gadgetId, float damage, int index)
+{
+	int bundleIndex;
+	if (gadgetId >= 20) {
+		return index;
+	}
+	bundleIndex = -1;
+	if (index != -1 && MB_xpBundle[index].pMoby == pMoby) {
+		bundleIndex = index;
+	} else {
+		bundleIndex = GetXPBundle(pMoby);
+		if (bundleIndex == -1) {
+			return -1;
+		}
+	}
+	MB_xpBundle[bundleIndex].gadgetXp[gadgetId] += damage;
+	return bundleIndex;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AllocateXPBundle);
 
@@ -710,7 +735,23 @@ GAME_SECTION(Lerp___dupe2) float Lerp___dupe2(float val0, float val1, float alph
 	return val0 + (val1 - val0) * alpha;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", Lerp___dupe3);
+GAME_SECTION(Lerp___dupe3) s128 Lerp___dupe3(s128 v0, s128 v1, float alpha)
+{
+	register s128 a __asm__("vf2");
+	register s128 b __asm__("vf1");
+	register s128 s __asm__("vf3");
+	register int ib __asm__("$3");
+	register long bits __asm__("$2");
+	ib = floatBits(alpha);
+	a = v0;
+	bits = ib;
+	b = v1;
+	VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(b) : "j"(a));
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(b) : "j"(s));
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
 
 JUNK_ASM(func_00475708,
 	"\taddiu $29, $29, 0x20\n"
@@ -1092,7 +1133,22 @@ GAME_SECTION(MB_isCrateOClass) int MB_isCrateOClass(int oClass)
 	return (unsigned int)(oClass - 500) < 0x29;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_isCrate);
+GAME_SECTION(MB_isCrate) int MB_isCrate(MobyInstance *pMoby)
+{
+	if (!pMoby) {
+		return 0;
+	}
+	if (pMoby >= MobyInstances && pMoby <= MobyInstanceEnd) {
+		if (g_gameType == 1) {
+			if (pMoby->pClass && pMoby->pClass->type == 9) {
+				return 1;
+			}
+		} else if (MB_isCrateOClass(pMoby->oClass)) {
+			return 1;
+		}
+	}
+	return 0;
+}
 
 GAME_SECTION(MB_isMorph) int MB_isMorph(MobyInstance *pMoby)
 {
@@ -1523,7 +1579,24 @@ JUNK_ASM(func_0047AB20,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_scaleRelativeXY);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_relativeXYComponent);
+GAME_SECTION(MB_relativeXYComponent) float MB_relativeXYComponent(moby *pMoby, vec4 vector, mtx4 *pInvMtx)
+{
+	s128 lenSq[1];
+	s128 res[1];
+	register s128 v __asm__("vf2");
+	register s128 s __asm__("vf1");
+	float len;
+	v = MB_GetLocalSpaceVector(pMoby, vector, pInvMtx);
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(s) : "j"(v));
+	VU0_OP("vaddy.x %0, %0, %0y" : "+j"(s));
+	VU0_ASM("vsqrt Q, %0x" : : "j"(s));
+	lenSq[0] = s;
+	VU0_ASM("vwaitq");
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(s));
+	len = vecLowFloat(s);
+	res[0] = s;
+	return len;
+}
 
 JUNK_ASM(func_0047AC20,
 	"\taddiu $29, $29, 0x10\n"
@@ -1539,7 +1612,52 @@ JUNK_ASM(func_0047ADE0,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AddGravity);
+GAME_SECTION(MB_AddGravity) s128 MB_AddGravity(vec4 referencePos, vec4 input, float magnitude)
+{
+	register s128 result __asm__("vf1");
+	s128 in = input.v;
+	if (!SphericalWorld) {
+		register s128 f __asm__("vf2");
+		register int ib __asm__("$3") = floatBits(magnitude);
+		register long bits __asm__("$2");
+		result = in;
+		bits = ib;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(f) : "r"(bits));
+		VU0_OP("vsubx.z %0, %0, %1x" : "+j"(result) : "j"(f));
+	} else {
+		register s128 gravity __asm__("vf4") = MB_FindGravity(referencePos, 0);
+		register s128 vA_ __asm__("vf5");
+		register s128 ret __asm__("vf1");
+		register s128 tmp __asm__("vf2");
+		register s128 tmp1 __asm__("vf1");
+		register s128 tmp2 __asm__("vf3");
+		register s128 sum __asm__("vf2");
+		s128 lenSq[1];
+		/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
+		vec4 lenRet[1];
+		s128 acc;
+		int itmp;
+		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+		VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(gravity));
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(magnitude)));
+		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+		vA_ = gravity; VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+		lenSq[0] = tmp1;
+		if (itmp) {
+			VU0_ASM("vwaitq");
+			ret = vA_;
+			VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+		} else {
+			ret = gravity;
+			VU0_ASM("vsub.xyz %0, vf0, vf0" : "+j"(ret));
+		}
+		VU0_OP("vadd.xyz %0, %1, %2" : "=j"(sum) : "0"(in), "j"(ret));
+		result = sum;
+	}
+	return result;
+}
 
 JUNK_ASM(func_0047AEA8,
 	"\taddiu $29, $29, 0x10\n"

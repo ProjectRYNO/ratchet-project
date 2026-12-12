@@ -1,6 +1,7 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  Process___dupe2: 0x00439b28
   Reset___dupe2: 0x004399a0
   StopAll: 0x004394a8
   IsLoaded: 0x00439d28
@@ -107,6 +108,13 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  MB_AddGravity: 0x0047ADF0
+  MB_relativeXYComponent: 0x0047ABD0
+  MB_isCrate: 0x004776D8
+  Lerp___dupe3: 0x004756E0
+  MB_BundleDamage: 0x00473428
+  GetVectorCircle: 0x004FE8D8
+  FUN_00472818: 0x00472818
   WPN_GetUp: 0x004EA1C8
   navg_NodeGetDistSqr: 0x0048B580
   SpawnPart_045: 0x00493040

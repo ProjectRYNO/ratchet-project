@@ -1,6 +1,6 @@
 # ASTRM recovery and coordination
 
-Updated: 2026-12-10. Owner: Codex astrm conversation, with three delegated agents.
+Updated: 2026-12-12. Owner: Codex astrm conversation, with three delegated agents.
 
 ## Scope and concurrent work
 
@@ -20,17 +20,17 @@ durable handoff; production implementations and tests contain the completed work
 
 ## Verified checkpoint
 
-- 13/14 real functions are compiled plain C++ and byte-exact in the linked ELF.
+- 14/14 real functions are compiled plain C++ and byte-exact in the linked ELF.
 - `astrm.cpp`: all 5 real functions complete.
-- `gadgetcache.cpp`: 8/9 complete; `Process___dupe2` remains explicit assembly.
+- `gadgetcache.cpp`: all 9 real functions complete, including `Process___dupe2`.
 - Every one of the 2,572 bytes in 0x004393d0..0x00439ddc matches retail.
 - Two stack-adjust debris entries are preserved with `JUNK_ASM` and excluded
   from real-function counts. No matching instruction bytes are embedded in C.
 - Full serial split/forced ELF build and slot/runtime-header audit pass.
 - Whole-game strict comparison still reports 726 pre-existing differing bytes;
   comparison against the saved prior checkpoint reports zero loaded differences.
-- 55 actual SN EE layout/offset/ABI checks and 21 bitfield vectors pass.
-- 22 short-loop regression tests pass, including actual assembler byte fixtures.
+- Prior checkpoint: 55 actual SN EE layout/offset/ABI checks and 21 bitfield vectors passed; layouts are unchanged.
+- Prior checkpoint: 22 short-loop regression tests passed, including actual assembler byte fixtures; the compatibility tool is unchanged.
 - Gameplay, emulator boot, and ISO packaging were not exercised.
 
 Commands, from `/ProjectRYNO/dl` inside the existing build container:
@@ -41,6 +41,7 @@ python3 ../tools/test_sound_loop_compat.py --assemble
 python3 TESTS/check_astrm.py ../assets/dl/boot.elf SNAPSHOT/dl/build/boot_elf.elf SNAPSHOT/dl/build/code --report DOCS/progress/ASTRM.json
 ```
 
+The final verified snapshot is `/tmp/astrm-checkpoint.cGUFpu` (2026-12-12).
 The last snapshot path is in `build/astrm-work/checkpoint-root.txt`; logs are
 `split.log`, `elf.log`, `slot-audit.log`, `strict.log`, `baseline-compare.log`.
 `baseline.elf` and `rebuilt.elf` retain the compared artifacts. The local
@@ -89,30 +90,25 @@ Ghidra initially was not running. After Troy opened it, the bridge discovered
 PID 18840 but failed schema connection with `socket.AF_UNIX` unavailable. No
 Ghidra database edits were made; retail assembly/ELF evidence remained usable.
 
-## Remaining work
+## Final function recovery
 
-`Process___dupe2` at 0x00439b28 is the sole remaining real assembly function.
-The semantic candidate is in `build/astrm-work/gadgetcache.cpp`; independent
-attempts use `process_candidate.cpp`. Its 0x1fc-byte retail body is not yet
-reproduced: compiler hoisting of the inner slot-scan base changes register
-lifetimes and introduces another saved register. Do not integrate a masked
-near-match or widen its 0x200 allocation. Keep retail assembly until exact,
-then register the function, split before rebuilding, and rerun all module and
-whole-image checks. Agent scratch notes describe unsuccessful variants.
+`Process___dupe2` at 0x00439b28 now compiles to its exact 0x1fc-byte body
+within the original 0x200-byte slot. All nine production gadgetcache functions
+pass `game_test.py`; all 16 Process relocations pass `relchk.py`.
+An independent agent reviewed retail control flow and the production ABI.
 
-Final research status: all delegated probes finished. The best retained candidate
-`process_candidate.cpp` emits 0x1f8 bytes versus retail 0x1fc, with 54 differing
-words; it reuses the outer counter and therefore allocates the inner counter to
-$16 rather than retail $4. The prototype lists distinct outer i=$16 and inner
-i=$4; using distinct scoped counters emits 0x208 bytes with 117 differences
-because the compiler hoists a base into $30. Equivalent pointer traversal,
-register hints, declaration scopes, inline accessors, continue guards, do/while
-forms, and old-slot selection rewrites did not resolve this. No fake no-op
-matches or inline instruction substitutions were used. Revisit induction and
-register lifetimes rather than widening a slot or accepting the shorter body.
+The slot scan uses a local boolean `occupied` and a cached `slot_state` for
+the old-slot predicate. This avoids hoisting an extra slot-array base and
+changing register lifetimes. The request loop uses a nonconst signed 64-bit
+`no_request = -1`, declared immediately after initializing `r`. Comparing the
+signed request against that sentinel preserves the signed halfword load and
+keeps the comparison constant separate from the halfword-store constant.
+Making it const, moving its declaration, or narrowing the predicate changes
+SN compiler output. Keep these declaration and expression choices when editing.
+No compiler flags, inline assembly, padding tricks, or slot sizes were changed.
 
-`process_notes.md`, `gadgetcache_notes.md`, `stop_notes.md`,
-`gadgetcache_init_notes.md` and `gadgetcache_reset_notes.md` in the scratch folder
-contain the detailed experimental history. Their reusable findings are summarized
-above so this handoff survives a build clean. No agents or probes from this
-ASTRM task remain active; Claude's pre-existing searches were left alone.
+The successful scratch candidate is `process_flow_sentinel_afterr.cpp` under
+`build/astrm-work/`; production `gadgetcache.cpp` now contains the implementation.
+Earlier loop/RTL and register-allocation probes are scratch evidence only.
+All real functions in the assigned ASTRM folder have been recovered. The two
+classified debris regions remain preserved; gameplay is still untested.
