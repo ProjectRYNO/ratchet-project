@@ -168,7 +168,20 @@ GAME_SECTION(GB_GetVehicleFromUID) VehicleBase *GB_GetVehicleFromUID(u32 uid)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", func_0053E118);
+JUNK_ASM(func_0053E118, "\taddiu $29, $29, 0x30\n\tnop\n");
+
+bool GB_VehicleCheckBadHotSpot(s32) __asm__("GB_VehicleCheckBadHotSpot");
+
+GAME_SECTION(GB_VehicleCheckBadHotSpot) bool GB_VehicleCheckBadHotSpot(s32 iHotspot)
+{
+	switch (iHotspot) {
+	case 1: case 3: case 4: case 5: case 6: case 8:
+	case 11: case 12: case 13:
+		return true;
+	default:
+		return false;
+	}
+}
 
 JUNK_ASM(func_0053E158, "\taddiu $29, $29, 0x100\n\tnop\n");
 
@@ -235,7 +248,16 @@ GAME_SECTION(GB_VehicleHasPlayerLockedIn) bool GB_VehicleHasPlayerLockedIn()
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", FriendlyToTeam___dupe2);
+GAME_SECTION(FriendlyToTeam___dupe2) bool FriendlyToTeam(VehicleBase *pVehicle, s32 team)
+{
+	s32 ownTeam = pVehicle->teamNum;
+	register bool result __asm__("$4") = false;
+	if (ownTeam != 10) {
+		register s16 equal __asm__("$2") = ownTeam == team;
+		result = equal;
+	}
+	return result;
+}
 
 GAME_SECTION(GetTeam___dupe3) s32 GetTeam(VehicleBase *pVehicle)
 {

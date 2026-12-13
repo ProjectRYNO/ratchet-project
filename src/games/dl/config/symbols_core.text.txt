@@ -3916,6 +3916,7 @@ g_HeroGadgetBox = 0x001d3f90;
 bMPHudInitialized = 0x00220e54;
 PlayerAnimEnvTickCnts = 0x00220cf8;
 mpProfileUsed = 0x0021da48;
+g_nethash = 0x0021db4c;
 GB_msg01 = 0x00355220;
 GB_upgradeFormat = 0x00220eb8;
 GB_modFormat = 0x00220ec8;

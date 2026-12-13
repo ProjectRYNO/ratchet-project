@@ -1,11 +1,17 @@
 {
-  "compiled_functions": 262,
-  "total_entries": 471,
-  "classified_debris": 71,
-  "retained_assembly_entries": 138,
+  "compiled_functions": 280,
+  "total_entries": 472,
+  "classified_debris": 72,
+  "retained_assembly_entries": 120,
   "module_bytes": 238404,
   "differing_bytes": 0,
   "compiled_tables": [
+    {
+      "section": ".game_GB_VehicleCheckBadHotSpot.rodata",
+      "start": "0x3d47d0",
+      "end": "0x3d4804",
+      "differing_bytes": 0
+    },
     {
       "section": ".game_HandleClassEvent.rodata",
       "start": "0x3d4b50",
@@ -44,7 +50,7 @@
     }
   ],
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "327ffb30aa8e175e4e6d025c3d485942e95cbc9443586425aa48075f75f0035a",
+  "rebuilt_sha256": "ef48fcc6a8a08032bf57ae0565f03b8ef84003e343fc48692b12ab613fc2bef8",
   "entries": [
     {
       "name": "AddToQuickSelect",
@@ -531,7 +537,7 @@
       "module": "game/guber/GadgetBox",
       "address": "0x549dc0",
       "size": "0x148",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -603,7 +609,7 @@
       "module": "game/guber/GadgetBox",
       "address": "0x54a290",
       "size": "0xe0",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -715,7 +721,7 @@
       "module": "game/guber/GadgetBox",
       "address": "0x54a8b0",
       "size": "0xcc",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -739,7 +745,7 @@
       "module": "game/guber/GameController",
       "address": "0x541060",
       "size": "0x23c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -851,7 +857,7 @@
       "module": "game/guber/GameController",
       "address": "0x545420",
       "size": "0xb8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -955,7 +961,7 @@
       "module": "game/guber/GameController",
       "address": "0x546fa8",
       "size": "0x204",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1355,7 +1361,7 @@
       "module": "game/guber/GuberMoby",
       "address": "0x53fda0",
       "size": "0x104",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1379,7 +1385,7 @@
       "module": "game/guber/GuberMoby",
       "address": "0x5400d0",
       "size": "0x1d4",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1475,7 +1481,7 @@
       "module": "game/guber/GuberMoby",
       "address": "0x540ab0",
       "size": "0x24",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1603,7 +1609,7 @@
       "module": "game/guber/Hero",
       "address": "0x512f70",
       "size": "0xa8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1691,7 +1697,7 @@
       "module": "game/guber/Hero",
       "address": "0x513a78",
       "size": "0x30",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2259,7 +2265,7 @@
       "module": "game/guber/Hero",
       "address": "0x51d600",
       "size": "0x5c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2443,7 +2449,7 @@
       "module": "game/guber/Hero",
       "address": "0x521078",
       "size": "0x38",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2763,7 +2769,7 @@
       "module": "game/guber/Hero",
       "address": "0x524b88",
       "size": "0x68",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3083,7 +3089,7 @@
       "module": "game/guber/Hero",
       "address": "0x527380",
       "size": "0x24",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3547,7 +3553,7 @@
       "module": "game/guber/Targeting",
       "address": "0x54aea0",
       "size": "0xa8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3682,8 +3688,16 @@
       "name": "func_0053E118",
       "module": "game/guber/Vehicle",
       "address": "0x53e118",
-      "size": "0x40",
-      "status": "assembly",
+      "size": "0x8",
+      "status": "debris",
+      "differing_bytes": 0
+    },
+    {
+      "name": "GB_VehicleCheckBadHotSpot",
+      "module": "game/guber/Vehicle",
+      "address": "0x53e120",
+      "size": "0x38",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3787,7 +3801,7 @@
       "module": "game/guber/Vehicle",
       "address": "0x53fa70",
       "size": "0x24",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {

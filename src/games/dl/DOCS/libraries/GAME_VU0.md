@@ -213,6 +213,11 @@ which encodes the same as the literal. They were identified from the reversed mi
 | `GB_GetDistSquaredToClosestPlayer3D` | guber/GuberFunc | VU0 | vector subtraction and squared length with ACC, then qmfc2 and vecLowFloat |
 | `SpawnWaterRings` | guber/Hero | VU0 | vector loads and ring position calculations |
 | `ApplyTaper` | guber/Hero | VU0 | vadd.xyz preserves the fourth component |
+| ForwardComponent | guber/Hero | VU0/MMI | Zero the forward vector with por, then compute its dot product with the saved input. |
+| RelativeZComponent | guber/Hero | VU0/MMI | Transform by the inverse basis and extract the Z lane with pextuw. |
+| GetBestMaster | guber/GuberMoby | VU0 | Squared distance from each hero to the moby before scoring. |
+| RotateAroundCG | guber/Hero | VU0 | Builds the rotation pivot at z = 0.6 before RotateAroundPoint. |
+| GB_CheckResurrectionSpot | guber/GameController | VU0 | Computes the two endpoints for the ground test along the local up vector. |
 | InitBodyState | guber/HeroInitBodyState | VU0/MMI | Ordered lane transfers, packed movement, water and grind calculations. See GUBER_WORK.md for the approved empty barriers. |
 | `DoBehavior_IceCube` | guber/HeroBehavior | VU0 | XY length, square root interlocks and Q readback |
 | `MB_GetWorldSpaceVector` | mobyutil | VU0 | three `VU0_ASM` accumulator ops, then `VU0_OP` vmaddw/vadd; `v`/`r`/`pos` pinned to vf3/vf1/vf4 |

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "game_vu0.h"
 #include "GameController.h"
 #include "Hero.h"
 #include "LocalHero.h"
@@ -48,7 +49,6 @@ extern s32 *gNumLocalHeroes;
 extern hudGlobals Hud;
 extern char sDroppedPlayerMsg[10][48];
 extern s32 sNumDroppedPlayerMsgs;
-s32 g_CurrentFontName GAME_GP_DATA = 0;
 void FontSet(s32) __asm__("FUN_00454350");
 void FontPrintScaled(float, float, unsigned long, char *, s32, float) __asm__("FontPrintScaled");
 u32 strlen(const char *) __asm__("strlen");
@@ -59,6 +59,8 @@ extern Hero *g_Hero[10];
 extern playerHillTime_t g_PlayerHillTimeList[10];
 bool IsPlayerLinkHealthy(Hero *) __asm__("IsPlayerLinkHealthy");
 void GB_UpdatePlayerHillReward(s32) __asm__("GB_UpdatePlayerHillReward");
+void GB_UpdatePlayerHillTimeList() __asm__("GB_UpdatePlayerHillTimeList");
+float Delt(float &, float, float) __asm__("Delt");
 bool GB_VehicleIsHeroInDeadVehicle(Hero *) __asm__("GB_VehicleIsHeroInDeadVehicle");
 void IncHitPoints(Hero *, float) __asm__("IncHitPoints");
 s16 GetGadgetMaxAmmo(GadgetBox *, s32) __asm__("GetGadgetMaxAmmo");
@@ -141,9 +143,64 @@ GAME_SECTION(GB_SendGameStateCallback) void GB_SendGameStateCallback(s32 sendToC
 
 JUNK_ASM(func_00541058, "\taddiu $29, $29, 0x40\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_DisplayFragMess);
+extern s32 g_CurrentFontName;
+extern s32 s_killTypeStringTags[] __asm__("D_3DDA40");
+extern char fragFormat[] __asm__("D_220E00");
+char *msg_string(s32) __asm__("msg_string");
+s32 sprintf(char *, const char *, ...) __asm__("sprintf");
+s32 GB_DisplayFragMess(MobyInstance *) __asm__("GB_DisplayFragMess");
+
+GAME_SECTION(GB_DisplayFragMess) s32 GB_DisplayFragMess(MobyInstance *pMoby)
+{
+	if (Hud.noDraw) return 0;
+	s32 ypos = 390;
+	s32 spacing = 15;
+	float textscale = 1.0f;
+	switch (*gNumLocalHeroes) {
+	case 1: ypos = 360; break;
+	case 2: ypos = 156; spacing = 12; textscale = 0.95f; break;
+	case 3: case 4: return 0;
+	}
+	s32 current_font = g_CurrentFontName;
+	if (*gNumLocalHeroes > 1) FontSet(0);
+	s32 maxLines = *gNumLocalHeroes < 3 ? 3 : 2;
+	if (sNumDroppedPlayerMsgs) {
+		maxLines -= sNumDroppedPlayerMsgs;
+		ypos += sNumDroppedPlayerMsgs * spacing;
+		if (maxLines < 0) maxLines = 0;
+	}
+	if (maxLines > 0) {
+		GameData *data = &g_GameControllerData;
+		s32 *kill = &data->fragMsg[0].killType;
+		u8 *victim = (u8 *)&data->fragMsg[0].killee;
+		s32 offset = 0;
+		s32 remaining = maxLines;
+		do {
+			// The cursor points at killType between killer/killee and the two frame counts.
+			if (kill[2] <= 0 && kill[1]) {
+				char text[512];
+				s32 killer = kill[-2];
+				s32 killee = *(s32 *)(offset + (u32)victim);
+				if (killee >= 0 && killer >= 0) {
+					s32 killType = *kill;
+					char *killString = msg_string(s_killTypeStringTags[killType]);
+					sprintf(text, fragFormat, g_NW_GameSettings->playerNames[killer],
+						killString, g_NW_GameSettings->playerNames[killee]);
+					FontPrintScaled(13.0f, (float)ypos, (s32)0x90ffffff, text, strlen(text), textscale);
+					ypos += spacing;
+				}
+			}
+			kill += sizeof(FragMsg) / sizeof(s32);
+			offset += sizeof(FragMsg);
+		} while (--remaining);
+	}
+	FontSet(current_font);
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_DisplayGameOverMsg);
+
+s32 g_CurrentFontName GAME_GP_DATA = 0;
 
 GAME_SECTION(GB_DisplayDroppedPlayerMsg) s32 GB_DisplayDroppedPlayerMsg(MobyInstance *pMoby)
 {
@@ -311,7 +368,45 @@ GAME_SECTION(GB_GameControllerSessionMasterEndGame) void GB_GameControllerSessio
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", FUN_00544548);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_CheckResurrectionSpot);
+s32 CollSphere_Fix(vec4 *, float, s32, MobyInstance *) __asm__("CollSphere_Fix");
+s32 CollLine_Fix(vec4 *, vec4 *, s32, MobyInstance *, s32) __asm__("CollLine_Fix");
+bool GB_CheckResurrectionSpot(vec4, vec4, Hero *) __asm__("GB_CheckResurrectionSpot");
+
+GAME_SECTION(GB_CheckResurrectionSpot) bool GB_CheckResurrectionSpot(vec4 pos, vec4 upVec, Hero *pHero)
+{
+	bool valid = true;
+	if (CollSphere_Fix(&pos, pHero->coll.radius, 0x24, pHero->pMoby)) valid = false;
+	else {
+		vec4 p1, p2;
+		register s128 scale __asm__("vf1");
+		register s128 offset __asm__("vf3");
+		s128 down = upVec.v;
+		s128 end = pos.v;
+
+		// Check for ground along the local up axis from +2.0 to -30.0.
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(scale) : "r"((s32)0x40000000));
+		register s32 downScale __asm__("$3") = (s32)0xc1f00000;
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(offset) : "j"(down));
+		register vec4 *a __asm__("$4") = &p1;
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(scale));
+		VU0_OP("sqc2 %1, %0" : "=m"(p1.v) : "j"(end));
+		((volatile vec4 &)p2).v = end;
+		register vec4 *b __asm__("$5") = &p2;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(scale) : "r"(downScale));
+		register s32 mask __asm__("$6") = 0x1022;
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(down) : "j"(scale));
+		register s32 zero __asm__("$8") = 0;
+		register s128 start __asm__("vf1");
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(start) : "j"(end));
+		register MobyInstance *moby __asm__("$7") = pHero->pMoby;
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(start) : "j"(offset));
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(end) : "j"(down));
+		p1.v = start;
+		p2.v = end;
+		if (!CollLine_Fix(a, b, mask, moby, zero)) valid = false;
+	}
+	return valid;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_FindValidResurrectionSpot);
 
@@ -510,7 +605,38 @@ GAME_SECTION(GB_UpdatePlayerHillReward) void GB_UpdatePlayerHillReward(s32 playe
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_UpdatePlayerHillTimeList);
+GAME_SECTION(GB_UpdatePlayerHillTimeList) void GB_UpdatePlayerHillTimeList()
+{
+	for (s32 playerIdx = 0; playerIdx < 10; ++playerIdx) {
+		if (!g_GameControllerData.gameIsOver && g_Hero[playerIdx] &&
+			IsPlayerLinkHealthy(g_Hero[playerIdx]) && g_PlayerHillTimeList[playerIdx].captureTime > 0) {
+			g_GameControllerData.playerStats.internalKingHillHoldTime[playerIdx] +=
+				(float)(g_nwInfo.NetFrameTime - g_PlayerHillTimeList[playerIdx].lastUpdateTime) / 1000.0f;
+			GB_UpdatePlayerHillReward(playerIdx);
+			g_PlayerHillTimeList[playerIdx].lastUpdateTime = g_nwInfo.NetFrameTime;
+		}
+		if (g_Hero[playerIdx]) {
+			register GameData *data __asm__("$2") = &g_GameControllerData;
+			if (data->gameIsOver) {
+				g_PlayerHillTimeList[playerIdx].captureTime = 0;
+				g_GameControllerData.playerStats.internalKingHillHoldTime[playerIdx] = g_GameControllerData.playerStats.kingHillHoldTime[playerIdx];
+			} else {
+				Delt(g_GameControllerData.playerStats.kingHillHoldTime[playerIdx],
+					g_GameControllerData.playerStats.internalKingHillHoldTime[playerIdx], 1.0f / 60.0f);
+			}
+			if (((u8 *)g_NW_GameOptions->gameFlags)[0x1d]) {
+				// Keep the scale and limit as separate temporaries for SN register allocation.
+				float limit = 30.0f;
+				float seconds = ((u8 *)g_NW_GameOptions->gameFlags)[0x1d] * limit;
+				limit = seconds;
+				float &internal = g_GameControllerData.playerStats.internalKingHillHoldTime[playerIdx];
+				float &visible = g_GameControllerData.playerStats.kingHillHoldTime[playerIdx];
+				internal = (internal <? limit) >? 0.0f;
+				visible = (visible <? limit) >? 0.0f;
+			}
+		}
+	}
+}
 
 GAME_SECTION(GB_UpdateNodeLockDown) void GB_UpdateNodeLockDown()
 {

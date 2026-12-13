@@ -9,6 +9,7 @@
 #include "../network/nwObjects.h"
 #include "../network/nw.h"
 #include "../gameglobals.h"
+#include "../sound.h"
 
 #include "GadgetBox.h"
 #include "GameController.h"
@@ -28,6 +29,7 @@ void SnapAnim(Hero *, s32, s32) __asm__("SnapAnim");
 void MobyFreeAnimLayer(MobyAnimLayer *) __asm__("MobyFreeAnimLayer");
 void CreateSheepDeathEvent(Hero *, bool, bool) __asm__("CreateSheepDeathEvent");
 s32 GetJuggSafeTeam(Hero *) __asm__("GetJuggSafeTeam");
+bool FriendlyToTeam(Hero *, s32) __asm__("FriendlyToTeam");
 void mp_PlayHelp(Hero *, s32) __asm__("mp_PlayHelp");
 void mp_MarkHelpPlayed(Hero *, s32) __asm__("mp_MarkHelpPlayed");
 void mp_PlayControllerHelp(Hero *, s32, s32) __asm__("mp_PlayControllerHelp");
@@ -317,7 +319,29 @@ GAME_SECTION(FeetSounds) void FeetSounds(Hero *hero)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", KillLoopingSounds);
+SoundData *sound_GetChannelFromHandle(s16) __asm__("sound_GetChannelFromHandle");
+void sound_Kill(s32) __asm__("sound_Kill");
+void KillLoopingSounds(Hero *) __asm__("KillLoopingSounds");
+
+static inline void killLoopingSound(s32 &handle, MobyInstance *source, Hero *hero)
+{
+	s32 id = (s16)handle;
+	register MobyInstance *moby __asm__("$17") = source;
+	if (!moby)
+		moby = hero->pMoby;
+
+	SoundData *channel = sound_GetChannelFromHandle(id);
+	if (channel && moby == channel->pMoby && channel->status) {
+		sound_Kill(handle);
+		handle = -1;
+	}
+}
+
+GAME_SECTION(KillLoopingSounds) void KillLoopingSounds(Hero *hero)
+{
+	for (s32 j = 0; j < 9; ++j)
+		killLoopingSound(hero->loopingSounds[j], hero->loopingSoundMobys[j], hero);
+}
 
 GAME_SECTION(UpdateCameraData) void UpdateCameraData(Hero *hero)
 {
@@ -428,7 +452,21 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetAnimScal
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RotateAroundPoint);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RotateAroundCG);
+void RotateAroundPoint(Hero *, vec4, float, float, float) __asm__("RotateAroundPoint");
+void RotateAroundCG(Hero *, float, float, float) __asm__("RotateAroundCG");
+
+GAME_SECTION(RotateAroundCG) void RotateAroundCG(Hero *hero, float xrot, float yrot, float zrot)
+{
+	register s128 pivot __asm__("vf1");
+	s128 offset;
+	register float height __asm__("$2") = 0.6f;
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(pivot) : "rJ"(0));
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(offset) : "r"(height));
+	VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(pivot) : "j"(offset));
+	vec4 point;
+	point.v = pivot;
+	RotateAroundPoint(hero, point, xrot, yrot, zrot);
+}
 
 GAME_SECTION(SpawnWaterRings) void SpawnWaterRings(Hero *hero, s32 rand_rate, s32 rate)
 {
@@ -784,7 +822,33 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetGroundCo
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetGroundInfo);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ForwardComponent);
+void ForwardThrust(Hero *, vec4 &, vec4 &, float) __asm__("ForwardThrust");
+float ForwardComponent(Hero *, s128) __asm__("ForwardComponent");
+GAME_SECTION(ForwardComponent) float ForwardComponent(Hero *hero, s128 v)
+{
+	typedef struct forwardFrame {
+		/* 0x00 */ volatile vec4 dot;
+		/* 0x10 */ vec4 forward;
+		/* 0x20 */ vec4 saved;
+	} forwardFrame_t;
+	forwardFrame_t frame;
+	register s128 initial __asm__("vf3");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(initial) : "r"(v));
+	s128 zero;
+	MMI_OP("por %0, $0, $0" : "=r"(zero));
+	frame.forward.v = zero;
+	frame.saved.v = initial;
+	ForwardThrust(hero, frame.forward, frame.forward, 1.0f);
+	register s128 f __asm__("vf2") = frame.forward.v;
+	register s128 sum __asm__("vf1");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(sum));
+	s128 product = frame.saved.v;
+	VU0_OP("vmul.xyzw %0, %0, %1" : "+j"(product) : "j"(f));
+	VU0_OP("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z" : "+j"(sum) : "j"(product));
+	float bits = vecLowFloat(sum);
+	frame.dot.v = sum;
+	return bits;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ScaleMotion);
 
@@ -861,7 +925,19 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", SpawnLavaDe
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ThrowWrench);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", GetSnapJumpSnapWindow);
+static inline u8 noSnapWindow()
+{
+	return 0;
+}
+
+GAME_SECTION(GetSnapJumpSnapWindow) s32 GetSnapJumpSnapWindow(Hero *hero)
+{
+	register s32 window __asm__("$16") = 12;
+	register s32 dir __asm__("$3") = GetSnapJumpDir(hero);
+	register s32 limit __asm__("$2") = 2;
+	if (dir == limit) window = noSnapWindow();
+	return window;
+}
 
 GAME_SECTION(GetSnapJumpDir) s32 GetSnapJumpDir(Hero *hero)
 {
@@ -1248,7 +1324,38 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", CancelGravi
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RelativeXYComponent);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RelativeZComponent);
+float RelativeZComponent(Hero *, vec4 &) __asm__("RelativeZComponent");
+
+GAME_SECTION(RelativeZComponent) float RelativeZComponent(Hero *hero, vec4 &v)
+{
+	s32 mode = hero->gravityType;
+	switch (mode) {
+	case 0:
+		return ((volatile vec4f *)&v)->z;
+	case 1:
+	case 2: {
+		mtx4 *m = &hero->invMtx;
+		register s128 input __asm__("vf3") = v.v;
+		register s128 a __asm__("vf1") = hero->invMtx.m_v0.v;
+		s128 acc;
+		VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(a), "j"(input) : "memory");
+		register s128 b __asm__("vf2") = m->m_v1.v;
+		register s128 c __asm__("vf1") = m->m_v2.v;
+		VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(b), "j"(input));
+		VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(c), "j"(input));
+		register s128 out __asm__("vf1");
+		VU0_OP("vmaddw.xyzw %0, vf0, %1w" : "=j"(out) : "j"(input), "j"(acc));
+
+		register s128 raw __asm__("$2");
+		VU0_OP("qmfc2.ni %0, %1" : "=r"(raw) : "j"(out));
+		register s128 z __asm__("$3");
+		MMI_OP("pextuw %0, $0, %1" : "=r"(z) : "r"(raw));
+		return vecLowFloat(z);
+	}
+	default:
+		return 0.0f;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ScaleRelativeZ);
 
@@ -1596,7 +1703,16 @@ GAME_SECTION(IsWeaponTemp) bool IsWeaponTemp(Hero *hero, s32 weapon)
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FriendlyToTeam);
+GAME_SECTION(FriendlyToTeam) bool FriendlyToTeam(Hero *hero, s32 team)
+{
+	s32 ownTeam = hero->mpTeam;
+	register bool result __asm__("$4") = false;
+	if (ownTeam != 10) {
+		register s16 equal __asm__("$2") = ownTeam == team;
+		result = equal;
+	}
+	return result;
+}
 
 GAME_SECTION(GetTeam___dupe2) s32 GetTeam(Hero *hero) { return hero->mpTeam; }
 

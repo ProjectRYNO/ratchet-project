@@ -2387,7 +2387,12 @@
       {
         "name": "func_0053E118",
         "start": 5497112,
-        "size": 64
+        "size": 8
+      },
+      {
+        "name": "GB_VehicleCheckBadHotSpot",
+        "start": 5497120,
+        "size": 56
       },
       {
         "name": "func_0053E158",

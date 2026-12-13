@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "GadgetBox.h"
+#include "../gameglobals.h"
 #include "../network/nw.h"
 bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
 void AddPoolMod(GadgetBox *, modBasicType_e, s32, s32) __asm__("AddPoolMod");
@@ -490,7 +491,30 @@ GAME_SECTION(AddPoolMod) void AddPoolMod(GadgetBox *box, modBasicType_e modID, s
 	if (activateRootID >= 2) ActivateMod(box, activateRootID, modID);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", AddPoolMod___dupe2);
+extern s32 Level;
+extern u32 TotalPlayTime;
+extern HelpDatum HelpDataMessages[];
+bool Help_QueueMessage(s16, s16, s16, void *, float, float, float, float) __asm__("Help_QueueMessage");
+
+GAME_SECTION(AddPoolMod___dupe2) void AddPoolMod(GadgetBox *box, modPostFXType_e modID, s32 iCanvasID, s32 activateRootID)
+{
+	if ((u32)(modID - 1) >= 8)
+		return;
+
+	box->modPostFX |= g_PostFXFlags[modID];
+	if (((volatile s32 &)g_gameType) != 1 && !HelpDataMessages[0].timesUsed) {
+		HelpDatum *data = &HelpDataMessages[0];
+		++data->timesUsed;
+		if (TotalPlayTime > data->lastTime)
+			data->lastTime = TotalPlayTime;
+		data->level_die = data->level_die | (1 << ((Level - 1) % 20)) | 0x80000000;
+		Help_QueueMessage(0x2578, 0, 2, 0, 0.0f, 1.0f, 0.0f, 64.0f);
+	}
+	if (iCanvasID >= 0)
+		GB_QueueGiveModMsg(GetModPostFXDefDirectly(modID).sModTag, iCanvasID, 200);
+	if (activateRootID >= 2)
+		ActivateMod(box, activateRootID, modID);
+}
 
 GAME_SECTION(AddPoolMod___dupe3) void AddPoolMod(GadgetBox *box, modWeaponType_e modID, s32 iCanvasID, s32 activateRootID)
 {
@@ -554,7 +578,34 @@ GAME_SECTION(GetDefaultBasicMod) s32 GadgetBox::GetDefaultBasicMod(int rootID, i
 	return g_BasicModUpgChart[rootID][level];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", ActivateMod);
+GAME_SECTION(ActivateMod) bool ActivateMod(GadgetBox *box, s32 rootID, modBasicType_e modID)
+{
+	if ((u32)(modID - 1) >= 8 || !NumPoolMod(box, modID))
+		return false;
+
+	s32 slots = GetGadgetLevel(box, rootID) + 1;
+	if (g_gameType == 1)
+		slots = 10;
+
+	register s32 i __asm__("$4") = 0;
+	if (slots > 0) {
+		s32 offset = rootID * sizeof(GadgetEntry);
+		u8 *base = (u8 *)box->gadgets[0].modActiveBasic;
+		u8 *cursor = (u8 *)(offset + (s32)box);
+		ModBasicEntry *mods = (ModBasicEntry *)(offset + (s32)base);
+		do {
+			if (!(u8)mods->ID) {
+				*(u8 *)&((GadgetBox *)cursor)->gadgets[0].modActiveBasic[0].ID = modID;
+				RemovePoolMod(box, modID);
+				return true;
+			}
+			++i;
+			++mods;
+			cursor += sizeof(ModBasicEntry);
+		} while (i < slots && i < 10);
+	}
+	return false;
+}
 
 GAME_SECTION(ActivateMod___dupe2) bool ActivateMod(GadgetBox *box, s32 rootID, modPostFXType_e modID)
 {
@@ -681,4 +732,31 @@ GAME_SECTION(GrindRailIsAttached) bool GrindRailIsAttached(GadgetBox *box, moby 
 	return M8439_IsAttached(gun);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", Init___dupe38);
+void Init(GadgetBox *) __asm__("Init___dupe38");
+void FastMemZero(void *, s32) __asm__("FastMemZero");
+
+GAME_SECTION(Init___dupe38) void Init(GadgetBox *box)
+{
+	box->cNumGadgetEvents = 0;
+	box->modPostFX = 0;
+	box->pNextGadgetEvent = 0;
+	FastMemZero(box->gadgetEventSlots, sizeof(box->gadgetEventSlots));
+	FastMemZero(box->gadgets, sizeof(box->gadgets));
+	for (s32 i = 31; i >= 0; --i)
+		box->gadgetEventSlots[i].cGadgetType = 0xff;
+
+	register u8 *down __asm__("$2") = box->bButtonDown;
+	register s16 *up __asm__("$6") = box->sButtonUpFrames;
+	register s32 level __asm__("$5") = -1;
+	for (s32 count = 31; count >= 0; --count)
+		box->gadgets[count].level = level;
+
+	register u8 *buttons __asm__("$5") = down;
+	register s16 *frames __asm__("$4") = up;
+	register s32 k __asm__("$3") = 0;
+	for (; k < 10; ++k, ++frames) {
+		buttons[k] = 0;
+		*frames = 0;
+	}
+	box->initialized = 1;
+}

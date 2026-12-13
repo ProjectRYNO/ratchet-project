@@ -4163,6 +4163,7 @@ GB_VehicleExitDriver = 0x0053d450; // type:func
 ClearLocalPlayersWithThisFlag = 0x0053d6e0; // type:func
 HandleEvent___dupe2 = 0x0053d7f0; // type:func
 GB_GetVehicleFromUID = 0x0053e0d8; // type:func
+GB_VehicleCheckBadHotSpot = 0x0053e120; // type:func
 GB_VehicleHandleDamage = 0x0053e160; // type:func
 GB_VehicleCheckAllowDriver = 0x0053ef90; // type:func
 GB_VehicleCheckAllowPassenger = 0x0053f258; // type:func

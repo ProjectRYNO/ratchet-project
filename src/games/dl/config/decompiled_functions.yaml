@@ -94,6 +94,24 @@ functions:
   TransBackpackAnim: 0x00522d00
   IsPlayerLinkHealthy: 0x00526470
   DeIceMe: 0x0051a790
+  FriendlyToTeam: 0x00527380
+  FriendlyToTeam___dupe2: 0x0053fa70
+  FriendlyToTeam___dupe3: 0x00540ab0
+  GB_UpdatePlayerHillTimeList: 0x00546fa8
+  GetSnapJumpSnapWindow: 0x00521078
+  GB_CheckResurrectionSpot: 0x00545420
+  RotateAroundCG: 0x00513a78
+  GB_SetGunpointMobyIfTarget: 0x0054aea0
+  KillLoopingSounds: 0x00512f70
+  GB_VehicleCheckBadHotSpot: 0x0053e120
+  Init___dupe38: 0x0054a8b0
+  GB_DisplayFragMess: 0x00541060
+  ActivateMod: 0x0054a290
+  GetMasterHandler: 0x0053fda0
+  GetBestMaster: 0x005400d0
+  AddPoolMod___dupe2: 0x00549dc0
+  ForwardComponent: 0x0051d600
+  RelativeZComponent: 0x00524b88
   InitBodyState: 0x005301f8
   LookmodeTransition: 0x00534c40
   GetJuggSafeTeam: 0x00512748
@@ -3998,7 +4016,8 @@ objects:
       - {object: game/guber/Vehicle, section: .game_HandleEvent___dupe2, start: 0x0053d7f0, end: 0x0053e0d0}
       - {object: game/guber/Vehicle, section: .game_func_0053E0D0, start: 0x0053e0d0, end: 0x0053e0d8}
       - {object: game/guber/Vehicle, section: .game_GB_GetVehicleFromUID, start: 0x0053e0d8, end: 0x0053e118}
-      - {object: game/guber/Vehicle, section: .game_func_0053E118, start: 0x0053e118, end: 0x0053e158}
+      - {object: game/guber/Vehicle, section: .game_func_0053E118, start: 0x0053e118, end: 0x0053e120}
+      - {object: game/guber/Vehicle, section: .game_GB_VehicleCheckBadHotSpot, start: 0x0053e120, end: 0x0053e158}
       - {object: game/guber/Vehicle, section: .game_func_0053E158, start: 0x0053e158, end: 0x0053e160}
       - {object: game/guber/Vehicle, section: .game_GB_VehicleHandleDamage, start: 0x0053e160, end: 0x0053ef90}
       - {object: game/guber/Vehicle, section: .game_GB_VehicleCheckAllowDriver, start: 0x0053ef90, end: 0x0053f258}
@@ -4435,6 +4454,12 @@ objects:
       - {object: game/guber/Master, section: .game_CreateMaster, start: 0x00511450, end: 0x00511520}
       - {object: game/guber/Master, section: .game_DeleteMaster, start: 0x00511520, end: 0x005115e8}
       - {object: game/guber/Master, section: .game_func_005115E8, start: 0x005115e8, end: 0x00511608}
+  game/guber/Targeting:
+    text_start: 0x0054aea0
+    text_end: 0x0054afb8
+    slots:
+      - {object: game/guber/Targeting, section: .game_GB_SetGunpointMobyIfTarget, start: 0x0054aea0, end: 0x0054af48}
+      - {object: game/guber/Targeting, section: .game_func_0054AF48, start: 0x0054af48, end: 0x0054afb8}
   game/guber/MessageHandlers:
     text_start: 0x0054afb8
     text_end: 0x0054affc
@@ -10614,6 +10639,7 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/guber/Vehicle, function: GB_VehicleCheckBadHotSpot, section: .game_GB_VehicleCheckBadHotSpot.rodata, start: 0x003d47d0, end: 0x003d4804}
       - {object: game/guber/GuberMoby, function: HandleClassEvent, section: .game_HandleClassEvent.rodata, start: 0x003d4b50, end: 0x003d4b64}
       - {object: game/guber/Hero, function: FeetSounds, section: .game_FeetSounds.rodata, start: 0x003d3c10, end: 0x003d3d84}
       - {object: game/guber/Hero, function: GetStartWeaponGadgetId, section: .game_GetStartWeaponGadgetId.rodata, start: 0x003d3dc8, end: 0x003d3de8}

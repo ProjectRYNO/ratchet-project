@@ -82,7 +82,10 @@ def main():
 					section = table_obj.get_section_by_name(slot['section'])
 					assert section is not None and section['sh_size'] == end - start, 'missing/incorrect compiled table'
 				tables.append(dict(section=slot['section'], start=hex(start), end=hex(end), differing_bytes=0))
-	assert len(rows) == 471, 'retail inventory changed: review ownership/boundaries explicitly'
+	# Vehicle's old 0x53e118 slot contains an epilogue and GB_VehicleCheckBadHotSpot.
+	assert [(r['address'], r['size']) for r in rows if r['name'] in
+		('func_0053E118', 'GB_VehicleCheckBadHotSpot')] == [('0x53e118', '0x8'), ('0x53e120', '0x38')]
+	assert len(rows) == 472, 'retail inventory changed: review ownership/boundaries explicitly'
 	compiled = sum(row['status'] == 'compiled' for row in rows)
 	debris = sum(row['status'] == 'debris' for row in rows)
 	report = dict(compiled_functions=compiled, total_entries=len(rows), classified_debris=debris,

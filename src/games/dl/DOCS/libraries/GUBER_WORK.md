@@ -27,9 +27,9 @@ edits were made. Retail split assembly/ELF remains authoritative.
 ## Verified checkpoint, 2026-12-12
 
 **InitBodyState is complete and enabled in the default build.** Snapshot
-/tmp/guber-checkpoint.Okh7ga compiled 262/400 functions (65.50%) with
-59,912/236,300 body bytes (25.35%). All 238,404 module bytes and all six
-compiled tables (1,136 bytes) match retail. The loaded image matches the
+/tmp/guber-checkpoint.qP93fY compiled 280/400 functions (70%) with
+63,468/236,292 body bytes (26.86%). All 238,404 module bytes and all seven
+compiled tables (1,188 bytes) match retail. The loaded image matches the
 previous baseline with 726 existing differing bytes outside Guber.
 The split, link and slot audit passed. No gameplay test was performed.
 
@@ -100,13 +100,13 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 
 | Module | Compiled | Retained assembly entries | Classified debris |
 | --- | ---: | ---: | ---: |
-| GadgetBox | 64 | 13 | 7 |
-| GameController | 21 | 10 | 2 |
+| GadgetBox | 67 | 10 | 7 |
+| GameController | 24 | 7 | 2 |
 | Guber | 11 | 0 | 0 |
 | GuberEvent | 7 | 1 | 4 |
 | GuberFunc | 14 | 0 | 5 |
-| GuberMoby | 15 | 3 | 4 |
-| Hero | 89 | 86 | 35 |
+| GuberMoby | 18 | 0 | 4 |
+| Hero | 95 | 80 | 35 |
 | HeroBehavior | 1 | 9 | 0 |
 | HeroInitBodyState | 1 | 1 | 0 |
 | HeroTransitions | 2 | 4 | 1 |
@@ -114,11 +114,55 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 | LocalHero | 1 | 0 | 0 |
 | Master | 3 | 0 | 2 |
 | MessageHandlers | 1 | 0 | 0 |
-| Targeting | 0 | 2 | 0 |
+| Targeting | 1 | 1 | 0 |
 | Team | 2 | 0 | 0 |
-| Vehicle | 13 | 9 | 8 |
+| Vehicle | 15 | 7 | 9 |
 
-## Next recovery work and known traps
+## Latest Guber batch
+
+Stopped at the requested 70% checkpoint. Eleven additional definitions
+passed the full link and retail checks. All workers stopped. Empty compiler
+barriers remain authorized for InitBodyState only.
+
+- Hero gained KillLoopingSounds, ForwardComponent and RelativeZComponent.
+- GuberMoby finished with GetMasterHandler and GetBestMaster.
+- GadgetBox gained Init, ActivateMod and the post-FX AddPoolMod overload.
+- GameController gained GB_DisplayFragMess. Keep the GP definition of
+  g_CurrentFontName after this function for its absolute load.
+- Targeting gained GB_SetGunpointMobyIfTarget. The prototype remoteTarget
+  XOR and retail load identify g_nethash at 0x0021db4c.
+- Vehicle gained GB_VehicleCheckBadHotSpot. The original 0x0053e118 slot
+  starts with eight bytes of orphaned epilogue. The switch at 0x0053e120
+  matches the prototype cases and all 13 words at 0x003d47d0. The split
+  adds one inventory row and one debris region. It removes eight debris
+  bytes from the function byte denominator and keeps 400 functions.
+
+Next candidate in local build/guber-work/b109/GB_QueuePrintMsgBest.cpp
+passed the object comparison only. Verify GB_msg02 at 0x003552a0 and the
+two timer aliases before linking. No credit taken. The gc109 candidate
+for GB_CheckForCheaters and hero109FUN_005198b8.cpp each have a pair of
+swapped instructions. Continue with ordinary C++ scheduling.
+
+## Previous Guber batch
+
+Seven additional functions passed the full link and retail checks.
+Hero adds RotateAroundCG, GetSnapJumpSnapWindow and FriendlyToTeam.
+Vehicle and GuberMoby add their FriendlyToTeam overrides. GameController
+adds GB_CheckResurrectionSpot and GB_UpdatePlayerHillTimeList. The three
+team checks use a narrow comparison result to preserve the transfer from
+$2 to $4. Separate VU transfers preserve the pivot setup before the call
+in RotateAroundCG. No new empty compiler barriers were used.
+
+CheckForSquattingYourAss is still assembly. Scratch sqbase108.cpp uses
+a backward branch and an explicit vector of ones to avoid hoisting death
+state constants. It matches the prologue up to offset 0x54, where retail
+has a loop alignment nop. The first vector loads also need rescheduling.
+sq108 through sq113 tested register constraints and alternate loops.
+GetGadgetLevelDef still has a reversed pointer add and return-address
+reload at offsets 0x28 and 0x2c. See event/GetGadgetLevelDef_ref.cpp
+and gg108.py in build/guber-work. All three workers are finished.
+
+# Next recovery work and known traps
 
 - Core: `GetObject___dupe2` is one redundant argument-move short despite its
   correct 0xf0 size; `CreateReservedObject` and `CreateMaster` need initial list
@@ -127,9 +171,7 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 - GuberFunc distance: correct 0x88 size, nine differing words; VU arithmetic is
   established but integer register allocation and scratch-store scheduling differ.
   Keep the real function in assembly until exact. Integrated helpers use no VU asm.
-- GuberMoby/Vehicle/Hero team-friendliness predicates: compiler coalesces a result
-  register where retail has an additional move. Do not insert padding or fake
-  operations to hide it. Master selection, migration-update and event-dispatch
+- Master selection, migration-update and event-dispatch
   paths still need recovery. Candidate functions remain in `main/` scratch.
 - GadgetBox: `IsGadgetQuickSelectable` misses two conditional-move words;
   `GetGadgetLevelDef` differs in final pointer-add/return scheduling;

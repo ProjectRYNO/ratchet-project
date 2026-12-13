@@ -4,6 +4,9 @@
 #include "Guber.h"
 #include "Master.h"
 #include "Hero.h"
+#include "HeroInitBodyState.h"
+#include "game_vu0.h"
+#include "../fastfunc.h"
 #include "../network/nwObjects.h"
 #include "GuberEvent.h"
 #include "../mobyutil.h"
@@ -100,7 +103,49 @@ GAME_SECTION(InitInstance___dupe4) void InitInstance(guberMoby_t *self)
 	self->messageNum = 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", GetMasterHandler);
+static inline bool countConnectedHero(Hero *hero)
+{
+	long connected = 0;
+	if (hero->state != HERO_STATE_DROPPED && hero->pNetPlayer) {
+		register long ready __asm__("$2") = hero->pNetPlayer->pNetPlayerData != 0;
+		connected = ready;
+	}
+	return connected;
+}
+
+static inline bool isConnected(Hero *hero)
+{
+	register long connected __asm__("$5") = 0;
+	if (hero->state != HERO_STATE_DROPPED && hero->pNetPlayer) {
+		register s32 ready __asm__("$2") = hero->pNetPlayer->pNetPlayerData != 0;
+		connected = ready;
+	}
+	register s32 flag __asm__("$2") = (u8)connected;
+	return flag;
+}
+
+GAME_SECTION(GetMasterHandler) s32 GetMasterHandler(guberMoby_t *self)
+{
+	u32 uid = self->UID;
+	s32 playerCnt = -1;
+	s32 numPlayers = 0;
+	u32 objId = uid & 0xfff;
+	if ((uid & 0xf0000000) != 0xf0000000) objId += uid >> 28;
+	for (s32 i = 0; i < 10; ++i) {
+		Hero *hero = g_Hero[i];
+		if (hero) numPlayers += countConnectedHero(hero);
+	}
+	u32 target = objId % numPlayers;
+	s32 i;
+	for (i = 0; i < 10; ++i) {
+		Hero *hero = g_Hero[i];
+		if (hero && isConnected(hero)) {
+			++playerCnt;
+			if (playerCnt == target) break;
+		}
+	}
+	return g_Hero[i]->pNetPlayer->netClientIndex;
+}
 
 JUNK_ASM(func_0053FEA8, "\taddiu $29, $29, 0x10\n\tnop\n");
 
@@ -135,7 +180,56 @@ GAME_SECTION(Update___dupe108) void Update(guberMoby_t *self)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", GetBestMaster);
+float gNetMobyPlayerAllyPenalty __asm__("D_220DE8") GAME_GP_DATA = 0;
+float gNetMobyPlayerDeadPenalty __asm__("D_220DEC") GAME_GP_DATA = 0;
+float gNetMobyPlayerInVehiclePenalty __asm__("D_220DF0") GAME_GP_DATA = 0;
+
+GAME_SECTION(GetBestMaster) s32 GetBestMaster(guberMoby_t *self, float &bestScore, float &currentMasterScore)
+{
+	s32 bestMaster = -1;
+	float updateDist = self->pMoby->updateDist;
+	if (self->pMoby->updateDist == 0xff) updateDist = 1024.0f;
+	float reqDistSqr = updateDist * updateDist;
+	bestScore = updateDist + 1.0f;
+	currentMasterScore = updateDist + 1.0f;
+	for (s32 i = 0; i < 10; ++i) {
+		Hero *pHero = g_Hero[i];
+		if (!pHero) continue;
+		MobyInstance *pMoby = self->pMoby;
+		s128 one, delta, acc;
+		float dist;
+		s128 lenSq[1];
+		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+		VU0_OP("vsub.xyz %0, %1, %2" : "=j"(delta) : "j"(pHero->pos.v), "j"(pMoby->pos.v) : "memory");
+		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(delta));
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(delta));
+		VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(one), "j"(acc));
+		s128 bits;
+		VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(delta) : "memory");
+		dist = vecLowFloat(bits);
+		lenSq[0] = delta;
+		if (dist < reqDistSqr) {
+			float distance = fastSqrt(dist);
+			float score = distance;
+			if (pHero->mpTeam == 0 && (pMoby->triggers & 0x10))
+				score += gNetMobyPlayerAllyPenalty;
+			else if (pHero->mpTeam == 1 && (self->pMoby->triggers & 8))
+				score += gNetMobyPlayerAllyPenalty;
+			if (pHero->stateType == HERO_TYPE_DEATH) score += gNetMobyPlayerDeadPenalty;
+			if (pHero->pVehicle) score += gNetMobyPlayerInVehiclePenalty;
+			if (score > updateDist) score = updateDist;
+			if (i == self->assignedMaster) currentMasterScore = score;
+			if (score < bestScore) {
+				bestScore = score;
+				bestMaster = i;
+			}
+		}
+	}
+	if ((u32)bestMaster < 10 && g_Hero[bestMaster] && isConnected(g_Hero[bestMaster]))
+		bestMaster = g_Hero[bestMaster]->pNetPlayer->netClientIndex;
+	else bestMaster = -1;
+	return bestMaster;
+}
 
 GAME_SECTION(HandleEvent___dupe3) void HandleEvent(guberMoby_t *self, guberEvent_t *event)
 {
@@ -314,7 +408,16 @@ GAME_SECTION(GetMoby___dupe3) MobyInstance *GetMoby(guberMoby_t *self)
 	return self->pMoby;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberMoby", FriendlyToTeam___dupe3);
+GAME_SECTION(FriendlyToTeam___dupe3) bool FriendlyToTeam(guberMoby_t *pMoby, s32 team)
+{
+	s32 ownTeam = pMoby->teamNum;
+	register bool result __asm__("$4") = false;
+	if (ownTeam != 10) {
+		register s16 equal __asm__("$2") = ownTeam == team;
+		result = equal;
+	}
+	return result;
+}
 
 GAME_SECTION(GetTeam___dupe4) s32 GetTeam(guberMoby_t *self)
 {
