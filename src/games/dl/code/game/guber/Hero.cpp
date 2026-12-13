@@ -67,6 +67,9 @@ void GUI_SetMainGadget(s32, s32, bool) __asm__("GUI_SetMainGadget");
 s32 CrouchJumpTransitions(Hero *) __asm__("CrouchJumpTransitions");
 bool RequestGadgetEquip(Hero *, s32) __asm__("FUN_00522868");
 void MobyDetachAnimLayer(MobyInstance *, MobyAnimLayer *, s32) __asm__("MobyDetachAnimLayer");
+extern s32 PlayerAnimEnvTickCnts[4] __attribute__((section(".sdata")));
+MobyAnimLayer *MobyAllocAnimLayer(MobyInstance *) __asm__("MobyAllocAnimLayer");
+void MB_PlaySoundsInSeq(MobyInstance *, s32, u16) __asm__("MB_PlaySoundsInSeq");
 void TransAnim(Hero *, s32, s32, float, s32) __asm__("TransAnim");
 void EndFiringAnim(Hero *) __asm__("EndFiringAnim");
 s128 VecLimitLen3(s128, float) __asm__("VecLimitLen3");
@@ -79,6 +82,9 @@ void Turn(Hero *, float, float, float, s32) __asm__("Turn");
 void Turn3D(Hero *, float, float, float, s32) __asm__("Turn3D");
 float AccelDeltAng(float &, float, float &, float, float, float, s32) __asm__("AccelDeltAng");
 void StrafeTurnTowardCam(Hero *) __asm__("StrafeTurnTowardCam");
+extern s32 gShowNetworkDisconnectError;
+extern profileStruct_t mpProfiles[8] __asm__("D_001DFD70");
+extern s32 mpProfileUsed[4] __attribute__((section(".sdata")));
 s32 mp_IsHelpPlayed(Hero *, s32) __asm__("mp_IsHelpPlayed");
 void GB_DisplayHelpMsgs(Hero *, s32) __asm__("GB_DisplayHelpMsgs");
 void MakeAvailable(GadgetBox *, s32, s32, s32, s32) __asm__("FUN_00548df8");
@@ -137,6 +143,8 @@ bool DeactivateBasicMods(GadgetBox *, s32, bool) __asm__("FUN_0054a580");
 u64 HasGadget(GadgetBox *, s32) __asm__("HasGadget");
 void nwVoiceEnableGlobalChat(s32) __asm__("nwVoiceEnableGlobalChat");
 void UnconvertJuggernaut(Hero *) __asm__("FUN_00516140");
+void GetPlayerInput(Hero *) __asm__("func_00525BF8");
+void PlayGetHitSound(Hero *) __asm__("PlayGetHitSound");
 void ZeroMovement(Hero *) __asm__("ZeroMovement");
 void DeleteMoby(MobyInstance *) __asm__("DeleteMoby");
 void DeIceMe(Hero *) __asm__("DeIceMe");
@@ -1115,7 +1123,50 @@ GAME_SECTION(GetBackpackAnim) s32 GetBackpackAnim(Hero *hero, s32 heroAnim, s32 
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", TransAnim);
+GAME_SECTION(TransAnim) void TransAnim(Hero *hero, s32 seq, s32 frame, float ticks, s32 flags)
+{
+	if (ticks < 0.0f) {
+		ticks = (float)PlayerAnimEnvTickCnts[hero->anim.env_index];
+	}
+	MobyInstance *pMoby = hero->pMoby;
+	MobyAnimLayer *pLayer = MobyAllocAnimLayer(pMoby);
+	if (pLayer) {
+		pLayer->nextLayer = pMoby->animLayers;
+		pMoby->animLayers = pLayer;
+		pLayer->animSeq = pMoby->animSeq;
+		pLayer->animSeqT = pMoby->animSeqT;
+		pLayer->animSpeed = 0.0f;
+		pLayer->animIScale = pMoby->animIScale;
+		pLayer->animSeqId = pMoby->animSeqId;
+		pLayer->animFlags = pMoby->animFlags;
+		pLayer->blendWeight = 1.0f - 1.0f / ticks;
+		pLayer->blendFade = 1.0f / ticks;
+		pLayer->animJointIndexA = 0xff;
+		pLayer->animJointIndexB = 0xff;
+	}
+	pMoby->animSeqId = seq;
+	MobySeq *pSeq = pMoby->pClass->seqs[seq];
+	pMoby->animSeq = pSeq;
+	pMoby->animSeqT = (float)frame;
+	pMoby->animSpeed = 1.0f;
+	pMoby->animIScale = ((u16 *)(pSeq + 1))[frame * 2];
+	hero->anim.speed = 1.0f;
+	hero->anim.iscale = pMoby->animIScale;
+	if (!IsLoopingAnim(hero, seq)) {
+		hero->pMoby->animFlags |= 0x10;
+		hero->anim.flags |= 0x10;
+	} else {
+		hero->pMoby->animFlags &= ~0x10;
+		hero->anim.flags &= ~0x10;
+	}
+	if (frame > 0 && frame < 12 && !(flags & 8)) MB_PlaySoundsInSeq(pMoby, seq, frame);
+	pMoby->soundDesired = pMoby->pClass->seqs[seq]->sound;
+	pMoby->soundTrigger = pMoby->pClass->seqs[seq]->trigsCnt;
+	if (flags & 0x10) pMoby->modeBits2 |= 4;
+	else pMoby->modeBits2 &= ~4;
+	if (!hero->noClank) TransBackpackAnim(hero, seq, frame, ticks);
+	if (!hero->cycleFiring && seq != hero->firingAnim) EndFiringAnim(hero);
+}
 
 GAME_SECTION(IsLoopingAnim) s32 IsLoopingAnim(Hero *hero, s32 seq)
 {
@@ -1240,9 +1291,101 @@ GAME_SECTION(FPS_ResetCameraHeight) void FPS_ResetCameraHeight(Hero *hero)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ToggleFPSMode);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlayGetHitSound);
+GAME_SECTION(PlayGetHitSound) void PlayGetHitSound(Hero *hero)
+{
+	s32 sound;
+	switch (hero->pMoby->oClass) {
+	case 0x251d:
+	case 0x2581:
+		sound = 0x26;
+		break;
+	case 0x251e:
+	case 0x2582:
+		sound = 0x27;
+		break;
+	case 0x251f:
+	case 0x2583:
+		sound = 0x28;
+		break;
+	case 0x2520:
+	case 0x2584:
+		sound = 0x29;
+		break;
+	case 0x2521:
+	case 0x2585:
+		sound = 0x2a;
+		break;
+	case 0x2522:
+	case 0x2586:
+		sound = 0x2b;
+		break;
+	case 0x2523:
+	case 0x2587:
+		sound = 0x2c;
+		break;
+	case 0x2524:
+	case 0x2588:
+		sound = 0x2d;
+		break;
+	case 0x2525:
+	case 0x2589:
+		sound = 0x2e;
+		break;
+	case 0x2526:
+	case 0x258a:
+		sound = 0x2f;
+		break;
+	case 0x2527:
+	case 0x258b:
+		sound = 0x30;
+		break;
+	case 0x2528:
+	case 0x258c:
+		sound = 0x31;
+		break;
+	case 0x2529:
+	case 0x258d:
+		sound = 0x32;
+		break;
+	case 0x252a:
+	case 0x258e:
+		sound = 0x33;
+		break;
+	case 0x252b:
+	case 0x258f:
+		sound = 0x34;
+		break;
+	case 0x252c:
+	case 0x2590:
+		sound = 0x35;
+		break;
+	case 0x252d:
+	case 0x2591:
+		sound = 0x36;
+		break;
+	case 0x252e:
+	case 0x2592:
+		sound = 0x37;
+		break;
+	case 0x252f:
+	case 0x2593:
+		sound = 0x38;
+		break;
+	case 0x23f7:
+	case 0x251c:
+	case 0x2580:
+		sound = 0x13;
+		break;
+	default:
+		sound = 0x13;
+		break;
+	}
+	sound_MobyPlay(sound, 0, hero->pMoby);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00525BF8);
+GAME_SECTION(func_00525BF8) void GetPlayerInput(Hero *)
+{
+}
 
 GAME_SECTION(FUN_00525c00) float CalcProgressToNextHpLevel(Hero *hero)
 {
@@ -1349,9 +1492,26 @@ GAME_SECTION(mpFPSCam_NetTargetingAnnoyingSpecialCases) bool mpFPSCam_NetTargeti
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", mp_IsHelpPlayed);
+GAME_SECTION(mp_IsHelpPlayed) s32 mp_IsHelpPlayed(Hero *pHero, s32 mess)
+{
+	if (!pHero->isLocal) return 1;
+	if ((u8)bootSettings.HelpTextOn <= 0) return 1;
+	s32 &disconnect = gShowNetworkDisconnectError;
+	if (disconnect) return 1;
+	s32 index = mess / 32;
+	s32 bit = mess % 32;
+	s32 slot = ((s32 (**)(Hero *))pHero->__vtable)[19](pHero);
+	return mpProfiles[mpProfileUsed[slot]].help_data[index] & (1 << bit);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", mp_MarkHelpPlayed);
+GAME_SECTION(mp_MarkHelpPlayed) void mp_MarkHelpPlayed(Hero *pHero, s32 mess)
+{
+	if (!pHero->isLocal) return;
+	s32 index = mess / 32;
+	s32 bit = mess % 32;
+	s32 slot = ((s32 (**)(Hero *))pHero->__vtable)[19](pHero);
+	mpProfiles[mpProfileUsed[slot]].help_data[index] |= 1 << bit;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", mp_PlayHelp);
 
@@ -1392,7 +1552,36 @@ GAME_SECTION(IsOnHoverBike) bool IsOnHoverBike(Hero *hero)
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_005271e8);
+// Retail checks four words starting here, beyond the prototype's two slots.
+// The last two saved bytes likewise overlap tempWeapons[0..1].
+extern s32 g_LastGadgetEquipped[] __attribute__((section(".sdata")));
+void CleanTemporaryWeapons(Hero *) __asm__("FUN_005271e8");
+GAME_SECTION(FUN_005271e8) void CleanTemporaryWeapons(Hero *hero)
+{
+	s32 replacement = 2;
+	long saved = 2;
+
+	for (s32 i = 0; i < 4; ++i) {
+		if (HeroSave.tempWeapons[i]) {
+			if (g_LastGadgetEquipped[i] == HeroSave.tempWeapons[i]) g_LastGadgetEquipped[i] = replacement;
+			if (hero->assGadgets[0] == HeroSave.tempWeapons[i]) hero->assGadgets[0] = replacement;
+			u8 &lastEquipped = ((u8 *)&HeroSave)[0x27 + i];
+			if (lastEquipped == HeroSave.tempWeapons[i]) lastEquipped = saved;
+			if (hero->gadgets[0].id == HeroSave.tempWeapons[i]) {
+				RequestGadgetEquip(hero, 2);
+				hero->desiredGadgets[0] = 0;
+			}
+			HudAmmo_ClearGadgets(i);
+			if (hero->desiredGadgets[0] == HeroSave.tempWeapons[i]) hero->desiredGadgets[0] = 0;
+			if (hero->hudGadgets[0] == HeroSave.tempWeapons[i]) {
+				hero->hudGadgets[0] = replacement;
+				hero->desiredGadgets[0] = 0;
+			}
+			DeactivateBasicMods(hero->pGadgetBox, HeroSave.tempWeapons[i], true);
+			SetGadgetLevel(hero->pGadgetBox, HeroSave.tempWeapons[i], -1);
+		}
+	}
+}
 
 GAME_SECTION(FUN_00527310) void VoidTemporaryWeaponList(Hero *)
 {

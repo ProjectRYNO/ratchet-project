@@ -2,10 +2,35 @@
 #include "game_section.h"
 #include "GameController.h"
 #include "Hero.h"
+#include "LocalHero.h"
 #include "../network/nw.h"
 #include "../network/nwObjects.h"
 #include "../hud.h"
 #include "../mobyutil.h"
+extern u32 g_NetMessageId[19];
+s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *) __asm__("NetSendApplicationMessage");
+void GB_SendGameStateCallback(s32) __asm__("GB_SendGameStateCallback");
+void GB_GameControllerEndGame(s32, s32) __asm__("FUN_00544548");
+void GB_GameControllerSessionMasterEndGame(s32) __asm__("GB_GameControllerSessionMasterEndGame");
+
+extern LocalHero g_LocalHero[];
+extern s32 s_juggernautIndex;
+void ConvertToJuggernaut(Hero *) __asm__("ConvertToJuggernaut");
+void UnconvertJuggernaut(Hero *) __asm__("FUN_00516140");
+void SendConvertToJuggernaut(Hero *) __asm__("SendConvertToJuggernaut");
+void Help_QueueMessageOnce(s16, s16, s32) __asm__("Help_QueueMessageOnce");
+void GB_UpdateJuggernaut() __asm__("FUN_00541b68");
+void srand(u32) __asm__("srand");
+s32 GB_GetRandomFirstRez(Hero *, s32 *, s32) __asm__("GB_GetRandomFirstRez");
+u8 bMPHudInitialized GAME_GP_DATA = false;
+void GUI_SetMPScoreMax(s32) __asm__("GUI_SetMPScoreMax");
+s32 GetJuggSafeTeam(Hero *) __asm__("GetJuggSafeTeam");
+void GUI_AddMPTeam(s32, bool) __asm__("GUI_AddMPTeam");
+void GUI_SetHudPanelVisibility(s32, s32, s32) __asm__("GUI_SetHudPanelVisibility");
+void GB_SetupMPHud() __asm__("GB_SetupMPHud");
+void GUI_SetMPTeamScore(s32, s32) __asm__("GUI_SetMPTeamScore");
+void GUI_SetMPGameTimer(s32) __asm__("GUI_SetMPGameTimer");
+void GB_UpdateMPHud() __asm__("GB_UpdateMPHud");
 extern MobyInstance *MobyInstances;
 extern MobyInstance *MobyInstanceEnd;
 typedef struct nodeInterface {
@@ -63,7 +88,56 @@ void GB_StartGameStatsAdjust() __asm__("GB_StartGameStatsAdjust");
 void GB_EndGameStatsAdjust() __asm__("GB_EndGameStatsAdjust");
 s32 GB_GetPlayerScore(s32) __asm__("GB_GetPlayerScore");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_SendGameStateCallback);
+static inline void copyPlayerStats(tNW_GameStateMessage &msg)
+{
+	__builtin_memcpy(msg.vehicleTime, g_GameControllerData.playerStats.vehicleTime, sizeof(msg.vehicleTime));
+	__builtin_memcpy(msg.vehicleWeaponKills, g_GameControllerData.playerStats.vehicleWeaponKills, sizeof(msg.vehicleWeaponKills));
+	__builtin_memcpy(msg.vehicleWeaponDeaths, g_GameControllerData.playerStats.vehicleWeaponDeaths, sizeof(msg.vehicleWeaponDeaths));
+	__builtin_memcpy(msg.vehicleRoadKills, g_GameControllerData.playerStats.vehicleRoadKills, sizeof(msg.vehicleRoadKills));
+	__builtin_memcpy(msg.vehicleRoadDeaths, g_GameControllerData.playerStats.vehicleRoadDeaths, sizeof(msg.vehicleRoadDeaths));
+	__builtin_memcpy(msg.vehicleShotsFired, g_GameControllerData.playerStats.vehicleShotsFired, sizeof(msg.vehicleShotsFired));
+	__builtin_memcpy(msg.vehicleShotsHit, g_GameControllerData.playerStats.vehicleShotsHit, sizeof(msg.vehicleShotsHit));
+	__builtin_memcpy(msg.playerKills, g_GameControllerData.playerStats.playerKills, sizeof(msg.playerKills));
+	__builtin_memcpy(msg.playerDeaths, g_GameControllerData.playerStats.playerDeaths, sizeof(msg.playerDeaths));
+	__builtin_memcpy(msg.suicides, g_GameControllerData.playerStats.suicides, sizeof(msg.suicides));
+	__builtin_memcpy(msg.multiKills, g_GameControllerData.playerStats.multiKills, sizeof(msg.multiKills));
+	__builtin_memcpy(msg.sniperKills, g_GameControllerData.playerStats.sniperKills, sizeof(msg.sniperKills));
+	__builtin_memcpy(msg.wrenchKills, g_GameControllerData.playerStats.wrenchKills, sizeof(msg.wrenchKills));
+	__builtin_memcpy(msg.conquestNodesCaptured, g_GameControllerData.playerStats.conquestNodesCaptured, sizeof(msg.conquestNodesCaptured));
+	__builtin_memcpy(msg.conquestNodeSaves, g_GameControllerData.playerStats.conquestNodeSaves, sizeof(msg.conquestNodeSaves));
+	__builtin_memcpy(msg.conquestDefensiveKills, g_GameControllerData.playerStats.conquestDefensiveKills, sizeof(msg.conquestDefensiveKills));
+	__builtin_memcpy(msg.conquestPoints, g_GameControllerData.playerStats.conquestPoints, sizeof(msg.conquestPoints));
+	__builtin_memcpy(msg.ctfFlagCaptures, g_GameControllerData.playerStats.ctfFlagCaptures, sizeof(msg.ctfFlagCaptures));
+	__builtin_memcpy(msg.ctfFlagSaves, g_GameControllerData.playerStats.ctfFlagSaves, sizeof(msg.ctfFlagSaves));
+	__builtin_memcpy(msg.kingHillHoldTime, g_GameControllerData.playerStats.kingHillHoldTime, sizeof(msg.kingHillHoldTime));
+	__builtin_memcpy(msg.juggernautTime, g_GameControllerData.playerStats.juggernautTime, sizeof(msg.juggernautTime));
+	__builtin_memcpy(msg.squats, g_GameControllerData.playerStats.squats, sizeof(msg.squats));
+}
+
+GAME_SECTION(GB_SendGameStateCallback) void GB_SendGameStateCallback(s32 sendToClientIndex)
+{
+	tNW_GameStateMessage msg;
+	msg.gameState = g_GameControllerData.gameState;
+	msg.numTeams = g_GameControllerData.numTeams;
+	msg.timeEnd = g_GameControllerData.timeEnd;
+	msg.timeStart = g_GameControllerData.timeStart;
+	msg.winningTeam = -1;
+	msg.winningPlayer = -1;
+	g_nwInfo.MyStatsHaveDropPenalty = 0;
+	msg.gameIsOver = 0;
+	// Retail copies nine weapon rows, leaving the last row untouched.
+	for (s32 i = 0; i < 9; ++i) {
+		__builtin_memcpy(msg.weaponKills[i], g_GameControllerData.playerStats.weaponKills[i], sizeof(msg.weaponKills[i]));
+		__builtin_memcpy(msg.weaponDeaths[i], g_GameControllerData.playerStats.weaponDeaths[i], sizeof(msg.weaponDeaths[i]));
+		__builtin_memcpy(msg.weaponShotsFired[i], g_GameControllerData.playerStats.weaponShotsFired[i], sizeof(msg.weaponShotsFired[i]));
+		__builtin_memcpy(msg.weaponShotsHit[i], g_GameControllerData.playerStats.weaponShotsHit[i], sizeof(msg.weaponShotsHit[i]));
+	}
+	copyPlayerStats(msg);
+	for (s32 i = 0; i < 8; ++i)
+		msg.baseTeam[i] = g_GameControllerData.allYourBaseGameData->baseTeam[i];
+	if (!g_nwInfo.onlyLocalPlayers)
+		NetSendApplicationMessage((u8)g_nwInfo.m_RussiaHouseTransportFlagHack | 0x40, g_nwInfo.MyConnectionIndex, sendToClientIndex, g_NetMessageId[0], sizeof(msg), &msg);
+}
 
 JUNK_ASM(func_00541058, "\taddiu $29, $29, 0x40\n\tnop\n");
 
@@ -98,7 +172,49 @@ GAME_SECTION(ClearJuggernaut) void ClearJuggernaut()
 	GB_ConvertToJuggernautMsgCB(0, 0, 0, &playerIndex);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", FUN_00541b68);
+GAME_SECTION(FUN_00541b68) void GB_UpdateJuggernaut()
+{
+	if (s_juggernautIndex >= 0) {
+		Hero *pJuggernaut = g_Hero[s_juggernautIndex];
+		if (pJuggernaut) {
+			if (pJuggernaut->mpTeam != 1 || pJuggernaut->maxHP != 200.0f)
+				ConvertToJuggernaut(pJuggernaut);
+			LocalHero *pLocalHero = g_LocalHero;
+			for (s32 iLoop = 0; iLoop < *gNumLocalHeroes; ++iLoop, pLocalHero = &g_LocalHero[iLoop]) {
+				if (pLocalHero == pJuggernaut)
+					Help_QueueMessageOnce(0x2f6e, 0x64f, 2);
+				else
+					Help_QueueMessageOnce(0x2f71, 0x652, 2);
+			}
+		}
+	}
+	for (s32 i = 0; i < 10; ++i) {
+		Hero *pHero = g_Hero[i];
+		if (pHero && pHero->mpIndex != s_juggernautIndex && (pHero->mpTeam == 1 || pHero->maxHP == 200.0f))
+			UnconvertJuggernaut(pHero);
+	}
+	bool isJuggernaut = false;
+	for (s32 i = 0; i < 10; ++i) {
+		Hero *pHero = g_Hero[i];
+		if (pHero && pHero->mpTeam == 1 && pHero->maxHP == 200.0f &&
+			(pHero->m_shortTermLinkDirtyTime < g_nwInfo.DLTweaks.m_linkDirtyShortTermMax || g_nwInfo.onlyLocalPlayers)) {
+			isJuggernaut = true;
+			if (!g_GameControllerData.gameIsOver)
+				g_GameControllerData.playerStats.juggernautTime[i] += 1.0f / 60.0f;
+			break;
+		}
+	}
+	if (g_nwInfo.SessionMaster && !isJuggernaut) {
+		s32 i = MB_rand(10);
+		Hero *pNewJuggernaut = g_Hero[i];
+		if (!pNewJuggernaut || !IsPlayerLinkHealthy(pNewJuggernaut) || pNewJuggernaut->hitPoints <= 0.0f) return;
+		s32 state = pNewJuggernaut->state;
+		if (state == 0x39 || state == 0x68 || state == 0x6a || state == 0x76 ||
+			state == 0x7a || state == 0x7b || state == 0x7e || state == 0x7f ||
+			state == 0x94 || state == 0x99 || GB_VehicleIsHeroInDeadVehicle(pNewJuggernaut)) return;
+		SendConvertToJuggernaut(pNewJuggernaut);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_CheckForCheaters);
 
@@ -165,7 +281,33 @@ GAME_SECTION(GB_GameControllerKillReceieved) void GB_GameControllerKillReceieved
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", _GameControllerHandleReceivedKillMessage);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_GameControllerSessionMasterEndGame);
+GAME_SECTION(GB_GameControllerSessionMasterEndGame) void GB_GameControllerSessionMasterEndGame(s32 gameEndReason)
+{
+	if (!g_nwInfo.SessionMaster) return;
+	tNW_GameStateMessage msg;
+	(u8 &)msg.gameState = 0x82;
+	msg.numTeams = g_GameControllerData.numTeams;
+	msg.timeEnd = g_GameControllerData.timeEnd;
+	msg.timeStart = g_GameControllerData.timeStart;
+	msg.winningTeam = g_GameControllerData.winningTeam;
+	msg.winningPlayer = g_GameControllerData.winningPlayer;
+	msg.gameIsOver = g_nwInfo.NetFrameTime;
+	msg.gameType = gameEndReason;
+	__builtin_memcpy(msg.teamTicketScore, g_GameControllerData.teamStats.teamTicketScore, sizeof(msg.teamTicketScore));
+	// Retail copies nine weapon rows, leaving the last row untouched.
+	for (s32 i = 0; i < 9; ++i) {
+		__builtin_memcpy(msg.weaponKills[i], g_GameControllerData.playerStats.weaponKills[i], sizeof(msg.weaponKills[i]));
+		__builtin_memcpy(msg.weaponDeaths[i], g_GameControllerData.playerStats.weaponDeaths[i], sizeof(msg.weaponDeaths[i]));
+		__builtin_memcpy(msg.weaponShotsFired[i], g_GameControllerData.playerStats.weaponShotsFired[i], sizeof(msg.weaponShotsFired[i]));
+		__builtin_memcpy(msg.weaponShotsHit[i], g_GameControllerData.playerStats.weaponShotsHit[i], sizeof(msg.weaponShotsHit[i]));
+	}
+	copyPlayerStats(msg);
+	__builtin_memcpy(msg.vehicleSquats, g_GameControllerData.playerStats.vehicleSquats, sizeof(msg.vehicleSquats));
+	__builtin_memcpy(msg.ticketScore, g_GameControllerData.playerStats.ticketScore, sizeof(msg.ticketScore));
+	if (!g_nwInfo.onlyLocalPlayers)
+		NetSendApplicationMessage((u8)g_nwInfo.m_RussiaHouseTransportFlagHack | 0x40, g_nwInfo.MyConnectionIndex, -1, g_NetMessageId[0], sizeof(msg), &msg);
+	GB_GameControllerEndGame(gameEndReason, g_nwInfo.NetFrameTime);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", FUN_00544548);
 
@@ -173,7 +315,61 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", G
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_FindValidResurrectionSpot);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_GetRandomFirstRez);
+GAME_SECTION(GB_GetRandomFirstRez) s32 GB_GetRandomFirstRez(Hero *pHero, s32 *resurrectionPts, s32 maxResurrectionPoints)
+{
+	s32 whichPt;
+	s32 availResurrectionPts[64];
+	s32 playerCount[64];
+	s32 numPts = 0;
+	memset(availResurrectionPts, -1, sizeof(availResurrectionPts));
+	memset(playerCount, 0, sizeof(playerCount));
+	for (s32 i = 0; i < maxResurrectionPoints; ++i) {
+		if (resurrectionPts[i] != -1)
+			availResurrectionPts[numPts++] = resurrectionPts[i];
+	}
+	s32 playersPerPoint = 0;
+	srand(g_NW_GameSettings->spawnSeed);
+	for (s32 i = 0; i < 10; ++i) {
+		whichPt = -1;
+		do {
+			s32 rand;
+			for (s32 numTries = 0; numTries < 8; ++numTries) {
+				rand = MB_rand(numPts);
+				if (playerCount[rand] <= playersPerPoint) {
+					whichPt = availResurrectionPts[rand];
+					++playerCount[rand];
+					break;
+				}
+			}
+			if (whichPt != -1) break;
+			s32 start = rand;
+			for (++rand; rand < numPts; ++rand) {
+				if (playerCount[rand] <= playersPerPoint) {
+					whichPt = availResurrectionPts[rand];
+					++playerCount[rand];
+					break;
+				}
+			}
+			if (whichPt != -1) break;
+			for (rand = 0; rand < start; ++rand) {
+				if (playerCount[rand] <= playersPerPoint) {
+					whichPt = availResurrectionPts[rand];
+					++playerCount[rand];
+					break;
+				}
+			}
+			if (whichPt != -1) break;
+			if (++playersPerPoint > 3) break;
+		} while (whichPt == -1);
+		if (whichPt == -1) {
+			s32 rand = MB_rand(numPts);
+			whichPt = availResurrectionPts[rand];
+			++playerCount[rand];
+		}
+		if (i == pHero->mpIndex) break;
+	}
+	return whichPt;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_GetResurrectionSpot);
 
@@ -353,6 +549,100 @@ GAME_SECTION(GB_UpdateNodeLockDown) void GB_UpdateNodeLockDown()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_SetupMPHud);
+GAME_SECTION(GB_SetupMPHud) void GB_SetupMPHud()
+{
+	if (bMPHudInitialized) return;
+	bMPHudInitialized = true;
+	u8 gameType = g_NW_GameSettings->gameRules;
+	s32 iPanel = 0x40;
+	if (gameType != 0) {
+		iPanel = 0x200;
+		if (gameType == 3) {
+			if (((u8 *)g_NW_GameOptions->gameFlags)[0x1d]) {
+				GUI_SetMPScoreMax(30 * g_NW_GameOptions->gameFlags[0x1d]);
+			} else if (g_NW_GameOptions->gameFlags[0x22]) {
+				s32 maxPlayers = 1;
+				s32 numPlayers[10];
+				memset(numPlayers, 0, sizeof(numPlayers));
+				for (s32 i = 0; i < 10; ++i) {
+					if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i]) {
+						s32 team = g_Hero[i]->mpTeam;
+						++numPlayers[team];
+						if (maxPlayers < numPlayers[team]) maxPlayers = numPlayers[team];
+					}
+				}
+				GUI_SetMPScoreMax(g_NW_GameOptions->gameFlags[0x18] * 60 * maxPlayers);
+			} else GUI_SetMPScoreMax(g_NW_GameOptions->gameFlags[0x18] * 60);
+		} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x19]) {
+			GUI_SetMPScoreMax(g_NW_GameOptions->gameFlags[0x19]);
+		} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x1a]) {
+			GUI_SetMPScoreMax(g_NW_GameOptions->gameFlags[0x1a]);
+		}
+	}
+	u8 bTeamAdded[10];
+	memset(bTeamAdded, 0, sizeof(bTeamAdded));
+	for (s32 i = 0; i < 10; ++i) {
+		if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i] && !bTeamAdded[GetJuggSafeTeam(g_Hero[i])] && g_Hero[i]->isLocal) {
+			GUI_AddMPTeam(GetJuggSafeTeam(g_Hero[i]), g_Hero[i]->isLocal != 0);
+			bTeamAdded[GetJuggSafeTeam(g_Hero[i])] = true;
+		}
+	}
+	for (s32 i = 0; i < 10; ++i) {
+		if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i] && !bTeamAdded[GetJuggSafeTeam(g_Hero[i])]) {
+			GUI_AddMPTeam(GetJuggSafeTeam(g_Hero[i]), g_Hero[i]->isLocal != 0);
+			bTeamAdded[GetJuggSafeTeam(g_Hero[i])] = true;
+		}
+	}
+	for (s32 i = 0; i < *gNumLocalHeroes; ++i)
+		GUI_SetHudPanelVisibility(i, iPanel, 1);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_UpdateMPHud);
+GAME_SECTION(GB_UpdateMPHud) void GB_UpdateMPHud()
+{
+	u8 gameType = g_NW_GameSettings->gameRules;
+	if (g_GameControllerData.timeEnd == -1) GUI_SetMPGameTimer(-1);
+	else {
+		s32 time_elapsed = g_nwInfo.NetFrameTime - g_GameControllerData.timeStart;
+		s32 time_remaining = g_GameControllerData.timeEnd - time_elapsed;
+		if (time_remaining < 0) time_remaining = 0;
+		GUI_SetMPGameTimer(time_remaining);
+	}
+	if (((u8 *)g_NW_GameOptions->gameFlags)[0x1d] || gameType == 3) {
+		if (g_NW_GameOptions->gameFlags[0x22]) {
+			for (s32 team = 0; team < 10; ++team) {
+				float teamHoldTime = 0.0f;
+				for (s32 i = 0; i < 10; ++i) {
+					if ((g_NW_GameSettings->playerClients[i] != 0xff && (u8)g_NW_GameSettings->playerTeams[i] == team) ||
+						((u8)g_nwInfo.deletedPlayerName[i][0] > 0 && (u8)g_nwInfo.deletedPlayerTeam[i] == team))
+						teamHoldTime += g_GameControllerData.playerStats.kingHillHoldTime[i];
+				}
+				GUI_SetMPTeamScore(team, (s32)teamHoldTime);
+			}
+		} else {
+			for (s32 i = 0; i < 10; ++i) {
+				if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i])
+					GUI_SetMPTeamScore(g_Hero[i]->mpTeam, (s32)g_GameControllerData.playerStats.kingHillHoldTime[i]);
+			}
+		}
+	} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x19] || gameType == 2 || gameType == 4) {
+		if (g_NW_GameOptions->gameFlags[0x22] && !g_NW_GameOptions->gameFlags[0x32]) {
+			for (s32 team = 0; team < 10; ++team) {
+				s32 teamScore = 0;
+				for (s32 i = 0; i < 10; ++i) {
+					if ((g_NW_GameSettings->playerClients[i] != 0xff && (u8)g_NW_GameSettings->playerTeams[i] == team) ||
+						((u8)g_nwInfo.deletedPlayerName[i][0] > 0 && (u8)g_nwInfo.deletedPlayerTeam[i] == team))
+						teamScore += GB_GetPlayerScore(i);
+				}
+				GUI_SetMPTeamScore(team, teamScore);
+			}
+		} else {
+			for (s32 i = 0; i < 10; ++i) {
+				if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i])
+					GUI_SetMPTeamScore(GetJuggSafeTeam(g_Hero[i]), GB_GetPlayerScore(i));
+			}
+		}
+	} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x1a] || gameType == 1) {
+		for (s32 i = 0; i < 10; ++i)
+			GUI_SetMPTeamScore(i, g_GameControllerData.teamStats.flagCaptureCounts[i]);
+	}
+}

@@ -55,7 +55,29 @@ typedef struct { // 0x4e8
 } tNW_GameStateMessage;
 
 struct CTFGameData;
-struct LocalPlayerYourBaseGameData;
+// dltypes.txt:21351. Retail uses baseTeam at 0x080.
+struct LocalPlayerYourBaseGameData { // 0x1a8
+	/* 0x000 */ int team1_spawnPts[3];
+	/* 0x00c */ int team2_spawnPts[3];
+	/* 0x018 */ int nodeResurrectionPts[8];
+	/* 0x038 */ int baseMobys[8];
+	/* 0x058 */ int nodeMobys[8];
+	/* 0x078 */ int team1_StartBase;
+	/* 0x07c */ int team2_StartBase;
+	/* 0x080 */ int baseTeam[8];
+	/* 0x0a0 */ int nodeTeam[8];
+	/* 0x0c0 */ int origBaseTeam[8];
+	/* 0x0e0 */ int baseHealth[8];
+	/* 0x100 */ float totalHudHealth[8];
+	/* 0x120 */ float prevHudHealth[8];
+	/* 0x140 */ float hudHealth[8];
+	/* 0x160 */ int numBases;
+	/* 0x164 */ int winScore;
+	/* 0x168 */ int team3_spawnPts[3];
+	/* 0x174 */ int team4_spawnPts[3];
+	/* 0x180 */ int homeNodeMobys[2];
+	/* 0x188 */ int pad[8];
+};
 
 struct FragMsg { // 0x14
 	/* 0x00 */ int killer;

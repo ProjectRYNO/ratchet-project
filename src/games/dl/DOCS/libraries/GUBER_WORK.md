@@ -263,7 +263,7 @@ before the volatile variant (seven). Resume with the original Hero priority.
 ## Hero.cpp priority checkpoint, 2026-12-12
 
 The lead integrated UpdateStateHistory and the workers' four Hero.cpp matches.
-All workers finished. Continue Hero.cpp first. This file now has 46 compiled
+All workers finished. Continue InitBodyState first. This file now has 46 compiled
 and 164 assembly entries. Guber has 174 compiled, 14 debris and 283 retained.
 Snapshot /tmp/guber-checkpoint.GHxNcu passed split, forced rebuild, slot audit,
 all 238,404 Guber module bytes and all three tables. Strict comparison retains
@@ -377,3 +377,289 @@ storage for g_LastGadgetEquipped at 0x00220d70 first. GadgetBox GetGadgetLevelDe
 difference. ActivateMod has the right size but the slot address calculation
 and loop setup still differ. Scratch variants are ignored. Recheck all
 direct calls after linking since game_test masks relocations.
+
+## Post-245 checkpoint (2026-12-12)
+
+261/400 compiled (65.25%), 41,452/236,300 body bytes. 39 more functions
+needed for 75%. No inventory changes. See GUBER.json for verified addresses.
+Hero gains TransAnim, mp_IsHelpPlayed, mp_MarkHelpPlayed, CleanTemporaryWeapons,
+PlayGetHitSound and GetPlayerInput. Hero vtable slot 12 and prototype identify the empty
+GetPlayerInput at 0x525bf8. Keep the original D_001DFD70 alias for mpProfiles.
+The shared profile definition now lives in gameglobals.h. PlayerAnimEnvTickCnts
+and mpProfileUsed use explicit small data sections with default flags.
+CleanTemporaryWeapons accesses four words from 0x220d70 despite the prototype's
+two-slot declaration. The last two saved-byte accesses overlap tempWeapons.
+The retail access range is known, the underlying array extent remains uncertain.
+
+GuberFunc adds GB_GetDistSquaredToClosestPlayer3D.
+HeroBehavior now compiles DoBehavior_IceCube. GameController adds random
+resurrection selection, HUD setup and update, juggernaut update and both
+state callbacks. GadgetBox adds both formatted upgrade and mod messages.
+GB_QueuePrintMsg still differs in timer address generation (queue3.cpp).
+Continue InitBodyState first. Scratch files under build/guber-work are ignored.
+
+Clean split and forced link passed. Slot audit and baseline compare passed.
+All 238,404 Guber bytes and 520 table bytes match. Whole-game strict comparison
+still finds 726 differences elsewhere. 674 SN layout checks and 18 bitfield
+vectors passed. No gameplay test or commit.
+
+## InitBodyState investigation (2026-12-12)
+
+Production still uses INCLUDE_ASM. No credit toward the 261/400 count.
+The 0x481c-byte routine spans 0x5301f8..0x534a14 (exclusive). The dispatch
+at 0x53032c uses 154 absolute pointers at 0x3d42b0..0x3d4518. Of these,
+72 go directly to the shared tail at 0x534728. The remaining 82 labels
+share 54 destinations. Static tracing covers every word between 0x530334
+and 0x534728. Counts include delay slots and shared blocks, so do not add
+the per-target byte totals. Several paths enter the tail at +4 or +8, or
+return early via 0x5349dc. Retain the original switch and table ownership.
+
+Run from dl in the compiler container. The first command works on a clean
+checkout with the original ELF. The second uses ignored local drafts.
+
+```sh
+python3 TESTS/trace_init_body_state.py ../assets/dl/boot.elf
+python3 TESTS/trace_init_body_state.py ../assets/dl/boot.elf --candidate build/guber-work/s53.cpp
+```
+
+The scratch draft build/guber-work/s53.cpp covers all 82 explicit
+labels. The previous partial ibody.cpp is obsolete. With GASM pointing at
+a private split dl tree, run these from build/guber-work in the container.
+
+```sh
+python3 compareinit.py s53.cpp
+python3 compareinit.py s53.cpp 43
+python3 ibcalls.py s53
+python3 linkbody.py s53
+python3 ../../TESTS/trace_init_body_state.py ../../../assets/dl/boot.elf --object /tmp/s53-comparison/a.o
+python3 ../../TESTS/trace_init_body_state.py ../../../assets/dl/boot.elf --linked /tmp/s53-comparison/test.elf
+```
+
+The optional decimal argument selects one table index, -1 for the entry,
+4 for the shared tail. s53 scores 4593/4615 in a per-span subsequence
+comparison masking branches, calls and address operands. This measures
+tuning progress only. The private link uses definitions
+from /tmp/guber-checkpoint.Vnqsmg/dl/build/boot_elf.elf plus the retail
+PlayerAttackDefs address. Set GBASE to a verified linked boot_elf.elf after a
+container restart. All 616 linked table bytes match, but the linked body
+still has 44 positional word differences (150 bytes).
+The function symbol is exactly 0x481c (section rounded to 0x4820). All
+154 table offsets match and the 182 direct calls have the same target
+counts. Preserve the 0xe0 frame. The current draft uses message ID
+0x2120f8 and network flag +0x7f8. Verify PlayerAttackDefs at 0x3d3a28 and
+move update4246 into the proper header before integration. Require a linked
+match for both the routine and its 616-byte table.
+
+Reusing speed for params[9] in state 43 restores the fp load order.
+Keeping actor in a0 across the conditional PlaySound call restores the
+jump branch delay slot. Apply volatile access to individual sinCos writes,
+not the whole local, to keep network stack reuse and delay slots intact.
+The final 187 words of the shared tail now match after normalization.
+
+A local copy of the files and scripts is in build/guber-work/InitBodyState-s53.zip.
+A second copy lives at D:/Repos/ProjectRYNO/InitBodyState-s53.zip outside
+the repository because make clean deletes build. Extract to build/guber-work
+if needed. The zip excludes ELF, object and asset data.
+Keep the ignored local candidate with s43_game_vu0.h and s44_fastfunc.h.
+The two scratch headers isolate the D25 transfers and ordered zero. Move
+the helpers to the respective owner headers only when integrating. No
+inline scalar constants outside D25. The only extra linker symbol is
+PlayerAttackDefs. PlayerWalkStartFrames[2] has 15,16 at 0x220bc0. Keep its
+extent for the correct la expansion. State 0x16 matches by reading
+hitMoby->collDamage directly in the guard and both array references.
+
+Remaining linked positions in s53 are listed by representative state.
+Ranges are contiguous layout intervals, not the union of executed paths.
+
+| State | First difference | Words | Area |
+|---|---|---:|---|
+| 0x7e | 0x5305c8 | 8 | constant load and surf height |
+| 0x36 | 0x53093c | 5 | depth, ordered zero and motion |
+| 0x23 | 0x531004 | 2 | immediate load order |
+| 0x3e | 0x53180c | 3 | speed product and timer load |
+| 0x17 | 0x531974 | 2 | previous type and height |
+| 0x07 | 0x532038 | 22 | water test, jump reset, flip branch |
+| 0x8e | 0x5341fc | 2 | store and mfc1 |
+
+posbody.py scores normalized positions. compareinit.py shows sequence
+differences. Only the linked check tests every byte. The 0x7e experiment
+using an immediate 1 in scalar asm is outside D25 and must not be used.
+
+D23 small view for HeliPackThrustTable fixes 0x532eb0..0x532ed0.
+Use flipbody.py s53.cpp 7 to retain branch offsets in the diff. Branch
+0x532264 reaches 0x53317c in the draft vs retail 0x533180. Both paths
+store 1, but retail skips a redundant li. Removing goto enableFlip puts
+an extra instruction back into the first jump path. The remaining hit
+reaction words at 0x53180c..0x531818 are the timer load, constant setup and x product.
+No production registration or count until the entire linked body matches.
+
+
+The archived draft was recompiled from a fresh extraction and linked
+against the verified 261-function checkpoint. The linked test reproduced
+44 different words and no table differences. The same test reports zero
+differences for the production build retaining assembly. No gameplay test.
+The shared flag trials (f4.cpp, flipscan.py) moved the extra li to a
+different branch at 0x5330c8. The water test variants in swimscan.py
+and the additional register-transfer trials in other75 did not improve
+the s53 linked result. Start future experiments from a copy of s53.
+
+The s53 hit reaction keeps xs and ys in f0 and f1, computes early before
+the ordered y transfer, and uses !early for the original time >= 16 guard.
+It matches 159/162 linked words. The remaining three are the positions
+0x53180c, 0x531810 and 0x531818. The previous s52 archive is unchanged.
+wc53.py and wc54.py tested water checks using inline argument ordering
+and a reused wet flag. Neither improved the linked baseline. prod53.py
+tested the transfer order and load constraints without another gain.
+
+## InitBodyState in the source tree
+
+The working copy now lives in code/game/guber/HeroInitBodyState.cpp.
+Define DL_WIP_INIT_BODY_STATE for this translation unit during isolated
+SN comparisons. GAME_WIP_SECTION emits the same section as GAME_SECTION
+and keeps the draft out of the default compiled inventory. Leave the
+switch off for normal builds. Both original assembly entries remain.
+
+From build/guber-work in the comparison container with GASM set, run
+
+```sh
+EXTRA=-DDL_WIP_INIT_BODY_STATE python3 flipbody.py ../../code/game/guber/HeroInitBodyState.cpp
+python3 linkbody.py HeroInitBodyState
+python3 ../../TESTS/trace_init_body_state.py ../../../assets/dl/boot.elf --linked /tmp/HeroInitBodyState-comparison/test.elf
+```
+
+The first two commands use the local comparison scripts archived with
+s53. The private link supplies PlayerAttackDefs at 0x3d3a28. The source
+tree reproduces s53 with 44 differing words (150 bytes) and all 154
+jump table entries matching. grind55.py tested 64 combinations of speed
+and scale registers, upward velocity type, volatile stores and motion
+load constraints. None improved case 0x3e. The default rebuild matched
+the baseline and passed the 238404-byte Guber check at 261/400.
+
+### Instruction comparison follow-up
+
+Append `--details` to the linked trace command above for retail and
+candidate instruction words by address. Of 44 differing positions, 42
+have a counterpart at another differing position in the same handler
+range, counting duplicates. This does not establish equivalent behavior.
+Only the jump handler has unmatched encodings. Inspect the splash branch
+at 0x532058 and the target at 0x532264 first. The default ELF passes
+this check with zero differences.
+
+scan56.py tested splash expressions, surf loads and float transfers.
+The last 32 variants failed to compile because they used motion before
+its declaration. scan57.py tested camera and jump reset ordering.
+share58.py tried sharing the flip flag between the two incoming paths.
+None improved the full candidate. Keep the tracked C++ as the baseline.
+
+### Enum conversion and jump splash checkpoint
+
+HeroInitBodyState.h preserves the two prototype dltypes.txt declarations
+verbatim, including their numbering gaps. The dispatch trace now resolves
+HERO_STATE names and finds 82 explicit cases with no missing non-default
+labels. Keep the original signed function signature and shared Hero layout.
+The enum-only conversion reproduced the previous linked output.
+
+Use the tracked HeroInitBodyState.cpp as the next starting point. The
+isolated DL_WIP_INIT_BODY_STATE build matches 4576/4615 linked words,
+with 134 differing bytes and all 154 table entries exact. The default
+build remains at 261/400 and every Guber module byte matches retail.
+
+| Handler | First difference | Words |
+| --- | --- | ---: |
+| ICEWATER_FREEZE | 0x5305c8 | 8 |
+| IDLESURF | 0x53093c | 5 |
+| GRAPPLE_SHOOT | 0x531004 | 2 |
+| GRIND_HIT | 0x53180c | 3 |
+| LEDGE_GRAB | 0x531974 | 2 |
+| JUMP | 0x53203c | 17 |
+| GET_FLATTENED | 0x5341fc | 2 |
+
+spl5934 and scan61 improved the splash block by loading water first,
+reading z without volatile and initializing the bound splash boolean
+separately. The branch at 0x532058 now matches. Five words remain in
+that comparison, eleven in the resets at 0x5320a0 and one at 0x532264.
+The draft uses movz where retail masks the low byte. Compare scan62
+and scan65 before trying more boolean helper return types. scan63
+tried narrow register constants in the resets. grap59 and scan64
+found that a narrow grapple type can shift both mismatches into the
+following load and store. scan60 tried speed and motion load order.
+None of those alternatives bettered the tracked source.
+
+### Jump branch solved at 0x532264
+
+The current HeroInitBodyState.cpp is the baseline. In the JUMP and
+JUMP_TO_POS path, chain the doubleJumpOk and flipJumpOk assignments
+and fall through after setting descendGravity. Removing the goto and
+label lets SN share the final byte store without reloading 1. The
+branch now reaches 0x533180. Scratch spl68_508.cpp demonstrates the
+same change on the older numeric source.
+
+The private link matches 4577/4615 words. The remaining 38 words
+differ in 133 bytes. The table matches 154/154, the source accounts
+for all 82 explicit cases, and all 182 calls match by target count.
+Use the preceding ledger with JUMP reduced to 16 words. The remaining
+jump differences are the five splash words and eleven reset words.
+
+SN emits its scheduler dumps with -dS and -dR. They are useful for
+checking instruction pairings before testing another source change.
+The .sched2 dump marks the start of each issue group with insn:TI.
+Compare the generated assembly as well since the assembler expands
+li.s. Keep these diagnostics out of normal compiler flags.
+
+- scan66 through scan70 tested the position load, zero and float
+  transfers, and register scheduling for IDLESURF and GET_FLATTENED.
+  Moving the state store earlier also displaced the position load.
+- gr68 and scan71 varied the camera and comparison types. The LEDGE_GRAB
+  comparison constant pairs with the camera store. A 128-bit comparison
+  is unsupported by this compiler. Discard those scan71 trials.
+- spl68 and scan71 tested register widths and volatile accesses in
+  the splash and gravity reset. The branch fix was the only gain.
+- scan67, scan72 and scan73 tested GRIND_HIT. A float in $5 keeps the
+  two constant instructions together but places them after the first
+  multiply. The integer version remains closer.
+
+### GET_FLATTENED matched
+
+Start from the tracked HeroInitBodyState.cpp. scan78 variant 17
+(scratch s78.cpp with numeric state names) resolves GET_FLATTENED.
+The height remains a float in $4. Its copy in $2 feeds qmtc2, and the
+original stays live as an input to the following vaddx.z. This lets SN
+emit the transfer and copy itself and matches all 54 handler words.
+
+The linked draft now has 36 differing words (125 bytes), 154/154
+table entries exact and 182 calls matching by target count. The six
+remaining ranges are ICEWATER_FREEZE (8), IDLESURF (5), GRAPPLE_SHOOT
+(2), GRIND_HIT (3), LEDGE_GRAB (2) and JUMP (16). Of these positions
+33 have a matching word at a different offset in the same range.
+The splash comparison still uses a conditional move at 0x532064.
+
+flags74 showed no improvement over the standard Makefile flags.
+scan75 tried enum comparison and aggregate setup. scan77 supersedes
+the invalid declarations in scan76. scan79 and scan80 explored float
+register lifetimes, vector inputs and constant folding in GRIND_HIT,
+IDLESURF and ICEWATER_FREEZE. No additional gains. No empty compiler
+barriers were added.
+
+### IDLESURF matched
+
+Use HeroInitBodyState.cpp as the baseline. The scratch equivalent with
+numeric names is gr68wtest1.cpp. The linked candidate matches 4584/4615
+words. All 154 jump table entries match. There are 31 differing words
+(106 bytes) across ICEWATER_FREEZE (8), GRAPPLE_SHOOT (2), GRIND_HIT (3),
+LEDGE_GRAB (2) and JUMP (16). The target of 30 remains open.
+
+IDLESURF now matches all 115 words. Load position z and speed before
+subtracting the water height. Load motion before calculating the rate,
+use fastZero() after the multiply and subtract level after loading the
+cap. Splitting vmove.xyzw and qmtc2.ni into two VU0_OP statements fixed
+the final four positions. The ordered zero helper was no longer needed
+and was removed. No flags or empty compiler barriers were used for this
+change. The isolated default rebuild matched the baseline and passed
+the Guber check for all 238404 bytes.
+
+scan81 through scan85 did not improve ice-water, reset or grapple load
+ordering. scan87 through scan93 tested splitting the trig and packed zero
+operations, C++ vector loads, additional MMI operands, narrow camera
+and type temporaries, and splash condition register lifetimes. Discard
+the undeclared early trials in scan88. The corrected time reuse in
+scan89 did not improve the best match.

@@ -101,3 +101,4 @@ __pycache__/
 !src/games/dl/TESTS/check_guber.py
 !src/games/dl/TESTS/guber_inventory.json
 !src/games/dl/TESTS/check_guber_layouts.py
+!src/games/dl/TESTS/trace_init_body_state.py

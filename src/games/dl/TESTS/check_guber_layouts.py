@@ -5,9 +5,57 @@ import struct
 import tempfile
 from check_astrm_layouts import compile_object, check_section
 
-HEADERS = ['update/moby4244.h', 'tuning.h', 'mobyanim_c.h', 'guber/GuberMoby.h', 'guber/GuberEvent.h', 'guber/Master.h', 'guber/LevelBox.h', 'guber/GadgetBox.h', 'network/nwObjects.h', 'dead_reckon.h', 'react.h', 'FXSpawn.h', 'guber/Vehicle.h', 'guber/GameController.h', 'network/nw.h']
+HEADERS = ['gameglobals.h', 'update/moby4244.h', 'tuning.h', 'mobyanim_c.h', 'guber/GuberMoby.h', 'guber/GuberEvent.h', 'guber/Master.h', 'guber/LevelBox.h', 'guber/GadgetBox.h', 'network/nwObjects.h', 'dead_reckon.h', 'react.h', 'FXSpawn.h', 'guber/Vehicle.h', 'guber/GameController.h', 'network/nw.h']
 # Expected offsets from prototype dltypes, checked against retail accesses where used.
 LAYOUTS = {
+	'LocalPlayerYourBaseGameData': (0x1a8, {
+		'team1_spawnPts': 0x000,
+		'team2_spawnPts': 0x00c,
+		'nodeResurrectionPts': 0x018,
+		'baseMobys': 0x038,
+		'nodeMobys': 0x058,
+		'team1_StartBase': 0x078,
+		'team2_StartBase': 0x07c,
+		'baseTeam': 0x080,
+		'nodeTeam': 0x0a0,
+		'origBaseTeam': 0x0c0,
+		'baseHealth': 0x0e0,
+		'totalHudHealth': 0x100,
+		'prevHudHealth': 0x120,
+		'hudHealth': 0x140,
+		'numBases': 0x160,
+		'winScore': 0x164,
+		'team3_spawnPts': 0x168,
+		'team4_spawnPts': 0x174,
+		'homeNodeMobys': 0x180,
+		'pad': 0x188,
+	}),
+	'cameraMode': (0x08, {
+		'normalLeftRightMode': 0x0,
+		'normalUpDownMode': 0x1,
+		'cameraSpeed': 0x4,
+	}),
+	'profileStruct_t': (0x1e0, {
+		'skin': 0x000,
+		'camerOptions': 0x004,
+		'FirstPersonModeOn': 0x01c,
+		'name': 0x01d,
+		'password': 0x02d,
+		'mapAccess': 0x03d,
+		'palServer': 0x03e,
+		'helpMsgOff': 0x03f,
+		'savePassword': 0x040,
+		'locationIdx': 0x041,
+		'generalStats': 0x044,
+		'siegeMatchStats': 0x058,
+		'deadMatchStats': 0x09c,
+		'active': 0x0dc,
+		'help_data': 0x0e0,
+		'netEnabled': 0x160,
+		'vibration': 0x161,
+		'musicVolume': 0x162,
+		'extraDataPadding': 0x164,
+	}),
 	'playerHillTime_t': (0x10, {
 		'captureTime': 0x00,
 		'lastUpdateTime': 0x04,

@@ -82,10 +82,32 @@ typedef struct { // 0x40
 } deadMatchStatStruct;
 
 typedef struct { // 0x8
-	/* 0x0 */ bool normalLeftRightMode;
-	/* 0x1 */ bool normalUpDownMode;
+	/* 0x0 */ u8 normalLeftRightMode;
+	/* 0x1 */ u8 normalUpDownMode;
 	/* 0x4 */ int cameraSpeed;
 } cameraMode;
+
+typedef struct profileStruct { // 0x1e0
+	/* 0x000 */ int skin;
+	/* 0x004 */ cameraMode camerOptions[3];
+	/* 0x01c */ u8 FirstPersonModeOn;
+	/* 0x01d */ char name[16];
+	/* 0x02d */ char password[16];
+	/* 0x03d */ char mapAccess;
+	/* 0x03e */ char palServer;
+	/* 0x03f */ char helpMsgOff;
+	/* 0x040 */ char savePassword;
+	/* 0x041 */ char locationIdx;
+	/* 0x044 */ generalStatStruct generalStats;
+	/* 0x058 */ siegeMatchStatStruct siegeMatchStats;
+	/* 0x09c */ deadMatchStatStruct deadMatchStats;
+	/* 0x0dc */ char active;
+	/* 0x0e0 */ int help_data[32];
+	/* 0x160 */ char netEnabled;
+	/* 0x161 */ char vibration;
+	/* 0x162 */ s16 musicVolume;
+	/* 0x164 */ int extraDataPadding[31];
+} profileStruct_t;
 
 typedef struct { // 0x64
 	/* 0x00 */ int index[10];

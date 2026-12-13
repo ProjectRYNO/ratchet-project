@@ -82,4 +82,16 @@ static inline int floatBits(float f)
 	return res;
 }
 
+// Ordered transfers used by InitBodyState.
+static inline float vecLowFloatOrdered(s128 value)
+{
+	float result;
+	__asm__ __volatile__("mtc1 %1, %0" : "=f"(result) : "r"(value));
+	return result;
+}
+#define VEC_LOW_ORDERED(out, value) __asm__ volatile("mtc1 %1, %0" : "=f"(out) : "r"(value))
+#define VEC_LOW_STORED(out, value) __asm__ volatile("mtc1 %1, %0" : "=f"(out) : "r"(value) : "memory")
+#define FLOAT_BITS_ORDERED(out, value) __asm__ volatile("mfc1 %0, %1" : "=r"(out) : "f"(value))
+#define FLOAT_BITS_REG(out, value) __asm__("mfc1 %0, %1" : "=r"(out) : "f"(value))
+
 #endif /* GAME_VU0_H */

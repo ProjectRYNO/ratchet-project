@@ -1,22 +1,8 @@
 #include "common.h"
 #include "game_section.h"
 
-typedef struct profileStruct {
-	/* 0x000 */ char unk00[4];
-	/* 0x004 */ char normalLeftRightMode0;
-	/* 0x005 */ char normalUpDownMode0;
-	/* 0x008 */ int cameraSpeed0;
-	/* 0x00c */ char normalLeftRightMode1;
-	/* 0x00d */ char normalUpDownMode1;
-	/* 0x010 */ int cameraSpeed1;
-	/* 0x014 */ char normalLeftRightMode2;
-	/* 0x015 */ char normalUpDownMode2;
-	/* 0x018 */ int cameraSpeed2;
-	/* 0x01c */ char FirstPersonModeOn;
-	/* 0x020 */ char unk1d[0x20 + 3];
-	/* 0x040 */ char savePassword;
-	/* 0x041 */ char unk41[0x19f];
-} profileStruct_t;
+#include "gameglobals.h"
+
 extern profileStruct_t mpProfiles[8] __asm__("D_001DFD70");
 extern "C" void *memset(void *, int, unsigned int);
 void InitMultiplayerProfiles() __asm__("InitMultiplayerProfiles");
@@ -46,15 +32,15 @@ GAME_SECTION(InitMultiplayerProfiles) void InitMultiplayerProfiles()
 	profileStruct_t *p = mpProfiles;
 	do {
 		memset(p, 0, 0x1e0);
-		p->normalLeftRightMode0 = 1;
-		p->normalUpDownMode0 = 1;
-		p->cameraSpeed0 = 0x32;
-		p->normalLeftRightMode1 = 1;
-		p->normalUpDownMode1 = 1;
-		p->cameraSpeed1 = 0x32;
-		p->normalLeftRightMode2 = 1;
-		p->normalUpDownMode2 = 1;
-		p->cameraSpeed2 = 0x32;
+		p->camerOptions[0].normalLeftRightMode = 1;
+		p->camerOptions[0].normalUpDownMode = 1;
+		p->camerOptions[0].cameraSpeed = 0x32;
+		p->camerOptions[1].normalLeftRightMode = 1;
+		p->camerOptions[1].normalUpDownMode = 1;
+		p->camerOptions[1].cameraSpeed = 0x32;
+		p->camerOptions[2].normalLeftRightMode = 1;
+		p->camerOptions[2].normalUpDownMode = 1;
+		p->camerOptions[2].cameraSpeed = 0x32;
 		p->FirstPersonModeOn = 1;
 		p->savePassword = 1;
 		p++;

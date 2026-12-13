@@ -1,8 +1,8 @@
 {
-  "compiled_functions": 245,
+  "compiled_functions": 261,
   "total_entries": 471,
   "classified_debris": 71,
-  "retained_assembly_entries": 155,
+  "retained_assembly_entries": 139,
   "module_bytes": 238404,
   "differing_bytes": 0,
   "compiled_tables": [
@@ -38,7 +38,7 @@
     }
   ],
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "179b7b1067fb1d5b76bcc0dedc5efe3858fb4030bc39d8bc8016b418dadae1c2",
+  "rebuilt_sha256": "bc18dffe06cfb21b3e7e746f50c9f8ad1ed644b63e05050e822e2398f88f1d26",
   "entries": [
     {
       "name": "AddToQuickSelect",
@@ -397,7 +397,7 @@
       "module": "game/guber/GadgetBox",
       "address": "0x549038",
       "size": "0xc4",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -437,7 +437,7 @@
       "module": "game/guber/GadgetBox",
       "address": "0x549a38",
       "size": "0xb0",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -717,7 +717,7 @@
       "module": "game/guber/GameController",
       "address": "0x540b40",
       "size": "0x514",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -765,7 +765,7 @@
       "module": "game/guber/GameController",
       "address": "0x541b68",
       "size": "0x31c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -829,7 +829,7 @@
       "module": "game/guber/GameController",
       "address": "0x543fb0",
       "size": "0x594",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -861,7 +861,7 @@
       "module": "game/guber/GameController",
       "address": "0x545778",
       "size": "0x23c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -965,7 +965,7 @@
       "module": "game/guber/GameController",
       "address": "0x547380",
       "size": "0x2f0",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -973,7 +973,7 @@
       "module": "game/guber/GameController",
       "address": "0x547670",
       "size": "0x380",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1237,7 +1237,7 @@
       "module": "game/guber/GuberFunc",
       "address": "0x510d50",
       "size": "0x88",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2645,7 +2645,7 @@
       "module": "game/guber/Hero",
       "address": "0x522e38",
       "size": "0x258",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2877,7 +2877,7 @@
       "module": "game/guber/Hero",
       "address": "0x525910",
       "size": "0x2e8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2885,7 +2885,7 @@
       "module": "game/guber/Hero",
       "address": "0x525bf8",
       "size": "0x8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2997,7 +2997,7 @@
       "module": "game/guber/Hero",
       "address": "0x526dc0",
       "size": "0xbc",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3005,7 +3005,7 @@
       "module": "game/guber/Hero",
       "address": "0x526e80",
       "size": "0x9c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3053,7 +3053,7 @@
       "module": "game/guber/Hero",
       "address": "0x5271e8",
       "size": "0x124",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3237,7 +3237,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52f450",
       "size": "0x194",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {

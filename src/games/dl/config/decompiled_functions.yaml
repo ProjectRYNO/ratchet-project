@@ -1,6 +1,22 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  GB_GetDistSquaredToClosestPlayer3D: 0x00510d50
+  PlayGetHitSound: 0x00525910
+  func_00525BF8: 0x00525bf8
+  GB_SendGameStateCallback: 0x00540b40
+  GB_GameControllerSessionMasterEndGame: 0x00543fb0
+  FUN_005271e8: 0x005271e8
+  DoBehavior_IceCube: 0x0052f450
+  GB_QueueUpgradeMsg: 0x00549038
+  GB_QueueGiveModMsg: 0x00549a38
+  FUN_00541b68: 0x00541b68
+  GB_GetRandomFirstRez: 0x00545778
+  GB_SetupMPHud: 0x00547380
+  GB_UpdateMPHud: 0x00547670
+  TransAnim: 0x00522e38
+  mp_IsHelpPlayed: 0x00526dc0
+  mp_MarkHelpPlayed: 0x00526e80
   FUN_00516140: 0x00516140
   FUN_00527050: 0x00527050
   FUN_00527310: 0x00527310
@@ -78,6 +94,7 @@ functions:
   TransBackpackAnim: 0x00522d00
   IsPlayerLinkHealthy: 0x00526470
   DeIceMe: 0x0051a790
+  InitBodyState: 0x005301f8
   LookmodeTransition: 0x00534c40
   GetJuggSafeTeam: 0x00512748
   ZeroMovement: 0x00517af0
@@ -3896,6 +3913,26 @@ functions:
   ShadowClipPolyNoNear: 0x004DE628
 
 objects:
+  game/guber/HeroBehavior:
+    text_start: 0x005274a0
+    text_end: 0x005301f8
+    slots:
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior, start: 0x005274a0, end: 0x0052baf8}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_NonMoving, start: 0x0052baf8, end: 0x0052c240}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Walk, start: 0x0052c240, end: 0x0052cba8}
+      - {object: game/guber/HeroBehavior, section: .game_FUN_0052cba8, start: 0x0052cba8, end: 0x0052d598}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Swing, start: 0x0052d598, end: 0x0052e188}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_JumpAttack, start: 0x0052e188, end: 0x0052e808}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_ComboAttack, start: 0x0052e808, end: 0x0052ede8}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_FlailAttack, start: 0x0052ede8, end: 0x0052f450}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_IceCube, start: 0x0052f450, end: 0x0052f5e8}
+      - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Swim, start: 0x0052f5e8, end: 0x005301f8}
+  game/guber/HeroInitBodyState:
+    text_start: 0x005301f8
+    text_end: 0x00534c40
+    slots:
+      - {object: game/guber/HeroInitBodyState, section: .game_InitBodyState, start: 0x005301f8, end: 0x00534a18}
+      - {object: game/guber/HeroInitBodyState, section: .game_CheckForSquattingYourAss, start: 0x00534a18, end: 0x00534c40}
   game/guber/HeroTransitions:
     text_start: 0x00534c40
     text_end: 0x0053c8f8
@@ -10580,6 +10617,7 @@ rodata:
       - {object: game/guber/GuberMoby, function: HandleClassEvent, section: .game_HandleClassEvent.rodata, start: 0x003d4b50, end: 0x003d4b64}
       - {object: game/guber/Hero, function: FeetSounds, section: .game_FeetSounds.rodata, start: 0x003d3c10, end: 0x003d3d84}
       - {object: game/guber/Hero, function: GetStartWeaponGadgetId, section: .game_GetStartWeaponGadgetId.rodata, start: 0x003d3dc8, end: 0x003d3de8}
+      - {object: game/guber/HeroInitBodyState, function: InitBodyState, section: .game_InitBodyState.rodata, start: 0x003d42b0, end: 0x003d4518}
       - {object: game/guber/GameController, function: GB_GadgetIdToIndex, section: .game_GB_GadgetIdToIndex.rodata, start: 0x003d4cd0, end: 0x003d4d0c}
       - {object: game/guber/GameController, function: GB_IndexToGadgetId, section: .game_GB_IndexToGadgetId.rodata, start: 0x003d4d10, end: 0x003d4d34}
       - {object: game/sound, function: lineEmitterSetAttrib, section: .game_lineEmitterSetAttrib.rodata, start: 0x003D2D10, end: 0x003D2D2C}

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "game_vu0.h"
 #include "LocalHero.h"
 #include "../mobyupd.h"
 #include "../network/nw.h"
@@ -23,6 +24,7 @@ Hero *GB_GetHeroFromUID(u32 uid) __asm__("GB_GetHeroFromUID");
 bool GB_IsMobyAHero(MobyInstance *pMoby) __asm__("GB_IsMobyAHero");
 Hero *GB_GetHeroMobyController(MobyInstance *pMoby) __asm__("GB_GetHeroMobyController");
 void GB_AssignLocalPlayerToWeapon(MobyInstance *pMoby, Hero **ppHero) __asm__("GB_AssignLocalPlayerToWeapon");
+float GB_GetDistSquaredToClosestPlayer3D(vec4 &, Hero **) __asm__("GB_GetDistSquaredToClosestPlayer3D");
 bool GB_IsCoopLevel() __asm__("GB_IsCoopLevel");
 Guber *GB_GetDamager(MobyInstance *pMoby) __asm__("FUN_00510ee0");
 Hero *GB_GetHeroDamager(MobyInstance *pMoby) __asm__("GB_GetHeroDamager");
@@ -89,7 +91,32 @@ GAME_SECTION(GB_IsMobyAHero) bool GB_IsMobyAHero(MobyInstance *pMoby)
 
 JUNK_ASM(func_00510D18, "\tsw $2, 0($28)\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\tnop\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberFunc", GB_GetDistSquaredToClosestPlayer3D);
+GAME_SECTION(GB_GetDistSquaredToClosestPlayer3D) float GB_GetDistSquaredToClosestPlayer3D(vec4 &pos, Hero **pClosestHero)
+{
+	float distCompare = 9999.0f;
+	Hero *pHero;
+	for (int i = 0; pHero = g_Hero[i], i < 10; ++i) {
+		if (pHero) {
+			s128 one, delta, acc;
+			float dist;
+			s128 lenSq[1];
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+			VU0_OP("vsub.xyz %0, %1, %2" : "=j"(delta) : "j"(pHero->pos.v), "j"(pos.v) : "memory");
+			VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(delta));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(delta));
+			VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(one), "j"(acc));
+			s128 bits;
+			VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(delta) : "memory");
+			dist = vecLowFloat(bits);
+			lenSq[0] = delta;
+			if (dist < distCompare) {
+				distCompare = dist;
+				if (pClosestHero) *pClosestHero = pHero;
+			}
+		}
+	}
+	return distCompare;
+}
 
 JUNK_ASM(func_00510DD8, "\tlw $2, 0xe0($4)\n\tnop\n");
 

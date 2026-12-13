@@ -9,7 +9,16 @@ bool ActivateMod(GadgetBox *, modWeaponType_e) __asm__("ActivateMod___dupe3");
 extern nwGameOptions_t *g_NW_GameOptions;
 bool GadgetHasAmmo(GadgetBox *, s32) __asm__("GadgetHasAmmo");
 bool ActivateMod(GadgetBox *, s32, modBasicType_e) __asm__("ActivateMod");
+extern s32 GB_iCanvas01[2];
+extern char GB_msg01[128];
+extern const char GB_upgradeFormat[], GB_modFormat[];
+char *msg_string(s32) __asm__("msg_string");
+void GUI_PrintPrompt(s32, char *) __asm__("GUI_PrintPrompt");
+extern "C" int sprintf(char *, const char *, ...);
+extern "C" char *strcpy(char *, const char *);
+void GB_QueuePrintMsg(char *, s32, s32) __asm__("GB_QueuePrintMsg");
 void GB_QueueGiveModMsg(s16, s32, s32) __asm__("GB_QueueGiveModMsg");
+void GB_QueueUpgradeMsg(s32, s32, s32, s32) __asm__("GB_QueueUpgradeMsg");
 s32 M4265_GetHoloshieldDuration(s32) __asm__("FUN_004332b0");
 float GetGadgetRefireRate(s32) __asm__("GetGadgetRefireRate");
 extern GadgetMegaLevelInfo g_GadgetMegaLevelInfos[];
@@ -386,7 +395,14 @@ GAME_SECTION(StripGadgets) void StripGadgets(GadgetBox *box, bool stripMods, boo
 
 JUNK_ASM(func_00549030, "\taddiu $29, $29, 0xe0\n\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GB_QueueUpgradeMsg);
+GAME_SECTION(GB_QueueUpgradeMsg) void GB_QueueUpgradeMsg(s32 id, s32 canvas, s32 time, s32 level)
+{
+	char msg[128];
+	if (time <= 0 || id <= 0 || canvas < 0 || level < 0) return;
+	s32 tag = id == 2 ? 0x25a5 : 0x2557;
+	sprintf(msg, GB_upgradeFormat, msg_string(GadgetBox::GetGadgetDef(id, 0).quickSelectTag), msg_string(tag), level + 1);
+	GB_QueuePrintMsg(msg, canvas, time);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", UpgradeGadget);
 
@@ -399,7 +415,15 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", MPUpgr
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", BangelizeWeapons);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GB_QueueGiveModMsg);
+GAME_SECTION(GB_QueueGiveModMsg) void GB_QueueGiveModMsg(s16 tag, s32 canvas, s32 time)
+{
+	char msg[128];
+	if (time > 0 && tag > 0 && canvas >= 0) {
+		sprintf(msg, GB_modFormat, msg_string(0x2558), msg_string(tag));
+		GB_QueuePrintMsg(msg, canvas, time);
+	}
+	GUI_PrintPrompt(GB_iCanvas01[0], GB_msg01);
+}
 
 GAME_SECTION(GetModBasicDefDirectly) ModBasicDef & GadgetBox::GetModBasicDefDirectly(int modID)
 {

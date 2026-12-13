@@ -21,12 +21,12 @@ are in `vector.h`. Layouts come from `dltypes.txt`. `game_round.sh` prints `DUPL
 | `draw.h` | `SceneDef`, `ViewContext`, `EffectTex`, `GifLoad`, `Subtitle`, `FrustumDef` |
 | `fonts.h` | `FontWindow`, `fontLetter` |
 | `fs.h` | `Fs` |
-| `gameglobals.h` | `fsAABuff`, `GSMEM`, `SpaceDef`, `sceCdCLOCK`, `HelpDatum`, `MISSIONLOAD`, `GadgetCache`, `StashInfo`, `SCRN`, `music_Loc`, `music_Track`, `music_Globals`, `musicStartView`, `ArmorLoadDef`, `_HeroSave`, `_BotSave`, `FontKerning`, `FontFileHeader`, `GameSettings`, `generalStatStruct`, `siegeMatchStatStruct`, `deadMatchStatStruct`, `cameraMode`, `tTeamStats`, `LobbyControllerSetup` |
+| `gameglobals.h` | `profileStruct`, `fsAABuff`, `GSMEM`, `SpaceDef`, `sceCdCLOCK`, `HelpDatum`, `MISSIONLOAD`, `GadgetCache`, `StashInfo`, `SCRN`, `music_Loc`, `music_Track`, `music_Globals`, `musicStartView`, `ArmorLoadDef`, `_HeroSave`, `_BotSave`, `FontKerning`, `FontFileHeader`, `GameSettings`, `generalStatStruct`, `siegeMatchStatStruct`, `deadMatchStatStruct`, `cameraMode`, `tTeamStats`, `LobbyControllerSetup` |
 | `globals.h` | `QueueNode`, `MovieQueue`, `tTriMode`, `MEMSLOTS`, `MemSlotsUpper`, `COLLOUTPUT` |
 | `group_control.h` | `Cuboid`, `GC_EnemyAttackInformation` |
 | `guber/Gadget.h` | `GadgetDef`, `GadgetPrice`, `GadgetLevelDef`, `GadgetMegaLevelInfo` |
 | `guber/GadgetBox.h` | `ModBasicDef`, `modPostFXDef`, `modWeaponDef`, `ModBasicEntry`, `ModPostFXEntry`, `ModWeaponEntry`, `GadgetEntry`, `GadgetEvent`, `GadgetBox`, `ModPrices` |
-| `guber/GameController.h` | `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `playerHillTime`, `nodesOwned`, `DeathMatchGameData`, `tNW_GameStateMessage` |
+| `guber/GameController.h` | `LocalPlayerYourBaseGameData`, `FragMsg`, `PlayerStats`, `TeamStats`, `GameData`, `playerHillTime`, `nodesOwned`, `DeathMatchGameData`, `tNW_GameStateMessage` |
 | `guber/GuberEvent.h` | `netEvent`, `guberEvent` |
 | `guber/GuberMoby.h` | `Gid`, `Guber` |
 | `guber/Hero.h` | `tNW_GetHitMessage`, `GadgetFPSData`, `Gadget`, `HeroAnim`, `HeroAnimLayers`, `HeroAttack`, `HeroCharge`, `HeroColl`, `HeroCommand`, `HeroDust`, `HeroDynamo`, `HeroEyes`, `HeroFall`, `HeroFireDir`, `FpsCamVars`, `HeroFps`, `HeroGrapple`, `HeroGrind`, `HeroGround`, `HeroHeadIdle`, `HeroHotspots`, `HeroJoints`, `HeroJumpNonParab`, `HeroJump`, `HeroLedge`, `HeroLockOn`, `HeroMobys`, `HeroMove`, `HeroPullShot`, `HeroQueuedSound`, `HeroQuickSand`, `HeroShadow`, `HeroSpecialIdleDef`, `HeroSurf`, `HeroSwim`, `HeroSwing`, `HeroTailIdle`, `HeroThrust`, `HeroTimers`, `HeroTrack`, `HeroTractorBeam`, `HeroTurn`, `HeroTweaker`, `HeroWalk`, `HeroWalkToPos`, `HeroWeaponPosRec`, `HeroWind`, `HeroZip`, `tNW_PlayerStateMessage`, `HeroAttackDef`, `HeroPlayerConstants`, `tNW_KillDeathMessage` |
