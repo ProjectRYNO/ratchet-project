@@ -3929,10 +3929,10 @@ objects:
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Swim, start: 0x0052f5e8, end: 0x005301f8}
   game/guber/HeroInitBodyState:
     text_start: 0x005301f8
-    text_end: 0x00534c40
+    text_end: 0x00534c38
     slots:
       - {object: game/guber/HeroInitBodyState, section: .game_InitBodyState, start: 0x005301f8, end: 0x00534a18}
-      - {object: game/guber/HeroInitBodyState, section: .game_CheckForSquattingYourAss, start: 0x00534a18, end: 0x00534c40}
+      - {object: game/guber/HeroInitBodyState, section: .game_CheckForSquattingYourAss, start: 0x00534a18, end: 0x00534c38}
   game/guber/HeroTransitions:
     text_start: 0x00534c40
     text_end: 0x0053c8f8

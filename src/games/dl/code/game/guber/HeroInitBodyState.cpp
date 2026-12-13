@@ -176,6 +176,16 @@ static inline float netY(s128 v)
 	return vecLowFloat(t);
 }
 
+static inline s32 belowHeight(float z, float height)
+{
+	return z < height;
+}
+
+static inline s32 splashActive(s32 below)
+{
+	return (u8)below;
+}
+
 // Empty asm statements keep SN from moving independent operations across
 // retail scheduling boundaries. They emit no instructions.
 GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_switch, bool force, bool playDeathSound)
@@ -1197,16 +1207,12 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			PlayFootStep(hero, groundType, 1, 0, 30);
 		}
 		hero->move.behavior = hero->move.actualFromBehavior;
-		struct heightTest {
-			static s32 below(float z, float height) { return z < height; }
-			static s32 active(s32 x) { return (u8)x; }
-		};
 		if (hero->state != HERO_STATE_WATER_JUMP && hero->hotspots.water) {
 			register float water __asm__("$f0") = ((volatile Hero *)hero)->ground.waterHeight;
 			register float z __asm__("$f2") = ((vec4f *)&hero->pos)->z;
 			__asm__ volatile("" : : "f"(z));
 			register float offset __asm__("$f1") = 0.5f;
-			if (heightTest::active(heightTest::below(z, water + offset))) SpawnWaterSplash(hero, 3, 16, 0);
+			if (splashActive(belowHeight(z, water + offset))) SpawnWaterSplash(hero, 3, 16, 0);
 		}
 		{
 			register Hero *actor __asm__("$4") = hero;
@@ -1336,7 +1342,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			hero->jump.particleTimer2 = 4;
 		} else if (hero->state == HERO_STATE_QUICKSAND_JUMP) {
 			hero->stateType = HERO_TYPE_QUICKSAND;
-			float extra = (u8)heightTest::below(((vec4f *)&hero->pos)->z, hero->ground.quicksandHeight) ? hero->ground.quicksandHeight - ((vec4f *)&hero->pos)->z : hero->jump.up_thrust;
+			float extra = (u8)belowHeight(((vec4f *)&hero->pos)->z, hero->ground.quicksandHeight) ? hero->ground.quicksandHeight - ((vec4f *)&hero->pos)->z : hero->jump.up_thrust;
 			hero->jump.ideal_height = extra + 1.7f;
 			hero->jump.pushOffTime = 5;
 			hero->jump.coll_bot = 0.6f;
