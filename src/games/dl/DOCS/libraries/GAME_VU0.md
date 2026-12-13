@@ -213,6 +213,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | `GB_GetDistSquaredToClosestPlayer3D` | guber/GuberFunc | VU0 | vector subtraction and squared length with ACC, then qmfc2 and vecLowFloat |
 | `SpawnWaterRings` | guber/Hero | VU0 | vector loads and ring position calculations |
 | `ApplyTaper` | guber/Hero | VU0 | vadd.xyz preserves the fourth component |
+| InitBodyState | guber/HeroInitBodyState | VU0/MMI | Ordered lane transfers, packed movement, water and grind calculations. See GUBER_WORK.md for the approved empty barriers. |
 | `DoBehavior_IceCube` | guber/HeroBehavior | VU0 | XY length, square root interlocks and Q readback |
 | `MB_GetWorldSpaceVector` | mobyutil | VU0 | three `VU0_ASM` accumulator ops, then `VU0_OP` vmaddw/vadd; `v`/`r`/`pos` pinned to vf3/vf1/vf4 |
 | `MB_AlignWithGravity` | mobyutil | VU0 | -1.0f via `long` bits + `VU0_OP` qmtc2, then `vmulx`; registers pinned to vf1/vf2 |
@@ -240,11 +241,3 @@ These functions were listed as VU0/MMI candidates but match as ordinary C using 
 | `SetCollDamIn` | mobyutil | `vec4` passed by value as the 5th argument |
 | `MB_IsPntInPath` | mobyutil | `vec4` by value |
 | `MB_SpawnInit` | mobyutil | `vec4` copies |
-
-## InitBodyState comparison build
-
-DL_WIP_INIT_BODY_STATE enables the ordered low-lane and float-bit
-transfers in game_vu0.h for the
-isolated HeroInitBodyState.cpp candidate. IDLESURF uses the existing
-fastZero() from fastfunc.h. The default build retains
-the original assembly. See GUBER_WORK.md for the comparison commands.

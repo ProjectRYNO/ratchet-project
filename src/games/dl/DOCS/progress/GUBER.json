@@ -1,8 +1,8 @@
 {
-  "compiled_functions": 261,
+  "compiled_functions": 262,
   "total_entries": 471,
   "classified_debris": 71,
-  "retained_assembly_entries": 139,
+  "retained_assembly_entries": 138,
   "module_bytes": 238404,
   "differing_bytes": 0,
   "compiled_tables": [
@@ -25,6 +25,12 @@
       "differing_bytes": 0
     },
     {
+      "section": ".game_InitBodyState.rodata",
+      "start": "0x3d42b0",
+      "end": "0x3d4518",
+      "differing_bytes": 0
+    },
+    {
       "section": ".game_GB_GadgetIdToIndex.rodata",
       "start": "0x3d4cd0",
       "end": "0x3d4d0c",
@@ -38,7 +44,7 @@
     }
   ],
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "bc18dffe06cfb21b3e7e746f50c9f8ad1ed644b63e05050e822e2398f88f1d26",
+  "rebuilt_sha256": "327ffb30aa8e175e4e6d025c3d485942e95cbc9443586425aa48075f75f0035a",
   "entries": [
     {
       "name": "AddToQuickSelect",
@@ -3253,7 +3259,7 @@
       "module": "game/guber/HeroInitBodyState",
       "address": "0x5301f8",
       "size": "0x481c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {

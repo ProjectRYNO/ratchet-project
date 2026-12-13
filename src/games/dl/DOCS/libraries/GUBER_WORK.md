@@ -24,21 +24,34 @@ resolves `/Ratchet 4/PS2/NTSC-U/Retail_scus_974.65.elf` to
 by the client; read-only HTTP endpoints from `/mcp/schema` were used. No database
 edits were made. Retail split assembly/ELF remains authoritative.
 
-## Verified checkpoint: final batch
+## Verified checkpoint, 2026-12-12
 
-Snapshot `/tmp/guber-checkpoint.zrtewR`, 2026-12-12:
-- 155 compiled functions in 13 Guber modules, all byte-exact.
-- All 238,404 bytes across all 17 Guber source modules match retail, including
-  explicitly retained assembly and original slot padding.
-- Inventory: 471 split entries, including 14 classified debris entries. Other
-  suspected remnants remain assembly until individually classified.
-- Serial split, forced full ELF build, and slot/runtime-header audit pass.
-- Whole-game strict comparison remains nonmatching: 726 pre-existing differing
-  bytes outside Guber. The entire loaded image equals the completed ASTRM baseline.
-- 573 SN layout/offset checks plus 18 event, Gid and pad-message bitfield
-  vectors pass in the durable test. Both compiled switch tables (96 bytes)
-  match retail at their original data addresses.
-- No ISO packaging, emulator boot, or gameplay testing was performed.
+**InitBodyState is complete and enabled in the default build.** Snapshot
+/tmp/guber-checkpoint.Okh7ga compiled 262/400 functions (65.50%) with
+59,912/236,300 body bytes (25.35%). All 238,404 module bytes and all six
+compiled tables (1,136 bytes) match retail. The loaded image matches the
+previous baseline with 726 existing differing bytes outside Guber.
+The split, link and slot audit passed. No gameplay test was performed.
+
+The user approved empty compiler barriers specifically for InitBodyState.
+The barriers emit no machine instructions. The jump reset barrier reads
+the position and descend fields and reserves $2 through $5 across the
+boundary, keeping the immediate loads after the reset. File-local inline
+helpers avoid two extra out-of-line copies of the splash calculation.
+The standard SN flags are unchanged. The linker resolves PlayerAttackDefs
+to 0x003d3a28. CheckForSquattingYourAss remains assembly.
+
+Run the following in the isolated dl build directory after linking.
+
+~~~sh
+python3 TESTS/trace_init_body_state.py /ProjectRYNO/assets/dl/boot.elf --linked build/boot_elf.elf --details
+python3 TESTS/check_guber.py /ProjectRYNO/assets/dl/boot.elf build/boot_elf.elf build/code
+~~~
+
+The first check reports zero of 4,615 differing words and zero of 154
+differing table entries. The second verifies the 0x481c-byte compiled
+symbol and all linked Guber bytes. Prior experiments below are historical.
+The old opt-in switch and private link definition are no longer needed.
 
 `DOCS/progress/GUBER.json` records the final verified source state. `TESTS/guber_inventory.json` preserves retail entry sizes and
 module bounds; `TESTS/check_guber.py` proves each replacement is an actual compiled
@@ -87,24 +100,23 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 
 | Module | Compiled | Retained assembly entries | Classified debris |
 | --- | ---: | ---: | ---: |
-
-| GadgetBox | 43 | 34 | 7 |
-| GameController | 7 | 26 | 0 |
-| Guber | 9 | 2 | 0 |
+| GadgetBox | 64 | 13 | 7 |
+| GameController | 21 | 10 | 2 |
+| Guber | 11 | 0 | 0 |
 | GuberEvent | 7 | 1 | 4 |
-| GuberFunc | 13 | 6 | 0 |
-| GuberMoby | 13 | 9 | 0 |
-| Hero | 29 | 181 | 0 |
-| HeroBehavior | 0 | 10 | 0 |
-| HeroInitBodyState | 0 | 2 | 0 |
-| HeroTransitions | 0 | 7 | 0 |
+| GuberFunc | 14 | 0 | 5 |
+| GuberMoby | 15 | 3 | 4 |
+| Hero | 89 | 86 | 35 |
+| HeroBehavior | 1 | 9 | 0 |
+| HeroInitBodyState | 1 | 1 | 0 |
+| HeroTransitions | 2 | 4 | 1 |
 | LevelBox | 17 | 0 | 3 |
 | LocalHero | 1 | 0 | 0 |
-| Master | 1 | 4 | 0 |
+| Master | 3 | 0 | 2 |
 | MessageHandlers | 1 | 0 | 0 |
 | Targeting | 0 | 2 | 0 |
-| Team | 1 | 1 | 0 |
-| Vehicle | 13 | 17 | 0 |
+| Team | 2 | 0 | 0 |
+| Vehicle | 13 | 9 | 8 |
 
 ## Next recovery work and known traps
 
@@ -403,7 +415,7 @@ All 238,404 Guber bytes and 520 table bytes match. Whole-game strict comparison
 still finds 726 differences elsewhere. 674 SN layout checks and 18 bitfield
 vectors passed. No gameplay test or commit.
 
-## InitBodyState investigation (2026-12-12)
+## Historical InitBodyState experiments before the exact match
 
 Production still uses INCLUDE_ASM. No credit toward the 261/400 count.
 The 0x481c-byte routine spans 0x5301f8..0x534a14 (exclusive). The dispatch
