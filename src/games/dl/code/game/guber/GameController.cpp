@@ -201,6 +201,16 @@ GAME_SECTION(GB_DisplayFragMess) s32 GB_DisplayFragMess(MobyInstance *pMoby)
 }
 
 // Header of tGameOverData in dltypes.txt.
+typedef struct gameOverTeamStats {
+	/* 0x00 */ s32 index[10];
+	/* 0x28 */ float points[10];
+	/* 0x50 */ s32 numPlayers;
+	/* 0x54 */ s32 totalKills;
+	/* 0x58 */ s32 totalDeaths;
+	/* 0x5c */ s32 totalSuicides;
+	/* 0x60 */ s32 conquestTicketScore;
+} gameOverTeamStats_t;
+
 typedef struct gameOverHeader {
 	/* 0x00 */ s32 version;
 	/* 0x04 */ s32 gameType;
@@ -212,6 +222,23 @@ typedef struct gameOverHeader {
 	/* 0x1c */ s32 winningTeam;
 	/* 0x20 */ s32 winningPlayer;
 	/* 0x24 */ s32 ctfPointsToWin;
+	/* 0x028 */ gameOverTeamStats_t teamStats[10];
+	/* 0x410 */ char playerNames[10][16];
+	/* 0x4b0 */ s32 playerLocal[10];
+	/* 0x4d8 */ s32 playerDropped[10];
+	/* 0x500 */ s32 playerTeams[10];
+	/* 0x528 */ s16 weaponKills[10][9];
+	/* 0x5dc */ s16 weaponDeaths[10][9];
+	/* 0x690 */ s16 vehicleRoadKills[10];
+	/* 0x6a4 */ s16 playerKills[10];
+	/* 0x6b8 */ s16 playerDeaths[10];
+	/* 0x6cc */ s16 suicides[10];
+	/* 0x6e0 */ s16 multiKills[10];
+	/* 0x6f4 */ s16 sniperKills[10];
+	/* 0x708 */ s16 wrenchKills[10];
+	/* 0x71c */ u8 conquestNodesCaptured[10];
+	/* 0x726 */ u8 conquestNodeSaves[10];
+	/* 0x730 */ u8 conquestDefensiveKills[10];
 } gameOverHeader_t;
 
 extern gameOverHeader_t mpGameOverData;
@@ -526,7 +553,162 @@ GAME_SECTION(GB_GameControllerKillReceieved) void GB_GameControllerKillReceieved
 	++_numPendingKillMessages;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", _GameControllerHandleReceivedKillMessage);
+#include "HeroInitBodyState.h"
+#include "GadgetBox.h"
+extern s32 g_gameType;
+extern u32 kInvalidUID;
+bool Help_QueueMessage(s16, s16, s16, void *, float, float, float, float) __asm__("Help_QueueMessage");
+LocalHero *GB_GetLocalHeroFromHero(Hero *) __asm__("GB_GetLocalHeroFromHero");
+void GUI_PrintMPSpecialKill(s32, s32, s32) __asm__("GUI_PrintMPSpecialKill");
+void CreditKill(Hero *, tNW_KillDeathMessage *) __asm__("CreditKill");
+u64 HasGadget(GadgetBox *, s32) __asm__("HasGadget");
+s32 GetGadgetAmmo(GadgetBox *, s32) __asm__("GetGadgetAmmo");
+void SetGadgetAmmo(GadgetBox *, s32, s32) __asm__("SetGadgetAmmo");
+
+#define KILL_MESSAGE_DEAD(h) ((h)->hitPoints <= 0.0f || \
+	(h)->state == HERO_STATE_DEATH || (h)->state == HERO_STATE_QUICKSAND_SINK || \
+	(h)->state == HERO_STATE_DROWN || (h)->state == HERO_STATE_DEATH_FALL || \
+	(h)->state == HERO_STATE_DEATHSAND_SINK || (h)->state == HERO_STATE_LAVA_DEATH || \
+	(h)->state == HERO_STATE_ICEWATER_FREEZE || (h)->state == HERO_STATE_ELECTRIC_DEATH || \
+	(h)->state == HERO_STATE_DEATH_NO_FALL || (h)->state == HERO_STATE_WAIT_FOR_RESURRECT || \
+	GB_VehicleIsHeroInDeadVehicle(h))
+
+GAME_SECTION(_GameControllerHandleReceivedKillMessage) void _GameControllerHandleReceivedKillMessage(tNW_KillDeathMessage *msg)
+{
+	s32 weapon = msg->killingWeapon < 0 ? -1 : GB_GadgetIdToIndex(msg->killingWeapon);
+	s32 gameRules = (u8)g_NW_GameSettings->gameRules;
+	if (g_GameControllerData.gameIsOver && g_NW_GameOptions->gameFlags[0x1e]) {
+		if (msg->killingPlayerIndex >= 0) {
+			++g_GameControllerData.playerStats.playerKills[msg->killingPlayerIndex];
+			++mpGameOverData.playerKills[msg->killingPlayerIndex];
+			if (msg->deathData & 2) {
+				++g_GameControllerData.playerStats.conquestNodeSaves[msg->killingPlayerIndex];
+				++mpGameOverData.conquestNodeSaves[msg->killingPlayerIndex];
+			}
+			if (msg->deathData & 4) {
+				++g_GameControllerData.playerStats.vehicleRoadKills[msg->killingPlayerIndex];
+				++mpGameOverData.vehicleRoadKills[msg->killingPlayerIndex];
+			}
+			if (msg->deathData & 1) {
+				++g_GameControllerData.playerStats.conquestDefensiveKills[msg->killingPlayerIndex];
+				++mpGameOverData.conquestDefensiveKills[msg->killingPlayerIndex];
+			}
+			if (msg->deathData & 16) {
+				++g_GameControllerData.playerStats.sniperKills[msg->killingPlayerIndex];
+				++mpGameOverData.sniperKills[msg->killingPlayerIndex];
+			}
+			if (msg->deathData & 8) {
+				++g_GameControllerData.playerStats.wrenchKills[msg->killingPlayerIndex];
+				++mpGameOverData.wrenchKills[msg->killingPlayerIndex];
+			}
+			if (msg->deathData & 32) {
+				++g_GameControllerData.playerStats.multiKills[msg->killingPlayerIndex];
+				++mpGameOverData.multiKills[msg->killingPlayerIndex];
+			}
+			if ((u32)weapon < 9) {
+				++g_GameControllerData.playerStats.weaponKills[msg->killingPlayerIndex][weapon];
+				++mpGameOverData.weaponKills[msg->killingPlayerIndex][weapon];
+			}
+		}
+		if (msg->deadPlayerIndex >= 0) {
+			++g_GameControllerData.playerStats.playerDeaths[msg->deadPlayerIndex];
+			++mpGameOverData.playerDeaths[msg->deadPlayerIndex];
+			if (msg->deathData & 4) ++g_GameControllerData.playerStats.vehicleRoadDeaths[msg->deadPlayerIndex];
+			if ((u32)weapon < 9) {
+				++g_GameControllerData.playerStats.weaponDeaths[msg->deadPlayerIndex][weapon];
+				++mpGameOverData.weaponDeaths[msg->deadPlayerIndex][weapon];
+			}
+			if (msg->killerUID == kInvalidUID) {
+				++g_GameControllerData.playerStats.suicides[msg->deadPlayerIndex];
+				++mpGameOverData.suicides[msg->deadPlayerIndex];
+			}
+		}
+	}
+	if (g_GameControllerData.gameIsOver && g_GameControllerData.gameIsOver < msg->netFrameTime) return;
+	if (msg->killingPlayerIndex >= 0) {
+		++g_GameControllerData.playerStats.playerKills[msg->killingPlayerIndex];
+		Hero *killer = g_Hero[msg->killingPlayerIndex];
+		if (msg->deathData & 2) {
+			++g_GameControllerData.playerStats.conquestNodeSaves[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7596, 1);
+		}
+		if (msg->deathData & 4) {
+			++g_GameControllerData.playerStats.vehicleRoadKills[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7597, 1);
+		}
+		if (msg->deathData & 1) {
+			++g_GameControllerData.playerStats.conquestDefensiveKills[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7592, 1);
+		}
+		if (msg->deathData & 16) {
+			++g_GameControllerData.playerStats.sniperKills[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7598, 1);
+		}
+		if (msg->deathData & 8) {
+			++g_GameControllerData.playerStats.wrenchKills[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7594, 1);
+		}
+		if (msg->deathData & 32) {
+			++g_GameControllerData.playerStats.multiKills[msg->killingPlayerIndex];
+			if (gameRules == 0 && killer->isLocal) GUI_PrintMPSpecialKill(GB_GetLocalHeroFromHero(killer)->slot, 0x7595, 1);
+		}
+		if (killer) {
+			CreditKill(killer, msg);
+			if (g_gameType == 1) {
+				if (!gameRules && killer->isLocal && msg->iTag >= 0 && msg->iTagFlg >= 0) {
+					Help_QueueMessage(msg->iTag, msg->iTagFlg, 2, 0, 0.0f, 1.0f, 0.0f, 64.0f);
+					Help_QueueMessageOnce(0x2f61, 0x642, 2);
+				}
+				if (((u8 *)g_NW_GameOptions->gameFlags)[0x32]) {
+					if (killer->mpTeam != 1) {
+						if (g_nwInfo.SessionMaster) {
+							if (!KILL_MESSAGE_DEAD(killer)) SendConvertToJuggernaut(killer);
+							else {
+								Hero *juggernaut = g_Hero[s_juggernautIndex];
+								if (juggernaut && KILL_MESSAGE_DEAD(juggernaut)) ClearJuggernaut();
+							}
+						}
+					} else {
+						s32 hp = ((u8)g_NW_GameSettings->numPlayers + 3) * g_NW_GameOptions->gameFlags[0x33];
+						IncHitPoints(killer, hp);
+						for (s32 i = 0; i < 20; i++) {
+							GadgetDef gadget = GadgetBox::GetGadgetDef(i, 0);
+							if (gadget.isWeapon && HasGadget(killer->pGadgetBox, i)) {
+								s32 maxAmmo = GetGadgetMaxAmmo(killer->pGadgetBox, i);
+								s16 ammo = GetGadgetAmmo(killer->pGadgetBox, i) + maxAmmo / 2;
+								SetGadgetAmmo(killer->pGadgetBox, i, (s16)(ammo <? maxAmmo));
+							}
+						}
+						if (killer->isLocal && hp > 0) Help_QueueMessageOnce(0x2f6f, 0x650, 2);
+					}
+				}
+			}
+		}
+		if ((u32)weapon < 9) ++g_GameControllerData.playerStats.weaponKills[msg->killingPlayerIndex][weapon];
+	}
+	if (g_gameType == 1) {
+		Hero *dead = g_Hero[msg->deadPlayerIndex];
+		if (dead) {
+			if (msg->killingPlayerIndex >= 0) {
+				if (!gameRules && dead->isLocal && msg->iTag >= 0 && msg->iTagFlg >= 0)
+					Help_QueueMessage(msg->iTag, msg->iTagFlg, 2, 0, 0.0f, 1.0f, 0.0f, 64.0f);
+			} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x32] && dead->mpTeam == 1 && g_nwInfo.SessionMaster) {
+				Hero *juggernaut = g_Hero[s_juggernautIndex];
+				if (juggernaut && KILL_MESSAGE_DEAD(juggernaut)) ClearJuggernaut();
+			}
+			if (((u8 *)g_NW_GameOptions->gameFlags)[0x32] && dead->mpTeam != 1 && g_NW_GameOptions->gameFlags[0x34] && dead->isLocal) Help_QueueMessageOnce(0x2f72, 0x653, 2);
+		}
+	}
+	if (msg->deadPlayerIndex >= 0) {
+		++g_GameControllerData.playerStats.playerDeaths[msg->deadPlayerIndex];
+		if (msg->deathData & 4) ++g_GameControllerData.playerStats.vehicleRoadDeaths[msg->deadPlayerIndex];
+		if ((u32)weapon < 9) ++g_GameControllerData.playerStats.weaponDeaths[msg->deadPlayerIndex][weapon];
+		if (msg->killerUID == kInvalidUID) ++g_GameControllerData.playerStats.suicides[msg->deadPlayerIndex];
+	}
+	GB_GameControllerDisplayKillMessage(msg->killingPlayerIndex, msg->deadPlayerIndex, msg->killType);
+}
+
+#undef KILL_MESSAGE_DEAD
 
 GAME_SECTION(GB_GameControllerSessionMasterEndGame) void GB_GameControllerSessionMasterEndGame(s32 gameEndReason)
 {

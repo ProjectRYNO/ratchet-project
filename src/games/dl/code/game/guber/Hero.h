@@ -81,7 +81,12 @@ struct GadgetFPSData { // 0x20
 struct COLL_DAM_OUT;
 struct GAMECAMERA;
 struct GadgetBox;
-struct HeroNPJumpThrustStage;
+struct HeroNPJumpThrustStage {
+	/* 0x00 */ float initThrust;
+	/* 0x04 */ float thrustDelta;
+	/* 0x08 */ s32 time;
+	/* 0x0c */ s32 pad;
+};
 struct VehicleBase;
 struct tNW_Player;
 

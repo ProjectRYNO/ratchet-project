@@ -167,6 +167,27 @@ functions:
   Resurrect: 0x0051a110
   KneeBumpMotion: 0x0051c258
   SendGetHitMessage: 0x005198b8
+  Death: 0x00519958
+  DoBehavior_ComboAttack: 0x0052e808
+  JumpTranslation: 0x0051d6c0
+  DoBehavior_FlailAttack: 0x0052ede8
+  UpdateWalkAnim: 0x00521818
+  mp_PlayHelp: 0x00526f20
+  JumpThrustGrav: 0x0051dbf8
+  RelativeXYComponent: 0x00524968
+  DoBehavior_NonMoving: 0x0052baf8
+  DoBehavior_Walk: 0x0052c240
+  FPS_SetCamera: 0x00525250
+  SetBankTwistSway: 0x0051efb0
+  DoBehavior_JumpAttack: 0x0052e188
+  Turn3D: 0x0051ba68
+  UpdateReactionEffects: 0x00517f50
+  _GameControllerHandleReceivedKillMessage: 0x005433e0
+  RotateAroundPoint: 0x00513750
+  ScaleMotion: 0x0051d668
+  ScaleRelativeZ: 0x00524bf0
+  MulScalarRelativeZ: 0x00524dc0
+  PlayFootStep: 0x00512d50
   InitBodyState: 0x005301f8
   LookmodeTransition: 0x00534c40
   GetJuggSafeTeam: 0x00512748
@@ -4391,7 +4412,7 @@ objects:
       - {object: game/guber/Hero, section: .game_StateChangeIsLegal, start: 0x00521358, end: 0x005214b0}
       - {object: game/guber/Hero, section: .game_SurfBob, start: 0x005214b0, end: 0x00521720}
       - {object: game/guber/Hero, section: .game_JumpOrSnapJumpCheck, start: 0x00521720, end: 0x00521818}
-      - {object: game/guber/Hero, section: .game_FUN_00521818, start: 0x00521818, end: 0x00521eb0}
+      - {object: game/guber/Hero, section: .game_UpdateWalkAnim, start: 0x00521818, end: 0x00521eb0}
       - {object: game/guber/Hero, section: .game_GetSpecialIdle, start: 0x00521eb0, end: 0x00522118}
       - {object: game/guber/Hero, section: .game_JumpLandTransitions, start: 0x00522118, end: 0x00522380}
       - {object: game/guber/Hero, section: .game_CrouchJumpTransitions, start: 0x00522380, end: 0x00522438}

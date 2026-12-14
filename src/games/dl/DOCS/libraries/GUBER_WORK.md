@@ -27,8 +27,8 @@ edits were made. Retail split assembly/ELF remains authoritative.
 ## Verified checkpoint, 2026-12-13
 
 **InitBodyState is complete and enabled in the default build.** Snapshot
-/tmp/guber-checkpoint.cXHE5w compiled 340/400 functions (85%) with
-95,536/236,292 body bytes (40.43%). All 238,404 module bytes and all 12
+/tmp/guber-checkpoint.XtpSkW compiled 361/400 functions (90.25%) with
+121,532/236,292 body bytes (51.43%). All 238,404 module bytes and all 12
 compiled tables (2,040 bytes) match retail. The loaded image matches the
 previous baseline with 726 existing differing bytes outside Guber.
 The split, link and slot audit passed. No gameplay test was performed.
@@ -91,7 +91,7 @@ source names use overloads where necessary. Global names include `LocalHostId`,
 `sFreeEventList`, `sUsedEventList`, `pNetMobyClassEventHandler`, and
 `s_juggernautIndex`.
 
-60 split entries remain explicit assembly. They include additional suspected
+39 split entries remain explicit assembly. They include additional suspected
 remnants, so do not describe that number as a confirmed real-function count.
 No worker, probe, or build from this task remains active. No commits were made.
 The separate root-game progress CSV/summary was preserved; this report is scoped.
@@ -101,13 +101,13 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 | Module | Compiled | Retained assembly entries | Classified debris |
 | --- | ---: | ---: | ---: |
 | GadgetBox | 76 | 1 | 7 |
-| GameController | 25 | 6 | 2 |
+| GameController | 26 | 5 | 2 |
 | Guber | 11 | 0 | 0 |
 | GuberEvent | 7 | 0 | 4 |
 | GuberFunc | 14 | 0 | 5 |
 | GuberMoby | 18 | 0 | 4 |
-| Hero | 138 | 37 | 35 |
-| HeroBehavior | 1 | 9 | 0 |
+| Hero | 153 | 22 | 35 |
+| HeroBehavior | 6 | 4 | 0 |
 | HeroInitBodyState | 2 | 0 | 0 |
 | HeroTransitions | 2 | 4 | 1 |
 | LevelBox | 17 | 0 | 3 |
@@ -117,6 +117,109 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 | Targeting | 1 | 1 | 0 |
 | Team | 2 | 0 | 0 |
 | Vehicle | 21 | 2 | 9 |
+
+## Toward 95%
+
+PlayFootStep, ScaleMotion, ScaleRelativeZ and MulScalarRelativeZ passed
+the full link in Hero.cpp. Each uses an explicit binding to the EE's
+hardwired zero register. PlayFootStep selects zero when the ground is
+not magnetic. The three motion routines use the register in a 64-bit
+C++ addition so SN GCC emits the retail register copy. There is no inline
+daddu instruction, new helper or empty barrier. In the two relative-Z
+routines the paired vector loads keep the copy after the matrix load.
+These matches supersede the scratch notes below.
+
+RotateAroundPoint passed the full link after placing the rotation load
+after the pivot transfer. The real qmtc2 operation uses the memory
+clobber described in GAME_VU0.md. No empty barriers were added.
+
+Current candidates under build/guber-work (ignored, not counted):
+
+- u217.cpp, UnderwaterTransitions, 46/48. The two volatile loads at
+  0x20/24 are reversed. Returning zero through a shared label fixed
+  the branch delay slot. Reversing the loads in C++ schedules 0.4f
+  too early (u219.cpp). SwimSurfTransition in t87/swim12.cpp has two
+  similar pairs among its 12 differences.
+- t87/ca3.cpp, DoBehavior_Jump (FUN_0052cba8), 633/636. The first
+  water cluster is solved with vmove/vmul/vaddy together. Behavior.z
+  loads before the branch at 0x96c instead of after the delay slot.
+  Before integration bind CollDamageMobyDirect___dupe2 and reconcile
+  CollMobysSphere_Fix with the existing collision record declaration.
+- h87/ThrowWrenchBest.cpp differs by ten words in the second rotation.
+  h87/xbest7.cpp for Turn3D_XYZ still differs by seven. Keep the existing D25 limits.
+
+- g87/eg7b.cpp is an unverified reconstruction of GameControllerEndGame.
+  Keep its uppercase placeholder until it matches and is registered.
+- For the particle functions, water90base.cpp is six words off and
+  lv10.cpp is ten off. w238.py tested memory clobbers and point binding.
+  lv239.py through lv243.py tested the utility pointer and grouped trig
+  transfers. None improved the original scores. t86/b2m.cpp loads a
+  vector constant from memory rather than building 1.15f in a GPR.
+  b224.cpp gets the constant but misses the qmtc2 delay slot.
+
+The 356/400 checkpoint adds UpdateReactionEffects and
+_GameControllerHandleReceivedKillMessage. Both match at full link.
+D_220BB8 uses GAME_GP_DATA like D_220BB0. The GameController game-over
+record now includes team and player statistics through 0x730, using
+the tTeamStats and tGameOverData layouts in dltypes.txt.
+
+## Toward 90%
+
+Six more linked matches are needed for 90%. The following scratch paths
+are relative to build/guber-work and are excluded from the build.
+
+- g87/jh33b.cpp has 627/636 matching words for the proposed DoBehavior_Jump
+  (FUN_0052cba8). At 0x65c..0x668 the vector store and scalar multiply must
+  precede the vector move and multiply. At 0x974..0x984 load behavior.z
+  before 1.5f. Reordering the four declarations and combining the two VU
+  operations did not resolve these. Leave the assembly symbol unchanged.
+- h87/Turn3D_XYZBest.cpp is seven words off. h86/GetJumpPeakBest.cpp
+  has four differences at 0x4c and 0xc0..0xc8.
+- u185.cpp retains the six-word UnderwaterTransitions attempt. The union
+  variant in u185.py gets bc1t but still moves the position load too late.
+- g87/ev5b.cpp has eight differences in HandleEvent, including three stack
+  addresses formed with ori instead of addiu. Pointer casts in ev186.py
+  did not improve this. See h87/notes.txt, g87/NOTES.md and t87/NOTES.txt
+  for the workers' experiments. Only the linked inventory counts as progress.
+
+Turn3D passed the full link with the fffi argument order in dlfuncs.txt.
+Keep the matrix transform together and extract both scalar components in
+the same MMI expression. RotateAroundPoint remains two words off in
+build/guber-work/r2g.cpp (0x0c and 0x10) and rot2.cpp (0x1c and 0x20).
+GB_FindValidResurrectionSpot still schedules the 4.0f constant early
+in g86/r22b.cpp. Moving radiusScale around the vector operations did
+not change the result.
+
+SetBankTwistSway and DoBehavior_JumpAttack passed the full link. Keep
+armScale in f12 across all three branches. The jump attack uses a 0x30-byte
+collision damage record at offset 0x20 in the local workspace.
+
+FPS_SetCamera matches all 255 instructions. The resetHeight and reset
+paths differ by the VU0 vector reload. Preserve the source line with
+the gain and division for the final camera pitch adjustment.
+
+DoBehavior_NonMoving and DoBehavior_Walk passed together. Preserve the
+rate and speed division on one source line in DoBehavior_NonMoving
+because the SN assembler interlock changes with debug line boundaries.
+
+JumpThrustGrav and RelativeXYComponent are linked. Hero.h now defines
+the prototype's HeroNPJumpThrustStage. The inverse rotation in
+RelativeXYComponent follows GetHeroRelativeGroundAngs with a different
+stack layout and returns the local XY length.
+
+mp_PlayHelp now matches. The message tag table at 0x003d3e48 is const.
+This lets SN issue both address calculations before the two loads. Keep
+the help queue layout consistent with the file-local type in help.cpp.
+
+Death, UpdateWalkAnim, JumpTranslation, DoBehavior_ComboAttack and
+DoBehavior_FlailAttack passed the full link. Death uses playerStateMessageId[4]
+at 0x00212108 and ST_PlayerStatistics at 0x0020b480. TheGame.m_ResetWorld
+is at 0x003392a8. Its field offset and the 0x2a0 player statistics stride
+come from dltypes.txt. The retail DeathsPerLevel modulus is 20.
+
+The const walk speed table view and the small-data declaration for
+PlayerWalkTransDelta reproduce the retail instruction order. UpdateWalkAnim
+replaces FUN_00521818 in the symbol map and inventory.
 
 ## 2026-12-13 Guber batch
 

@@ -1,8 +1,8 @@
 {
-  "compiled_functions": 340,
+  "compiled_functions": 361,
   "total_entries": 472,
   "classified_debris": 72,
-  "retained_assembly_entries": 60,
+  "retained_assembly_entries": 39,
   "module_bytes": 238404,
   "differing_bytes": 0,
   "compiled_tables": [
@@ -80,7 +80,7 @@
     }
   ],
   "original_sha256": "ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7",
-  "rebuilt_sha256": "4817db4474f759c88751c009e5596b331469dcdb4c1a7822966c0ad5945863d8",
+  "rebuilt_sha256": "8b4568235f8e3ad26f3dc7c8242e4747b920239ff81107572afc7210bbd3eb6b",
   "entries": [
     {
       "name": "AddToQuickSelect",
@@ -863,7 +863,7 @@
       "module": "game/guber/GameController",
       "address": "0x5433e0",
       "size": "0xbd0",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1615,7 +1615,7 @@
       "module": "game/guber/Hero",
       "address": "0x512d50",
       "size": "0x6c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -1711,7 +1711,7 @@
       "module": "game/guber/Hero",
       "address": "0x513750",
       "size": "0x324",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2015,7 +2015,7 @@
       "module": "game/guber/Hero",
       "address": "0x517f50",
       "size": "0x674",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2055,7 +2055,7 @@
       "module": "game/guber/Hero",
       "address": "0x519958",
       "size": "0x7b4",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2191,7 +2191,7 @@
       "module": "game/guber/Hero",
       "address": "0x51ba68",
       "size": "0xd8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2303,7 +2303,7 @@
       "module": "game/guber/Hero",
       "address": "0x51d668",
       "size": "0x58",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2311,7 +2311,7 @@
       "module": "game/guber/Hero",
       "address": "0x51d6c0",
       "size": "0x534",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2319,7 +2319,7 @@
       "module": "game/guber/Hero",
       "address": "0x51dbf8",
       "size": "0x5c0",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2343,7 +2343,7 @@
       "module": "game/guber/Hero",
       "address": "0x51efb0",
       "size": "0x9b8",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2523,11 +2523,11 @@
       "differing_bytes": 0
     },
     {
-      "name": "FUN_00521818",
+      "name": "UpdateWalkAnim",
       "module": "game/guber/Hero",
       "address": "0x521818",
       "size": "0x698",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2783,7 +2783,7 @@
       "module": "game/guber/Hero",
       "address": "0x524968",
       "size": "0x21c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2799,7 +2799,7 @@
       "module": "game/guber/Hero",
       "address": "0x524bf0",
       "size": "0xac",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2815,7 +2815,7 @@
       "module": "game/guber/Hero",
       "address": "0x524dc0",
       "size": "0xac",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -2879,7 +2879,7 @@
       "module": "game/guber/Hero",
       "address": "0x525250",
       "size": "0x3fc",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3047,7 +3047,7 @@
       "module": "game/guber/Hero",
       "address": "0x526f20",
       "size": "0xb4",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3215,7 +3215,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52baf8",
       "size": "0x748",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3223,7 +3223,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52c240",
       "size": "0x964",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3247,7 +3247,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52e188",
       "size": "0x67c",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3255,7 +3255,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52e808",
       "size": "0x5dc",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {
@@ -3263,7 +3263,7 @@
       "module": "game/guber/HeroBehavior",
       "address": "0x52ede8",
       "size": "0x668",
-      "status": "assembly",
+      "status": "compiled",
       "differing_bytes": 0
     },
     {

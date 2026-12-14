@@ -232,6 +232,20 @@ which encodes the same as the literal. They were identified from the reversed mi
 | MulScalarRelativeXY | guber/Hero | VU0 | Multiply both horizontal components in the gravity frame. |
 | GetIdealThrustFromPad | guber/Hero | VU0/MMI | Compute desired thrust from controller input. |
 | KneeBumpMotion | guber/Hero | VU0/MMI | Test upper and lower collision rays and remove motion into the surface. |
+| DoBehavior_JumpAttack | guber/HeroBehavior | VU0 | Compute the attack direction and scale motion toward the target. |
+| ScaleMotion | guber/Hero | VU0 | Scale thrust and the five motion vectors. |
+| ScaleRelativeZ | guber/Hero | VU0 | Set the local Z component, transforming through the hero matrices for relative gravity. |
+| MulScalarRelativeZ | guber/Hero | VU0 | Multiply the local Z component and transform back to world space. |
+| RotateAroundPoint | guber/Hero | VU0/MMI | Rotate the hero about a fixed pivot and recover the new angles. |
+| UpdateReactionEffects | guber/Hero | VU0/MMI | Scale the particle offset for acid damage effects. |
+| Turn3D | guber/Hero | VU0/MMI | Transform the desired direction into local space and extract its heading. |
+| FPS_SetCamera | guber/Hero | VU0/MMI | Apply ground height and camera pitch offsets in first-person mode. |
+| JumpThrustGrav | guber/Hero | VU0/MMI | Apply acceleration and the staged ascent curve. |
+| RelativeXYComponent | guber/Hero | VU0/MMI | Measure horizontal length in the local gravity frame. |
+| Death | guber/Hero | VU0 | Compute horizontal distance for the kill message. |
+| JumpTranslation | guber/Hero | VU0/MMI | Apply jump acceleration in the active gravity frame. |
+| DoBehavior_ComboAttack | guber/HeroBehavior | VU0 | Determine target direction and apply attack motion. |
+| DoBehavior_FlailAttack | guber/HeroBehavior | VU0 | Calculate target distance and adjust thrust during the attack. |
 | SendGetHitMessage | guber/Hero | MMI | Extract the hit momentum components for the network message. |
 | VerticalThrust | guber/Hero | VU0/MMI | Add a vertical offset in world space or rotate it by the moby orientation. |
 | CheckFloorOkAhead | guber/Hero | VU0/MMI | Use the heading sine and cosine to place a vertical collision probe ahead of the hero. |

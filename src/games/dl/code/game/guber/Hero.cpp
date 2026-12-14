@@ -17,10 +17,12 @@
 #include "../globals.h"
 #include "../draw.h"
 #include "../sound.h"
+#include "../help.h"
 
 #include "GadgetBox.h"
 #include "GameController.h"
 #include "GuberEvent.h"
+#include "Guber.h"
 #include "../mobyanim_c.h"
 #include "../mobyfunc.h"
 #include "../missionfunc.h"
@@ -177,6 +179,7 @@ bool IsMyLookCamDisabled(Hero *hero) __asm__("IsMyLookCamDisabled");
 
 extern tNW_Info g_nwInfo;
 extern u32 g_NetMessageId[19];
+extern u32 playerStateMessageId[] __asm__("D_002120F8");
 s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *) __asm__("NetSendApplicationMessage");
 s32 GB_ConvertToJuggernautMsgCB(NetTypeConnectionInfo *, s32, s32, void *) __asm__("GB_ConvertToJuggernautMsgCB");
 float Delt(float &, float, float) __asm__("Delt");
@@ -422,7 +425,28 @@ GAME_SECTION(PlayJumpLandSound) void PlayJumpLandSound(Hero *hero)
 	QueueSound(hero, 28, 7, 0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", PlayFootStep);
+s16 sound_FootstepPlay(u32, u32, u32, u32, MobyInstance *, s32) __asm__("sound_FootstepPlay");
+
+GAME_SECTION(PlayFootStep) void PlayFootStep(Hero *hero, s32 groundType, s32 whichFoot, s32 sound, s32 volume)
+{
+	register s32 floor __asm__("$5") = groundType;
+	register s32 foot __asm__("$6") = whichFoot;
+	register float volumeBits __asm__("$9") = ({ union { s32 i; float f; } u; u.i = volume; u.f; });
+	if (sound) {
+		register s32 boots __asm__("$7") = 0;
+		register float heroBits __asm__("$4") = ({ union { Hero *p; float f; } u; u.p = hero; u.f; });
+		register MobyInstance *m __asm__("$2") = hero->gadgets[1].pMoby;
+		register u16 flags __asm__("$3");
+		if (m && (flags = m->bangles) == 1) {
+			register s32 zero __asm__("$0");
+			if (!({ union { Hero *p; float f; } u; u.f = heroBits; u.p; })->ground.magnetic) boots = zero;
+			else boots = flags;
+		}
+		register s32 shifted __asm__("$2") = ({ union { s32 i; float f; } u; u.f = volumeBits; u.i; }) << 10;
+		MobyInstance *body = ({ union { Hero *p; float f; } u; u.f = heroBits; u.p; })->pMoby;
+		sound_FootstepPlay(floor, foot, boots, 0, body, shifted / 30);
+	}
+}
 
 GAME_SECTION(FeetSounds) void FeetSounds(Hero *hero)
 {
@@ -633,9 +657,284 @@ GAME_SECTION(GetAnimScaledVal) float GetAnimScaledVal(Hero *hero, float *table, 
 	return fraction * table[idx] + (delta - fraction) * table[prev];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RotateAroundPoint);
-
+void DecomposeMtx4ToAng(volatile s128 *, vec4f *) __asm__("DecomposeMtx4ToAng");
 void RotateAroundPoint(Hero *, vec4, float, float, float) __asm__("RotateAroundPoint");
+
+GAME_SECTION(RotateAroundPoint) void RotateAroundPoint(Hero *self, vec4 point, float xrot, float yrot, float zrot)
+{
+	typedef struct rotationFrame {
+		/* 0x00 */ volatile s128 matrix[4];
+		/* 0x40 */ volatile s128 delta[4];
+		/* 0x80 */ union {
+			/* 0x00 */ float trig[4];
+			/* 0x00 */ volatile s128 before;
+		};
+		/* 0x90 */ union {
+			/* 0x00 */ float pair[4];
+			/* 0x00 */ volatile s128 after;
+		};
+	} rotationFrame_t;
+	rotationFrame_t work;
+	register Hero *hero __asm__("$9") = self;
+	register s128 arg __asm__("$5") = point.v;
+
+	register s32 zero __asm__("$7") = 0;
+	register vec4f *rot __asm__("$3") = &hero->rot;
+	register s128 pivot __asm__("vf9");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(pivot) : "r"(arg) : "memory");
+	register s128 sc __asm__("vf15");
+	register float rx __asm__("$f0") = hero->rot.x;
+	register float out __asm__("$5") = ({ union { vec4f *v; float i; } u; u.v = rot; u.i; });
+	register s32 rxBits __asm__("$4");
+	FLOAT_BITS_REG(rxBits, rx);
+	register s32 xBits __asm__("$10");
+	FLOAT_BITS_ORDERED(xBits, xrot);
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(rxBits));
+	register s32 yBits __asm__("$12");
+	FLOAT_BITS_ORDERED(yBits, yrot);
+	register s128 rxPair __asm__("$4");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(rxPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	register s32 zBits __asm__("$13");
+	FLOAT_BITS_ORDERED(zBits, zrot);
+	register s128 rxCos __asm__("$2");
+	MMI_ASM("prot3w %0, %1" : "=r"(rxCos) : "r"(rxPair));
+	register float sx __asm__("$f9") = vecLowFloatOrdered(rxPair);
+	float cx = vecLowFloat(rxCos);
+	work.trig[0] = sx;
+	work.trig[1] = cx;
+	register volatile s128 *matrix __asm__("$4") = work.matrix;
+	register float ry __asm__("$f0") = rot->y;
+	register s32 ryBits __asm__("$6");
+	FLOAT_BITS_ORDERED(ryBits, ry);
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(ryBits));
+	register s128 ryPair __asm__("$6");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(ryPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	register s128 ryCos __asm__("$2");
+	MMI_ASM("prot3w %0, %1" : "=r"(ryCos) : "r"(ryPair));
+	register float sy __asm__("$f0") = vecLowFloatOrdered(ryPair);
+	register float cy __asm__("$f3") = vecLowFloat(ryCos);
+	work.trig[0] = sy;
+	work.trig[1] = cy;
+	register float sxsy __asm__("$f5") = sx * sy;
+	register float cxsy __asm__("$f6") = cx * sy;
+	register float rz __asm__("$f1") = rot->z;
+	sy = -sy;
+	register s32 rzBits __asm__("$6");
+	FLOAT_BITS_ORDERED(rzBits, rz);
+	register float z2 __asm__("$f4") = cx * cy;
+	register float z1 __asm__("$f1") = cy * sx;
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(rzBits));
+	register s32 z0Bits __asm__("$11");
+	FLOAT_BITS_ORDERED(z0Bits, sy);
+	register s128 rzPair __asm__("$6");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(rzPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	register s128 a __asm__("$8");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(a) : "r"(zero), "r"(z0Bits));
+	register float sz __asm__("$f8") = vecLowFloatOrdered(rzPair);
+	register s128 rzCos __asm__("$2");
+	MMI_ASM("prot3w %0, %1" : "=r"(rzCos) : "r"(rzPair));
+	register s32 z1Bits __asm__("$14");
+	FLOAT_BITS_ORDERED(z1Bits, z1);
+	register float cz __asm__("$f0") = vecLowFloat(rzCos);
+	register float m11 __asm__("$f11") = sxsy * sz;
+	register float m10 __asm__("$f10") = cx * sz;
+	work.trig[1] = cz;
+	register float m21 __asm__("$f1") = cxsy * sz;
+	register s128 b __asm__("$7");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(b) : "r"(zero), "r"(z1Bits));
+	register float neg __asm__("$f2") = -cz;
+	register s32 wideZero __asm__("$11") = 0;
+	sxsy = cz * sxsy;
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(xBits));
+	cx = cx * cz;
+	VU0_ASM("sqc2 vf0, %0" : "=m"(work.matrix[3]));
+	cxsy = cxsy * cz;
+	work.trig[0] = sz;
+	cz = cy * cz;
+	VU0_ASM("sqc2 vf0, %0" : "=m"(work.delta[3]));
+	cy = cy * sz;
+	register s128 last __asm__("vf3") = work.matrix[3];
+	register s32 z2Bits __asm__("$14");
+	FLOAT_BITS_ORDERED(z2Bits, z2);
+	register s128 c __asm__("$6");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(c) : "r"(wideZero), "r"(z2Bits));
+	neg = neg * sx;
+	sxsy = sxsy - m10;
+	register s128 dLast __asm__("vf12") ; VU0_ASM("lqc2 %0, %1" : "=j"(dLast) : "m"(work.delta[3]));
+	cx = cx + m11;
+	sx = sx * sz;
+	register s32 y0 __asm__("$11");
+	FLOAT_BITS_ORDERED(y0, cy);
+	register s32 x0 __asm__("$14");
+	FLOAT_BITS_ORDERED(x0, cz);
+	register s128 xy0 __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy0) : "r"(y0), "r"(x0));
+	cxsy = cxsy + sx;
+	register s128 r0 __asm__("$3");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(r0) : "r"(a), "r"(xy0));
+	neg = neg + m21;
+	register s128 v0 __asm__("vf8");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(v0) : "r"(r0));
+	register s32 y1 __asm__("$8");
+	FLOAT_BITS_ORDERED(y1, cx);
+	register s32 x1 __asm__("$14");
+	FLOAT_BITS_ORDERED(x1, sxsy);
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(v0), "j"(pivot));
+	register s128 xy1 __asm__("$3");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy1) : "r"(y1), "r"(x1));
+	work.matrix[0] = v0;
+	register s128 r1 __asm__("$2");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(r1) : "r"(b), "r"(xy1));
+	register s128 v1 __asm__("vf7");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(v1) : "r"(r1));
+	register s32 y2 __asm__("$3");
+	FLOAT_BITS_ORDERED(y2, neg);
+	register s32 x2 __asm__("$7");
+	FLOAT_BITS_ORDERED(x2, cxsy);
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(v1), "j"(pivot));
+	register s128 xy2 __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy2) : "r"(y2), "r"(x2));
+	work.matrix[1] = v1;
+	register s128 r2 __asm__("$8");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(r2) : "r"(c), "r"(xy2));
+	register s128 v2 __asm__("vf6");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(v2) : "r"(r2));
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(v2), "j"(pivot));
+	work.matrix[2] = v2;
+	register s128 before __asm__("vf11");
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(before) : "j"(last), "j"(pivot));
+	register s128 xPair __asm__("$10");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(xPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	work.before = before;
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(yBits));
+	register float dx __asm__("$f6") = vecLowFloatOrdered(xPair);
+	register s128 yPair __asm__("$12");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	register s128 xCos __asm__("$6");
+	MMI_ASM("prot3w %0, %1" : "=r"(xCos) : "r"(xPair));
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(zBits));
+	register s128 yCos __asm__("$3");
+	MMI_ASM("prot3w %0, %1" : "=r"(yCos) : "r"(yPair));
+	register s128 zPair __asm__("$13");
+	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	register float ey __asm__("$f8") = vecLowFloatOrdered(yCos);
+	register s128 zCos __asm__("$2");
+	MMI_ASM("prot3w %0, %1" : "=r"(zCos) : "r"(zPair));
+	register float dy __asm__("$f7") = vecLowFloatOrdered(yPair);
+	register float ez __asm__("$f10") = vecLowFloatOrdered(zCos);
+	register float dxdy __asm__("$f4") = dx * dy;
+	register float p __asm__("$f2") = ey * ez;
+	register float dz __asm__("$f9") = vecLowFloatOrdered(zPair);
+	register float ex __asm__("$f5") = vecLowFloat(xCos);
+	float u = ey * dz;
+	register float w __asm__("$f1") = -dy;
+	register s32 zero1 __asm__("$10") = 0;
+	register s32 px __asm__("$8");
+	FLOAT_BITS_ORDERED(px, p);
+	register float cross __asm__("$f11") = dxdy * dz;
+	work.pair[0] = dx;
+	p = ex * ez;
+	work.pair[1] = ex;
+	register s32 py __asm__("$14");
+	FLOAT_BITS_ORDERED(py, u);
+	u = ex * dz;
+	work.pair[0] = dy;
+	p = p + cross;
+	work.pair[1] = ey;
+	register s32 pz __asm__("$11");
+	FLOAT_BITS_ORDERED(pz, w);
+	dxdy = ez * dxdy;
+	register s128 dA __asm__("$3");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(dA) : "r"(zero1), "r"(pz));
+	w = ex * dy;
+	register s128 dXY __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(dXY) : "r"(py), "r"(px));
+	register float n __asm__("$f3") = -ez;
+	register s128 dR __asm__("$10");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(dR) : "r"(dA), "r"(dXY));
+	dxdy = dxdy - u;
+	register s128 d0 __asm__("vf4");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(d0) : "r"(dR));
+	register s32 by __asm__("$11");
+	FLOAT_BITS_ORDERED(by, p);
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(v0), "j"(d0));
+	u = ey * dx;
+	register s32 zero2 __asm__("$8") = 0;
+	p = w * dz;
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(v1), "j"(d0));
+	n = n * dx;
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(v2), "j"(d0));
+	w = w * ez;
+	register s128 row0 __asm__("vf13");
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(row0) : "j"(last), "j"(d0));
+	dx = dx * dz;
+	work.trig[0] = xrot;
+	register s32 bx __asm__("$14");
+	FLOAT_BITS_ORDERED(bx, dxdy);
+	ex = ex * ey;
+	register s128 bxy __asm__("$3");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(bxy) : "r"(by), "r"(bx));
+	register s32 bz __asm__("$10");
+	FLOAT_BITS_ORDERED(bz, u);
+	register s128 bzw __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(bzw) : "r"(zero2), "r"(bz));
+	n = n + p;
+	w = w + dx;
+	register s128 bRow __asm__("$11");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(bRow) : "r"(bzw), "r"(bxy));
+	register s32 cZbits __asm__("$14");
+	FLOAT_BITS_ORDERED(cZbits, ex);
+	register s128 d1 __asm__("vf2");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(d1) : "r"(bRow));
+	register s128 czw __asm__("$3");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(czw) : "r"(zero2), "r"(cZbits));
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(v0), "j"(d1));
+	register s32 cYbits __asm__("$6");
+	FLOAT_BITS_ORDERED(cYbits, n);
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(v1), "j"(d1));
+	register s32 cXbits __asm__("$7");
+	FLOAT_BITS_ORDERED(cXbits, w);
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(v2), "j"(d1));
+	register s128 cxy __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(cxy) : "r"(cYbits), "r"(cXbits));
+	register s128 row1 __asm__("vf10");
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(row1) : "j"(last), "j"(d1));
+	register s128 cRow __asm__("$8");
+	MMI_ASM("pcpyld %0, %1, %2" : "=r"(cRow) : "r"(czw), "r"(cxy));
+	work.trig[1] = yrot;
+	register s128 d2 __asm__("vf1");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(d2) : "r"(cRow));
+	work.trig[2] = zrot;
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(v0), "j"(d2));
+	work.delta[2] = d2;
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(v1), "j"(d2));
+	work.pair[0] = dz;
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(v2), "j"(d2));
+	work.pair[1] = ez;
+	register s128 row2 __asm__("vf5");
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(row2) : "j"(last), "j"(d2));
+	work.delta[0] = d0;
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(v0), "j"(dLast));
+	work.delta[1] = d1;
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(v1), "j"(dLast));
+	work.matrix[0] = row0;
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(v2), "j"(dLast));
+	work.matrix[1] = row1;
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(last) : "j"(last), "j"(dLast));
+	work.matrix[2] = row2;
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(row0), "j"(pivot));
+	work.matrix[3] = last;
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(row1), "j"(pivot));
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(row2), "j"(pivot));
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(last) : "j"(last), "j"(pivot));
+	work.after = last;
+	VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(before) : "j"(last));
+	register s128 pos __asm__("vf1") = hero->pos.v;
+	VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(before));
+	hero->pos.v = pos;
+	DecomposeMtx4ToAng(matrix, ({union {vec4f *v; float i;} u;u.i=out;u.v;}));
+}
+
 void RotateAroundCG(Hero *, float, float, float) __asm__("RotateAroundCG");
 
 GAME_SECTION(RotateAroundCG) void RotateAroundCG(Hero *hero, float xrot, float yrot, float zrot)
@@ -1869,7 +2168,155 @@ GAME_SECTION(ResetWhoHitMe) void ResetWhoHitMe(Hero *hero)
 	hero->lastDamagedMeGadgetId = -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", UpdateReactionEffects);
+extern s32 worldUpdateTime;
+s32 D_220BB8 GAME_GP_DATA = 0;
+extern u8 FXSpawn[1];
+extern u8 *PartClassTexs[128];
+void MB_randSphere(vec4 &, float, float) __asm__("MB_randSphere");
+part *SpawnPart_097(vec4 &, vec4 &, s32, s32, s32, s32, s32, float, float, float, s32) __asm__("SpawnPart_097");
+void ShadowVolume_Electric(void *, MobyInstance *, s128, s32, s32, s32, s32, float) __asm__("ShadowVolume_Electric");
+void ShadowVolume_Ice(void *, MobyInstance *, s128, s32, float) __asm__("ShadowVolume_Ice");
+void MB_EndColorFlash(MobyInstance *, FlashVars *) __asm__("MB_EndColorFlash");
+void MB_StartColorFlash(MobyInstance *, s32, s32, FlashVars *) __asm__("MB_StartColorFlash");
+modPostFXDef_t &GetModPostFXDefDirectly(s32) __asm__("GetModPostFXDefDirectly");
+void CollDamageMobyDirect(MobyInstance *, moby *, s32, s128, s128, float) __asm__("CollDamageMobyDirect___dupe2");
+s128 MB_GetRandomShadowSurfacePoint(MobyInstance *, s32) __asm__("MB_GetRandomShadowSurfacePoint");
+void UpdateReactionEffects(Hero *) __asm__("UpdateReactionEffects");
+
+GAME_SECTION(UpdateReactionEffects) void UpdateReactionEffects(Hero *hero)
+{
+	modPostFXDef_t def;
+	typedef struct acidParticles {
+		/* 0x00 */ vec4 velocity;
+		/* 0x10 */ vec4 position;
+		/* 0x20 */ vec4 radius;
+	} acidParticles_t;
+	acidParticles_t particles;
+	if (!FastDecTimer(hero->timers.elecTimer)) ShadowVolume_Electric(FXSpawn, hero->pMoby, 0, 0xffff, 0xff204080, 2, 3, 1.0f);
+	if (hero->timers.freezeTimer > 0.0f) {
+		if (!FastDecTimer(hero->timers.freezeTimer)) {
+			hero->movementSpeedModifier = 0.65f;
+			def = GetModPostFXDefDirectly(3);
+			MB_StartColorFlash(hero->pMoby, 5, 0x80804000, 0);
+			ShadowVolume_Ice(FXSpawn, hero->pMoby, hero->move.actual.v, 0xffff, 1.0f);
+		} else {
+			hero->movementSpeedModifier = 1.0f;
+			MB_EndColorFlash(hero->pMoby, 0);
+		}
+	}
+	if (!FastDecTimer(hero->timers.acidTimer)) {
+		register float damage __asm__("$f20") = 0.0f;
+		def = GetModPostFXDefDirectly(7);
+		TargetVars *target = MB_getTargetVars(hero->pMoby);
+		if (target) {
+			register float hp __asm__("$f1") = target->maxHitPoints;
+			register float time __asm__("$f0") = def.sFXtimer;
+			register float factor __asm__("$f2") = def.fDamage;
+			damage = (hp * factor) / (time / 30.0f - 1.0f);
+		}
+		if (((s32)hero->pMoby + worldUpdateTime) % 20 == 0) {
+			register s32 scaleBits __asm__("$2") = 0x41200000;
+			MMI_OP("sq %1, %0" : "=m"(particles.radius.v) : "r"(scaleBits));
+			MB_StartColorFlash(hero->pMoby, 1, 0x80308010, 0);
+			CollDamageMobyDirect(hero->pMoby, hero->pAcidDamager, 0xa01, hero->pMoby->pos.v, 0, damage);
+			hero->useAcidDamagerGadgetId = 1;
+			register MobyInstance *m __asm__("$20") = hero->pMoby;
+			particles.position.v = MB_GetRandomShadowSurfacePoint(m, -1);
+			register vec4 *vel __asm__("$22") = &particles.velocity;
+			register vec4 *pos __asm__("$21") = &particles.position;
+			{
+				vec4 *v = vel;
+				for (register s32 i __asm__("$18") = 47; i >= 0; --i) {
+					MB_randSphere(*v, 0.05f, 0.075f);
+					register s128 offset __asm__("vf1");
+					VU0_ASM("lqc2 %0, %1" : "=j"(offset) : "m"(particles.velocity.v));
+					register s32 low __asm__("$4") = 10;
+					register s128 scale __asm__("vf3");
+					VU0_ASM("lqc2 %0, %1" : "=j"(scale) : "m"(particles.radius.v));
+					register s32 high __asm__("$5") = 30;
+					register s128 origin __asm__("vf2") = m->pos.v;
+					VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(scale));
+					VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(offset) : "j"(origin));
+					particles.position.v = offset;
+					register s32 frames __asm__("$16") = MB_randRangeInt(low, high);
+					s32 rotation = MB_randRangeInt(-1, -3);
+					register u8 *p __asm__("$16") = (u8 *)SpawnPart_097(*pos, *v, frames, 0x5a182, rotation, 0x70, 0, 105000.0f, 210000.0f, 0.0016666667f, 0);
+					if (p) {
+						p[3] = MB_rand(2) ? 0x48 : 0x44;
+						p[2] = *PartClassTexs[23];
+					}
+				}
+			}
+			{
+				register vec4 *v __asm__("$18") = vel;
+				for (register s32 i __asm__("$19") = 47; i >= 0; --i) {
+					MB_randSphere(*v, 0.015f, 0.06f);
+					register s128 offset __asm__("vf1");
+					VU0_ASM("lqc2 %0, %1" : "=j"(offset) : "m"(particles.velocity.v));
+					register s32 low __asm__("$4") = 10;
+					register s128 scale __asm__("vf3");
+					VU0_ASM("lqc2 %0, %1" : "=j"(scale) : "m"(particles.radius.v));
+					register s32 high __asm__("$5") = 30;
+					register s128 origin __asm__("vf2") = m->pos.v;
+					VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(scale));
+					VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(offset) : "j"(origin));
+					particles.position.v = offset;
+					register s32 frames __asm__("$16") = MB_randRangeInt(low, high);
+					s32 rotation = MB_randRangeInt(-1, -3);
+					register u8 *p __asm__("$16") = (u8 *)SpawnPart_097(*pos, *v, frames, 0x5a182, rotation, 0x40, 0, 81900.0f, 58800.0f, 0.0016666667f, 0);
+					if (p) {
+						p[3] = MB_rand(2) ? 0x48 : 0x44;
+						p[2] = *PartClassTexs[105];
+					}
+				}
+			}
+		}
+	}
+	register bool flatten __asm__("$16");
+	if (hero->pMoby->collDamage != 255) {
+		register s32 index __asm__("$2") = hero->pMoby->collDamage;
+		register COLL_DAM_OUT *data __asm__("$3") = CollDamage;
+		register s32 flags __asm__("$4") = data[index].damageFlags;
+		register s32 shifted __asm__("$16") = flags >> 3;
+		flatten = shifted & 1;
+	} else flatten = false;
+	if (D_220BB8) {
+		if (hero->pMoby->collDamage == 255) return;
+		if (!WhoHitMe(hero, CollDamage[hero->pMoby->collDamage].pDamager, flatten) && !flatten) return;
+	}
+	if (hero->pMoby->collDamage != 255 && (hero->state == 1 || hero->state == 29 || hero->fps.active == 2) && !flatten && !hero->timers.postHitInvinc) {
+		s32 flash = 1;
+		if (!g_gameType && g_gameRules == 1) {
+			MobyInstance *m = CollDamage[hero->pMoby->collDamage].pDamager;
+			// Ascend at most eight parents to identify the original damager.
+			register MobyInstance *next __asm__("$3") = m->pParent;
+			if (next) {
+				m = next->pParent;
+				if (m) {
+					register MobyInstance *next __asm__("$3") = m->pParent;
+					if (next) {
+						m = next->pParent;
+						if (m) {
+							register MobyInstance *next __asm__("$3") = m->pParent;
+							if (next) {
+								m = next->pParent;
+								if (m) {
+									register MobyInstance *next __asm__("$3") = m->pParent;
+									if (next) {
+										m = next->pParent;
+										if (!m) m = next;
+									}
+								} else m = next;
+							}
+						} else m = next;
+					}
+				} else m = next;
+			}
+			if (m && m->oClass == 0x23f7) flash = 0;
+		}
+		if (flash && !hero->timers.screenFlashRed) hero->timers.screenFlashRed = 18;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_005185d0);
 
@@ -1901,12 +2348,219 @@ GAME_SECTION(SendGetHitMessage) void SendGetHitMessage(Hero *hero, vec4 &getHitM
 		NetSendApplicationMessage((u8)nw->m_RussiaHouseTransportFlagHack, nw->MyConnectionIndex, -1, g_NetMessageId[10], sizeof(msg), &msg);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", Death);
+extern s32 mf_deathsInMission, TotalDeaths;
+extern s32 DeathsPerLevel[20] __asm__("D_171F70");
+extern u32 kGidObjectTypeMask, kGidObjectTypeShift;
+extern MobyInstance *MobyInstanceChain;
+
+typedef struct heroPlayerStats { // 0x2a0
+	/* 0x000 */ u32 healthReceived;
+	/* 0x004 */ u32 damageReceived;
+	/* 0x008 */ u32 ammoReceived;
+	/* 0x00c */ u32 timeChargeBooting;
+	/* 0x010 */ u32 numDeaths;
+	/* 0x014 */ u32 weaponKills[20];
+	/* 0x064 */ float weaponKillPercentage[20];
+	/* 0x0b4 */ u32 ammoUsed[20];
+	/* 0x104 */ u32 shotsThatHit[20];
+	/* 0x154 */ u32 shotsThatMiss[20];
+	/* 0x1a4 */ float shotAccuracy[20];
+	/* 0x1f4 */ u32 funcModKills[9];
+	/* 0x218 */ u32 funcModUsed[9];
+	/* 0x23c */ u32 timeSpentInVehicles[4];
+	/* 0x24c */ u32 killsWithVehicleWeaps[4];
+	/* 0x25c */ u32 killsFromVehicleSquashing[4];
+	/* 0x26c */ u32 killsWhileInVehicle;
+	/* 0x270 */ u32 vehicleShotsThatHit[4];
+	/* 0x280 */ u32 vehicleShotsThatMiss[4];
+	/* 0x290 */ float vehicleShotAccuracy[4];
+} heroPlayerStats_t;
+
+typedef struct heroGame {
+	/* 0x00 */ Guber base;
+	/* 0x18 */ s32 m_ResetWorld;
+} heroGame_t;
+
+extern heroGame_t TheGame;
+extern heroPlayerStats_t ST_PlayerStatistics[2];
+void Help_ClearUsedSinceDeath() __asm__("Help_ClearUsedSinceDeath");
+void FadeToBlack(s32, u32) __asm__("FadeToBlack");
+s32 IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
+void GUI_SetBoltMultiplier(s32, s32) __asm__("GUI_SetBoltMultiplier");
+Hero *GB_GetSingleHero() __asm__("GB_GetSingleHero");
+void GB_GameControllerKillReceieved(tNW_KillDeathMessage *) __asm__("GB_GameControllerKillReceieved");
+void GB_GameControllerHandleReceivedKillMessages() __asm__("GB_GameControllerHandleReceivedKillMessages");
+void SpawnBackpack(Hero *) __asm__("SpawnBackpack");
+s32 MB_NumValidRespawnNodes(s32) __asm__("MB_NumValidRespawnNodes");
+void MB_SelectRespawnNode(s32, MobyInstance *, void *) __asm__("MB_SelectRespawnNode");
+bool MB_ValidateRespawnNode(s32, MobyInstance *, void *) __asm__("MB_ValidateRespawnNode");
+void GUI_RadarSelect(s32, s32, void (*)(s32, MobyInstance *, void *), bool (*)(s32, MobyInstance *, void *), s32, void *) __asm__("GUI_RadarSelect");
+void Death(Hero *, bool) __asm__("Death");
+s32 iTagWrenchKill[2] __asm__("D_220C48") GAME_GP_DATA = {0};
+s32 iTagWrenchKillFlg[2] __asm__("D_220C50") GAME_GP_DATA = {0};
+s32 iTagDefensiveKill[2] __asm__("D_220C58") GAME_GP_DATA = {0};
+s32 iTagDefensiveKillFlg[2] __asm__("D_220C60") GAME_GP_DATA = {0};
+s32 iTagSniperKill[2] __asm__("D_220C68") GAME_GP_DATA = {0};
+s32 iTagSniperKillFlg[2] __asm__("D_220C70") GAME_GP_DATA = {0};
+s32 iTagNodeKill[1] __asm__("D_220C78") GAME_GP_DATA = {0};
+s32 iTagNodeKillFlg[1] __asm__("D_220C80") GAME_GP_DATA = {0};
+extern s32 iTagRoadKill[5] __asm__("D_3DD9B8");
+extern s32 iTagRoadKillFlg[5] __asm__("D_3DD9D0");
+s32 iTagMultiKill[3] __asm__("D_220C88") GAME_GP_DATA = {0};
+s32 iTagMultiKillFlg[3] __asm__("D_220C98") GAME_GP_DATA = {0};
+
+GAME_SECTION(Death) void Death(Hero *hero, bool suicide)
+{
+	if (hero->timers.noDeathTimer) return;
+	if (!g_gameType && !g_gameRules) {
+		((volatile s32 &)mf_deathsInMission) ++;
+		++TotalDeaths;
+		++DeathsPerLevel[(Level - 1) % 20];
+		Help_ClearUsedSinceDeath();
+		FadeToBlack(16, 0);
+		if (IsGameInChallengeMode()) {
+			HeroSave.boltMultLevel = 0;
+			HeroSave.boltMultSubLevel = 0;
+			GUI_SetBoltMultiplier(((s32 (**)(Hero *))hero->__vtable)[19](hero), HeroSave.boltMultLevel + 1);
+		}
+		TheGame.m_ResetWorld = 1;
+		return;
+	}
+
+	if (!hero->isLocal) {
+		s32 receivedState = ((RemoteHero *)hero)->receivedState;
+		if (receivedState != HERO_STATE_ICEWATER_FREEZE && receivedState != HERO_STATE_DEATH && receivedState != HERO_STATE_DEATHSAND_SINK &&
+			receivedState != HERO_STATE_DEATH_FALL && receivedState != HERO_STATE_DEATH_NO_FALL && receivedState != HERO_STATE_GET_FLATTENED &&
+			receivedState != HERO_STATE_WAIT_FOR_RESURRECT && hero && hero->state != HERO_STATE_DROPPED) {
+			(void)((volatile Hero *)hero)->pNetPlayer;
+		}
+	}
+	if (hero->state == HERO_STATE_WAIT_FOR_RESURRECT) return;
+	hero->hitPoints = 0.0f;
+	Help_ClearUsedSinceDeath();
+	IsGameInChallengeMode();
+	if (suicide) hero->lastDeathWasSuicide = 1;
+	else hero->lastDeathWasSuicide = 0;
+	bool called = false;
+	if (hero->previousType == HERO_TYPE_DEATH) called = hero->deathWasCalled != 0;
+	hero->deathWasCalled = 1;
+
+	if (hero->isLocal && !called) {
+		tNW_KillDeathMessage msg;
+		msg.deathData = 0;
+		Guber *killer = GetObject(hero->lastDamagedMeOwnerUID);
+		if (killer && ((killer->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 0 &&
+			(!((bool (**)(Guber *, s32))killer->__vtable)[7](killer, hero->mpTeam) || (u8)g_NW_GameOptions->gameFlags[0x32] > 0))
+			msg.killingPlayerIndex = ((Hero *)killer)->mpIndex;
+		else msg.killingPlayerIndex = -1;
+		msg.deadPlayerIndex = hero->mpIndex;
+		msg.deathState = hero->state;
+		msg.killingWeapon = hero->lastDamagedMeGadgetId;
+		msg.killerUID = hero->lastDamagedMeOwnerUID;
+		msg.killType = MB_rand(26);
+		msg.iTagFlg = -1;
+		msg.iTag = -1;
+		msg.netFrameTime = g_nwInfo.NetFrameTime;
+
+		bool killNearEnemyBase = false;
+		for (MobyInstance *m = MobyInstanceChain; m; m = m->pChain) {
+			if (m->oClass != 0x2075) continue;
+			u8 *vars = (u8 *)m->pVar;
+			if (((bool (**)(Hero *, s32))hero->__vtable)[7](hero, vars[0x2e4])) continue;
+			Hero *who = hero ? hero : GB_GetSingleHero();
+			vec4 work[2];
+			register s128 p __asm__("vf2") = who->pos.v;
+			register s128 v __asm__("vf1") = m->pos.v;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(p));
+			VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(v));
+			VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(v));
+			VU0_ASM("vsqrt Q, %0x" : : "j"(v));
+			work[0].v = v;
+			VU0_ASM("vwaitq" : : "m"(work[0]));
+			VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(v));
+			register s128 raw __asm__("$2");
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(raw) : "j"(v));
+			float dist = vecLowFloat(raw);
+			work[1].v = v;
+			if (dist <= 15.0f) {
+				if (vars[0x2e4] != 10) msg.deathData |= 1;
+				killNearEnemyBase = true;
+				break;
+			}
+		}
+
+		if (killNearEnemyBase) {
+			register s32 frame __asm__("$3") = ((volatile tNW_Info &)g_nwInfo).NetFrameTime;
+			register s32 elapsed __asm__("$2") = frame - hero->lastHackTime;
+			if ((hero->lastHackTime && elapsed < 7000) || CheckStateHistory(hero, HERO_STATE_BOLT_CRANK, 420)) msg.deathData |= 2;
+		}
+		if (hero->state == HERO_STATE_GET_FLATTENED) msg.deathData |= 4;
+		if (hero->lastDamagedMeGadgetId == 1) msg.deathData |= 8;
+		if (hero->lastDamagedMeGadgetId == 5) msg.deathData |= 16;
+		if (msg.killingPlayerIndex >= 0 && g_Hero[msg.killingPlayerIndex] && g_Hero[msg.killingPlayerIndex]->timers.multiKillTimer > 0.0f) msg.deathData |= 32;
+		if (g_gameType == 1 && msg.killingPlayerIndex != -1) {
+			s32 tag = -1, tagFlag = -1;
+			if (msg.deathData & 8) {
+				s32 index = MB_rand(2);
+				tag = iTagWrenchKill[index];
+				tagFlag = iTagWrenchKillFlg[index];
+			} else if (msg.deathData & 1) {
+				s32 index = MB_rand(2);
+				tag = iTagDefensiveKill[index];
+				tagFlag = iTagDefensiveKillFlg[index];
+			} else if (msg.deathData & 16) {
+				s32 index = MB_rand(2);
+				tag = iTagSniperKill[index];
+				tagFlag = iTagSniperKillFlg[index];
+			} else if (msg.deathData & 2) {
+				s32 index = MB_rand(1);
+				tag = iTagNodeKill[index];
+				tagFlag = iTagNodeKillFlg[index];
+			} else if (msg.deathData & 4) {
+				s32 index = MB_rand(5);
+				tag = iTagRoadKill[index];
+				tagFlag = iTagRoadKillFlg[index];
+			} else if (msg.deathData & 32) {
+				s32 index = MB_rand(3);
+				tag = iTagMultiKill[index];
+				tagFlag = iTagMultiKillFlg[index];
+			}
+
+			msg.iTag = tag;
+			msg.iTagFlg = tagFlag;
+		}
+		if (!g_nwInfo.onlyLocalPlayers) {
+			NetSendApplicationMessage((u8)g_nwInfo.m_RussiaHouseTransportFlagHack | 0x40, g_nwInfo.MyConnectionIndex, -1, playerStateMessageId[4], sizeof(msg), &msg);
+		}
+		GB_GameControllerKillReceieved(&msg);
+		GB_GameControllerHandleReceivedKillMessages();
+		ResetWhoHitMe(hero);
+	}
+
+	if (g_gameType == 1) {
+		if (!called) hero->timers.resurrectWait = (s16)((u32)g_NW_GameOptions->gameFlags[0x24] * 60.0f);
+		((void (**)(Hero *, s32, s32, s32, s32))hero->__vtable)[15](hero, HERO_STATE_WAIT_FOR_RESURRECT, 0, 1, 1);
+		hero->damageMultipler = 1.0f;
+		hero->timers.armorLevelTimer = 0;
+		hero->armorLevel = 0;
+		hero->timers.damageMuliplierTimer = 0;
+		if (((volatile Hero *)hero)->isLocal && !hero->lastDeathWasSuicide && !called && !g_GameControllerData.gameIsOver) SpawnBackpack(hero);
+	} else {
+		hero->timers.resurrectWait = 360;
+		((void (**)(Hero *, s32, s32, s32, s32))hero->__vtable)[15](hero, HERO_STATE_WAIT_FOR_RESURRECT, 0, 1, 1);
+		if (hero->mpIndex < 2) ++ST_PlayerStatistics[hero->mpIndex].numDeaths;
+	}
+	if (hero->isLocal) hero->anim.speed = 0.0f;
+	hero->forceSwingSwitch = 0;
+	if (hero->isLocal && g_gameType == 1 && !g_GameControllerData.gameIsOver && g_NW_GameOptions->gameFlags[0x24] >= 0) {
+		if (MB_NumValidRespawnNodes(((s32 (**)(Hero *))hero->__vtable)[19](hero)) > 0)
+			GUI_RadarSelect(((s32 (**)(Hero *))hero->__vtable)[19](hero), 16, MB_SelectRespawnNode, MB_ValidateRespawnNode, 3, 0);
+	}
+}
 
 SpawnPointData *MF_GetBestSpawnPoint(Hero *) __asm__("MF_GetBestSpawnPoint");
 void Warp(Hero *, vec4 &, vec4f &, s32, s32, s32, bool, bool) __asm__("Warp");
 bool GB_GetCOOPRespawnHoverBike(Hero *) __asm__("GB_GetCOOPRespawnHoverBike");
-void MB_EndColorFlash(MobyInstance *, FlashVars *) __asm__("MB_EndColorFlash");
 void HudAmmo_AddGadget(s32, s32, s32) __asm__("HudAmmo_AddGadget");
 void GB_GetResurrectionSpot(Hero *, vec4 &, vec4f &, bool) __asm__("GB_GetResurrectionSpot");
 void GUI_CancelRadarSelect(s32) __asm__("GUI_CancelRadarSelect");
@@ -2055,7 +2709,6 @@ GAME_SECTION(DeIceMe) void DeIceMe(Hero *hero)
 s32 GetGadgetLevel(GadgetBox *, s32) __asm__("GetGadgetLevel");
 typedef void (*spawnBackpackCallback)(Hero *, vec3 *, vec3 *, s32, s32);
 spawnBackpackCallback *MobyGetInterface(s32, s32, s32) __asm__("MobyGetInterface___dupe2");
-void SpawnBackpack(Hero *) __asm__("SpawnBackpack");
 
 GAME_SECTION(SpawnBackpack) void SpawnBackpack(Hero *hero)
 {
@@ -2469,7 +3122,45 @@ GAME_SECTION(GetIdealThrustForWalk) void GetIdealThrustForWalk(Hero *hero)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", Turn3D_XYZ);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", Turn3D);
+void Turn3D_XYZ(Hero *, float, float, float) __asm__("Turn3D_XYZ");
+
+static inline s128 turn3DTransform(mtx4 *src, vec4 *vec)
+{
+	register mtx4 *m __asm__("$3") = src;
+	register s128 input __asm__("vf3") = vec->v;
+	register s128 a __asm__("vf2") = m->m_v0.v;
+	register s128 col __asm__("vf1");
+	VU0_OP("vmulax.xyzw ACC, %0, %2x\n\t"
+		"lqc2 %1, 0x10(%3)\n\t"
+		"vmadday.xyzw ACC, %1, %2y\n\t"
+		"lqc2 %0, 0x20(%3)\n\t"
+		"lqc2 %1, 0x30(%3)\n\t"
+		"vmaddaz.xyzw ACC, %0, %2z\n\t"
+		"vmaddw.xyzw %0, %1, %2w"
+	: "+&j"(a), "=&j"(col) : "j"(input), "r"(m), "m"(m->m_v1.v), "m"(m->m_v2.v), "m"(m->m_v3.v));
+	return a;
+}
+
+GAME_SECTION(Turn3D) void Turn3D(Hero *hero, float gain, float damp, float limit, s32 turnDir)
+{
+	float rotZ;
+	register float zero __asm__("$f20");
+	register s128 bits __asm__("$0");
+	zero = vecLowFloat(bits);
+	vec4 saved[1];
+	s128 out = turn3DTransform(&hero->invMtx, &hero->turn.idealVec);
+	register s128 raw __asm__("$2");
+	VU0_OP("qmfc2.ni %0, %1" : "=r"(raw) : "j"(out));
+	register s128 y __asm__("$3");
+	float yy;
+	float xx;
+	MMI_OP("prot3w %0, %3\n\tmtc1 %0, %1\n\tmtc1 %3, %2" : "=&r"(y), "=f"(yy), "=f"(xx) : "r"(raw));
+	saved[0].v = raw;
+	float angle = FastArcTan(xx, yy);
+	rotZ = zero;
+	hero->turn.diff = AccelDeltAng(rotZ, angle, hero->turn.speed, gain,damp,limit,turnDir);
+	Turn3D_XYZ(hero, zero, zero, rotZ);
+}
 
 GAME_SECTION(Turn) void Turn(Hero *hero, float gain, float damp, float limit, s32 turnDir)
 {
@@ -3156,11 +3847,402 @@ GAME_SECTION(ForwardComponent) float ForwardComponent(Hero *hero, s128 v)
 	return bits;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ScaleMotion);
+void ScaleMotion(Hero *, float) __asm__("ScaleMotion");
+GAME_SECTION(ScaleMotion) void ScaleMotion(Hero *hero, float scale)
+{
+	float scaled = hero->thrust.actual * scale;
+	register s128 factor __asm__("vf1");
+	// The EE zero register supplies the 64-bit zero for the scalar transfer.
+	register long zero __asm__("$0");
+	register s32 raw __asm__("$2");
+	FLOAT_BITS_REG(raw, scale);
+	register long bits __asm__("$2") = raw + zero;
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "e"(bits));
+	register s128 actual __asm__("vf6") = hero->move.actual.v;
+	register s128 behavior __asm__("vf4") = hero->move.actualFromBehavior.v;
+	VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(actual) : "j"(factor));
+	register s128 gravity __asm__("vf5") = hero->move.actualFromBehaviorGrav.v;
+	VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(behavior) : "j"(factor));
+	register s128 movement __asm__("vf3") = hero->move.behavior.v;
+	VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(gravity) : "j"(factor));
+	register s128 taper __asm__("vf2") = hero->move.taper.v;
+	VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(movement) : "j"(factor));
+	VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(taper) : "j"(factor));
+	hero->thrust.actual = scaled;
+	hero->move.actual.v = actual;
+	hero->move.actualFromBehavior.v = behavior;
+	hero->move.actualFromBehaviorGrav.v = gravity;
+	VU0_ASM("sqc2 %1, %0" : "=m"(hero->move.behavior.v) : "j"(movement));
+	hero->move.taper.v = taper;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", JumpTranslation);
+void JumpTranslation(Hero *, float) __asm__("JumpTranslation");
+GAME_SECTION(JumpTranslation) void JumpTranslation(Hero *hero, float accel)
+{
+	vec4 work[7];
+	s32 strafe;
+	s32 mode = hero->gravityType;
+	switch (mode) {
+	case 0: {
+		register float angle __asm__("$f3") = hero->turn.ideal;
+		float thrust = hero->thrust.ideal;
+		if (hero->stateType == HERO_TYPE_JUMP && hero->jump.minForwardThrust && hero->coll.contact)
+			thrust = NtscPalSpeedPerSecAdjuster * 5.0f * hero->heroSpeedAdjuster;
+		if (hero->ground.stickLanding && hero->state == HERO_STATE_DOUBLE_JUMP)
+			thrust = thrust <? (NtscPalSpeedPerSecAdjuster * hero->heroSpeedAdjuster);
+		register s32 angleBits __asm__("$5");
+		FLOAT_BITS_ORDERED(angleBits, angle);
+		register s32 w __asm__("$4") = fastZeroOrdered();
+		register s32 z __asm__("$2") = fastZeroOrdered();
+		register s128 zw __asm__("$3");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
+		register s128 sc __asm__("vf15");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(angleBits));
+		register s128 target __asm__("vf2");
+		VU0_ASM("lqc2 %0, %1" : "=j"(target) : "m"(work[3].v));
+		register s128 pair __asm__("$5");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(sc) : "i"(VU0_SIN_COS));
+		register s128 motion __asm__("vf1") = hero->move.behavior.v;
+		register s128 tmp __asm__("$2");
+		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pair));
+		register float sine __asm__("$f2") = vecLowFloatOrdered(pair);
+		register float cosine __asm__("$f3") = vecLowFloat(tmp);
+		register float y __asm__("$f1") = sine * thrust;
+		register float x __asm__("$f0") = cosine * thrust;
+		((float *)work)[0] = sine;
+		((float *)work)[1] = cosine;
+		register s32 yBits __asm__("$6");
+		FLOAT_BITS_REG(yBits, y);
+		register s32 xBits __asm__("$7");
+		FLOAT_BITS_REG(xBits, x);
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(tmp) : "r"(yBits), "r"(xBits));
+		MMI_ASM("pcpyld %0, %0, %1" : "+r"(zw) : "r"(tmp));
+		register s128 input __asm__("vf3");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(input) : "r"(zw));
+		VU0_ASM("vmove.xyz %0, %1" : "+j"(target) : "j"(input));
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(input) : "j"(target));
+		VU0_ASM("vmove.z %0, %1" : "+j"(input) : "j"(motion));
+		work[3].v = target;
+		VU0_ASM("vmul.xyzw %0, %0, %1" : "+j"(motion) : "j"(input));
+		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(target) : "j"(input));
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(motion));
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(target));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(tmp) : "j"(motion));
+		register float dot __asm__("$f0") = vecLowFloatOrdered(tmp);
+		VU0_ASM("vsqrt Q, %0x" : : "j"(target));
+		register float neg __asm__("$f2") = -dot;
+		work[3].v = input;
+		work[0].v = motion;
+		work[1].v = target;
+		VU0_ASM("vwaitq" : : : "memory");
+		VU0_ASM("lqc2 %0, %1" : "=j"(motion) : "m"(hero->move.behavior.v));
+		VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(target));
+		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(motion));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(tmp) : "j"(target));
+		register float len __asm__("$f4") = vecLowFloatOrdered(tmp);
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(motion));
+		register float lenTest __asm__("$f0") = len;
+		VU0_ASM("vsqrt Q, %0x" : : "j"(motion));
+		work[2].v = target;
+		work[0].v = motion;
+		VU0_ASM("vwaitq" : : : "memory");
+		register float zero __asm__("$f1") = 0.0f;
+		VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(motion));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(tmp) : "j"(motion));
+		register float speed __asm__("$f3") = vecLowFloatOrdered(tmp);
+		work[1].v = motion;
+		if (lenTest == zero || speed == zero) neg = zero;
+		else {
+			neg /= len;
+			neg /= speed;
+		}
+		if (hero->state == HERO_STATE_SKYDIVE) neg = neg + 0.5f;
+		else neg = (neg + 1.0f) * 1.5f;
+		VU0_ASM("lqc2 %0, %1" : "=j"(motion) : "m"(hero->move.behavior.v));
+		VU0_ASM("lqc2 %0, %1" : "=j"(target) : "m"(work[3].v));
+		register float maxScale __asm__("$f0") = 3.0f;
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(target) : "j"(motion));
+		register float minScale __asm__("$f1") = 1.0f;
+		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(motion) : "j"(target));
+		neg = neg <? maxScale;
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(motion));
+		neg = neg >? minScale;
+		VU0_ASM("vsqrt Q, %0x" : : "j"(motion));
+		accel *= neg;
+		work[3].v = target;
+		work[0].v = motion;
+		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(motion));
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(tmp) : "j"(motion));
+		float delta = vecLowFloatOrdered(tmp);
+		work[1].v = motion;
+		if (delta > accel) {
+			register s128 src __asm__("vf4");
+			VU0_ASM("lqc2 %0, %1" : "=j"(src) : "m"(work[3].v));
+			register s32 bits __asm__("$2");
+			FLOAT_BITS_ORDERED(bits, accel);
+			VU0_ASM("qmtc2.ni %1, %0" : "=j"(target) : "r"(bits));
+			VU0_ASM("vmove.xyzw %0, %1" : "=j"(input) : "j"(src));
+			VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(motion) : "j"(input));
+			VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(motion));
+			VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(target), "j"(motion));
+			register s64 length __asm__("$2");
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(length) : "j"(motion));
+			work[0].v = motion;
+			if (length) {
+				VU0_ASM("vwaitq\n\tvmove.xyzw %0, %1\n\tvmulq.xy %0, %0, Q" : "=j"(input) : "j"(src));
+				work[3].v = input;
+			} else {
+				VU0_ASM("vsub.xy %0, vf0, vf0" : "+j"(input));
+				work[3].v = input;
+			}
+		}
+		VU0_ASM("lqc2 %0, %1" : "=j"(target) : "m"(hero->move.behavior.v));
+		register Hero *owner __asm__("$4") = hero;
+		motion = work[3].v;
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(target) : "j"(motion));
+		hero->move.behavior.v = target;
+		float wind = ForwardComponent(owner, hero->wind.vel.v);
+		hero->thrust.actual = hero->move.forwardSpeed - wind;
+		strafe = hero->lockOn.strafing;
+		break;
+	}
+	case 1:
+	case 2: {
+		work[4].v = hero->turn.idealVec.v;
+		register vec4 *dest __asm__("$5") = &work[3];
+		register vec4 *adjust __asm__("$18") = dest;
+		register float dist __asm__("$f20") = hero->thrust.ideal;
+		ScaleRelativeZ(hero, *dest, work[4], 0.0f);
+		register s128 src __asm__("vf5") = work[3].v;
+		register s128 ones __asm__("vf1");
+		VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+		register s32 amount __asm__("$2");
+		FLOAT_BITS_ORDERED(amount, dist);
+		work[6].v = ones;
+		register s128 mag __asm__("vf3");
+		register s128 direction __asm__("vf4");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(mag) : "r"(amount));
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(direction) : "j"(src));
+		register s128 squared __asm__("vf2");
+		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(squared) : "j"(direction));
+		VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(squared));
+		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(ones) : "j"(squared));
+		VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(mag), "j"(ones));
+		register s64 length __asm__("$2");
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(length) : "j"(ones));
+		work[0].v = ones;
+		if (length) {
+			VU0_ASM("vwaitq\n\tvmove.xyzw %0, %1\n\tvmulq.xyz %0, %0, Q" : "=j"(direction) : "j"(src));
+		} else {
+			VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(direction));
+		}
+		register s128 bitsZero __asm__("$0");
+		register float zero __asm__("$f22") = vecLowFloatOrdered(bitsZero);
+		register vec4 *current __asm__("$16") = &hero->move.behavior;
+		register vec4 *plane __asm__("$5") = &work[5];
+		VU0_ASM("sqc2 %1, %0" : "=m"(work[3].v) : "j"(direction));
+		register vec4 *cur __asm__("$6") = current;
+		register float flat __asm__("$f12") = zero;
+		register Hero *player __asm__("$4") = hero;
+		ScaleRelativeZ(player, *plane, *cur, flat);
+		register s128 desired __asm__("vf2");
+		VU0_ASM("lqc2 %0, %1" : "=j"(desired) : "m"(work[3].v));
+		register Hero *owner __asm__("$4") = hero;
+		register s128 velocity __asm__("vf1");
+		VU0_ASM("lqc2 %0, %1" : "=j"(velocity) : "m"(work[5].v));
+		register vec4 *goal __asm__("$5") = adjust;
+		VU0_ASM("vmul.xyzw %0, %0, %1" : "+j"(velocity) : "j"(desired));
+		VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(velocity));
+		desired = work[6].v;
+		VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(velocity) : "j"(desired));
+		register s128 word __asm__("$2");
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(word) : "j"(velocity));
+		register float dot __asm__("$f0") = vecLowFloatOrdered(word);
+		work[0].v = velocity;
+		dist = -dot;
+		register float len __asm__("$f21") = RelativeXYComponent(owner, *goal);
+		float speed = RelativeXYComponent(hero, *current);
+		if (len == zero || speed == zero) dist = zero;
+		else {
+			dist /= len;
+			dist /= speed;
+		}
+		float lower = 1.0f;
+		register Hero *self __asm__("$4") = hero;
+		register float coeff __asm__("$f2") = 1.5f;
+		register vec4 *dst __asm__("$5") = adjust;
+		dist += lower;
+		register float upper __asm__("$f1") = 3.0f;
+		VU0_ASM("lqc2 %0, %1" : "=j"(velocity) : "m"(work[3].v));
+		register vec4 *source __asm__("$6") = adjust;
+		desired = hero->move.behavior.v;
+		dist *= coeff;
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(velocity) : "j"(desired));
+		register float reset __asm__("$f12") = 0.0f;
+		VU0_ASM("sqc2 %1, %0" : "=m"(work[3].v) : "j"(velocity));
+		dist = (dist <? upper) >? lower;
+		ScaleRelativeZ(self, *dst, *source, reset);
+		accel *= dist;
+		if (RelativeXYComponent(hero, *adjust) > accel) ScaleRelativeXY(hero, *adjust, *adjust, accel);
+		VU0_ASM("lqc2 %0, %1" : "=j"(desired) : "m"(work[3].v));
+		VU0_ASM("lqc2 %0, %1" : "=j"(velocity) : "m"(hero->move.behavior.v));
+		float forward = hero->move.forwardSpeed;
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(velocity) : "j"(desired));
+		strafe = hero->lockOn.strafing;
+		VU0_ASM("sqc2 %1, %0" : "=m"(hero->move.behavior.v) : "j"(velocity));
+		hero->thrust.actual = forward;
+		break;
+	}
+	default:
+		return;
+	}
+	if ((strafe || (hero->fps.active == 1 && PadRingBitsOn(0x28, 2, 0, hero->pPad) && HandGadgetID(hero) != 1 && HandGadgetID(hero) != 15)) && hero->state != HERO_STATE_CHARGE_JUMP)
+		hero->thrust.actual = hero->move.speed2D;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", JumpThrustGrav);
+float RelativeZComponent(Hero *, vec4 &) __asm__("RelativeZComponent");
+void VerticalThrust(Hero *, vec4 &, vec4 &, float) __asm__("VerticalThrust");
+void JumpThrustGrav(Hero *) __asm__("JumpThrustGrav");
+GAME_SECTION(JumpThrustGrav) void JumpThrustGrav(Hero *hero)
+{
+	vec4 work[4];
+	float value;
+	if (hero->state != HERO_STATE_LEDGE_JUMP || hero->timers.state >= 2) {
+		if (hero->timers.state < hero->jump.pushOffTime) {
+			register vec4 *v __asm__("$16") = &hero->move.behavior;
+			ScaleRelativeZ(hero, *v, *v, 0.0f);
+			AddGravity(hero, *v, *v, NtscPalAccelPerSecAdjuster * 48.0f * hero->heroSpeedAdjuster);
+		} else if (hero->jump.land_timer) {
+			register vec4 *v __asm__("$16") = &hero->move.behavior;
+			ScaleRelativeZ(hero, *v, *v, 0.0f);
+			AddGravity(hero, *v, *v, NtscPalAccelPerSecAdjuster * 54.0f * hero->heroSpeedAdjuster);
+		} else {
+			register vec4 *v __asm__("$16") = &hero->move.behavior;
+			AddGravity(hero, *v, *v, hero->jump.gravity);
+			float speed = RelativeZComponent(hero, *v);
+			speed = speed >? -hero->jump.maxFallSpeed;
+			ScaleRelativeZ(hero, *v, *v, speed);
+		}
+	}
+	if (hero->state == HERO_STATE_DOUBLE_JUMP) {
+		float rate = NtscPalSpeedPerSecAdjuster;
+		register Hero *owner __asm__("$4") = hero;
+		register float coeff __asm__("$f1") = 7.0f;
+		register vec4 *delta __asm__("$5") = &work[1];
+		register s128 b __asm__("vf2");
+		VU0_ASM("lqc2 %0, %1" : "=j"(b) : "m"(hero->jump.takeoffPos.v));
+		rate *= coeff;
+		register float adjust __asm__("$f2") = hero->heroSpeedAdjuster;
+		register s128 a __asm__("vf1") = hero->pos.v;
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+		VU0_ASM("sqc2 %1, %0" : "=m"(work[1].v) : "j"(a));
+		float speed = rate * adjust;
+		float h = RelativeZComponent(owner, *delta);
+		register s32 w __asm__("$7") = fastZeroOrdered();
+		register s32 z __asm__("$6") = 0x3f800000;
+		register s128 zw __asm__("$2");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
+		register s32 y __asm__("$5") = fastZeroOrdered();
+		register s32 x __asm__("$4") = fastZeroOrdered();
+		register s128 xy __asm__("$3");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(y), "r"(x));
+		register s128 point __asm__("$4");
+		MMI_ASM("pcpyld %0, %1, %2" : "=r"(point) : "r"(zw), "r"(xy));
+		register s128 axis __asm__("vf5") = hero->mtx.m_v0.v;
+		register s128 low __asm__("vf3");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(low) : "r"(point));
+		register mtx4 *m __asm__("$9") = &hero->mtx;
+		work[2].v = low;
+		VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(axis), "j"(low));
+		y = fastZeroOrdered();
+		x = 0x402ccccd;
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(y), "r"(x));
+		register float height __asm__("$f21") = h;
+		MMI_ASM("pcpyld %0, %1, %2" : "=r"(point) : "r"(zw), "r"(xy));
+		register vec4 *end __asm__("$5") = &work[3];
+		VU0_ASM("lqc2 %0, 0x10(%1)" : "=j"(a) : "r"(m), "m"(m->m_v1.v));
+		register s32 flags __asm__("$6") = 2;
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(b) : "r"(m), "m"(m->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(a), "j"(low));
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(a) : "r"(m), "m"(m->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(b), "j"(low));
+		register s128 pos __asm__("vf6") = hero->pos.v;
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(a) : "j"(low));
+		work[0].v = a;
+		register MobyInstance *except __asm__("$7") = 0;
+		work[2].v = a;
+		register s32 option __asm__("$8") = 0;
+		register s128 high __asm__("vf4");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(high) : "r"(point));
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(pos));
+		work[3].v = high;
+		VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(axis), "j"(high));
+		work[2].v = a;
+		register vec4 *start __asm__("$4") = &work[2];
+		VU0_ASM("lqc2 %0, 0x10(%1)" : "=j"(a) : "r"(m), "m"(m->m_v1.v));
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(b) : "r"(m), "m"(m->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(a), "j"(high));
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(a) : "r"(m), "m"(m->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(b), "j"(high));
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(a) : "j"(high));
+		work[3].v = a;
+		work[0].v = a;
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(pos));
+		work[3].v = a;
+		if (!CollLine_Fix(start, end, flags, except, option)) {
+			if (height > 2.8f) speed *= 0.47f;
+			else if (height > 2.2f) speed *= 0.7f;
+		} else {
+			if (height > 2.1f) speed *= 0.45f;
+			else if (height > 1.7f) speed *= 0.7f;
+		}
+		if (hero->timers.state < 8) {
+			register vec4 *v __asm__("$16") = &hero->move.behavior;
+			value = RelativeZComponent(hero, *v);
+			if (value < speed) Delt(value, speed, NtscPalAccelPerSecAdjuster * 150.0f * hero->heroSpeedAdjuster);
+			ScaleRelativeZ(hero, *v, *v, value);
+		}
+		return;
+	}
+	register s32 first __asm__("$16") = hero->jump.up_thrust == 0.0f && hero->jump.up_thrust_total == 0.0f;
+	if ((hero->pPad->bits & Pad_MappedPad(0x40, hero->mpIndex)) || first || hero->state == HERO_STATE_WATER_JUMP) {
+		if (hero->jump.ideal_height < hero->jump.maxHeight && hero->timers.state <= hero->jump.maxUpTime) {
+			float step = (hero->jump.maxHeight - hero->jump.minHeight) / hero->jump.maxUpTime;
+			float target = (hero->jump.ideal_height + step) <? hero->jump.maxHeight;
+			hero->jump.ideal_height = target;
+			hero->jump.up_thrust += fastSqrt((target + target) * hero->jump.gravity) - hero->jump.up_thrust_total - hero->jump.up_thrust;
+		}
+	}
+	if (hero->timers.state >= hero->jump.pushOffTime && hero->jump.up_thrust > 0.0f) {
+		VerticalThrust(hero, hero->move.behavior, hero->move.behavior, hero->jump.up_thrust);
+		hero->jump.up_thrust_total += hero->jump.up_thrust;
+		hero->jump.up_thrust = 0.0f;
+	}
+	if (hero->jump.useNonParabAscent && hero->timers.state >= hero->jump.nonParab.startThrustTime && hero->timers.state < hero->jump.nonParab.endThrustTime) {
+		s32 sentinel = -1;
+		register float ptr __asm__("$6") = ({ union { /* 0x00 */ float f; /* 0x00 */ HeroJumpNonParab *p; } u; u.p = &hero->jump.nonParab; u.f; });
+		HeroJumpNonParab *np = ({ union { /* 0x00 */ float f; /* 0x00 */ HeroJumpNonParab *p; } u; u.f = ptr; u.p; });
+		register float adjust __asm__("$f0") = hero->heroSpeedAdjuster;
+		register float frame __asm__("$f1") = np->thrustStageTimer;
+		register vec4 *v __asm__("$8") = &hero->move.behavior;
+		frame += adjust;
+		register float word __asm__("$f0");
+		HERO_FRAME_TO_WORD(word, frame);
+		s32 timer;
+		FLOAT_BITS_REG(timer, word);
+		np->thrustStageTimer = timer;
+		while (np->thrustStageIndex == sentinel || np->thrustStageTimer >= np->thrustTable[np->thrustStageIndex].time) {
+			np->thrustStageIndex++;
+			np->thrustStageTimer = 0;
+			float thrust = np->thrustTable[np->thrustStageIndex].initThrust;
+			if (thrust != -999999.0f) np->thrust = thrust * NtscPalAccelPerSecAdjuster * hero->heroSpeedAdjuster;
+			sentinel = -1;
+		}
+		if (np->thrustStageTimer > 0)
+			np->thrust += np->thrustTable[np->thrustStageIndex].thrustDelta * NtscPalAccelPerSecAdjuster * hero->heroSpeedAdjuster;
+		VerticalThrust(hero, *v, *v, np->thrust);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", JumpTurnTrans);
 
@@ -3213,7 +4295,284 @@ chosen:
 	ScaleRelativeZ(hero, hero->attack.idealVec, hero->attack.idealVec, 0.0f);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", SetBankTwistSway);
+float FastSin(float) __asm__("FastSin");
+float FastCos(float) __asm__("FastCos");
+void SetBankTwistSway(Hero *) __asm__("SetBankTwistSway");
+GAME_SECTION(SetBankTwistSway) void SetBankTwistSway(Hero *hero)
+{
+	if ((hero->lockOn.strafing || (hero->fps.active == 1 && PadRingBitsOn(0x28, 2, 0, hero->pPad) && HandGadgetID(hero) != 1 && HandGadgetID(hero) != 15)) && hero->state != 16 &&
+		hero->stickStrength > 0.15f && hero->state != 11 && hero->state != 100 && hero->state != 103 && !hero->lockOn.strafingBack) {
+		register float gain __asm__("$f1") = *(volatile float *)&NtscPalAccelAdjuster;
+		gain *= 0.037f;
+		register float speed __asm__("$f2") = hero->heroSpeedAdjuster;
+		register float damp __asm__("$f4") = 0.27f;
+		register float coeff __asm__("$f3") = 0.025f;
+		hero->tweaker[0].gain = gain * speed;
+		hero->tweaker[0].damp = *(volatile float *)&NtscPalAccelAdjuster * damp * speed;
+		hero->tweaker[1].gain = *(volatile float *)&NtscPalAccelAdjuster * coeff * speed;
+		hero->tweaker[1].damp = *(volatile float *)&NtscPalAccelAdjuster * damp * speed;
+		register float diff __asm__("$f1");
+		if (hero->gravityType) diff = ZRotDiffSpherical(hero, hero->lockOn.strafeIdealVec, 0);
+		else diff = FastSubRots(hero->lockOn.strafeRot, hero->rot.z);
+		hero->tweaker[0].target.z = diff;
+		hero->tweaker[1].target.z = -diff;
+		return;
+	}
+	register s32 two __asm__("$19") = 2;
+	if (hero->state == two) {
+		register float damp __asm__("$f1") = 0.2f;
+		register float gain __asm__("$f0") = 0.04f;
+		register float head __asm__("$f2") = 0.02f;
+		hero->tweaker[0].gain = gain;
+		hero->tweaker[0].damp = damp;
+		hero->tweaker[1].gain = gain;
+		hero->tweaker[1].damp = damp;
+		hero->tweaker[2].gain = gain;
+		hero->tweaker[2].damp = damp;
+		hero->tweaker[3].gain = head;
+		hero->tweaker[3].damp = damp;
+		if (hero->subState == 1) {
+			register float turn __asm__("$f2") = hero->turn.speed;
+			register float factor __asm__("$f1") = 17.0f;
+			register float diff __asm__("$f0") = *(volatile float *)&hero->turn.diff;
+			register float angle __asm__("$f8") = fastAbs(diff);
+			register float bank __asm__("$f7") = turn * factor;
+			register float scale __asm__("$f0") = 3.0f;
+			register float negative __asm__("$f9") = -angle;
+			bank = (bank <? 1.4f) >? -1.4f;
+			bank = (bank <? (angle * scale)) >? (negative * scale);
+			if (hero->walk.qturning) {
+				register float accel __asm__("$f1") = *(volatile float *)&NtscPalAccelAdjuster;
+				register float dampRate __asm__("$f4") = 0.3f;
+				register float d __asm__("$f2") = accel * dampRate;
+				register float speed __asm__("$f5") = hero->heroSpeedAdjuster;
+				register float gainRate __asm__("$f0") = 0.055f;
+				accel *= gainRate;
+				register float maxBank __asm__("$f3") = 1.1f;
+				register float minBank __asm__("$f0") = -1.1f;
+				d *= speed;
+				bank = bank <? maxBank;
+				accel *= speed;
+				bank = bank >? minBank;
+				register float g __asm__("$f6") = 0.07f;
+				bank = bank <? angle;
+				hero->tweaker[1].damp = d;
+				bank = bank >? negative;
+				hero->tweaker[1].gain = accel;
+				register float rate __asm__("$f0") = *(volatile float *)&NtscPalAccelAdjuster;
+				dampRate = rate * dampRate;
+				rate *= g;
+				hero->tweaker[3].damp = dampRate * speed;
+				hero->tweaker[3].gain = rate * speed;
+			}
+			hero->tweaker[0].target.x = -bank * 0.11f;
+			if (hero->walk.qturning) hero->tweaker[0].target.x *= 0.25f;
+			register float rollScale __asm__("$f1") = 0.31f;
+			float ratio = hero->move.speed2D / (NtscPalSpeedPerSecAdjuster * 5.7f * hero->heroSpeedAdjuster);
+			hero->tweaker[1].target.z = bank * rollScale;
+			hero->tweaker[0].target.x *= (ratio <? 1.0f) >? 0.0f;
+			if (hero->walk.qturning) hero->tweaker[1].target.z = 0.0f;
+			register float rate __asm__("$f2") = -0.15f;
+			register float magnitude __asm__("$f1") = fastAbs(bank);
+			register float z __asm__("$f0") = 0.7f;
+			register float x __asm__("$f3") = 0.16f;
+			register float y __asm__("$f4") = magnitude * rate;
+			rate = bank * rate;
+			magnitude *= x;
+			z = bank * z;
+			hero->tweaker[3].target.y = y;
+			hero->tweaker[3].target.z = z;
+			hero->tweaker[3].target.x = magnitude;
+			hero->tweaker[2].target.x = rate;
+		} else {
+			float diff = hero->turn.diff;
+			if (hero->stickStrength < 0.8f && hero->timers.state < 40) Delt(diff, 0.0f, (40 - hero->timers.state) * 0.08726646f);
+			register float turn __asm__("$f2") = diff;
+			register float half __asm__("$f0") = 0.5f;
+			register float cap __asm__("$f3") = 0.8f;
+			float bank = turn * half;
+			register float floor __asm__("$f1") = -0.8f;
+			register float scale __asm__("$f2") = 1.25f;
+			register float factor __asm__("$f4") = 0.25f;
+			bank = bank <? cap;
+			bank = bank >? floor;
+			register float shaped __asm__("$f0") = fastAbs(bank);
+			shaped = bank * shaped;
+			bank = shaped * scale;
+			register float pitch __asm__("$f1") = fastAbs(bank);
+			pitch *= factor;
+			hero->tweaker[3].target.z = bank;
+			hero->tweaker[1].target.z = bank;
+			hero->tweaker[3].target.y = pitch;
+		}
+	} else if (hero->state == 8) {
+		register float multiplier __asm__("$f1") = 1.6f;
+		register float bank __asm__("$f0") = hero->turn.diff;
+		bank *= multiplier;
+		register float cap __asm__("$f3") = 1.25f;
+		register float floor __asm__("$f4") = -1.25f;
+		register float pitchScale __asm__("$f10") = 0.2f;
+		register float leanScale __asm__("$f7") = 0.52f;
+		bank = bank <? cap;
+		register float twistScale __asm__("$f2") = 1.2f;
+		bank = bank >? floor;
+		register float roll __asm__("$f12") = 0.58f;
+		register float tilt __asm__("$f1") = -bank;
+		float magnitude = fastAbs(bank);
+		float pitch = magnitude * pitchScale;
+		register float swayScale __asm__("$f11") = -0.28f;
+		register float twist __asm__("$f2") = bank * twistScale;
+		register float chin __asm__("$f4") = 0.16f;
+		tilt *= leanScale;
+		register float maxTilt __asm__("$f6") = 0.28f;
+		register float maxTwist __asm__("$f7") = 0.6f;
+		roll = bank * roll;
+		pitch = pitch <? pitchScale;
+		magnitude *= chin;
+		tilt = tilt <? maxTilt;
+		twist = twist <? maxTwist;
+		register float minTwist __asm__("$f8") = -0.6f;
+		bank *= swayScale;
+		register float minPitch __asm__("$f9") = -0.2f;
+		tilt = tilt >? swayScale;
+		register float damp __asm__("$f4") = 0.08f;
+		twist = twist >? minTwist;
+		register float slow __asm__("$f7") = 0.008f;
+		pitch = pitch >? minPitch;
+		register float gain __asm__("$f10") = 0.015f;
+		register float fast __asm__("$f6") = 0.1f;
+		hero->tweaker[0].gain = slow;
+		hero->tweaker[0].damp = damp;
+		hero->tweaker[1].gain = gain;
+		hero->tweaker[1].damp = damp;
+		hero->tweaker[2].gain = gain;
+		hero->tweaker[2].damp = damp;
+		hero->tweaker[3].gain = slow;
+		hero->tweaker[3].damp = fast;
+		hero->tweaker[0].target.x = tilt;
+		hero->tweaker[1].target.z = roll;
+		hero->tweaker[2].target.x = bank;
+		hero->tweaker[3].target.z = twist;
+		hero->tweaker[3].target.y = pitch;
+		hero->tweaker[3].target.x = magnitude;
+	} else if (hero->state == 132) {
+		register float bank __asm__("$f0") = hero->turn.diff;
+		register float multiplier __asm__("$f1") = 0.7f;
+		bank *= multiplier;
+		register float twist __asm__("$f2") = 1.2f;
+		register float floor __asm__("$f3") = -1.2f;
+		register float leanScale __asm__("$f7") = 0.52f;
+		register float chin __asm__("$f4") = 0.16f;
+		bank = bank <? twist;
+		register float roll __asm__("$f9") = 0.58f;
+		bank = bank >? floor;
+		register float swayScale __asm__("$f5") = -0.28f;
+		register float tilt __asm__("$f1") = -bank;
+		register float magnitude __asm__("$f8") = fastAbs(bank);
+		twist = bank * twist;
+		register float maxTwist __asm__("$f3") = 0.6f;
+		magnitude *= chin;
+		register float maxTilt __asm__("$f6") = 0.28f;
+		tilt *= leanScale;
+		register float minTwist __asm__("$f4") = -0.6f;
+		roll = bank * roll;
+		twist = twist <? maxTwist;
+		twist = twist >? minTwist;
+		bank *= swayScale;
+		tilt = tilt <? maxTilt;
+		register float damp __asm__("$f3") = 0.25f;
+		register float gain __asm__("$f10") = 0.015f;
+		tilt = tilt >? swayScale;
+		register float baseGain __asm__("$f7") = 0.017f;
+		register float baseDamp __asm__("$f6") = 0.33f;
+		register float slow __asm__("$f4") = 0.008f;
+		hero->tweaker[0].gain = baseGain;
+		hero->tweaker[0].damp = baseDamp;
+		hero->tweaker[1].gain = gain;
+		hero->tweaker[1].damp = damp;
+		hero->tweaker[2].gain = gain;
+		hero->tweaker[2].damp = damp;
+		hero->tweaker[3].gain = slow;
+		hero->tweaker[3].damp = damp;
+		hero->tweaker[0].target.x = tilt;
+		hero->tweaker[1].target.z = roll;
+		hero->tweaker[2].target.x = bank;
+		hero->tweaker[3].target.z = twist;
+		hero->tweaker[3].target.x = magnitude;
+		hero->tweaker[0].target.y = FastAddRots(hero->tweaker[0].target.y, -0.12217305f);
+		if (hero->stickStrength > 0.1f) {
+			register float angle __asm__("$f21") = FastSubRots(hero->turn.ideal, hero->rot.z);
+			register float strength __asm__("$f20") = hero->stickStrength;
+			strength *= 0.61086524f;
+			hero->tweaker[0].target.x = -FastSin(angle) * strength;
+			register float y __asm__("$f0") = FastAddRots(hero->tweaker[0].target.y, FastCos(angle) * strength);
+			register float x __asm__("$f2") = hero->tweaker[0].target.x;
+			x = x <? 0.47123888f;
+			y = y <? 0.47123888f;
+			x = x >? -0.47123888f;
+			y = y >? -0.47123888f;
+			hero->tweaker[0].target.x = x;
+			hero->tweaker[0].target.y = y;
+		}
+		register float armGain __asm__("$f1") = 0.025f;
+		register float armDamp __asm__("$f0") = 0.37f;
+		hero->tweaker[8].gain = armGain;
+		hero->tweaker[8].damp = armDamp;
+		hero->tweaker[9].gain = armGain;
+		hero->tweaker[9].damp = armDamp;
+		register s32 left __asm__("$18") = 1;
+		register s32 right __asm__("$17") = 1;
+		register s32 hand __asm__("$2") = hero->handGadgetType;
+		register float armScale __asm__("$f12");
+		// Giving each hand case its scale keeps the load ahead of vertical velocity.
+		if (hand == right) {
+			right = 0;
+			armScale = 5.0f;
+		} else if (hand == two) {
+			left = 0;
+			right = 0;
+			armScale = 5.0f;
+		} else {
+			armScale = 5.0f;
+		}
+		register float vertical __asm__("$f0") = ((volatile vec4f *)&hero->move.actual)->z;
+		register float arm __asm__("$f4") = FastAddRots(vertical * armScale, 0.29670596f);
+		if (left) {
+			hero->tweaker[8].target.z = -0.34906584f;
+			hero->tweaker[8].target.x = (-arm <? 0.61086524f) >? -0.61086524f;
+		}
+		if (right) {
+			register float side __asm__("$f0") = 0.61086524f;
+			register float limit __asm__("$f1") = -0.61086524f;
+			side = arm <? side;
+			register float offset __asm__("$f2") = 0.34906584f;
+			side = side >? limit;
+			hero->tweaker[9].target.z = offset;
+			hero->tweaker[9].target.x = side;
+		}
+		hero->tweaker[3].target.y = (-((volatile vec4f *)&hero->move.actual)->z * 7.7f <? 0.6457718f) >? -0.6457718f;
+	} else if (hero->stateType == two || hero->stateType == 4) {
+		float bank = (hero->turn.diff <? 1.4f) >? -1.4f;
+		register float twist __asm__("$f4") = bank * 0.29f;
+		register float sway __asm__("$f5") = bank * -0.27f;
+		register float scale __asm__("$f3") = 0.87f;
+		register float damp __asm__("$f2") = 0.2f;
+		bank *= scale;
+		register float gain __asm__("$f1") = 0.04f;
+		register float head __asm__("$f3") = 0.02f;
+		hero->tweaker[0].gain = gain;
+		hero->tweaker[0].damp = damp;
+		hero->tweaker[1].gain = gain;
+		hero->tweaker[1].damp = damp;
+		hero->tweaker[2].gain = gain;
+		hero->tweaker[2].damp = damp;
+		hero->tweaker[3].gain = head;
+		hero->tweaker[3].damp = damp;
+		hero->tweaker[1].target.z = twist;
+		hero->tweaker[2].target.x = sway;
+		hero->tweaker[3].target.z = bank;
+	}
+}
 
 void GetHeroRelativeGroundAngs(Hero *, vec4 &, float *) __asm__("GetHeroRelativeGroundAngs");
 
@@ -3450,7 +4809,6 @@ GAME_SECTION(QueueSound) void QueueSound(Hero *hero, s32 sound, s32 timer, s32 f
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", Warp);
 
-void VerticalThrust(Hero *, vec4 &, vec4 &, float) __asm__("VerticalThrust");
 void ScaleMotion(Hero *, float) __asm__("ScaleMotion");
 s32 EdgeStop(Hero *, float, float, float) __asm__("EdgeStop");
 
@@ -3622,7 +4980,97 @@ GAME_SECTION(SurfBob) void SurfBob(Hero *hero)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", JumpOrSnapJumpCheck);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00521818);
+extern const float walkSpeedLimits[2][4] __asm__("PlayerWalkSpeedTable");
+extern s32 PlayerWalkTransDelta[2][2] __asm__("D_220CE0") __attribute__((section(".sdata")));
+void UpdateWalkAnim(Hero *) __asm__("UpdateWalkAnim");
+GAME_SECTION(UpdateWalkAnim) void UpdateWalkAnim(Hero *hero)
+{
+	if ((hero->lockOn.strafing || (hero->fps.active == 1 && PadRingBitsOn(0x28, 2, 0, hero->pPad) &&
+		HandGadgetID(hero) != 1 &&
+		HandGadgetID(hero) != 15)) &&
+		hero->state != HERO_STATE_CHARGE_JUMP && hero->lockOn.strafingBack) {
+		s32 currAnim = 8;
+		s32 id = hero->gadgets[0].id;
+		if (id == 6 || id == 7 || id == 3 || id == 8 || id == 9 || id == 16) currAnim = 91;
+		else if (id == 5) currAnim = 95;
+		else if (id == 2) currAnim = 93;
+		else if (id == 4 || id == 10) currAnim = 97;
+		if (hero->pMoby->animSeqId != currAnim) TransAnim(hero, currAnim, 0, 11.0f, 0);
+		hero->anim.speed = (hero->thrust.actual * 10.0f >? 0.7f) <? 1.2f;
+		return;
+	}
+
+	if (hero->pMoby->animSeqId == 8 || hero->pMoby->animSeqId == 93 || hero->pMoby->animSeqId == 91) {
+		TransAnim(hero, hero->subState + 6, 0, 7.0f, 0);
+		s32 currAnim = hero->subState + 6;
+		if (hero->gadgets[0].id == 2 && currAnim == 7) TransAnim(hero, 86, 0, 7.0f, 0);
+	} else if (hero->timers.subState >= 5 && !hero->walk.long_trans) {
+		s32 dec = hero->thrust.actual < walkSpeedLimits[hero->subState][0] *
+			hero->movementSpeedModifier * NtscPalSpeedPerSecAdjuster * hero->heroSpeedAdjuster;
+		if (dec || hero->thrust.actual > walkSpeedLimits[hero->subState][1] *
+			hero->movementSpeedModifier * NtscPalSpeedPerSecAdjuster * hero->heroSpeedAdjuster) {
+			s32 old = hero->subState;
+			if (dec) {
+				if (hero->thrust.actual < walkSpeedLimits[hero->subState][0] *
+					hero->movementSpeedModifier * NtscPalSpeedPerSecAdjuster * hero->heroSpeedAdjuster) {
+					do {
+						--hero->subState;
+					} while (hero->thrust.actual < walkSpeedLimits[hero->subState][0] *
+						hero->movementSpeedModifier * ((volatile float &)NtscPalSpeedPerSecAdjuster) * hero->heroSpeedAdjuster);
+				}
+			} else {
+				if (hero->thrust.actual > walkSpeedLimits[hero->subState][1] *
+					hero->movementSpeedModifier * NtscPalSpeedPerSecAdjuster * hero->heroSpeedAdjuster) {
+					do {
+						++hero->subState;
+					} while (hero->thrust.actual > walkSpeedLimits[hero->subState][1] *
+						hero->movementSpeedModifier * ((volatile float &)NtscPalSpeedPerSecAdjuster) * hero->heroSpeedAdjuster);
+				}
+			}
+
+			hero->subState = (hero->subState >? 0) <? 1;
+			if (!hero->subState && hero->stickStrength > 0.22f) hero->subState = -1;
+			register s32 newState __asm__("$4") = hero->subState;
+			if (old != newState) {
+				register s32 t __asm__("$7") = (s32)hero->pMoby->animSeqT;
+				register MobySeq *oldSeq __asm__("$5") = hero->pMoby->pClass->seqs[old + 6];
+				s32 scaled = t * hero->pMoby->pClass->seqs[newState + 6]->frameCnt / oldSeq->frameCnt;
+				s32 offset = PlayerWalkTransDelta[old][newState];
+				s32 currAnim = newState + 6;
+				if (currAnim == 7) {
+					s32 id = hero->gadgets[0].id;
+					if (id == 6 || id == 7 || id == 3 || id == 8 || id == 9 || id == 16) currAnim = 92;
+					else if (id == 5) currAnim = 94;
+					else if (id == 4 || id == 10) currAnim = 96;
+				}
+
+				s32 delta = scaled + offset;
+				TransAnim(hero, currAnim, delta % hero->pMoby->pClass->seqs[currAnim]->frameCnt, 8.0f, 0);
+				if (hero->gadgets[0].id == 2 && currAnim == 7) TransAnim(hero, 86, delta % hero->pMoby->pClass->seqs[hero->subState + 6]->frameCnt, 8.0f, 0);
+			}
+		}
+	}
+
+	switch (hero->subState) {
+	case 0:
+		hero->anim.speed = (hero->thrust.actual * 157.0f >? 0.6f) <? 2.0f;
+		break;
+	case 1:
+		hero->anim.speed = (hero->thrust.actual * 13.0f >? 0.6f) <? 2.2f;
+		s32 desiredAnim = 7;
+		s32 id = hero->gadgets[0].id;
+		if (id == 6 || id == 7 || id == 3 || id == 8 || id == 9 || id == 16) desiredAnim = 92;
+		else if (id == 5) desiredAnim = 94;
+		else if (id == 2) desiredAnim = 86;
+		else if (id == 4 || id == 10) desiredAnim = 96;
+		if (hero->pMoby->animSeqId != desiredAnim) {
+			s32 frames = hero->pMoby->pClass->seqs[hero->subState + 6]->frameCnt;
+			s32 delta = (s32)hero->pMoby->animSeqT * frames / frames + PlayerWalkTransDelta[hero->subState][hero->subState];
+			TransAnim(hero, desiredAnim, delta % hero->pMoby->pClass->seqs[desiredAnim]->frameCnt, 4.0f, 0);
+		}
+		break;
+	}
+}
 
 GAME_SECTION(GetSpecialIdle) s32 GetSpecialIdle(Hero *hero, s32 &idle)
 {
@@ -4445,9 +5893,192 @@ GAME_SECTION(CancelGravity) void CancelGravity(Hero *hero, vec4 &result, vec4 &v
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RelativeXYComponent);
+GAME_SECTION(RelativeXYComponent) float RelativeXYComponent(Hero *hero, vec4 &vector)
+{
+	typedef struct groundFrame {
+		/* 0x00 */ union {
+			/* 0x00 */ float trig[4];
+			/* 0x00 */ volatile s128 output;
+		};
+		/* 0x10 */ s128 result;
+		/* 0x20 */ volatile s128 matrix[4];
+		/* 0x60 */ volatile s128 inv[4];
+	} groundFrame_t;
+	groundFrame_t work;
+	s32 mode = hero->gravityType;
+	// Preserve the pointer bits in $6 while $5 takes the homogeneous origin.
+	typedef union vectorAddress {
+		/* 0x00 */ vec4 *ptr;
+		/* 0x00 */ float bits;
+	} vectorAddress_t;
+	register float arg __asm__("$6") = ({ vectorAddress_t u; u.ptr = &vector; u.bits; });
+	register s128 len __asm__("vf1");
+	switch (mode) {
+	case 0: {
+		len = ({ vectorAddress_t u; u.bits = arg; u.ptr; })->v;
+		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(len));
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(len));
+		VU0_ASM("vsqrt Q, %0x" : : "j"(len));
+		work.output = len;
+		VU0_ASM("vwaitq" : : "m"(work.output));
+		goto finish;
+	}
+	case 1:
+	case 2: {
+		// Build the inverse rotation and measure XY in the local gravity frame.
+		register s32 wideZero __asm__("$9") = 0;
+		register MobyInstance *m __asm__("$3") = hero->pMoby;
+		register s128 src __asm__("vf2") = ({ vectorAddress_t u; u.bits = arg; u.ptr; })->v;
+		register float rx __asm__("$f0") = m->rot.x;
+		register s128 origin __asm__("$5");
+		VU0_ASM("qmfc2.ni %0, vf0" : "=r"(origin));
+		register s32 raw __asm__("$6");
+		FLOAT_BITS_ORDERED(raw, rx);
+		register s128 sc __asm__("vf15");
+		register vec4f *rot __asm__("$3") = &m->rot;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(raw));
+		register s128 pair __asm__("$6");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(sc) : "i"(VU0_SIN_COS));
+		register s128 tmp __asm__("$2");
+		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pair));
+		register float sx __asm__("$f9") = vecLowFloatOrdered(pair);
+		register float cx __asm__("$f4") = vecLowFloatOrdered(tmp);
+		work.trig[0] = sx;
+		work.trig[1] = cx;
 
-float RelativeZComponent(Hero *, vec4 &) __asm__("RelativeZComponent");
+		register float ry __asm__("$f0") = rot->y;
+		FLOAT_BITS_ORDERED(raw, ry);
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(raw));
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(sc) : "i"(VU0_SIN_COS));
+		float sy;
+		MMI_ASM("prot3w %0, %2\n\tmtc1 %2, %1" : "=&r"(tmp), "=f"(sy) : "r"(pair));
+		register float cy __asm__("$f6") = vecLowFloat(tmp);
+		work.trig[0] = sy;
+		work.trig[1] = cy;
+
+		register float sxsy __asm__("$f3") = sx * sy;
+		register float cxsy __asm__("$f5") = cx * sy;
+		register s32 zero __asm__("$2") = 0;
+		register float rz __asm__("$f1") = rot->z;
+		sy = -sy;
+		register s32 rb __asm__("$6");
+		FLOAT_BITS_ORDERED(rb, rz);
+		register float cz1 __asm__("$f2") = cy * sx;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(sc) : "r"(rb));
+		register s32 pz __asm__("$7");
+		register float cz2 __asm__("$f7") = cx * cy;
+		FLOAT_BITS_ORDERED(pz, sy);
+		register s128 tail __asm__("$6");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(tail), "+j"(sc) : "i"(VU0_SIN_COS));
+
+		register s128 a __asm__("$8");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(a) : "r"(zero), "r"(pz));
+		register float sz __asm__("$f8") = vecLowFloat(tail);
+		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(tail));
+		register s32 z1 __asm__("$10");
+		FLOAT_BITS_ORDERED(z1, cz1);
+		register float cz __asm__("$f0") = vecLowFloat(tmp);
+
+		register float m11 __asm__("$f10") = sxsy * sz;
+		register float neg __asm__("$f1") = -cz;
+		register s128 b __asm__("$7");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(b) : "r"(wideZero), "r"(z1));
+		register float m10 __asm__("$f2") = cx * sz;
+		((volatile groundFrame_t*)&work)->trig[1] = cz;
+		sxsy = cz * sxsy;
+		work.inv[3] = origin;
+		cx = cx * cz;
+		work.trig[0] = sz;
+		register float m21 __asm__("$f11") = cxsy * sz;
+		VU0_OP("sqc2 vf0, %0" : "=m"(work.matrix[3]));
+		neg = neg * sx;
+		cxsy = cxsy * cz;
+		sx = sx * sz;
+		sxsy = sxsy - m10;
+		cx = cx + m11;
+		register s32 z2 __asm__("$4");
+		FLOAT_BITS_ORDERED(z2, cz2);
+
+		register s128 c __asm__("$6");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(c) : "r"(wideZero), "r"(z2));
+		cxsy = cxsy + sx;
+		neg = neg + m21;
+		register s32 y0 __asm__("$9");
+		FLOAT_BITS_ORDERED(y0, cx);
+		register s32 x0 __asm__("$10");
+		FLOAT_BITS_ORDERED(x0, sxsy);
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(tmp) : "r"(y0), "r"(x0));
+		cz = cy * cz;
+		MMI_ASM("pcpyld %0, %0, %1" : "+r"(b) : "r"(tmp));
+		register s32 y1 __asm__("$9");
+		FLOAT_BITS_ORDERED(y1, neg);
+		register s32 x1 __asm__("$10");
+		FLOAT_BITS_ORDERED(x1, cxsy);
+		cy = cy * sz;
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(tmp) : "r"(y1), "r"(x1));
+		MMI_ASM("pcpyld %0, %0, %1" : "+r"(c) : "r"(tmp));
+		register s128 last __asm__("$3");
+		register s32 x2 __asm__("$4");
+		FLOAT_BITS_ORDERED(x2, cz);
+		work.inv[1] = b;
+		register s32 y2 __asm__("$2");
+		FLOAT_BITS_ORDERED(y2, cy);
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(last) : "r"(y2), "r"(x2));
+		work.inv[2] = c;
+		MMI_ASM("pcpyld %0, %0, %1" : "+r"(a) : "r"(last));
+		register s128 lo __asm__("$4");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(lo) : "r"(origin), "r"(c));
+		register s128 lo2 __asm__("$2");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(lo2) : "r"(b), "r"(a));
+		register s128 hi __asm__("$5");
+		MMI_ASM("pextuw %0, %1, %2" : "=r"(hi) : "r"(origin), "r"(c));
+		register s128 t0 __asm__("$9");
+		MMI_ASM("pcpyld %0, %1, %2" : "=r"(t0) : "r"(lo), "r"(lo2));
+		register s128 hi2 __asm__("$3");
+		MMI_ASM("pextuw %0, %1, %2" : "=r"(hi2) : "r"(b), "r"(a));
+		register s128 col __asm__("vf1");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(col) : "r"(t0));
+		register s128 t1 __asm__("$4");
+		MMI_ASM("pcpyud %0, %1, %2" : "=r"(t1) : "r"(lo2), "r"(lo));
+		VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(col), "j"(src));
+		register s128 t2 __asm__("$2");
+		MMI_ASM("pcpyld %0, %1, %2" : "=r"(t2) : "r"(hi), "r"(hi2));
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(col) : "r"(t1));
+		register s128 t3 __asm__("$5");
+		MMI_ASM("pcpyud %0, %1, %2" : "=r"(t3) : "r"(hi2), "r"(hi));
+		VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(col), "j"(src));
+		work.inv[0] = a;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(col) : "r"(t2));
+		work.matrix[0] = a;
+		VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(col), "j"(src));
+		work.matrix[1] = b;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(col) : "r"(t3));
+		work.matrix[2] = c;
+		VU0_ASM("vmaddw.xyzw %0, %1, %0w" : "+j"(src) : "j"(col));
+		work.inv[0] = t0;
+		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(len) : "j"(src));
+		work.output = src;
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(len));
+		work.inv[1] = t1;
+		VU0_ASM("vsqrt Q, %0x" : : "j"(len));
+		work.inv[2] = t2;
+		work.inv[3] = t3;
+		work.output = len;
+		VU0_ASM("vwaitq" : : "m"(work.output));
+	}
+finish:
+	{
+		VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(len));
+		register s128 bits __asm__("$2");
+		VU0_ASM("qmfc2.ni %0, %1" : "=r"(bits) : "j"(len));
+		float length = vecLowFloatOrdered(bits);
+		work.result = len;
+		return length;
+	}
+	default: return 0.0f;
+	}
+}
+
 
 GAME_SECTION(RelativeZComponent) float RelativeZComponent(Hero *hero, vec4 &v)
 {
@@ -4480,7 +6111,69 @@ GAME_SECTION(RelativeZComponent) float RelativeZComponent(Hero *hero, vec4 &v)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ScaleRelativeZ);
+GAME_SECTION(ScaleRelativeZ) void ScaleRelativeZ(Hero *hero, vec4 &out, vec4 &v, float scale)
+{
+	vec4 saved[1];
+	s32 mode = hero->gravityType;
+	register float raw __asm__("$3") = scale;
+	switch (mode) {
+	case 0: {
+		register s128 p __asm__("vf1") = v.v;
+		register long bits __asm__("$2") = ({ union { s32 i; float f; } u; u.f = raw; u.i; });
+		register s128 factor __asm__("vf2");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "r"(bits));
+		out.v = p;
+		VU0_ASM("vaddx.z %0, vf0, %1x" : "+j"(p) : "j"(factor) : "memory");
+		out.v = p;
+		break;
+	}
+	case 1:
+	case 2: {
+		register long zero __asm__("$0");
+		register long bits __asm__("$3") = ({ union { s32 i; float f; } u; u.f = raw; u.i; }) + zero;
+		mtx4 *m2 = &hero->invMtx;
+		register s128 input __asm__("vf3");
+		register s128 a2 __asm__("vf2");
+		VU0_OP("lqc2 %0, %2\n\tlqc2 %1, %3" : "=j"(input), "=j"(a2) : "m"(v.v), "m"(hero->invMtx.m_v0.v) : "memory");
+		register s128 b2 __asm__("vf1");
+		VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(b2) : "r"(m2), "m"(m2->m_v1.v));
+		s128 acc2;
+		VU0_ASM("vmulax.xyzw ACC, %1, %2x" : "=j"(acc2) : "j"(a2), "j"(input) : "memory");
+		register s128 c2 __asm__("vf4");
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(c2) : "r"(m2), "m"(m2->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %1, %2y" : "+j"(acc2) : "j"(b2), "j"(input) : "memory");
+		register s128 d2 __asm__("vf2");
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(d2) : "r"(m2), "m"(m2->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc2) : "j"(c2), "j"(input));
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(d2) : "j"(input), "j"(acc2));
+
+		register s128 factor __asm__("vf1");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "r"(bits));
+		register s128 changed __asm__("vf3") = d2;
+		register mtx4 *m1 __asm__("$2") = &hero->mtx;
+		VU0_ASM("vaddx.z %0, vf0, %1x" : "+j"(changed) : "j"(factor));
+		saved[0].v = d2;
+		out.v = changed;
+
+		register s128 a1 __asm__("vf1");
+		VU0_ASM("lqc2 %0, %1" : "=j"(a1) : "m"(hero->mtx.m_v0.v));
+		register s128 b1 __asm__("vf2");
+		VU0_ASM("lqc2 %0, 0x10(%1)" : "=j"(b1) : "r"(m1), "m"(m1->m_v1.v));
+		s128 acc1;
+		VU0_ASM("vmulax.xyzw ACC, %1, %2x" : "=j"(acc1) : "j"(a1), "j"(changed) : "memory");
+		register s128 c1 __asm__("vf4");
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(c1) : "r"(m1), "m"(m1->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %1, %2y" : "+j"(acc1) : "j"(b1), "j"(changed) : "memory");
+		register s128 d1 __asm__("vf1");
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(d1) : "r"(m1), "m"(m1->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc1) : "j"(c1), "j"(changed));
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(d1) : "j"(changed), "j"(acc1));
+
+		out.v = d1;
+		saved[0].v = d1;
+	}
+	}
+}
 
 GAME_SECTION(ScaleRelativeXY) void ScaleRelativeXY(Hero *hero, vec4 &out, vec4 &v, float scale)
 {
@@ -4578,7 +6271,69 @@ GAME_SECTION(ScaleRelativeXY) void ScaleRelativeXY(Hero *hero, vec4 &out, vec4 &
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", MulScalarRelativeZ);
+GAME_SECTION(MulScalarRelativeZ) void MulScalarRelativeZ(Hero *hero, vec4 &out, vec4 &v, float scale)
+{
+	vec4 saved[1];
+	s32 mode = hero->gravityType;
+	register float raw __asm__("$3") = scale;
+	switch (mode) {
+	case 0: {
+		register s128 p __asm__("vf1") = v.v;
+		register long bits __asm__("$2") = ({ union { s32 i; float f; } u; u.f = raw; u.i; });
+		register s128 factor __asm__("vf2");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "r"(bits));
+		out.v = p;
+		VU0_ASM("vmulx.z %0, %0, %1x" : "+j"(p) : "j"(factor) : "memory");
+		out.v = p;
+		break;
+	}
+	case 1:
+	case 2: {
+		register long zero __asm__("$0");
+		register long bits __asm__("$3") = ({ union { s32 i; float f; } u; u.f = raw; u.i; }) + zero;
+		mtx4 *m2 = &hero->invMtx;
+		register s128 input __asm__("vf3");
+		register s128 a2 __asm__("vf2");
+		VU0_OP("lqc2 %0, %2\n\tlqc2 %1, %3" : "=j"(input), "=j"(a2) : "m"(v.v), "m"(hero->invMtx.m_v0.v) : "memory");
+		register s128 b2 __asm__("vf1");
+		VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(b2) : "r"(m2), "m"(m2->m_v1.v));
+		s128 acc2;
+		VU0_ASM("vmulax.xyzw ACC, %1, %2x" : "=j"(acc2) : "j"(a2), "j"(input) : "memory");
+		register s128 c2 __asm__("vf4");
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(c2) : "r"(m2), "m"(m2->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %1, %2y" : "+j"(acc2) : "j"(b2), "j"(input) : "memory");
+		register s128 d2 __asm__("vf2");
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(d2) : "r"(m2), "m"(m2->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc2) : "j"(c2), "j"(input));
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(d2) : "j"(input), "j"(acc2));
+
+		register s128 factor __asm__("vf1");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "r"(bits));
+		register s128 changed __asm__("vf3") = d2;
+		register mtx4 *m1 __asm__("$2") = &hero->mtx;
+		VU0_ASM("vmulx.z %0, %0, %1x" : "+j"(changed) : "j"(factor));
+		saved[0].v = d2;
+		out.v = changed;
+
+		register s128 a1 __asm__("vf1");
+		VU0_ASM("lqc2 %0, %1" : "=j"(a1) : "m"(hero->mtx.m_v0.v));
+		register s128 b1 __asm__("vf2");
+		VU0_ASM("lqc2 %0, 0x10(%1)" : "=j"(b1) : "r"(m1), "m"(m1->m_v1.v));
+		s128 acc1;
+		VU0_ASM("vmulax.xyzw ACC, %1, %2x" : "=j"(acc1) : "j"(a1), "j"(changed) : "memory");
+		register s128 c1 __asm__("vf4");
+		VU0_ASM("lqc2 %0, 0x20(%1)" : "=j"(c1) : "r"(m1), "m"(m1->m_v2.v));
+		VU0_ASM("vmadday.xyzw ACC, %1, %2y" : "+j"(acc1) : "j"(b1), "j"(changed) : "memory");
+		register s128 d1 __asm__("vf1");
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(d1) : "r"(m1), "m"(m1->m_v3.v));
+		VU0_ASM("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc1) : "j"(c1), "j"(changed));
+		VU0_ASM("vmaddw.xyzw %0, %0, %1w" : "+j"(d1) : "j"(changed), "j"(acc1));
+
+		out.v = d1;
+		saved[0].v = d1;
+	}
+	}
+}
 
 GAME_SECTION(MulScalarRelativeXY) void MulScalarRelativeXY(Hero *hero, vec4 &out, vec4 &v, float scale)
 {
@@ -4753,7 +6508,184 @@ GAME_SECTION(IsFPSModeActive) s32 IsFPSModeActive(Hero *hero)
 	return bootSettings.FirstPersonModeOn[hero->mpIndex];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FPS_SetCamera);
+float OrganicDelt(float &, float, float &, float, float, float) __asm__("OrganicDelt");
+void FPS_SetCamera(Hero *) __asm__("FPS_SetCamera");
+GAME_SECTION(FPS_SetCamera) void FPS_SetCamera(Hero *hero)
+{
+	union {
+		/* 0x00 */ s128 temp;
+		/* 0x00 */ float trig[4];
+	} work;
+	vec4 lenOut[1], saved[1];
+
+	if (hero->fps.camHeroOfs == 0.0f) hero->fps.camHeroOfs = 1.15f;
+	register float a1 __asm__("$f1") = NtscPalAccelPerSecAdjuster;
+	register float ma __asm__("$f3") = 32.0f;
+	register float s1 __asm__("$f0") = NtscPalSpeedPerSecAdjuster;
+	register float ms __asm__("$f4") = 64.0f;
+	a1 *= ma;
+	s1 *= ms;
+	register float factor __asm__("$f2") = hero->heroSpeedAdjuster;
+	register float accel __asm__("$f20") = a1 * factor;
+	register float speed __asm__("$f21") = s1 * factor;
+	register float ideal __asm__("$f12");
+	if (hero->fps.active == 1) ideal = 2.0f;
+	else {
+		if (((hero->state == HERO_STATE_CROUCH || hero->state == HERO_STATE_THROW_ATTACK) && hero->fps.active == 2) || hero->lookAndCrouch) ideal = 0.6f;
+		else ideal = 1.15f;
+		if (hero->stateType == HERO_TYPE_LEDGE) ideal = 1.75f;
+	}
+	hero->fps.camEffVel = hero->move.actual;
+	register s128 ones __asm__("vf5");
+	register s32 enable __asm__("$4") = 1;
+	register s32 active __asm__("$3") = hero->fps.active;
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+	if (active != enable) goto update;
+	goto checkGround;
+
+resetHeight:
+	hero->fps.ignoreGroundHeight = 0;
+	goto update;
+
+checkGround:
+	{
+		if (hero->stateType != HERO_TYPE_JUMP) goto resetHeight;
+		if (hero->state == HERO_STATE_MOON_JUMP) goto reset;
+		if (hero->state == HERO_STATE_LEDGE_JUMP) goto resetHeight;
+		if (hero->ground.dist < 3.5f && !hero->fps.ignoreGroundHeight) {
+			if (hero->track.pMoby) {
+				register s128 vel __asm__("$2") = hero->track.prevVel.v;
+				register s128 tmp __asm__("$3");
+				MMI_OP("prot3w %0, %1" : "=r"(tmp) : "r"(vel));
+				register float y __asm__("$f2") = vecLowFloatOrdered(tmp);
+				register float x __asm__("$f1") = vecLowFloatOrdered(vel);
+				register float xy __asm__("$f1") = x + y;
+				MMI_OP("pextuw %0, $0, %1" : "=r"(tmp) : "r"(vel));
+				register float z __asm__("$f0") = vecLowFloatOrdered(tmp);
+				z = fastAbs(z);
+				xy = fastAbs(xy);
+				if (!(xy < z)) enable = 0;
+				register s32 keep __asm__("$2") = enable ^ 1;
+				if (!keep) goto update;
+			}
+			register vec4 *actual __asm__("$16") = &hero->move.actual;
+			register vec4 *src __asm__("$6") = actual;
+			ScaleRelativeZ(hero, hero->fps.camEffVel, *src, 0.0f);
+			register float vz __asm__("$f0") = RelativeZComponent(hero, *actual);
+			register float ht __asm__("$f1") = hero->fps.camHeroOfs;
+			register s128 unit __asm__("vf2");
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(unit));
+			register s128 pos __asm__("vf3") = hero->pos.v;
+			register s128 delta __asm__("vf1");
+			VU0_OP("lqc2 %0, %1" : "=j"(delta) : "m"(hero->ground.point.v));
+			ht -= vz;
+			VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(delta) : "j"(pos));
+			VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(delta));
+			VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(delta));
+			hero->fps.camHeroOfs = ht;
+			VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(unit) : "j"(delta));
+			VU0_ASM("vsqrt Q, %0x" : : "j"(unit));
+			work.temp = unit;
+			VU0_ASM("vwaitq" : : "m"(work.temp));
+			VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(delta));
+			register float threshold __asm__("$f0") = 1.0f;
+			register s128 bits __asm__("$2");
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(bits) : "j"(delta));
+			register float dist __asm__("$f12") = vecLowFloat(bits);
+			lenOut[0].v = delta;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+			if (dist > threshold) dist = hero->ground.dist;
+			ideal = 2.0f - dist;
+		} else hero->fps.ignoreGroundHeight = 1;
+		goto update;
+reset:
+		hero->fps.ignoreGroundHeight = 0;
+		VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+	}
+update:
+	saved[0].v = ones;
+	OrganicDelt(hero->fps.camHeroOfs, ideal, hero->fps.camHeroOfsSpeed, accel, accel, speed);
+	register mtx3 *world __asm__("$3") = hero->fps.fVars.pWorldMtx;
+	register s128 axis __asm__("vf4") = world->m_v2.v;
+	register s32 amount __asm__("$2") = floatBits(hero->fps.camHeroOfs);
+	ones = saved[0].v;
+	register s128 scale __asm__("vf2");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(scale) : "r"(amount));
+	register s128 off __asm__("vf3") = axis;
+	register s128 sum __asm__("vf1");
+	VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(sum) : "j"(off));
+	VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(sum));
+	VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sum) : "j"(ones));
+	VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(scale), "j"(sum));
+	register s32 check __asm__("$2");
+	VU0_ASM("qmfc2.ni %0, %1" : "=r"(check) : "j"(sum));
+	work.temp = sum;
+	if (check) {
+		VU0_ASM("vwaitq");
+		off = axis;
+		VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(off));
+	} else  VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(off));
+	register s128 pos __asm__("vf1") = hero->pos.v;
+	register s32 sand __asm__("$3") = HERO_TYPE_QUICKSAND;
+	VU0_ASM("vmove.xyzw %0, %1" : "=j"(scale) : "j"(off));
+	register s32 state __asm__("$2") = hero->stateType;
+	VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(scale) : "j"(pos));
+	VU0_ASM("vmove.xyzw %0, %1" : "=j"(pos) : "j"(scale));
+	hero->fps.camPos.v = pos;
+	if (state == sand || hero->state == HERO_STATE_QUICKSAND_JUMP) {
+		register s32 v __asm__("$3") = floatBits(hero->ground.quicksandHeight + 0.75f);
+		register long bits __asm__("$2") = v;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bits));
+		VU0_ASM("vmaxx.z %0, %0, %1x" : "+j"(pos) : "j"(scale));
+		hero->fps.camPos.v = pos;
+	}
+	register float yrot __asm__("$f1") = hero->fps.fVars.y_rot;
+	if (yrot > 0.0f) {
+		register float ratio __asm__("$f2") = 1.57079637f;
+		register s32 raw __asm__("$3");
+		register s128 vu __asm__("vf15");
+		VU0_OP("mfc1 %0, %2\n\tqmtc2.ni %0, %1" : "=r"(raw), "=j"(vu) : "f"(yrot));
+		// Keep the gain load and division on the same line for SN scheduling.
+		register float gain __asm__("$f3") = 0.45f; ratio = yrot / ratio;
+		register s128 trig __asm__("$3");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(trig), "+j"(vu) : "i"(VU0_SIN_COS));
+		register s128 tmp __asm__("$2");
+		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(trig));
+		register float sn __asm__("$f0") = vecLowFloatOrdered(trig);
+		register float cs __asm__("$f1") = vecLowFloatOrdered(tmp);
+		register s32 sb __asm__("$6");
+		FLOAT_BITS_ORDERED(sb, sn);
+		register s32 zero __asm__("$2") = 0;
+		work.trig[0] = sn;
+		MMI_OP("pextlw %0, %1, %2" : "=r"(trig) : "r"(zero), "r"(sb));
+		work.trig[1] = cs;
+		register s32 cb __asm__("$4");
+		FLOAT_BITS_ORDERED(cb, cs);
+		ratio *= gain;
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(tmp) : "r"(zero), "r"(cb));
+		register s128 packed __asm__("$5");
+		MMI_ASM("pcpyld %0, %1, %2" : "=r"(packed) : "r"(trig), "r"(tmp));
+		register s128 a __asm__("vf5") = hero->fps.fVars.mtx.m_v0.v;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(off) : "r"(packed));
+		register mtx3 *m __asm__("$3") = &hero->fps.fVars.mtx;
+		register s32 r __asm__("$6");
+		FLOAT_BITS_ORDERED(r, ratio);
+		register long bits __asm__("$2") = r;
+		register s128 b __asm__("vf1");
+		VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(b) : "r"(m), "m"(m->m_v1.v));
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bits));
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(off) : "j"(scale));
+		register s128 c __asm__("vf4");
+		VU0_OP("lqc2 %0, 0x20(%1)" : "=j"(c) : "r"(m), "m"(m->m_v2.v));
+		VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(a), "j"(off));
+		scale = hero->fps.camPos.v;
+		VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(b), "j"(off));
+		VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(c), "j"(off));
+		VU0_ASM("vmaddw.xyzw %0, vf0, %1w" : "=j"(b) : "j"(off));
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(scale) : "j"(b));
+		hero->fps.camPos.v = scale;
+	}
+}
 
 GAME_SECTION(FPS_ResetCameraHeight) void FPS_ResetCameraHeight(Hero *hero)
 {
@@ -4993,7 +6925,34 @@ GAME_SECTION(mp_MarkHelpPlayed) void mp_MarkHelpPlayed(Hero *pHero, s32 mess)
 	mpProfiles[mpProfileUsed[slot]].help_data[index] |= 1 << bit;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", mp_PlayHelp);
+struct Help_QueueItem { // 0x18
+	/* 0x00 */ int id : 16;
+	/* 0x02 */ int flag : 14;
+	/* 0x03 */ int priority : 2;
+	/* 0x04 */ void *pMoby;
+	/* 0x08 */ float min_volume;
+	/* 0x0c */ float max_volume;
+	/* 0x10 */ float min_range;
+	/* 0x14 */ float max_range;
+};
+struct Help_QueueData {
+	/* 0x00 */ short head;
+	/* 0x02 */ short tail;
+	/* 0x04 */ short count;
+	/* 0x08 */ Help_QueueItem queue[16];
+};
+extern HelpDef Help __asm__("Help");
+extern Help_QueueData HelpQueue __asm__("HelpQueue");
+
+extern const s32 mpHelpMessageTags[] __asm__("D_3D3E48");
+GAME_SECTION(mp_PlayHelp) void mp_PlayHelp(Hero *pHero, s32 mess)
+{
+	if ((!g_gameType && !g_gameRules) || (u8)bootSettings.HelpTextOn <= 0 ||
+		!pHero->isLocal || worldUpdateTime < 10 || Help.state == 1 || HelpQueue.count > 0) return;
+	Help.message_flg = mpHelpMessageTags[mess * 2 + 1];
+	Help.message_id = mpHelpMessageTags[mess * 2];
+	mp_MarkHelpPlayed(pHero, mess);
+}
 
 GAME_SECTION(mp_PlayControllerHelp) void mp_PlayControllerHelp(Hero *hero, s32 mess, s32 altMess)
 {
