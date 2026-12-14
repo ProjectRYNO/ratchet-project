@@ -117,7 +117,23 @@ bool Help_QueueMenuMessage(short, short) __asm__("Help_QueueMenuMessage");
 
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_Reset);
+GAME_SECTION(Help_Reset) void Help_Reset()
+{
+	Help.state = 0;
+	Help.counter = 0;
+	Help.message_id = -1;
+	Help.message_index = -1;
+	Help.message_flg = -1;
+	Help.streamHandle = -1;
+	Help.ready_timer = 0x78;
+	Help.ready = 0;
+	Help.suspend = 0;
+	Help.suspend_timer = 0;
+	Help.text_time = 0;
+	HelpQueue.head = 0;
+	HelpQueue.tail = 0;
+	HelpQueue.count = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_Update);
 
@@ -350,7 +366,16 @@ GAME_SECTION(Help_MessageCancelled) bool Help_MessageCancelled()
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_MessageCompleted);
+GAME_SECTION(Help_MessageCompleted) bool Help_MessageCompleted()
+{
+	if (Help.streamHandle != -1) {
+		if (StreamSys.GetState(Help.streamHandle, 0) == 0) {
+			Help.streamHandle = -1;
+			return true;
+		}
+	} else if (FastDecTimer(Help.text_time)) return true;
+	return false;
+}
 
 GAME_SECTION(Help_SetState) void Help_SetState(int state)
 {

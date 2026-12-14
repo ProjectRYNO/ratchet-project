@@ -318,8 +318,16 @@ s128 MB_GetLocalSpaceVector(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB
 float MB_relativeXYComponent(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB_relativeXYComponent");
 
 extern int SphericalWorld;
+extern int SphericalCageMatch;
 s128 MB_FindGravity(vec4 referencePos, int up) __asm__("MB_FindGravity");
 s128 MB_AddGravity(vec4 referencePos, vec4 input, float magnitude) __asm__("MB_AddGravity");
+
+s128 MB_FindGravity_CageMatch(vec4 referencePos, int up) __asm__("MB_FindGravity_CageMatch");
+
+extern tNW_Info g_nwInfo __asm__("g_nwInfo");
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
+int FastBsphereCheck(vec4 &bSphere, float draw_dist) __asm__("FastBsphereCheck");
+int FastBsphereCheck(vec4 &bSphere, mtx4 &bsMtx, float draw_dist, float &ret_dist) __asm__("FastBsphereCheck___dupe2");
 
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
@@ -378,7 +386,23 @@ GAME_SECTION(MB_BundleDamage) int MB_BundleDamage(moby *pMoby, unsigned int gadg
 	return bundleIndex;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AllocateXPBundle);
+GAME_SECTION(MB_AllocateXPBundle) void MB_AllocateXPBundle(XPBundle *pBundle, int xp)
+{
+	float totalDamage = 0.0f;
+	float invTotalDamage;
+	LocalHero *pHero;
+	int i;
+	{
+		int j;
+		for (j = 0; j < 20; j++) totalDamage += pBundle->gadgetXp[j];
+	}
+	invTotalDamage = 1.0f / totalDamage;
+	pHero = GB_GetLocalHeroFromSlot(0);
+	for (i = 0; i < 20; i++) {
+		int xpShare = (int)((float)xp * pBundle->gadgetXp[i] * invTotalDamage);
+		if (!IsWeaponTemp(pHero, i)) AddGadgetXP(pHero->pGadgetBox, i, xpShare);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_SpawnBolts);
 
@@ -1604,7 +1628,69 @@ JUNK_ASM(func_0047AC20,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindGravity_CageMatch);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindGravity);
+GAME_SECTION(MB_FindGravity) s128 MB_FindGravity(vec4 referencePos, int up)
+{
+	register s128 gravity __asm__("vf4");
+	register s128 pos __asm__("vf1") = referencePos.v;
+	s128 res[1];
+	s128 lenSq[1];
+	/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
+	vec4 lenRet[1];
+	if (!SphericalWorld) {
+		register s128 r __asm__("vf1");
+		VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+		res[0] = r;
+		gravity = r;
+	} else if (g_gameType != 1) {
+		if (SphericalCageMatch) {
+			gravity = MB_FindGravity_CageMatch(*(vec4 *)&pos, 1);
+		} else {
+			s128 center = g_Hero[0]->sphereCenter.v;
+			float gravScale = 1.0f;
+			s128 hi, w;
+			register s128 tmp __asm__("vf2");
+			register s128 vA_ __asm__("vf5");
+			register s128 ret __asm__("vf1");
+			register s128 tmp1 __asm__("vf1");
+			register s128 tmp2 __asm__("vf3");
+			s128 acc;
+			int itmp;
+			{
+				float sc;
+				MMI_OP("pcpyud %1, %3, %3\n\tprot3w %2, %1\n\tmtc1 %2, %0" : "=f"(sc), "=&r"(hi), "=&r"(w) : "r"(center));
+				if (0.0f < sc) gravScale = -1.0f;
+			}
+			gravity = center;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(gravity) : "j"(pos));
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(gravScale)));
+			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(gravity));
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+			vA_ = gravity;
+			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+			VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			lenSq[0] = tmp1;
+			if (itmp) {
+				VU0_ASM("vwaitq");
+				ret = vA_;
+				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+				gravity = ret;
+			} else {
+				ret = gravity;
+				VU0_ASM("vsub.xyz %0, vf0, vf0" : "+j"(ret));
+				gravity = ret;
+			}
+		}
+	}
+	if (!up) {
+		register s128 t __asm__("vf1");
+		long bits = (int)0xbf800000;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "r"(bits));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(gravity) : "j"(t));
+	}
+	return gravity;
+}
 
 JUNK_ASM(func_0047ADE0,
 	"\taddiu $29, $29, 0x10\n"
@@ -1663,7 +1749,6 @@ JUNK_ASM(func_0047AEA8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-extern int SphericalCageMatch;
 /* SphericalCenter is followed by the cage-match center (prototype CageMatchCenter) */
 extern vec4 SphericalCenters[2] __asm__("SphericalCenter");
 /* Distance from v to center; with fromTop, the height below the cage-match top (100). */
@@ -1924,7 +2009,53 @@ JUNK_ASM(func_0047BD18,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FastBsphereCheck);
+int MB_FastBsphereCheck(vec4 bSphere, float draw_dist, float *closestDistSqr) __asm__("MB_FastBsphereCheck");
+GAME_SECTION(MB_FastBsphereCheck) int MB_FastBsphereCheck(vec4 bSphere, float draw_dist, float *closestDistSqr)
+{
+	int res;
+	float best_dist;
+	if (g_gameType != 0 || g_gameRules != 0) {
+		int i;
+		res = -1;
+		best_dist = 1024.0f;
+		for (i = 0; i < g_nwInfo.NumLocalPlayers; i++) {
+			LocalHero *pHero = GB_GetLocalHeroFromSlot(i);
+			if (pHero && pHero->camera) {
+				float ret_dist;
+				int r = FastBsphereCheck(bSphere, pHero->camera->bsMtx, draw_dist, ret_dist);
+				if (r != -1) {
+					if (res < r) res = r;
+					if (ret_dist < best_dist) best_dist = ret_dist;
+				}
+			}
+		}
+		if (closestDistSqr) *closestDistSqr = best_dist * best_dist;
+	} else {
+		int hit = FastBsphereCheck(bSphere, draw_dist);
+		best_dist = 1048576.0f;
+		if (hit != -1) {
+			mtx4 *m = &GameCamera[0].bsMtx;
+			register s128 a __asm__("vf1") = bSphere.v;
+			register s128 b __asm__("vf2");
+			register s128 one __asm__("vf3");
+			s128 acc;
+			s128 ret[1];
+			float d;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+			b = m->m_v3.v;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+			VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(a));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(a));
+			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(a), "j"(acc));
+			d = vecLowFloat(one);
+			ret[0] = one;
+			if (d < best_dist) best_dist = d;
+		}
+		if (closestDistSqr) *closestDistSqr = best_dist;
+		return hit;
+	}
+	return res;
+}
 
 GAME_SECTION(MB_PlaySoundsInSeq) void MB_PlaySoundsInSeq(moby *pMoby, int seq, unsigned short end_frame)
 {

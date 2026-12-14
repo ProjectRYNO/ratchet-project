@@ -560,7 +560,46 @@ JUNK_ASM(func_004577D0,
 	"\tnop\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontGetUnicodeCharacter);
+GAME_SECTION(FontGetUnicodeCharacter) short FontGetUnicodeCharacter(unsigned char *UTF8, int *utf8_index)
+{
+	int code;
+	int shift = 0;
+
+	code = 0;
+	while ((UTF8[*utf8_index] << shift) & 0x80) shift++;
+	switch (shift) {
+	case 0:
+		code = UTF8[*utf8_index] & 0x7f;
+		*utf8_index += 1;
+		break;
+	case 2:
+		code = ((UTF8[*utf8_index] & 0x1f) << 6) | (UTF8[*utf8_index + 1] & 0x3f);
+		*utf8_index += 2;
+		break;
+	case 3:
+		code = ((UTF8[*utf8_index] & 0xf) << 12) | ((UTF8[*utf8_index + 1] & 0x3f) << 6) | (UTF8[*utf8_index + 2] & 0x3f);
+		*utf8_index += 3;
+		break;
+	case 4:
+		code = (((UTF8[*utf8_index] & 0xf) << 18) | ((UTF8[*utf8_index + 1] & 0x3f) << 12) | ((UTF8[*utf8_index + 2] & 0x3f) << 6) | (UTF8[*utf8_index + 3] & 0x3f)) & 0x1fffff;
+		*utf8_index += 4;
+		break;
+	case 5:
+		code = (((UTF8[*utf8_index] & 0xf) << 24) | ((UTF8[*utf8_index + 1] & 0x3f) << 18) | ((UTF8[*utf8_index + 2] & 0x3f) << 12) | ((UTF8[*utf8_index + 3] & 0x3f) << 6) | (UTF8[*utf8_index + 4] & 0x3f)) & 0x3ffffff;
+		*utf8_index += 5;
+		break;
+	case 6:
+		code = ((UTF8[*utf8_index] << 30) | ((UTF8[*utf8_index + 1] & 0x3f) << 24) | ((UTF8[*utf8_index + 2] & 0x3f) << 18) | ((UTF8[*utf8_index + 3] & 0x3f) << 12) | ((UTF8[*utf8_index + 4] & 0x3f) << 6) | (UTF8[*utf8_index + 5] & 0x3f)) & 0x7fffffff;
+		*utf8_index += 6;
+		break;
+	case 1:
+	case 7:
+		code = 0x3f;
+		*utf8_index += 1;
+		break;
+	}
+	return code;
+}
 
 JUNK_ASM(func_00457A28,
 	"\tsra $2, $2, 16\n"

@@ -189,6 +189,60 @@ void LoadHudBanks() __asm__("LoadHudBanks");
 
 
 
+typedef struct skyClusterDef {
+	/* 0x00 */ vec4 bsphere;
+	/* 0x10 */ void *data;
+	/* 0x14 */ short vert_cnt;
+	/* 0x16 */ short tri_cnt;
+	/* 0x18 */ short vert_ofs;
+	/* 0x1a */ short st_ofs;
+	/* 0x1c */ short tri_ofs;
+	/* 0x1e */ short data_size;
+} skyClusterDef_t;
+typedef struct skyShellDef {
+	/* 0x00 */ short cluster_cnt;
+	/* 0x02 */ short flags;
+	/* 0x04 */ short rotx;
+	/* 0x06 */ short roty;
+	/* 0x08 */ short rotz;
+	/* 0x0a */ short rotdeltax;
+	/* 0x0c */ short rotdeltay;
+	/* 0x0e */ short rotdeltaz;
+	/* 0x10 */ skyClusterDef_t clusters[1];
+} skyShellDef_t;
+typedef struct skyTexDef {
+	/* 0x00 */ u64 tex0;
+	/* 0x08 */ unsigned short tex_ofs;
+	/* 0x0a */ unsigned short pal_ofs;
+	/* 0x0c */ short u_log;
+	/* 0x0e */ short v_log;
+} skyTexDef_t;
+typedef struct skyDef {
+	/* 0x00 */ int pad;
+	/* 0x04 */ short clear_screen;
+	/* 0x06 */ short shell_cnt;
+	/* 0x08 */ short sprite_cnt;
+	/* 0x0a */ short sprite_max;
+	/* 0x0c */ short tex_cnt;
+	/* 0x0e */ short fx_cnt;
+	/* 0x10 */ skyTexDef_t *tex_defs;
+	/* 0x14 */ void *tex_data;
+	/* 0x18 */ char *fx_list;
+	/* 0x1c */ void *sprites;
+	/* 0x20 */ skyShellDef_t *shells[8];
+} skyDef_t;
+/* D23 view: the Sky pointer as a one-element array; retail reloads it after every store through it, as for an aggregate */
+extern skyDef_t *SkyPtr[1] __asm__("Sky");
+extern int Level __asm__("Level");
+void ParseSky(char *data) __asm__("ParseSky");
+/* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count */
+static inline int skyLog2(int value)
+{
+	int res;
+	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
+	return 0x1e - res;
+}
+
 GAME_SECTION(IsSceneLevel) bool IsSceneLevel()
 {
 	return false;
@@ -277,7 +331,45 @@ GAME_SECTION(ParseEffectTexs) void ParseEffectTexs(int *, int)
 		".set at\n.set reorder" : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseSky);
+GAME_SECTION(ParseSky) void ParseSky(char *data)
+{
+	int *tex_defs;
+	int itex;
+	int ishell;
+	int ic;
+	int i;
+	SkyPtr[0] = (skyDef_t *)data;
+	((skyDef_t *)data)->clear_screen = 1;
+	SkyPtr[0]->tex_defs = (skyTexDef_t *)((char *)SkyPtr[0]->tex_defs + (int)data);
+	SkyPtr[0]->tex_data = (char *)SkyPtr[0]->tex_data + (int)data;
+	SkyPtr[0]->fx_list = SkyPtr[0]->fx_list + (int)data;
+	if (SkyPtr[0]->sprites) SkyPtr[0]->sprites = (char *)SkyPtr[0]->sprites + (int)data;
+	tex_defs = (int *)SkyPtr[0]->tex_defs;
+	for (itex = 0; itex < SkyPtr[0]->tex_cnt; itex++) {
+		int pal_ofs = *tex_defs++;
+		int tex_ofs = *tex_defs++;
+		int u_size = *tex_defs++;
+		int v_size = *tex_defs++;
+		int u_log = skyLog2(u_size);
+		int v_log = skyLog2(v_size);
+		SkyPtr[0]->tex_defs[itex].pal_ofs = pal_ofs >> 4;
+		SkyPtr[0]->tex_defs[itex].tex_ofs = tex_ofs >> 4;
+		SkyPtr[0]->tex_defs[itex].u_log = u_log;
+		SkyPtr[0]->tex_defs[itex].v_log = v_log;
+		SkyPtr[0]->tex_defs[itex].tex0 = 0;
+	}
+	for (ishell = 0; ishell < SkyPtr[0]->shell_cnt; ishell++) {
+		skyShellDef_t *pshell = (skyShellDef_t *)((char *)SkyPtr[0]->shells[ishell] + (int)data);
+		SkyPtr[0]->shells[ishell] = pshell;
+		for (ic = 0; ic < pshell->cluster_cnt; ic++) pshell->clusters[ic].data = (char *)pshell->clusters[ic].data + (int)data;
+	}
+	if ((unsigned int)(Level - 1) < 0x4f && Level % 20 == 7) {
+		for (i = 1; i < SkyPtr[0]->shell_cnt; i++) {
+			SkyPtr[0]->shells[i]->rotx = 0x2aaa;
+			SkyPtr[0]->shells[i]->roty = 0x1d4c;
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadArmor);
 

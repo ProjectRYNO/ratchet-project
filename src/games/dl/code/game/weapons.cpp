@@ -147,6 +147,10 @@ int SphericalWorld __asm__("SphericalWorld") GAME_GP_DATA = 0;
 extern int SphericalCenterLa[1] __asm__("SphericalCenter");
 void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
 
+int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
+int CollHotspot() __asm__("CollHotspot");
+bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4 &vel, float gmag, bool isMagneGrav) __asm__("WPN_MP_AddGravity");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
 JUNK_ASM(func_004E9490,
@@ -265,7 +269,69 @@ GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_AddGravity);
+GAME_SECTION(WPN_MP_AddGravity) bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4 &vel, float gmag, bool isMagneGrav)
+{
+	if (isMagneGrav) {
+		vec4 tmp;
+		{
+			register s128 vA_ __asm__("vf5") = up.v;
+			register s128 t __asm__("vf3");
+			register s128 ret __asm__("vf4");
+			register s128 tmp1 __asm__("vf1");
+			register s128 tmp2 __asm__("vf2");
+			s128 lenSq[1];
+			vec4 out[1];
+			s128 acc;
+			int itmp;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "r"(floatBits(-6.0f)));
+			ret = vA_;
+			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(ret));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+			VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(t), "j"(tmp1));
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			lenSq[0] = tmp1;
+			if (itmp) {
+				VU0_ASM("vwaitq");
+				ret = vA_;
+				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+			} else {
+				VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(ret));
+			}
+			tmp.v = ret;
+			{
+				register s128 p __asm__("vf1") = pos.v;
+				VU0_OP("vadd.xyz %0, %0, %1" : "+j"(ret) : "j"(p));
+			}
+			tmp.v = ret;
+		}
+		if (CollLine_Fix(&pos, &tmp, 2, 0, 0) && CollHotspot() == 2) {
+		} else {
+			register s128 r __asm__("vf1");
+			register s128 s __asm__("vf2");
+			s128 res[1];
+			register long bits __asm__("$2");
+			register int ib __asm__("$3");
+			VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+			up.v = r;
+			res[0] = r;
+			ib = floatBits(gmag);
+			bits = ib;
+			isMagneGrav = 0;
+			VU0_ASM("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r) : "j"(s));
+			up.v = r;
+		}
+	}
+	{
+		register s128 u __asm__("vf2") = up.v;
+		register s128 v __asm__("vf1") = vel.v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(u));
+		vel.v = v;
+	}
+	return isMagneGrav;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_GetUp);
 
@@ -313,7 +379,24 @@ JUNK_ASM(func_004EA6C0,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpdateCachedTargets);
+GAME_SECTION(WPN_UpdateCachedTargets) void WPN_UpdateCachedTargets(void *pParent)
+{
+	int i;
+	WPN_TargetCache *pTC;
+	for (i = 0; i < 32; i++) {
+		if (WPN_targetCache[i].pParent != pParent) continue;
+		if (!(WPN_targetCache[i].pTarget->modeBits & 0x1000)) {
+			WPN_targetCache[i].pParent = 0;
+			continue;
+		}
+		pTC = &WPN_targetCache[i];
+		if (!pTC->pTarget || pTC->pTarget->state == 0xfe || pTC->pTarget->state == 0xfd) {
+			pTC->pParent = 0;
+		} else if (FastDecTimer(pTC->timer)) {
+			WPN_targetCache[i].pParent = 0;
+		}
+	}
+}
 
 GAME_SECTION(WPN_ClearCachedTargets) void WPN_ClearCachedTargets(void *target)
 {

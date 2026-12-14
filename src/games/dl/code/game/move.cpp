@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "game_vu0.h"
 #include "mobyutil.h"
 #include "move.h"
 
@@ -340,7 +341,44 @@ GAME_SECTION(MB_SwitchToDeathState) void MB_SwitchToDeathState(moby *pMoby)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", FUN_00484710);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_MoveSystemUpdateAction);
+GAME_SECTION(MB_MoveSystemUpdateAction) void MB_MoveSystemUpdateAction(moby *pMoby, MoveVars_V2 *pMoveVars)
+{
+	MoveAnimData *pAnim = MB_GetAnimData(pMoby);
+	moby *pAnimMoby = pMoby;
+	if (pAnim->act != pMoveVars->action_state && pMoveVars->pAttach) {
+		pAnim = MB_GetAnimData(pMoveVars->pAttach);
+		pAnimMoby = pMoveVars->pAttach;
+	}
+	if (pAnim->act == pMoveVars->action_state) {
+		if ((pAnim->flags & 2) || (pMoveVars->internalFlags & 0x20000)) {
+			if (pMoveVars->pActionCallback) ((int (*)(moby *, int))pMoveVars->pActionCallback)(pMoby, 1);
+		}
+		if (!(pMoveVars->internalFlags & 0x40000) && pMoveVars->pActionCallback) {
+			if (pAnim->frameTrig > 0.0f && MB_IncomingMayaFrameTrigger(pAnimMoby, pAnim->frameTrig)) {
+				((int (*)(moby *, int))pMoveVars->pActionCallback)(pMoby, 2);
+				pMoveVars->internalFlags |= 0x40000;
+			}
+			if (pAnimMoby == pMoby && pMoveVars->pAttach) {
+				MoveAnimData *pAttachAnim = MB_GetAnimData(pMoveVars->pAttach);
+				if (pAttachAnim->act == pMoveVars->action_state && pAttachAnim->frameTrig > 0.0f
+					&& MB_IncomingMayaFrameTrigger(pMoveVars->pAttach, pAttachAnim->frameTrig)) {
+					((int (*)(moby *, int))pMoveVars->pActionCallback)(pMoby, 2);
+					pMoveVars->internalFlags |= 0x40000;
+				}
+			}
+		}
+		if (pAnimMoby->animFlags & 2) {
+			if (pAnim->flags & 4) {
+				if (pMoveVars->pActionCallback) ((int (*)(moby *, int))pMoveVars->pActionCallback)(pMoby, 3);
+				pMoveVars->internalFlags &= ~0x40000;
+			} else {
+				MB_StopAction_2(pMoby, pMoveVars->action_state, 0);
+			}
+		}
+	} else {
+		pMoveVars->dirty = 1;
+	}
+}
 
 
 JUNK_ASM(func_00485198,

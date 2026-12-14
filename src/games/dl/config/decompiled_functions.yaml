@@ -469,6 +469,19 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  MB_MoveSystemUpdateAction: 0x00484F68
+  ParseSky: 0x00461740
+  FontGetUnicodeCharacter: 0x004577E8
+  SetBlendMode: 0x0044D2B8
+  WaterTile_LookupTile: 0x004E82D8
+  WPN_UpdateCachedTargets: 0x004EA6D0
+  MB_FastBsphereCheck: 0x0047BDC0
+  Help_MessageCompleted: 0x0045E160
+  Help_Reset: 0x0045D108
+  WPN_MP_AddGravity: 0x004EA370
+  Transition_UpdateMovieCamera: 0x004F47A0
+  MB_FindGravity: 0x0047ACC0
+  MB_AllocateXPBundle: 0x00473560
   MB_AddGravity: 0x0047ADF0
   MB_relativeXYComponent: 0x0047ABD0
   MB_isCrate: 0x004776D8
@@ -7261,6 +7274,15 @@ objects:
       - {object: game/astrm/ee/src/gadgetcache, section: .game_Load___dupe2, start: 0x00439b00, end: 0x00439b28}
       - {object: game/astrm/ee/src/gadgetcache, section: .game_Process___dupe2, start: 0x00439b28, end: 0x00439d28}
       - {object: game/astrm/ee/src/gadgetcache, section: .game_IsLoaded, start: 0x00439d28, end: 0x00439ddc}
+  game/water:
+    text_start: 0x004E82D8
+    text_end: 0x004E8DD0
+    slots:
+      - {object: game/water, section: .game_WaterTile_LookupTile, start: 0x004E82D8, end: 0x004E8438}
+      - {object: game/water, section: .game_func_004E8438, start: 0x004E8438, end: 0x004E8458}
+      - {object: game/water, section: .game_WaterTile_PutDrop, start: 0x004E8458, end: 0x004E8A00}
+      - {object: game/water, section: .game_WaterTile_GetHeight, start: 0x004E8A00, end: 0x004E8D38}
+      - {object: game/water, section: .game_func_004E8D38, start: 0x004E8D38, end: 0x004E8DD0}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
@@ -10720,6 +10742,7 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/fonts, function: FontGetUnicodeCharacter, section: .game_FontGetUnicodeCharacter.rodata, start: 0x003D0550, end: 0x003D0570}
       - {object: game/guber/GadgetBox, function: MPUpgradeGadget, section: .game_MPUpgradeGadget.rodata, start: 0x003d4d40, end: 0x003d4d7c}
       - {object: game/guber/GadgetBox, function: BangelizeWeapons, section: .game_BangelizeWeapons.rodata, start: 0x003d4d80, end: 0x003d4db8}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowPassenger, section: .game_GB_VehicleCheckAllowPassenger.rodata, start: 0x003d4990, end: 0x003d4af0}

@@ -155,7 +155,47 @@ GAME_SECTION(ResetRegisterTex1) void ResetRegisterTex1(FXRegistrySystemInternal 
 	vu1_bufPtr++;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXRegistry", SetBlendMode);
+GAME_SECTION(SetBlendMode) void SetBlendMode(int *self, int blendMode, int clamp, int fogMode)
+{
+	FXRegistrySystemInternal *pInt = &IntFXReg;
+	int iAlphaMask;
+
+	if (!IntFXReg.tracking) {
+		ResetRegisterTex1(pInt);
+		alAddCommandsList3((unsigned int)FXRG_blendModeRegisterSettings[blendMode]);
+		vu1_bufPtr++;
+		SetTextureClamp((FXRegistrySystemInternal *)self, clamp);
+		return;
+	}
+	iAlphaMask = 0xff;
+	if (FXRG_blendModeRegisterSettings[blendMode][2] & ~0xff) iAlphaMask = -1;
+	if (pInt->blendMode == blendMode) {
+		if ((pInt->alpha & iAlphaMask) == (FXRG_blendModeRegisterSettings[blendMode][2] & iAlphaMask) && pInt->test == FXRG_blendModeRegisterSettings[blendMode][4]) {
+			ResetRegisterZBuf(pInt);
+			ResetRegisterTex1(pInt);
+			SetTextureClamp((FXRegistrySystemInternal *)self, clamp);
+			SetFogMode((FXRegistrySystemInternal *)self, fogMode);
+			return;
+		}
+	} else if ((pInt->alpha & iAlphaMask) == (FXRG_blendModeRegisterSettings[blendMode][2] & iAlphaMask) && pInt->test == FXRG_blendModeRegisterSettings[blendMode][4]) {
+		pInt->blendMode = blendMode;
+		ResetRegisterZBuf(pInt);
+		ResetRegisterTex1(pInt);
+		SetTextureClamp((FXRegistrySystemInternal *)self, clamp);
+		SetFogMode((FXRegistrySystemInternal *)self, fogMode);
+		return;
+	}
+	alAddCommandsList3((unsigned int)FXRG_blendModeRegisterSettings[blendMode]);
+	IntFXReg.blendMode = blendMode;
+	vu1_bufPtr++;
+	IntFXReg.alpha = FXRG_blendModeRegisterSettings[blendMode][2];
+	IntFXReg.test = FXRG_blendModeRegisterSettings[blendMode][4];
+	ResetRegisterZBuf(&IntFXReg);
+	ResetRegisterTex1(&IntFXReg);
+	SetTextureClamp((FXRegistrySystemInternal *)self, clamp);
+	SetFogMode((FXRegistrySystemInternal *)self, fogMode);
+	if (FXRG_bSetBloomFlagForBlendModes[blendMode]) g_BloomFlag |= 1;
+}
 
 GAME_SECTION(SetTexture) void SetTexture(void *self, int texture)
 {

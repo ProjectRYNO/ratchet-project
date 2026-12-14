@@ -40,6 +40,15 @@ def single_word(op, args, small_symbols=()):
         if memory:
             return reg(memory[2]) is not None and -32768 <= number(memory[1]) <= 32767
         return a[1] in small_symbols
+    if GAME_MODE and op in {'lwc1', 'swc1', 'l.s', 's.s'}:
+        if len(a) != 2 or not re.fullmatch(r'\$f([0-9]|[12][0-9]|3[01])', a[0]):
+            return False
+        memory = re.fullmatch(r'(-?(?:0x[0-9a-fA-F]+|[0-9]+))\((\$[a-zA-Z0-9]+)\)', a[1])
+        if memory:
+            return reg(memory[2]) is not None and -32768 <= number(memory[1]) <= 32767
+        return a[1] in small_symbols
+    if GAME_MODE and op in {'add.s', 'sub.s', 'mul.s', 'mov.s', 'neg.s', 'abs.s'}:
+        return bool(a) and all(re.fullmatch(r'\$f([0-9]|[12][0-9]|3[01])', x) for x in a)
     if op == 'nop':
         return not a
     if GAME_MODE and op in {'movn', 'movz'}:

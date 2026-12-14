@@ -116,7 +116,7 @@ extern unsigned int MoviesPlayedRecord[] __asm__("MoviesPlayedRecord");
 bool Transition_QueueMidSceneOrMovie(int, int, int) __asm__("Transition_QueueMidSceneOrMovie");
 extern long _dma_1[] __asm__("D_1170D0");
 void VU0_loadMicroProgram(long *) __asm__("VU0_loadMicroProgram");
-void Transition_UpdateMovieCamera() __asm__("Transition_UpdateMovieCamera");
+bool Transition_UpdateMovieCamera() __asm__("Transition_UpdateMovieCamera");
 bool Transition_UpdateMovie() __asm__("Transition_UpdateMovie");
 int MB_rand(int) __asm__("MB_rand");
 int Transition_GetMovieId() __asm__("Transition_GetMovieId");
@@ -316,6 +316,17 @@ struct t_TransitionHdr { // 0xf4
 	/* 0xb0 */ unsigned int m_NumSounds;
 	/* 0xb4 */ unsigned int m_Sounds_offs[16];
 };
+
+/* retail render camera at the Camera label, seen as its leading quadwords: pos (0x00), rot (0x10), then the camera matrix (0x20) */
+extern vec4 CameraQuads[] __asm__("Camera");
+extern ViewContext VC __asm__("VC");
+typedef float sceVu0FMATRIX[4][4] __attribute__((aligned(16)));
+extern "C" {
+void sceVu0UnitMatrix(sceVu0FMATRIX m) __asm__("sceVu0UnitMatrix");
+void sceVu0RotMatrixX(sceVu0FMATRIX m0, sceVu0FMATRIX m1, float rx) __asm__("sceVu0RotMatrixX");
+void sceVu0RotMatrixY(sceVu0FMATRIX m0, sceVu0FMATRIX m1, float ry) __asm__("sceVu0RotMatrixY");
+void sceVu0RotMatrixZ(sceVu0FMATRIX m0, sceVu0FMATRIX m1, float rz) __asm__("sceVu0RotMatrixZ");
+}
 
 GAME_SECTION(Transition_GetDropshipTexture) int Transition_GetDropshipTexture(int level)
 {
@@ -768,7 +779,32 @@ GAME_SECTION(Transition_DoTransition) bool Transition_DoTransition()
 	return true;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_UpdateMovieCamera);
+GAME_SECTION(Transition_UpdateMovieCamera) bool Transition_UpdateMovieCamera()
+{
+	vec4f *pvPos;
+	vec4f *pvRot;
+	sceVu0FMATRIX cMtx;
+	pvPos = (vec4f *)&Scene.cam_path[Scene.cframe * 2];
+	pvRot = pvPos + 1;
+	bool bCut = ((unsigned char *)pvPos)[0xc] != 0;
+	VC.xratio = pvRot->w;
+	UpdateViewContext();
+	CameraQuads[0] = *(vec4 *)pvPos;
+	sceVu0UnitMatrix(cMtx);
+	sceVu0RotMatrixX(cMtx, cMtx, pvRot->x);
+	sceVu0RotMatrixY(cMtx, cMtx, pvRot->y);
+	sceVu0RotMatrixZ(cMtx, cMtx, pvRot->z);
+	((float *)CameraQuads)[8] = -cMtx[2][0];
+	((float *)CameraQuads)[12] = -cMtx[0][0];
+	((float *)CameraQuads)[16] = cMtx[1][0];
+	((float *)CameraQuads)[9] = -cMtx[2][1];
+	((float *)CameraQuads)[13] = -cMtx[0][1];
+	((float *)CameraQuads)[17] = cMtx[1][1];
+	((float *)CameraQuads)[10] = -cMtx[2][2];
+	((float *)CameraQuads)[14] = -cMtx[0][2];
+	((float *)CameraQuads)[18] = cMtx[1][2];
+	return bCut;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_DrawClankEffects);
 
