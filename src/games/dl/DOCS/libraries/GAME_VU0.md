@@ -213,6 +213,41 @@ which encodes the same as the literal. They were identified from the reversed mi
 | `GB_GetDistSquaredToClosestPlayer3D` | guber/GuberFunc | VU0 | vector subtraction and squared length with ACC, then qmfc2 and vecLowFloat |
 | `SpawnWaterRings` | guber/Hero | VU0 | vector loads and ring position calculations |
 | `ApplyTaper` | guber/Hero | VU0 | vadd.xyz preserves the fourth component |
+| CheckWall | guber/Hero | VU0 | Compute the length from the near point to the collision point. |
+| SpawnBackpack | guber/Hero | MMI | Extract position and gravity lanes for the spawn callback. |
+| ThrustToMotion___dupe2 | guber/Hero | VU0 | Normalize the ideal motion with reciprocal square root and apply thrust. |
+| SetAttackRot | guber/Hero | VU0/MMI | Extract Y coordinates and subtract the two positions. |
+| ZRotDiffSpherical | guber/Hero | VU0/MMI | Project through the inverse matrix and extract the angle inputs. |
+| EdgeStop | guber/Hero | VU0 | Scale the look-ahead movement and add the hero position. |
+| GetGroundCollTestVecs | guber/Hero | VU0 | Normalize the ground collision test vectors. |
+| CheckForSquattingYourAss | guber/HeroInitBodyState | VU0/MMI | Test nearby heroes against the squat distance limit. |
+| AddGravity | guber/Hero | VU0 | Apply gravity according to gravity type. |
+| GetAutoTargetMoby | guber/Hero | VU0/MMI | Prepare aiming vectors and choose a target. |
+| ComputeTargetScoreSpherical | guber/Hero | VU0/MMI | Transform the target into camera space and score distance and angle. |
+| KillGadget | guber/Hero | VU0 | Reset both gadget tweaker scales to one. |
+| WallSloopMotion | guber/Hero | VU0/MMI | Project motion along the contact surface and apply downward acceleration. |
+| GetHeroRelativeGroundAngs | guber/Hero | VU0/MMI | Transform a vector into local space and compute the two ground angles. |
+| SpawnLavaAssParticles | guber/Hero | VU0/MMI | Build particle velocities and spawn the timed lava effects. |
+| ScaleRelativeXY | guber/Hero | VU0/MMI | Set the horizontal length in the gravity frame and transform back. |
+| MulScalarRelativeXY | guber/Hero | VU0 | Multiply both horizontal components in the gravity frame. |
+| GetIdealThrustFromPad | guber/Hero | VU0/MMI | Compute desired thrust from controller input. |
+| KneeBumpMotion | guber/Hero | VU0/MMI | Test upper and lower collision rays and remove motion into the surface. |
+| SendGetHitMessage | guber/Hero | MMI | Extract the hit momentum components for the network message. |
+| VerticalThrust | guber/Hero | VU0/MMI | Add a vertical offset in world space or rotate it by the moby orientation. |
+| CheckFloorOkAhead | guber/Hero | VU0/MMI | Use the heading sine and cosine to place a vertical collision probe ahead of the hero. |
+| ComputeTargetScore | guber/Hero | VU0/MMI | Measure target distance, yaw and elevation for scoring. |
+| CancelGravity | guber/Hero | VU0/MMI | Remove the component along the ground normal or gravity vector. |
+| SpawnWaterWake | guber/Hero | VU0/MMI | Rotate and scale the two wake particle velocities at the water surface. |
+| SpawnWaterDrops | guber/Hero | VU0/MMI | Build the randomized splash position and pack the particle velocity. |
+| ThrustToMotion | guber/Hero | VU0/MMI | Form the polar thrust vector and apply the hero orientation matrix. |
+| GetAnimScaledVal | guber/Hero | FPU | Keep frame conversions in the FPU with the two approved HeroMath.h helpers. |
+| SurfBob | guber/Hero | FPU | Use fastAbs to test whether the surface oscillation has settled. |
+| HandleLockon | guber/Hero | VU0 | Compute distance to the current target with a square root and Q readback. |
+| Slope | guber/Hero | VU0/MMI | Project into local space and extract Z and XY length for the slope angle. |
+| GB_VehicleExitDriver | guber/Vehicle | VU0 | Restore the driver's camera position using the normalized offset. |
+| GB_VehicleExitPassenger | guber/Vehicle | VU0 | Restore the passenger's camera position using the same offset calculation. |
+| GB_VehicleCheckAllowDriver | guber/Vehicle | VU0/MMI | Check height and squared horizontal distance to the vehicle. |
+| GB_VehicleCheckAllowPassenger | guber/Vehicle | VU0/MMI | Check passenger height and squared horizontal distance. |
 | ForwardComponent | guber/Hero | VU0/MMI | Zero the forward vector with por, then compute its dot product with the saved input. |
 | RelativeZComponent | guber/Hero | VU0/MMI | Transform by the inverse basis and extract the Z lane with pextuw. |
 | GetBestMaster | guber/GuberMoby | VU0 | Squared distance from each hero to the moby before scoring. |

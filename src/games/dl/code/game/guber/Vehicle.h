@@ -124,6 +124,7 @@ struct vehicleInterface { // 0xd0
 	/* 0xc8 */ bool (*IsPlayerLockedIn)(MobyInstance *);
 };
 
+s32 GB_GetNumVehicles() __asm__("GB_GetNumVehicles");
 VehicleBase *GB_GetVehicle(s32 i) __asm__("GB_GetVehicle");
 VehicleBase *GB_GetVehicleForMoby(MobyInstance *pMoby) __asm__("GB_GetVehicleForMoby");
 VehicleBase *GB_GetVehicleFromUID(u32 uid) __asm__("GB_GetVehicleFromUID");

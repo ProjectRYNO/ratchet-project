@@ -1,6 +1,6 @@
 # Guber recovery and coordination
 
-Updated: 2026-12-12. Owner: Codex Guber conversation.
+Updated: 2026-12-13. Owner: Codex Guber conversation.
 
 ## Scope and coordination
 
@@ -24,12 +24,12 @@ resolves `/Ratchet 4/PS2/NTSC-U/Retail_scus_974.65.elf` to
 by the client; read-only HTTP endpoints from `/mcp/schema` were used. No database
 edits were made. Retail split assembly/ELF remains authoritative.
 
-## Verified checkpoint, 2026-12-12
+## Verified checkpoint, 2026-12-13
 
 **InitBodyState is complete and enabled in the default build.** Snapshot
-/tmp/guber-checkpoint.qP93fY compiled 280/400 functions (70%) with
-63,468/236,292 body bytes (26.86%). All 238,404 module bytes and all seven
-compiled tables (1,188 bytes) match retail. The loaded image matches the
+/tmp/guber-checkpoint.cXHE5w compiled 340/400 functions (85%) with
+95,536/236,292 body bytes (40.43%). All 238,404 module bytes and all 12
+compiled tables (2,040 bytes) match retail. The loaded image matches the
 previous baseline with 726 existing differing bytes outside Guber.
 The split, link and slot audit passed. No gameplay test was performed.
 
@@ -39,7 +39,7 @@ the position and descend fields and reserves $2 through $5 across the
 boundary, keeping the immediate loads after the reset. File-local inline
 helpers avoid two extra out-of-line copies of the splash calculation.
 The standard SN flags are unchanged. The linker resolves PlayerAttackDefs
-to 0x003d3a28. CheckForSquattingYourAss remains assembly.
+to 0x003d3a28. Both functions in HeroInitBodyState.cpp now match.
 
 Run the following in the isolated dl build directory after linking.
 
@@ -83,15 +83,15 @@ D_168BAC linker alias. No shared build or Claude checkpoint was changed.
   the verified position-history fields. DR_InitVars remains byte-exact. This is
   the sole necessary root-source exception; unrelated root work is preserved.
 
-All integrated replacements are plain C++; no executable instruction substitutions
-or widened slots were used. Original recovered function and variable names are
+The C++ replacements use the documented VU0, MMI and scalar helpers.
+No slots were widened. Original recovered function and variable names are
 retained per Troy's correction (`PlayJumpLandSound`, not a new module prefix).
 Flat existing linkage labels such as `GetTeam___dupe4` remain unchanged; original
 source names use overloads where necessary. Global names include `LocalHostId`,
 `sFreeEventList`, `sUsedEventList`, `pNetMobyClassEventHandler`, and
 `s_juggernautIndex`.
 
-302 split entries remain explicit assembly. They include additional suspected
+60 split entries remain explicit assembly. They include additional suspected
 remnants, so do not describe that number as a confirmed real-function count.
 No worker, probe, or build from this task remains active. No commits were made.
 The separate root-game progress CSV/summary was preserved; this report is scoped.
@@ -100,15 +100,15 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 
 | Module | Compiled | Retained assembly entries | Classified debris |
 | --- | ---: | ---: | ---: |
-| GadgetBox | 67 | 10 | 7 |
-| GameController | 24 | 7 | 2 |
+| GadgetBox | 76 | 1 | 7 |
+| GameController | 25 | 6 | 2 |
 | Guber | 11 | 0 | 0 |
-| GuberEvent | 7 | 1 | 4 |
+| GuberEvent | 7 | 0 | 4 |
 | GuberFunc | 14 | 0 | 5 |
 | GuberMoby | 18 | 0 | 4 |
-| Hero | 95 | 80 | 35 |
+| Hero | 138 | 37 | 35 |
 | HeroBehavior | 1 | 9 | 0 |
-| HeroInitBodyState | 1 | 1 | 0 |
+| HeroInitBodyState | 2 | 0 | 0 |
 | HeroTransitions | 2 | 4 | 1 |
 | LevelBox | 17 | 0 | 3 |
 | LocalHero | 1 | 0 | 0 |
@@ -116,9 +116,178 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 | MessageHandlers | 1 | 0 | 0 |
 | Targeting | 1 | 1 | 0 |
 | Team | 2 | 0 | 0 |
-| Vehicle | 15 | 7 | 9 |
+| Vehicle | 21 | 2 | 9 |
 
-## Latest Guber batch
+## 2026-12-13 Guber batch
+
+Reached 340 verified functions (85%). The seven latest matches are
+all in Hero.cpp. SendGetHitMessage at 0x005198b8 uses tNW_GetHitMessage
+and the three arguments read by retail. The prototype also names two
+trailing parameters that retail never reads. The MMI load and paired
+pextuw and mtc1 reproduce the momentum extraction. The uppercase symbol,
+inventory and manifest now use the recovered name.
+
+For the next session, rot2.cpp has two swapped instructions at 0x1c
+and 0x20 in RotateAroundPoint. UnderwaterTransitionsBest.cpp reached six
+differences in u129.py (variant 2090). t87/predict.cpp has eight
+differences in PredictLand. g87/wa10b.cpp has ten differences
+in UpdateWalkAnim. These candidates remain outside production.
+No additional D25 exceptions were used.
+
+KneeBumpMotion matches all 320 words. Use CollOutput.normal directly
+at offset 0x40. Preserve the destination address across ScaleRelativeZ
+with a bitwise union so SN keeps $18 separate from the argument.
+
+Resurrect matches at 0x0051a110. The mission spawn point and multiplayer
+respawn paths share one function. Verified the renamed callees in the
+full linked image, including GB_GetCOOPRespawnHoverBike and MakeAvailable.
+
+CreditKill matches at 0x0051a998. The prototype identifies the function
+and its tNW_KillDeathMessage argument. Updated the uppercase placeholder
+in symbols_text.txt, the manifest and the Guber inventory.
+
+GetIdealThrustFromPad matches in Hero.cpp. Preserve 128-bit register
+precision for $16 and the packed input built with pextlw and pcpyld.
+
+The preceding two matches are ScaleRelativeXY and MulScalarRelativeXY in
+Hero.cpp. xySplit.cpp separates the scalar transfer from the initial
+matrix load. mulClean.cpp uses a union for the X scalar and a float
+for Y, preserving two copies from the original register.
+
+Troy kept D25 unchanged. Do not insert daddu helpers for ScaleMotion,
+ScaleRelativeZ or MulScalarRelativeZ. zx0.s shows the self-copy in the
+branch delay slot. In zx.cc.sched2 it appears in the correct position
+but SN removes it before emitting zx.s. No new barriers are permitted.
+
+The preceding six matches are
+VerticalThrust, KillGadget, WallSloopMotion, GetHeroRelativeGroundAngs,
+WhoHitMe and SpawnLavaAssParticles. All are in Hero.cpp.
+
+The preceding batch added GetGroundCollTestVecs,
+CheckForSquattingYourAss, AddGravity, GetAutoTargetMoby, ComputeTargetScore,
+ComputeTargetScoreSpherical and CheckFloorOkAhead.
+The squat check keeps its float limit and state comparisons local to the loop.
+The target score uses distinct yaw and elevation temporaries. Keep FastArcTan
+declared before both scoring routines. WallSloopMotion now matches. VEC_LOW_ORDERED
+with the zero register keeps the second andi in its retail delay slot.
+The same transfer in SpawnWaterSplash reduces differences from 12 to six
+in water90base.cpp. The initial position stores and a trig store remain.
+
+In g87/NOTES.md, fp19b.cpp has
+three mismatches for ToggleFPSMode around the Level branch. ev5b.cpp has
+eight for HandleEvent including three stack address calculations. mp_PlayHelp
+in b75/mp_PlayHelpBest.cpp swaps the load and address calculation at +0x88.
+GB_CheckForCheaters in g85/ck.cpp swaps the byte store at +0x10c with
+the loop index reset. The explicit back edge in ck100.py made this worse.
+help89.py through help92.py tried pointers, local register bindings and
+index widths without resolving it. The byte-offset variants in mp100.py
+also failed. ScaleMotion in sm2.cpp now differs by two words. Using sqc2
+for the behavior vector fixed the final store order. The scale transfer
+still needs mfc1 $2 then daddu $2,$2,$0. sm111.py and sm112.py varied
+operand constraints, type widths and register bindings without matching.
+RotateAroundPoint in h87/r8save.cpp has eight differences. CheckGrindAtPos
+in g87/gr5b.cpp differs at 91 words, including sd/ld vs sq/lq saves.
+
+WhoHitMe matches with explicit parent traversal and shared exit labels.
+This prevents loop-invariant hoisting of three class and gadget constants.
+The CollDamage symbol resolves to CollOutput + 0x80. SpawnLavaAssParticles
+uses MU.GetVectorSphere and the prototype SpawnPart_004 and SpawnPart_025
+signatures. Both linked exactly. SpawnLavaDeathParts remains ten words
+off in lv10.cpp, and Turn3D has five prologue saves out of order in turn5.cpp.
+GetHeroRelativeGroundAngs matches using fastSqrt and an unpinned sine
+temporary with FLOAT_BITS_ORDERED on the Z rotation. ForwardThrust in
+t87/fw7.cpp is seven words off, including two similar rotation swaps.
+KillGadget now matches at 0x174. Its old ID test must remain even though
+the compiler merges the final slot checks. See g87/KillGadgetBest.cpp.
+VerticalThrust now matches with the e constraint on the magnitude input
+to qmtc2. That keeps the transfer on $2 during delay slot optimization.
+The linked 0x1b8 function uses the existing Hero.cpp signature.
+UnderwaterTransitions remains eight instructions off in h87.
+
+SpawnWaterBubbles still needs the immediate transfer scheduled in the branch
+delay slot. See h87/notes.txt for variants. No explicit waits were added.
+
+The preceding three additions
+are IsTired, SpawnWaterWake and CancelGravity. All three are in Hero.cpp.
+IsTired matches in C++ with the health ratio calculated on its own line.
+For CancelGravity the ground normal uses vf0w as the vrsqrt numerator.
+The assembler emits the timing instructions. This also works for five
+existing Hero calculations and the shared vehicle exit helper after
+separating ACC operations and the square root.
+
+SpawnWaterWake calls SpawnPart_046 with the prototype signature from
+dlfuncs.txt. The final water height pointer is passed in $6. The root
+partupd.cpp implementation calls that register an integer lifespan.
+Both encode the same call ABI. Leave investigation of the root definition
+to the root owner.
+
+Troy declined representing unidentified stack space in JumpOrSnapJumpCheck.
+Keep it in assembly until the locals are identified. dlfuncs.txt confirms
+hitFrame at sp-0x30, which is offset 0x20 in the retail 0x50 frame.
+Do not use empty barriers outside InitBodyState.
+
+Workers finished. Scratch under build/guber-work includes h86/p2.cpp
+(GetHeroRelativePolarVector swaps the stack adjustment and vector load),
+g86/r22b.cpp (GB_FindValidResurrectionSpot has five differences at the
+4.0f load), t86/b2m.cpp (SpawnWaterBubbles loads a literal from memory
+instead of an immediate), and t86/s12.cpp (SpawnWaterSplash has 12
+differences). None of those candidates counts toward coverage.
+
+The preceding pass added six.
+ThrustToMotion uses two separate D25 zero loads to construct the vector.
+SpawnWaterDrops uses a contiguous MMI rotation and two low-word transfers.
+The remaining four are GetAnimScaledVal and three Vehicle functions
+(GB_VehicleExitPassenger, GB_VehicleExitDriver and GB_GetCOOPRespawnHoverBike).
+Troy approved the two individual FPU conversion helpers in HeroMath.h for
+GetAnimScaledVal. The SN disassembler prints trunc.w.s for the same encoded
+word as retail cvt.w.s. Keeping the intermediate in an FPU register avoids
+an extra transfer pair. No other function needs these helpers.
+
+Updated 19 uppercase FUN_ symbols for compiled functions with source names,
+including SetGadgetLevel. GetGadgetEvent___dupe2 distinguishes the GadgetBox
+link name from Hero's GetGadgetEvent. Lowercase func_ and assembly-only names
+remain unchanged. Run a fresh isolated split before comparisons with new names.
+
+The earlier batch added 31 exact functions.
+
+Scratch h85/foot7.cpp has seven mismatched words for PlayFootStep.
+h85/GetHeroRelativePolarVectorBest.cpp has 11, including the stack
+adjustment and pextlw ordering. u85.py got UnderwaterTransitions to eight
+differences. g85/ck.cpp still swaps the byte store and index initialization.
+ScaleMotion
+(sm4.py) differs at +0x08, +0x10, +0x3c and +0x54 due to the scale
+register and store order. No new empty barriers were used.
+
+The last four matches in that batch are InitTweakers, SurfBob, GB_DisplayGameOverMsg
+(including the switch table at 0x003d4c90) and GB_GetNumVehicles. The split, inventory and compiled slot now
+agree on the start of Vehicle at ROM 0x43cbd0. The total entry count is unchanged.
+Scratch hit80.py reached two differences for SendGetHitMessage at +0x38
+and +0x3c. The grouped MMI variant regressed. WhoHitMe needs a different
+second switch tree (h80/who.py).
+
+The first 27 matches today add 16 Hero, nine GadgetBox and two Vehicle
+functions. This includes the previously pending GB_QueuePrintMsg, both
+vehicle entry checks, and four jump tables. Both state tables use the
+Hero enums from HeroInitBodyState.h. Empty barriers remain exclusive to
+InitBodyState. The other AI owns the root game sources and shared tools.
+Use build/guber-work/checkpoint80.sh to copy tools into a private snapshot.
+The Qo2UrW snapshot needed a make retry after the assembler stalled on
+space.cpp. The slot audit and comparison to the previous baseline passed.
+
+ConvertToJuggernaut preloads the next entry in the original loop delay
+slot. The last load reads ObjectList immediately after the ten player
+pointers and discards it. The prototype's 70-byte message buffer starts
+at 0x003392b0. For SpawnBackpack, keeping the two interface checks separate
+preserves the hero pointer in the gravity load. For HandleLockon, a vec4f
+temporary for the length preserves the store in the floating branch delay slot.
+
+Local scratch under build/guber-work includes h80 (Hero), g80 (GadgetBox
+and Vehicle), t80 (GameController and water effects). QueueGadgetEvent is
+the one remaining GadgetBox entry. Its callee-save widths still differ.
+GetJumpPeakBest.cpp has four differences. Keep all unmatched candidates
+out of the shipped source and progress tally.
+
+## 2026-12-12 Guber batch
 
 Stopped at the requested 70% checkpoint. Eleven additional definitions
 passed the full link and retail checks. All workers stopped. Empty compiler
@@ -182,10 +351,7 @@ and gg108.py in build/guber-work. All three workers are finished.
   implementation return the full register value 0 or 1 for all 256 possible
   level bytes. SN native bool normalization changes instructions; the explicit
   width preserves the observed ABI. Its RemoveGadget caller also remains exact.
-- Hero `GetAnimScaledVal` and controller `GB_GetPlayerScore` use retail `cvt.w.s`
-  rounding; an ordinary C integer cast emits `trunc.w.s`. Do not assume the
-  prototype pseudocode cast proves equivalence. No scalar inline assembly was
-  added to force these matches. `IsTired` also lacks retail division padding.
+- GetAnimScaledVal and GB_GetPlayerScore are now exact.
 - Vehicle driver teleport's second call passes gettingOut=true, unlike the
   misleading prototype pseudocode. Targeting rejection uses <=0 hit points to
   preserve retail NaN behavior. Keep the verified FXSpawn empty-object size 1;
@@ -193,9 +359,7 @@ and gg108.py in build/guber-work. All three workers are finished.
 - Hero `SendConvertToJuggernaut` uses `g_NetMessageId[11]`, not prototype [16].
   The explicit unsigned-byte transport-flags overload preserves the retail call
   ABI alongside the SDK's signed-char overload.
-- `FUN_0053cc50` is the Vehicle `GB_GetNumVehicles` getter but is currently split
-  into the tail of GuberEvent. It remains assembly until source ownership and
-  boundaries are corrected together. Do not count it as completed GuberEvent C.
+- `FUN_0053cc50` is now compiled as GB_GetNumVehicles in Vehicle.cpp.
 - Vehicle `func_0053E118` contains a stack remnant followed by a real jump-table
   predicate at 0x0053e120. Do not classify the whole entry as debris.
 - Fourteen classified remnants in Event/LevelBox/GadgetBox have no split branch

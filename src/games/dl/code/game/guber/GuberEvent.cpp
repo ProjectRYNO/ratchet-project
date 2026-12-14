@@ -76,5 +76,3 @@ GAME_SECTION(setEventTimes) void setEventTimes(guberEvent_t *event, s32 sendDela
 }
 
 JUNK_ASM(func_0053CBD0, "\taddiu $2, $2, 0xc\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n\taddiu $29, $29, 0x30\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x30\n\tnop\n\taddiu $29, $29, 0xb0\n\tnop\n\tnop\n\tnop\n\tsb $0, 0x22f8($5)\n\tnop\n\taddiu $29, $29, 0x20\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x40\n\tnop\n\taddiu $29, $29, 0x60\n\tnop\n\taddiu $29, $29, 0x30\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n");
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GuberEvent", FUN_0053cc50);

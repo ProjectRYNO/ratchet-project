@@ -6,20 +6,20 @@ functions:
   func_00525BF8: 0x00525bf8
   GB_SendGameStateCallback: 0x00540b40
   GB_GameControllerSessionMasterEndGame: 0x00543fb0
-  FUN_005271e8: 0x005271e8
+  CleanTemporaryWeapons: 0x005271e8
   DoBehavior_IceCube: 0x0052f450
   GB_QueueUpgradeMsg: 0x00549038
   GB_QueueGiveModMsg: 0x00549a38
-  FUN_00541b68: 0x00541b68
+  GB_UpdateJuggernaut: 0x00541b68
   GB_GetRandomFirstRez: 0x00545778
   GB_SetupMPHud: 0x00547380
   GB_UpdateMPHud: 0x00547670
   TransAnim: 0x00522e38
   mp_IsHelpPlayed: 0x00526dc0
   mp_MarkHelpPlayed: 0x00526e80
-  FUN_00516140: 0x00516140
-  FUN_00527050: 0x00527050
-  FUN_00527310: 0x00527310
+  UnconvertJuggernaut: 0x00516140
+  InitGadgetBox: 0x00527050
+  VoidTemporaryWeaponList: 0x00527310
   IsGadgetQuickSelectable: 0x00547ac8
   HasMod: 0x00549b38
   RemovePoolMod___dupe2: 0x0054a038
@@ -27,10 +27,10 @@ functions:
   GB_UpdateNodeLockDown: 0x005471b0
   SpawnWaterRings: 0x00513ab8
   DropFlag: 0x00522bf8
-  FUN_00525c00: 0x00525c00
+  CalcProgressToNextHpLevel: 0x00525c00
   GadgetAmmoAdd: 0x00547f58
   HandleClassEvent: 0x00540308
-  FUN_0051a638: 0x0051a638
+  WeaponStripMe: 0x0051a638
   MakeVisible: 0x005239c8
   Update___dupe108: 0x0053feb0
   GetPadFly: 0x00513570
@@ -53,9 +53,9 @@ functions:
   Turn: 0x0051bb40
   CrouchJumpTransitions: 0x00522380
   IdleCycleFiringTransition: 0x005225d0
-  FUN_00522868: 0x00522868
+  RequestGadgetEquip: 0x00522868
   GB_DisplayHelpMsgs: 0x00522a30
-  FUN_00522af8: 0x00522af8
+  MakeGadgetAvailable: 0x00522af8
   IsFPSModeActive: 0x00525190
   mpFPSCam_NetTargetingAnnoyingSpecialCases: 0x00526d38
   DeleteMaster: 0x00511520
@@ -67,15 +67,15 @@ functions:
   GetGadgetDamageDirectly: 0x00548398
   GetGadgetPowerDirectly: 0x005484c8
   GetGadgetRefireRate: 0x00548580
-  FUN_00548df8: 0x00548df8
+  MakeAvailable: 0x00548df8
   AddPoolMod: 0x00549d20
   AddPoolMod___dupe3: 0x00549f08
   GadgetIsModSupported: 0x0054a0c0
   GadgetIsModSupported___dupe2: 0x0054a190
   ActivateMod___dupe2: 0x0054a370
   ActivateMod___dupe3: 0x0054a400
-  FUN_0054a4a0: 0x0054a4a0
-  FUN_0054a580: 0x0054a580
+  DeactivateBasicMod: 0x0054a4a0
+  DeactivateBasicMods: 0x0054a580
   GB_DisplayDroppedPlayerMsg: 0x005419d0
   GB_IsWeaponEnabled: 0x00546a20
   GB_StartGameStatsAdjust: 0x00546a68
@@ -112,6 +112,61 @@ functions:
   AddPoolMod___dupe2: 0x00549dc0
   ForwardComponent: 0x0051d600
   RelativeZComponent: 0x00524b88
+  GB_QueuePrintMsg: 0x00547b08
+  ZRotDiffSpherical: 0x0051fc38
+  PeekGadgetEvent___dupe2: 0x00548a18
+  GetGadgetEvent___dupe2: 0x00548b00
+  WalkToPosStatus: 0x00525120
+  OutsideStrafeDirTolerance: 0x0051ae28
+  SetGadgetLevel: 0x00547c90
+  GetLevelUpXP: 0x005480a8
+  MapToMoby: 0x005133c8
+  BangelizeWeapons: 0x00549840
+  SetAttackRot: 0x0051ee38
+  UpgradeGadget: 0x00549100
+  HandleLockon: 0x00522700
+  JumpLandTransitions: 0x00522118
+  GetGadgetLevelDef: 0x00548d68
+  MPUpgradeGadget: 0x00549458
+  ConvertToJuggernaut: 0x005162c8
+  SpawnBackpack: 0x0051a820
+  ThrustToMotion___dupe2: 0x0051bff0
+  CheckWall: 0x005148b0
+  Slope: 0x00525040
+  GunTurnWalk: 0x0051bc70
+  MakeInvisible: 0x00523780
+  GB_VehicleCheckAllowDriver: 0x0053ef90
+  GB_VehicleCheckAllowPassenger: 0x0053f258
+  EdgeStop: 0x005206c0
+  PlayFiringAnim: 0x005165f8
+  InitTweakers: 0x005129f0
+  SurfBob: 0x005214b0
+  GetAnimScaledVal: 0x005136e8
+  ThrustToMotion: 0x0051bf10
+  SpawnWaterDrops: 0x00513d98
+  SpawnWaterWake: 0x00513b88
+  CancelGravity: 0x00524838
+  IsTired: 0x00512610
+  GetGroundCollTestVecs: 0x0051c758
+  CheckForSquattingYourAss: 0x00534a18
+  GetAutoTargetMoby: 0x00515e28
+  AddGravity: 0x005241c0
+  ComputeTargetScore: 0x005157e0
+  ComputeTargetScoreSpherical: 0x00515af0
+  CheckFloorOkAhead: 0x00522438
+  VerticalThrust: 0x00524680
+  KillGadget: 0x00516ab8
+  WallSloopMotion: 0x0051c058
+  GetHeroRelativeGroundAngs: 0x0051f968
+  WhoHitMe: 0x00517bb0
+  SpawnLavaAssParticles: 0x00514570
+  ScaleRelativeXY: 0x00524ca0
+  MulScalarRelativeXY: 0x00524e70
+  GetIdealThrustFromPad: 0x0051b168
+  CreditKill: 0x0051a998
+  Resurrect: 0x0051a110
+  KneeBumpMotion: 0x0051c258
+  SendGetHitMessage: 0x005198b8
   InitBodyState: 0x005301f8
   LookmodeTransition: 0x00534c40
   GetJuggSafeTeam: 0x00512748
@@ -149,7 +204,12 @@ functions:
   ThrustModeAccel: 0x0051bec0
   CheckStateHistory: 0x005212f0
   IsOnHoverBike: 0x005271c0
+  GB_GetNumVehicles: 0x0053cc50
+  GB_DisplayGameOverMsg: 0x005412a0
   GB_GetVehicle: 0x0053cc58
+  GB_VehicleExitPassenger: 0x0053cf60
+  GB_VehicleExitDriver: 0x0053d450
+  GB_GetCOOPRespawnHoverBike: 0x0053f6b0
   GB_GetVehicleForMoby: 0x0053cc88
   GB_VehicleSendMessage: 0x0053ccf0
   GB_VehicleAssignPassenger: 0x0053cda8
@@ -220,7 +280,7 @@ functions:
   GB_GetHeroMobyController: 0x00510de0
   GB_AssignLocalPlayerToWeapon: 0x00510e28
   GB_IsCoopLevel: 0x00510eb0
-  FUN_00510ee0: 0x00510ee0
+  GB_GetDamager: 0x00510ee0
   GB_GetHeroDamager: 0x00510fb8
   GB_IsClientAlive: 0x00511000
   CreateSpawned: 0x0053fba8
@@ -3972,7 +4032,7 @@ objects:
       - {object: game/guber/GameController, section: .game_GB_DisplayGameOverMsg, start: 0x005412a0, end: 0x005419d0}
       - {object: game/guber/GameController, section: .game_GB_DisplayDroppedPlayerMsg, start: 0x005419d0, end: 0x00541b38}
       - {object: game/guber/GameController, section: .game_ClearJuggernaut, start: 0x00541b38, end: 0x00541b68}
-      - {object: game/guber/GameController, section: .game_FUN_00541b68, start: 0x00541b68, end: 0x00541e88}
+      - {object: game/guber/GameController, section: .game_GB_UpdateJuggernaut, start: 0x00541b68, end: 0x00541e88}
       - {object: game/guber/GameController, section: .game_GB_CheckForCheaters, start: 0x00541e88, end: 0x005420d0}
       - {object: game/guber/GameController, section: .game_GB_GetNumStartPlayersAndTeams, start: 0x005420d0, end: 0x00542168}
       - {object: game/guber/GameController, section: .game_FUN_00542168, start: 0x00542168, end: 0x005431c8}
@@ -4000,9 +4060,10 @@ objects:
       - {object: game/guber/GameController, section: .game_GB_SetupMPHud, start: 0x00547380, end: 0x00547670}
       - {object: game/guber/GameController, section: .game_GB_UpdateMPHud, start: 0x00547670, end: 0x005479f0}
   game/guber/Vehicle:
-    text_start: 0x0053cc58
+    text_start: 0x0053cc50
     text_end: 0x0053fac8
     slots:
+      - {object: game/guber/Vehicle, section: .game_GB_GetNumVehicles, start: 0x0053cc50, end: 0x0053cc58}
       - {object: game/guber/Vehicle, section: .game_GB_GetVehicle, start: 0x0053cc58, end: 0x0053cc88}
       - {object: game/guber/Vehicle, section: .game_GB_GetVehicleForMoby, start: 0x0053cc88, end: 0x0053cce0}
       - {object: game/guber/Vehicle, section: .game_func_0053CCE0, start: 0x0053cce0, end: 0x0053ccf0}
@@ -4027,7 +4088,7 @@ objects:
       - {object: game/guber/Vehicle, section: .game_GB_VehicleCleanModReactions, start: 0x0053f590, end: 0x0053f5d0}
       - {object: game/guber/Vehicle, section: .game_func_0053F5D0, start: 0x0053f5d0, end: 0x0053f600}
       - {object: game/guber/Vehicle, section: .game_GB_VehicleShouldBeTargetedByTeam, start: 0x0053f600, end: 0x0053f6b0}
-      - {object: game/guber/Vehicle, section: .game_FUN_0053f6b0, start: 0x0053f6b0, end: 0x0053f9d0}
+      - {object: game/guber/Vehicle, section: .game_GB_GetCOOPRespawnHoverBike, start: 0x0053f6b0, end: 0x0053f9d0}
       - {object: game/guber/Vehicle, section: .game_func_0053F9D0, start: 0x0053f9d0, end: 0x0053f9d8}
       - {object: game/guber/Vehicle, section: .game_GB_VehicleHasPlayerLockedIn, start: 0x0053f9d8, end: 0x0053fa70}
       - {object: game/guber/Vehicle, section: .game_FriendlyToTeam___dupe2, start: 0x0053fa70, end: 0x0053fa98}
@@ -4046,7 +4107,7 @@ objects:
       - {object: game/guber/GadgetBox, section: .game_GetGadgetLevelID, start: 0x00547bb0, end: 0x00547c00}
       - {object: game/guber/GadgetBox, section: .game_IsValidGadgetID, start: 0x00547c00, end: 0x00547c10}
       - {object: game/guber/GadgetBox, section: .game_FindMaxGadgetLevel, start: 0x00547c10, end: 0x00547c90}
-      - {object: game/guber/GadgetBox, section: .game_FUN_00547c90, start: 0x00547c90, end: 0x00547d58}
+      - {object: game/guber/GadgetBox, section: .game_SetGadgetLevel, start: 0x00547c90, end: 0x00547d58}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetLevel, start: 0x00547d58, end: 0x00547d70}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetNextLevel, start: 0x00547d70, end: 0x00547d98}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetPrevLevel, start: 0x00547d98, end: 0x00547dc8}
@@ -4059,7 +4120,7 @@ objects:
       - {object: game/guber/GadgetBox, section: .game_GadgetHasInfiniteAmmo, start: 0x00548018, end: 0x00548040}
       - {object: game/guber/GadgetBox, section: .game_SetGadgetXP, start: 0x00548040, end: 0x00548078}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetXP, start: 0x00548078, end: 0x005480a8}
-      - {object: game/guber/GadgetBox, section: .game_FUN_005480a8, start: 0x005480a8, end: 0x005481a8}
+      - {object: game/guber/GadgetBox, section: .game_GetLevelUpXP, start: 0x005480a8, end: 0x005481a8}
       - {object: game/guber/GadgetBox, section: .game_AddGadgetXP, start: 0x005481a8, end: 0x00548280}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetLevelProgress, start: 0x00548280, end: 0x00548398}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetDamageDirectly, start: 0x00548398, end: 0x00548478}
@@ -4072,13 +4133,13 @@ objects:
       - {object: game/guber/GadgetBox, section: .game_FUN_00548620, start: 0x00548620, end: 0x00548a10}
       - {object: game/guber/GadgetBox, section: .game_GadgetBox_ShouldDebrisGadgetsBail, start: 0x00548a10, end: 0x00548a18}
       - {object: game/guber/GadgetBox, section: .game_PeekGadgetEvent___dupe2, start: 0x00548a18, end: 0x00548b00}
-      - {object: game/guber/GadgetBox, section: .game_FUN_00548b00, start: 0x00548b00, end: 0x00548d20}
+      - {object: game/guber/GadgetBox, section: .game_GetGadgetEvent___dupe2, start: 0x00548b00, end: 0x00548d20}
       - {object: game/guber/GadgetBox, section: .game_func_00548D20, start: 0x00548d20, end: 0x00548d28}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetDef, start: 0x00548d28, end: 0x00548d68}
       - {object: game/guber/GadgetBox, section: .game_GetGadgetLevelDef, start: 0x00548d68, end: 0x00548da0}
       - {object: game/guber/GadgetBox, section: .game_HasGadget, start: 0x00548da0, end: 0x00548dd8}
       - {object: game/guber/GadgetBox, section: .game_IsGadgetUpgraded, start: 0x00548dd8, end: 0x00548df8}
-      - {object: game/guber/GadgetBox, section: .game_FUN_00548df8, start: 0x00548df8, end: 0x00548f48}
+      - {object: game/guber/GadgetBox, section: .game_MakeAvailable, start: 0x00548df8, end: 0x00548f48}
       - {object: game/guber/GadgetBox, section: .game_RemoveGadget, start: 0x00548f48, end: 0x00548fd8}
       - {object: game/guber/GadgetBox, section: .game_StripGadgets, start: 0x00548fd8, end: 0x00549030}
       - {object: game/guber/GadgetBox, section: .game_func_00549030, start: 0x00549030, end: 0x00549038}
@@ -4110,8 +4171,8 @@ objects:
       - {object: game/guber/GadgetBox, section: .game_ActivateMod, start: 0x0054a290, end: 0x0054a370}
       - {object: game/guber/GadgetBox, section: .game_ActivateMod___dupe2, start: 0x0054a370, end: 0x0054a400}
       - {object: game/guber/GadgetBox, section: .game_ActivateMod___dupe3, start: 0x0054a400, end: 0x0054a4a0}
-      - {object: game/guber/GadgetBox, section: .game_FUN_0054a4a0, start: 0x0054a4a0, end: 0x0054a580}
-      - {object: game/guber/GadgetBox, section: .game_FUN_0054a580, start: 0x0054a580, end: 0x0054a608}
+      - {object: game/guber/GadgetBox, section: .game_DeactivateBasicMod, start: 0x0054a4a0, end: 0x0054a580}
+      - {object: game/guber/GadgetBox, section: .game_DeactivateBasicMods, start: 0x0054a580, end: 0x0054a608}
       - {object: game/guber/GadgetBox, section: .game_DeactivatePostFXMod, start: 0x0054a608, end: 0x0054a688}
       - {object: game/guber/GadgetBox, section: .game_DeactivateWeaponMod, start: 0x0054a688, end: 0x0054a708}
       - {object: game/guber/GadgetBox, section: .game_StripMods, start: 0x0054a708, end: 0x0054a788}
@@ -4139,7 +4200,7 @@ objects:
       - {object: game/guber/Guber, section: .game_Update___dupe107, start: 0x00511388, end: 0x00511390}
   game/guber/GuberEvent:
     text_start: 0x0053c920
-    text_end: 0x0053cc58
+    text_end: 0x0053cc50
     slots:
       - {object: game/guber/GuberEvent, section: .game_CreateEvent, start: 0x0053c920, end: 0x0053c9e8}
       - {object: game/guber/GuberEvent, section: .game_func_0053C9E8, start: 0x0053c9e8, end: 0x0053c9f0}
@@ -4152,7 +4213,6 @@ objects:
       - {object: game/guber/GuberEvent, section: .game_read___dupe2, start: 0x0053cb20, end: 0x0053cb70}
       - {object: game/guber/GuberEvent, section: .game_setEventTimes, start: 0x0053cb70, end: 0x0053cbd0}
       - {object: game/guber/GuberEvent, section: .game_func_0053CBD0, start: 0x0053cbd0, end: 0x0053cc50}
-      - {object: game/guber/GuberEvent, section: .game_FUN_0053cc50, start: 0x0053cc50, end: 0x0053cc58}
   game/guber/GuberFunc:
     text_start: 0x00510be8
     text_end: 0x00511048
@@ -4173,7 +4233,7 @@ objects:
       - {object: game/guber/GuberFunc, section: .game_func_00510EA8, start: 0x00510ea8, end: 0x00510eb0}
       - {object: game/guber/GuberFunc, section: .game_GB_IsCoopLevel, start: 0x00510eb0, end: 0x00510ec8}
       - {object: game/guber/GuberFunc, section: .game_func_00510EC8, start: 0x00510ec8, end: 0x00510ee0}
-      - {object: game/guber/GuberFunc, section: .game_FUN_00510ee0, start: 0x00510ee0, end: 0x00510fb8}
+      - {object: game/guber/GuberFunc, section: .game_GB_GetDamager, start: 0x00510ee0, end: 0x00510fb8}
       - {object: game/guber/GuberFunc, section: .game_GB_GetHeroDamager, start: 0x00510fb8, end: 0x00511000}
       - {object: game/guber/GuberFunc, section: .game_GB_IsClientAlive, start: 0x00511000, end: 0x00511048}
   game/guber/GuberMoby:
@@ -4254,10 +4314,10 @@ objects:
       - {object: game/guber/Hero, section: .game_ComputeTargetScoreSpherical, start: 0x00515af0, end: 0x00515e28}
       - {object: game/guber/Hero, section: .game_GetAutoTargetMoby, start: 0x00515e28, end: 0x005160d8}
       - {object: game/guber/Hero, section: .game_SendConvertToJuggernaut, start: 0x005160d8, end: 0x00516140}
-      - {object: game/guber/Hero, section: .game_FUN_00516140, start: 0x00516140, end: 0x005162c8}
+      - {object: game/guber/Hero, section: .game_UnconvertJuggernaut, start: 0x00516140, end: 0x005162c8}
       - {object: game/guber/Hero, section: .game_ConvertToJuggernaut, start: 0x005162c8, end: 0x005165e0}
       - {object: game/guber/Hero, section: .game_func_005165E0, start: 0x005165e0, end: 0x005165f8}
-      - {object: game/guber/Hero, section: .game_FUN_005165f8, start: 0x005165f8, end: 0x005168e0}
+      - {object: game/guber/Hero, section: .game_PlayFiringAnim, start: 0x005165f8, end: 0x005168e0}
       - {object: game/guber/Hero, section: .game_EndFiringAnim, start: 0x005168e0, end: 0x00516aa8}
       - {object: game/guber/Hero, section: .game_func_00516AA8, start: 0x00516aa8, end: 0x00516ab8}
       - {object: game/guber/Hero, section: .game_KillGadget, start: 0x00516ab8, end: 0x00516c30}
@@ -4270,14 +4330,14 @@ objects:
       - {object: game/guber/Hero, section: .game_UpdateReactionEffects, start: 0x00517f50, end: 0x005185c8}
       - {object: game/guber/Hero, section: .game_func_005185C8, start: 0x005185c8, end: 0x005185d0}
       - {object: game/guber/Hero, section: .game_FUN_005185d0, start: 0x005185d0, end: 0x005198b8}
-      - {object: game/guber/Hero, section: .game_FUN_005198b8, start: 0x005198b8, end: 0x00519950}
+      - {object: game/guber/Hero, section: .game_SendGetHitMessage, start: 0x005198b8, end: 0x00519950}
       - {object: game/guber/Hero, section: .game_func_00519950, start: 0x00519950, end: 0x00519958}
       - {object: game/guber/Hero, section: .game_Death, start: 0x00519958, end: 0x0051a110}
-      - {object: game/guber/Hero, section: .game_FUN_0051a110, start: 0x0051a110, end: 0x0051a638}
-      - {object: game/guber/Hero, section: .game_FUN_0051a638, start: 0x0051a638, end: 0x0051a790}
+      - {object: game/guber/Hero, section: .game_Resurrect, start: 0x0051a110, end: 0x0051a638}
+      - {object: game/guber/Hero, section: .game_WeaponStripMe, start: 0x0051a638, end: 0x0051a790}
       - {object: game/guber/Hero, section: .game_DeIceMe, start: 0x0051a790, end: 0x0051a820}
       - {object: game/guber/Hero, section: .game_SpawnBackpack, start: 0x0051a820, end: 0x0051a998}
-      - {object: game/guber/Hero, section: .game_FUN_0051a998, start: 0x0051a998, end: 0x0051adf0}
+      - {object: game/guber/Hero, section: .game_CreditKill, start: 0x0051a998, end: 0x0051adf0}
       - {object: game/guber/Hero, section: .game_MobyIsWrench, start: 0x0051adf0, end: 0x0051ae10}
       - {object: game/guber/Hero, section: .game_func_0051AE10, start: 0x0051ae10, end: 0x0051ae28}
       - {object: game/guber/Hero, section: .game_OutsideStrafeDirTolerance, start: 0x0051ae28, end: 0x0051aef0}
@@ -4338,13 +4398,13 @@ objects:
       - {object: game/guber/Hero, section: .game_CheckFloorOkAhead, start: 0x00522438, end: 0x005225d0}
       - {object: game/guber/Hero, section: .game_IdleCycleFiringTransition, start: 0x005225d0, end: 0x00522700}
       - {object: game/guber/Hero, section: .game_HandleLockon, start: 0x00522700, end: 0x00522868}
-      - {object: game/guber/Hero, section: .game_FUN_00522868, start: 0x00522868, end: 0x00522920}
+      - {object: game/guber/Hero, section: .game_RequestGadgetEquip, start: 0x00522868, end: 0x00522920}
       - {object: game/guber/Hero, section: .game_func_00522920, start: 0x00522920, end: 0x00522928}
       - {object: game/guber/Hero, section: .game_QueueGadgetEvent, start: 0x00522928, end: 0x005229a0}
       - {object: game/guber/Hero, section: .game_PeekGadgetEvent, start: 0x005229a0, end: 0x005229e0}
       - {object: game/guber/Hero, section: .game_GetGadgetEvent, start: 0x005229e0, end: 0x00522a30}
       - {object: game/guber/Hero, section: .game_GB_DisplayHelpMsgs, start: 0x00522a30, end: 0x00522af8}
-      - {object: game/guber/Hero, section: .game_FUN_00522af8, start: 0x00522af8, end: 0x00522bf8}
+      - {object: game/guber/Hero, section: .game_MakeGadgetAvailable, start: 0x00522af8, end: 0x00522bf8}
       - {object: game/guber/Hero, section: .game_DropFlag, start: 0x00522bf8, end: 0x00522c70}
       - {object: game/guber/Hero, section: .game_PlayBackpackIdle, start: 0x00522c70, end: 0x00522d00}
       - {object: game/guber/Hero, section: .game_TransBackpackAnim, start: 0x00522d00, end: 0x00522e18}
@@ -4381,7 +4441,7 @@ objects:
       - {object: game/guber/Hero, section: .game_func_00525908, start: 0x00525908, end: 0x00525910}
       - {object: game/guber/Hero, section: .game_PlayGetHitSound, start: 0x00525910, end: 0x00525bf8}
       - {object: game/guber/Hero, section: .game_func_00525BF8, start: 0x00525bf8, end: 0x00525c00}
-      - {object: game/guber/Hero, section: .game_FUN_00525c00, start: 0x00525c00, end: 0x00525c38}
+      - {object: game/guber/Hero, section: .game_CalcProgressToNextHpLevel, start: 0x00525c00, end: 0x00525c38}
       - {object: game/guber/Hero, section: .game_func_00525C38, start: 0x00525c38, end: 0x00525c58}
       - {object: game/guber/Hero, section: .game_DeleteGadgets, start: 0x00525c58, end: 0x00525ca8}
       - {object: game/guber/Hero, section: .game_func_00525CA8, start: 0x00525ca8, end: 0x00525cb0}
@@ -4399,10 +4459,10 @@ objects:
       - {object: game/guber/Hero, section: .game_mp_PlayHelp, start: 0x00526f20, end: 0x00526fd8}
       - {object: game/guber/Hero, section: .game_mp_PlayControllerHelp, start: 0x00526fd8, end: 0x00527048}
       - {object: game/guber/Hero, section: .game_func_00527048, start: 0x00527048, end: 0x00527050}
-      - {object: game/guber/Hero, section: .game_FUN_00527050, start: 0x00527050, end: 0x005271c0}
+      - {object: game/guber/Hero, section: .game_InitGadgetBox, start: 0x00527050, end: 0x005271c0}
       - {object: game/guber/Hero, section: .game_IsOnHoverBike, start: 0x005271c0, end: 0x005271e8}
-      - {object: game/guber/Hero, section: .game_FUN_005271e8, start: 0x005271e8, end: 0x00527310}
-      - {object: game/guber/Hero, section: .game_FUN_00527310, start: 0x00527310, end: 0x00527340}
+      - {object: game/guber/Hero, section: .game_CleanTemporaryWeapons, start: 0x005271e8, end: 0x00527310}
+      - {object: game/guber/Hero, section: .game_VoidTemporaryWeaponList, start: 0x00527310, end: 0x00527340}
       - {object: game/guber/Hero, section: .game_IsWeaponTemp, start: 0x00527340, end: 0x00527380}
       - {object: game/guber/Hero, section: .game_FriendlyToTeam, start: 0x00527380, end: 0x005273a8}
       - {object: game/guber/Hero, section: .game_GetTeam___dupe2, start: 0x005273a8, end: 0x005273b0}
@@ -10639,6 +10699,11 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/guber/GadgetBox, function: MPUpgradeGadget, section: .game_MPUpgradeGadget.rodata, start: 0x003d4d40, end: 0x003d4d7c}
+      - {object: game/guber/GadgetBox, function: BangelizeWeapons, section: .game_BangelizeWeapons.rodata, start: 0x003d4d80, end: 0x003d4db8}
+      - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowPassenger, section: .game_GB_VehicleCheckAllowPassenger.rodata, start: 0x003d4990, end: 0x003d4af0}
+      - {object: game/guber/GameController, function: GB_DisplayGameOverMsg, section: .game_GB_DisplayGameOverMsg.rodata, start: 0x003d4c90, end: 0x003d4cb0}
+      - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowDriver, section: .game_GB_VehicleCheckAllowDriver.rodata, start: 0x003d4830, end: 0x003d4990}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckBadHotSpot, section: .game_GB_VehicleCheckBadHotSpot.rodata, start: 0x003d47d0, end: 0x003d4804}
       - {object: game/guber/GuberMoby, function: HandleClassEvent, section: .game_HandleClassEvent.rodata, start: 0x003d4b50, end: 0x003d4b64}
       - {object: game/guber/Hero, function: FeetSounds, section: .game_FeetSounds.rodata, start: 0x003d3c10, end: 0x003d3d84}

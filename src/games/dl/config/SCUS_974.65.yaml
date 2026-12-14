@@ -691,7 +691,7 @@ segments:
       - [0x43c880, textbin, junk/text/43c880_43c8a0]
       - [0x43c8a0, cpp, game/guber/GuberEvent]
     #  - [0x, cpp, game/guber/RemoteHero]
-      - [0x43cbd8, cpp, game/guber/Vehicle]
+      - [0x43cbd0, cpp, game/guber/Vehicle]
     #  - [0x, cpp, game/guber/Shot]
     #  - [0x, cpp, game/guber/Base]
       - [0x43fa48, cpp, game/guber/Team]

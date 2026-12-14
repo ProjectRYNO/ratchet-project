@@ -5,6 +5,7 @@
 #include "RemoteHero.h"
 #include "LocalHero.h"
 #include "GadgetBox.h"
+#include "GameController.h"
 #include "../network/nw.h"
 #include "../fastfunc.h"
 #include "game_vu0.h"
@@ -2073,4 +2074,70 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/HeroInitBodyState", CheckForSquattingYourAss);
+extern Hero *g_Hero[10];
+extern GameData g_GameControllerData;
+s32 GetJuggSafeTeam(Hero *) __asm__("GetJuggSafeTeam");
+bool IsPlayerLinkHealthy(Hero *) __asm__("IsPlayerLinkHealthy");
+bool GB_VehicleIsHeroInDeadVehicle(Hero *) __asm__("GB_VehicleIsHeroInDeadVehicle");
+void CheckForSquattingYourAss(Hero *) __asm__("CheckForSquattingYourAss");
+
+// Keep these constants at the comparisons instead of saving them across calls.
+#define SQUAT_STATE(value) ({ register s32 id __asm__("$2") = (value); id; })
+#define SQUAT_LIMIT(value) ({ register float limit __asm__("$f0") = (value); limit; })
+
+GAME_SECTION(CheckForSquattingYourAss) void CheckForSquattingYourAss(Hero *hero)
+{
+	bool checkGangSquats = false;
+	s32 numGangSquatters = 0;
+	Hero **slot = g_Hero;
+	register s32 i __asm__("$20") = 9;
+	s16 *squats = g_GameControllerData.playerStats.squats;
+	vec4 work[2];
+	register s128 one __asm__("vf1");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	work[1].v = one;
+
+	do {
+		Hero *other = *slot;
+		if (!other || other == hero) continue;
+
+		register s128 p __asm__("vf2") = other->pos.v;
+		register Hero *test __asm__("$4") = other;
+		register s128 d __asm__("vf1") = hero->pos.v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(p));
+		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(d));
+		register s128 ones __asm__("vf2") = work[1].v;
+		VU0_OP("vadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(d) : "j"(ones));
+		register s128 raw __asm__("$2");
+		VU0_OP("qmfc2.ni %0, %1" : "=r"(raw) : "j"(d));
+		register float distSq __asm__("$f20") = vecLowFloatOrdered(raw);
+		work[0].v = d;
+
+		if (GetJuggSafeTeam(test) != GetJuggSafeTeam(hero)) {
+			float hp = other->hitPoints;
+			if ((hp <= SQUAT_LIMIT(0.0f) || other->state == SQUAT_STATE(HERO_STATE_DEATH) ||
+				other->state == SQUAT_STATE(HERO_STATE_QUICKSAND_SINK) ||
+				other->state == SQUAT_STATE(HERO_STATE_DROWN) ||
+				other->state == SQUAT_STATE(HERO_STATE_DEATH_FALL) ||
+				other->state == SQUAT_STATE(HERO_STATE_DEATHSAND_SINK) ||
+				other->state == SQUAT_STATE(HERO_STATE_LAVA_DEATH) ||
+				other->state == SQUAT_STATE(HERO_STATE_ICEWATER_FREEZE) ||
+				other->state == SQUAT_STATE(HERO_STATE_ELECTRIC_DEATH) ||
+				other->state == SQUAT_STATE(HERO_STATE_DEATH_NO_FALL) ||
+				other->state == SQUAT_STATE(HERO_STATE_WAIT_FOR_RESURRECT) ||
+				GB_VehicleIsHeroInDeadVehicle(other)) &&
+				IsPlayerLinkHealthy(other) && distSq < SQUAT_LIMIT(2.25f)) {
+				checkGangSquats = true;
+				++squats[hero->mpIndex];
+			}
+		} else if (GetJuggSafeTeam(*slot) == GetJuggSafeTeam(hero) && distSq < SQUAT_LIMIT(6.25f)) {
+			++numGangSquatters;
+		}
+	} while (++slot, --i >= 0);
+
+	if (checkGangSquats && numGangSquatters > 0)
+		g_GameControllerData.playerStats.squats[hero->mpIndex] += numGangSquatters;
+}
+
+#undef SQUAT_STATE
+#undef SQUAT_LIMIT

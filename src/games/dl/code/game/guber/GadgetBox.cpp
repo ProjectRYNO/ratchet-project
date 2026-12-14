@@ -2,6 +2,9 @@
 #include "game_section.h"
 #include "GadgetBox.h"
 #include "../gameglobals.h"
+#include "../mobyutil.h"
+#include "../hud.h"
+#include "../update/moby4244.h"
 #include "../network/nw.h"
 bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
 void AddPoolMod(GadgetBox *, modBasicType_e, s32, s32) __asm__("AddPoolMod");
@@ -23,11 +26,11 @@ void GB_QueueUpgradeMsg(s32, s32, s32, s32) __asm__("GB_QueueUpgradeMsg");
 s32 M4265_GetHoloshieldDuration(s32) __asm__("FUN_004332b0");
 float GetGadgetRefireRate(s32) __asm__("GetGadgetRefireRate");
 extern GadgetMegaLevelInfo g_GadgetMegaLevelInfos[];
-s32 GetLevelUpXP(s32, s32) __asm__("FUN_005480a8");
+s32 GetLevelUpXP(s32, s32) __asm__("GetLevelUpXP");
 float GetGadgetLevelProgress(GadgetBox *, s32) __asm__("GetGadgetLevelProgress");
 bool AddGadgetXP(GadgetBox *, s32, s32) __asm__("AddGadgetXP");
-bool DeactivateBasicMod(GadgetBox *, s32, modBasicType_e, bool) __asm__("FUN_0054a4a0");
-void MakeAvailable(GadgetBox *, s32, s32, s32, s32) __asm__("FUN_00548df8");
+bool DeactivateBasicMod(GadgetBox *, s32, modBasicType_e, bool) __asm__("DeactivateBasicMod");
+void MakeAvailable(GadgetBox *, s32, s32, s32, s32) __asm__("MakeAvailable");
 extern s32 g_GadgetLevels[][10];
 extern s32 g_BasicModUpgChart[][10];
 extern s32 g_PostFXFlags[];
@@ -90,9 +93,9 @@ struct tNW_Player;
 bool GadgetBox_ShouldDebrisGadgetsBail(bool, tNW_Player *, GadgetEvent *) __asm__("GadgetBox_ShouldDebrisGadgetsBail");
 
 s32 IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
-void SetGadgetLevel(GadgetBox *, s32, s32) __asm__("FUN_00547c90");
+void SetGadgetLevel(GadgetBox *, s32, s32) __asm__("SetGadgetLevel");
 bool GadgetIsModSupported(s32, s32) __asm__("GadgetIsModSupported");
-bool DeactivateBasicMods(GadgetBox *, s32, bool) __asm__("FUN_0054a580");
+bool DeactivateBasicMods(GadgetBox *, s32, bool) __asm__("DeactivateBasicMods");
 void AddPoolMod(GadgetBox *, modPostFXType_e, s32, s32) __asm__("AddPoolMod___dupe2");
 void AddPoolMod(GadgetBox *, modWeaponType_e, s32, s32) __asm__("AddPoolMod___dupe3");
 s32 FindMaxGadgetLevel(s32 rootID) __asm__("FindMaxGadgetLevel");
@@ -128,7 +131,32 @@ GAME_SECTION(IsGadgetQuickSelectable) bool IsGadgetQuickSelectable(s32 rootID)
 	return ok;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GB_QueuePrintMsg);
+extern char GB_msg02[128];
+extern s32 GB_msgTimer01, GB_msgTimer02;
+extern s32 firstTimer[1] __asm__("GB_msgTimer01");
+extern s32 secondTimer[1] __asm__("GB_msgTimer02");
+
+GAME_SECTION(GB_QueuePrintMsg) void GB_QueuePrintMsg(char *msg, s32 canvas, s32 time)
+{
+	register char *source __asm__("$9") = msg;
+	if (!source || time <= 0 || canvas < 0)
+		return;
+
+	char *dest = GB_msg01;
+	register s32 *timer __asm__("$8") = &GB_msgTimer01;
+	register s32 *index __asm__("$7") = GB_iCanvas01;
+	s32 remaining = firstTimer[0];
+	if (remaining > 0 && secondTimer[0] > 0)
+		return;
+	if (firstTimer[0] > 0) {
+		timer = &GB_msgTimer02;
+		dest = GB_msg02;
+		index = &GB_iCanvas01[1];
+	}
+	*timer = time;
+	*index = canvas;
+	strcpy(dest, source);
+}
 
 JUNK_ASM(func_00547B90, "\taddiu $29, $29, 0x10\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tdaddu $2, $0, $0\n\tnop\n");
 
@@ -154,7 +182,26 @@ GAME_SECTION(FindMaxGadgetLevel) s32 FindMaxGadgetLevel(s32 rootID)
 	return -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_00547c90);
+GAME_SECTION(SetGadgetLevel) void SetGadgetLevel(GadgetBox *box, s32 rootID, s32 level)
+{
+	IsGameInChallengeMode();
+	if (level == -1) {
+		SetGadgetXP(box, rootID, 0);
+		box->gadgets[rootID].level = level;
+		return;
+	}
+
+	s32 maxLevel = FindMaxGadgetLevel(rootID);
+	if (maxLevel < level)
+		level = maxLevel;
+	if (GetGadgetLevel(box, rootID) != level) {
+		if (level > 0)
+			SetGadgetXP(box, rootID, GetLevelUpXP(rootID, level - 1));
+		else
+			SetGadgetXP(box, rootID, 0);
+	}
+	box->gadgets[rootID].level = level;
+}
 
 GAME_SECTION(GetGadgetLevel) s32 GetGadgetLevel(GadgetBox *box, s32 rootID)
 {
@@ -245,7 +292,20 @@ GAME_SECTION(GetGadgetXP) s32 GetGadgetXP(GadgetBox *box, s32 rootID)
 	return box->gadgets[rootID].sXP;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_005480a8);
+GAME_SECTION(GetLevelUpXP) s32 GetLevelUpXP(s32 rootID, s32 level)
+{
+	GadgetLevelDef def = GetGadgetLevelDef(rootID, level <? 8);
+	s32 xp = def.levelUpExperience;
+	if (IsGameInChallengeMode() && level >= 9) {
+		s32 n = level - 8;
+		s32 sum = n * (n + 1) / 2;
+		// Retail loads the increment as a float despite the prototype's integer field.
+		float delta = *(float *)&g_GadgetMegaLevelInfos[rootID].levelUpExperience;
+		s32 base = g_GadgetMegaLevelInfos[rootID].levelUpExperienceBase;
+		xp += base * n + (s32)(delta * sum);
+	}
+	return xp;
+}
 
 GAME_SECTION(AddGadgetXP) bool AddGadgetXP(GadgetBox *box, s32 rootID, s32 iXP)
 {
@@ -330,9 +390,131 @@ GAME_SECTION(GadgetBox_ShouldDebrisGadgetsBail) bool GadgetBox_ShouldDebrisGadge
 	return false;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", PeekGadgetEvent___dupe2);
+extern tNW_Info g_nwInfo;
+void FastMemCopy(void *, const void *, s32) __asm__("FastMemCopy");
+s32 PeekGadgetEvent(GadgetBox *, u8, bool, bool, tNW_Player *, s32, GadgetEvent *) __asm__("PeekGadgetEvent___dupe2");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_00548b00);
+GAME_SECTION(PeekGadgetEvent___dupe2) s32 PeekGadgetEvent(GadgetBox *box, u8 gadgetType, bool firedOnly,
+	bool local, tNW_Player *player, s32 rootID, GadgetEvent *out)
+{
+	s32 result;
+	register GadgetEvent *first __asm__("$2") = box->pNextGadgetEvent;
+	register s32 type __asm__("$17") = (u8)gadgetType;
+	GadgetEvent *event;
+	if (!first)
+		goto fail;
+
+	event = first;
+	register GadgetEvent *test __asm__("$16");
+	while ((test = event)) {
+		if (event->cGadgetType == type && (!firedOnly || (event->gadgetEventType & 0xc)))
+			break;
+		event = event->pNextGadgetEvent;
+	}
+	if (!event)
+		goto fail;
+	{
+		register s32 active __asm__("$3") = g_nwInfo.NetFrameTime >= event->iActiveTime;
+		if (!active)
+			return 0;
+	}
+	if (GadgetBox_ShouldDebrisGadgetsBail(local, player, event))
+		return 0;
+	if (rootID != event->gadgetID) {
+fail:
+		result = 0;
+		goto exit;
+	}
+	if (out) {
+		FastMemCopy(out, event, sizeof(GadgetEvent));
+		out->cGadgetType = type;
+	}
+	result = event->gadgetEventType;
+exit:
+	return result;
+}
+
+s32 GetGadgetEvent(GadgetBox *, u8, u8, bool, bool, tNW_Player *, s32, GadgetEvent *) __asm__("GetGadgetEvent___dupe2");
+
+static inline void unlinkGadgetEvent(GadgetBox *box, GadgetEvent *prev, GadgetEvent *event)
+{
+	if (prev)
+		prev->pNextGadgetEvent = event->pNextGadgetEvent;
+	else
+		box->pNextGadgetEvent = event->pNextGadgetEvent;
+	--box->cNumGadgetEvents;
+	event->cGadgetType = 0xff;
+}
+
+GAME_SECTION(GetGadgetEvent___dupe2) s32 GetGadgetEvent(GadgetBox *box, u8 gadgetType, u8 playerIndex,
+	bool firedOnly, bool local, tNW_Player *player, s32 rootID, GadgetEvent *out)
+{
+	s32 result;
+	register GadgetEvent *first __asm__("$2") = box->pNextGadgetEvent;
+	register s32 type __asm__("$20") = gadgetType;
+	register s32 index __asm__("$23") = playerIndex;
+	GadgetEvent *event, *prev;
+	if (!first)
+		goto fail;
+	event = first;
+	prev = 0;
+	register GadgetEvent *test __asm__("$16");
+	while ((test = event)) {
+		if (event->cGadgetType != type)
+			goto advance;
+		{
+			register s32 id __asm__("$2") = ((volatile GadgetEvent *)event)->gadgetID;
+			if (id == rootID) {
+				if (!firedOnly || (event->gadgetEventType & 0xc))
+					break;
+				goto advance;
+			}
+		}
+		if (event->cGadgetType == type && event->gadgetID != rootID &&
+			event->iActiveTime < g_nwInfo.NetFrameTime - 150) {
+			unlinkGadgetEvent(box, prev, event);
+		} else {
+advance:
+			prev = event;
+		}
+		event = event->pNextGadgetEvent;
+	}
+	if (!event)
+		goto fail;
+	{
+		register s32 active __asm__("$3") = g_nwInfo.NetFrameTime >= event->iActiveTime;
+		if (!active)
+			return 0;
+	}
+	if (GadgetBox_ShouldDebrisGadgetsBail(local, player, event))
+		return 0;
+	if (event->cPlayerIndex != index) {
+		result = 0;
+		goto exit;
+	}
+	unlinkGadgetEvent(box, prev, event);
+	if (event->gadgetEventType == 8) {
+		s32 id = event->gadgetID;
+		GadgetAmmoSub(box, id, 1);
+		if (g_gameType == 1 && !local) {
+			u8 level = event->gadgetEventMsg.extraData % 10;
+			if (level < 10)
+				SetGadgetLevel(box, id, level);
+		}
+	}
+	if (rootID != event->gadgetID) {
+fail:
+		result = 0;
+		goto exit;
+	}
+	if (out) {
+		FastMemCopy(out, event, sizeof(GadgetEvent));
+		out->cGadgetType = type;
+	}
+	result = event->gadgetEventType;
+exit:
+	return result;
+}
 
 JUNK_ASM(func_00548D20, "\tdaddu $2, $4, $0\n\tnop\n");
 
@@ -348,7 +530,14 @@ GAME_SECTION(GetGadgetDef) GadgetDef &GadgetBox::GetGadgetDef(int gadgetID, int 
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", GetGadgetLevelDef);
+GAME_SECTION(GetGadgetLevelDef) GadgetLevelDef &GetGadgetLevelDef(s32 rootID, s32 level)
+{
+	if (level > 9) {
+		level = 9;
+		return g_GadgetLevelDefs[GetGadgetLevelID(rootID, level)];
+	}
+	return g_GadgetLevelDefs[GetGadgetLevelID(rootID, level)];
+}
 
 GAME_SECTION(HasGadget) u64 HasGadget(GadgetBox *box, s32 rootID)
 {
@@ -364,7 +553,7 @@ GAME_SECTION(IsGadgetUpgraded) bool IsGadgetUpgraded(GadgetBox *box, s32 rootID)
 	return GetGadgetLevel(box, rootID) > 0;
 }
 
-GAME_SECTION(FUN_00548df8) void MakeAvailable(GadgetBox *box, s32 rootID, s32 level, s32 giveMaxAmmo, s32 giveMod)
+GAME_SECTION(MakeAvailable) void MakeAvailable(GadgetBox *box, s32 rootID, s32 level, s32 giveMaxAmmo, s32 giveMod)
 {
 	if (HasGadget(box, rootID)) return;
 	SetGadgetLevel(box, rootID, level);
@@ -405,16 +594,214 @@ GAME_SECTION(GB_QueueUpgradeMsg) void GB_QueueUpgradeMsg(s32 id, s32 canvas, s32
 	GB_QueuePrintMsg(msg, canvas, time);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", UpgradeGadget);
+extern s32 g_gameRules;
+extern hudGlobals Hud;
+extern s32 mf_missionStatus;
+s32 pendingScreenMode GAME_GP_DATA = 0;
+void SpawnMoby_9454(MobyInstance *, char *) __asm__("SpawnMoby_9454");
+void WPN_SetUpgradeGadgetMode(s32, s32) __asm__("WPN_SetUpgradeGadgetMode");
+void BangelizeWeapons(MobyInstance *, s32, s32) __asm__("BangelizeWeapons");
+
+GAME_SECTION(UpgradeGadget) void UpgradeGadget(GadgetBox *box, s32 id, MobyInstance *moby,
+	char *lock, s32 canvas, bool scene)
+{
+	s32 current = GetGadgetLevel(box, id);
+	s32 next = current + 1;
+	if (current == FindMaxGadgetLevel(id))
+		return;
+	s32 xp = GetLevelUpXP(id, current);
+	SetGadgetLevel(box, id, next);
+	if (next == 0)
+		SetGadgetXP(box, id, 0);
+	else if (xp >= 0)
+		SetGadgetXP(box, id, GetGadgetXP(box, id) >? xp);
+
+	if (next >= 10 && (next + 1) % 10)
+		scene = false;
+	if ((g_gameType != 0 || g_gameRules != 1) && scene && id >= 2 && !mf_missionStatus) {
+		Hud.noDraw = 1;
+		pendingScreenMode = 0;
+		WPN_SetUpgradeGadgetMode(id, current);
+		Hud.noDraw = 0;
+		if (moby) {
+			if (id == 2 && moby->oClass == 0x1094 && lock) {
+				MobyInstance *other = ((update4244_t *)moby->pVar)->pOtherGun;
+				if (other) SpawnMoby_9454(other, lock);
+			}
+			if (lock) SpawnMoby_9454(moby, lock);
+		}
+	} else if (moby) {
+		if (id == 2 && moby->oClass == 0x1094 && lock) {
+			MobyInstance *other = ((update4244_t *)moby->pVar)->pOtherGun;
+			if (other) SpawnMoby_9454(other, lock);
+		}
+		GB_QueueUpgradeMsg(id, canvas, 200, next);
+		if (lock) SpawnMoby_9454(moby, lock);
+	}
+
+	if (next < 10) {
+		modBasicType_e mod = (modBasicType_e)GadgetBox::GetDefaultBasicMod(id, next);
+		s32 target = -1;
+		if (g_gameType == 0 && g_gameRules == 1)
+			target = canvas;
+		AddPoolMod(box, mod, target, id);
+	}
+	s32 limit = (s32)(GetGadgetMaxAmmo(box, id) * 0.34f);
+	if (GadgetBox::GetGadgetDef(id, 0).isWeapon)
+		SetGadgetAmmo(box, id, limit >? GetGadgetAmmo(box, id));
+	if (moby) {
+		BangelizeWeapons(moby, id, GetGadgetLevel(box, id));
+		if (id == 2 && moby->oClass == 0x1094) {
+			update4244_t *gun = (update4244_t *)moby->pVar;
+			if (gun->pOtherGun)
+				BangelizeWeapons(gun->pOtherGun, id, GetGadgetLevel(box, id));
+		}
+	}
+}
 
 GAME_SECTION(UpgradeGadget___dupe2) void UpgradeGadget(GadgetBox *box, s32 rootID)
 {
 	UpgradeGadget(box, rootID, 0, 0, 0, true);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", MPUpgradeGadget);
+void MPUpgradeGadget(GadgetBox *, s32, MobyInstance *) __asm__("MPUpgradeGadget");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", BangelizeWeapons);
+GAME_SECTION(MPUpgradeGadget) void MPUpgradeGadget(GadgetBox *box, s32 id, MobyInstance *moby)
+{
+	if (GetGadgetLevel(box, id) > 0)
+		return;
+	GadgetDef current = GadgetBox::GetGadgetDef(id, 0);
+	SetGadgetLevel(box, id, 1);
+	GadgetDef upgraded = GadgetBox::GetGadgetDef(id, 0);
+	switch (id) {
+	case 1: break;
+	case 2:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		break;
+	case 3:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		break;
+	case 4:
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		break;
+	case 5:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		break;
+	case 6:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		break;
+	case 7:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_SPEED, -1, id);
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		AddPoolMod(box, MOD_BSC_AREA, -1, id);
+		break;
+	case 15:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		break;
+	case 8:
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		AddPoolMod(box, MOD_BSC_AMMO, -1, id);
+		break;
+	}
+	if (upgraded.isWeapon)
+		SetGadgetAmmo(box, id, GetGadgetMaxAmmo(box, id));
+	if (moby) {
+		BangelizeWeapons(moby, id, GetGadgetLevel(box, id));
+		if (id == 2 && moby->oClass == 0x1094) {
+			update4244_t *gun = (update4244_t *)moby->pVar;
+			if (gun->pOtherGun)
+				BangelizeWeapons(gun->pOtherGun, id, GetGadgetLevel(box, id));
+		}
+	}
+}
+
+bool WPN_IsUpgradeMoby(MobyInstance *) __asm__("WPN_IsUpgradeMoby");
+
+GAME_SECTION(BangelizeWeapons) void BangelizeWeapons(MobyInstance *moby, s32 id, s32 level)
+{
+	GadgetDef *def = &GadgetBox::GetGadgetDef(id, 0);
+	s32 maxLevel = 9;
+	if (g_gameType == 1)
+		maxLevel = 1;
+	if (id == 15) {
+		if (moby->oClass != 0x2106)
+			return;
+		if (WPN_IsUpgradeMoby(moby))
+			return;
+		// dltypes.txt update8454::myBall, also loaded at +0x33c in retail.
+		register MobyInstance *ball __asm__("$4") = *(MobyInstance **)((u8 *)moby->pVar + 0x33c);
+		if (!ball || ball->state == 0xfe || ball->state == 0xfd || ball->oClass != 0x210b)
+			return;
+		moby = ball;
+	}
+
+	moby->bangles = 0;
+	switch (id) {
+	case 2:
+		if (level < maxLevel) moby->bangles = 0;
+		else moby->bangles = 1;
+		break;
+	case 3:
+		if (level < maxLevel) moby->bangles = 3;
+		else moby->bangles = 12;
+		break;
+	case 6:
+		if (level < maxLevel) moby->bangles = 0;
+		else moby->bangles = 12;
+		break;
+	case 7:
+		if (level < maxLevel) moby->bangles = 4;
+		else moby->bangles = 6;
+		break;
+	case 4:
+		if (level < maxLevel) moby->bangles = 3;
+		else moby->bangles = 12;
+		break;
+	case 8:
+		if (level < maxLevel) moby->bangles = 1;
+		else moby->bangles = 12;
+		break;
+	case 5:
+		if (level < maxLevel) moby->bangles = 1;
+		else moby->bangles = 2;
+		break;
+	case 15:
+		if (level >= maxLevel) moby->bangles = 24;
+		else if (g_gameType == 1) moby->bangles = 7;
+		else moby->bangles = 3;
+		break;
+	case 9:
+		if (moby->oClass == 0x24f2) {
+			if (level >= maxLevel) moby->bangles = 1;
+			else moby->bangles = 0;
+		} else if (moby->oClass == def->ammoClass) {
+			if (level >= maxLevel) moby->bangles = 7;
+			else moby->bangles = 6;
+		}
+		break;
+	}
+}
 
 GAME_SECTION(GB_QueueGiveModMsg) void GB_QueueGiveModMsg(s16 tag, s32 canvas, s32 time)
 {
@@ -631,7 +1018,7 @@ GAME_SECTION(ActivateMod___dupe3) bool ActivateMod(GadgetBox *box, modWeaponType
 	return false;
 }
 
-GAME_SECTION(FUN_0054a4a0) bool DeactivateBasicMod(GadgetBox *box, s32 rootID, modBasicType_e modID, bool repool)
+GAME_SECTION(DeactivateBasicMod) bool DeactivateBasicMod(GadgetBox *box, s32 rootID, modBasicType_e modID, bool repool)
 {
 	if ((u32)(modID - 1) >= 8) return false;
 	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);
@@ -650,7 +1037,7 @@ GAME_SECTION(FUN_0054a4a0) bool DeactivateBasicMod(GadgetBox *box, s32 rootID, m
 	return false;
 }
 
-GAME_SECTION(FUN_0054a580) bool DeactivateBasicMods(GadgetBox *box, s32 rootID, bool repool)
+GAME_SECTION(DeactivateBasicMods) bool DeactivateBasicMods(GadgetBox *box, s32 rootID, bool repool)
 {
 	bool changed = false;
 	u8 *cursor = (u8 *)box + rootID * sizeof(GadgetEntry);

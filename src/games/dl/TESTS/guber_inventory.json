@@ -43,7 +43,7 @@
         "size": 124
       },
       {
-        "name": "FUN_00547c90",
+        "name": "SetGadgetLevel",
         "start": 5536912,
         "size": 200
       },
@@ -108,7 +108,7 @@
         "size": 44
       },
       {
-        "name": "FUN_005480a8",
+        "name": "GetLevelUpXP",
         "start": 5537960,
         "size": 256
       },
@@ -173,7 +173,7 @@
         "size": 232
       },
       {
-        "name": "FUN_00548b00",
+        "name": "GetGadgetEvent___dupe2",
         "start": 5540608,
         "size": 540
       },
@@ -203,7 +203,7 @@
         "size": 32
       },
       {
-        "name": "FUN_00548df8",
+        "name": "MakeAvailable",
         "start": 5541368,
         "size": 336
       },
@@ -363,12 +363,12 @@
         "size": 160
       },
       {
-        "name": "FUN_0054a4a0",
+        "name": "DeactivateBasicMod",
         "start": 5547168,
         "size": 224
       },
       {
-        "name": "FUN_0054a580",
+        "name": "DeactivateBasicMods",
         "start": 5547392,
         "size": 136
       },
@@ -460,7 +460,7 @@
         "size": 48
       },
       {
-        "name": "FUN_00541b68",
+        "name": "GB_UpdateJuggernaut",
         "start": 5512040,
         "size": 796
       },
@@ -717,15 +717,10 @@
         "name": "func_0053CBD0",
         "start": 5491664,
         "size": 124
-      },
-      {
-        "name": "FUN_0053cc50",
-        "start": 5491792,
-        "size": 8
       }
     ],
     "start": 5490976,
-    "end": 5491800
+    "end": 5491792
   },
   {
     "module": "GuberFunc",
@@ -811,7 +806,7 @@
         "size": 20
       },
       {
-        "name": "FUN_00510ee0",
+        "name": "GB_GetDamager",
         "start": 5312224,
         "size": 216
       },
@@ -1190,7 +1185,7 @@
         "size": 100
       },
       {
-        "name": "FUN_00516140",
+        "name": "UnconvertJuggernaut",
         "start": 5333312,
         "size": 388
       },
@@ -1205,7 +1200,7 @@
         "size": 20
       },
       {
-        "name": "FUN_005165f8",
+        "name": "PlayFiringAnim",
         "start": 5334520,
         "size": 744
       },
@@ -1270,7 +1265,7 @@
         "size": 4840
       },
       {
-        "name": "FUN_005198b8",
+        "name": "SendGetHitMessage",
         "start": 5347512,
         "size": 148
       },
@@ -1285,12 +1280,12 @@
         "size": 1972
       },
       {
-        "name": "FUN_0051a110",
+        "name": "Resurrect",
         "start": 5349648,
         "size": 1316
       },
       {
-        "name": "FUN_0051a638",
+        "name": "WeaponStripMe",
         "start": 5350968,
         "size": 340
       },
@@ -1305,7 +1300,7 @@
         "size": 372
       },
       {
-        "name": "FUN_0051a998",
+        "name": "CreditKill",
         "start": 5351832,
         "size": 1108
       },
@@ -1610,7 +1605,7 @@
         "size": 360
       },
       {
-        "name": "FUN_00522868",
+        "name": "RequestGadgetEquip",
         "start": 5384296,
         "size": 184
       },
@@ -1640,7 +1635,7 @@
         "size": 196
       },
       {
-        "name": "FUN_00522af8",
+        "name": "MakeGadgetAvailable",
         "start": 5384952,
         "size": 252
       },
@@ -1825,7 +1820,7 @@
         "size": 8
       },
       {
-        "name": "FUN_00525c00",
+        "name": "CalcProgressToNextHpLevel",
         "start": 5397504,
         "size": 56
       },
@@ -1915,7 +1910,7 @@
         "size": 4
       },
       {
-        "name": "FUN_00527050",
+        "name": "InitGadgetBox",
         "start": 5402704,
         "size": 368
       },
@@ -1925,12 +1920,12 @@
         "size": 40
       },
       {
-        "name": "FUN_005271e8",
+        "name": "CleanTemporaryWeapons",
         "start": 5403112,
         "size": 292
       },
       {
-        "name": "FUN_00527310",
+        "name": "VoidTemporaryWeaponList",
         "start": 5403408,
         "size": 48
       },
@@ -2320,6 +2315,11 @@
     "module": "Vehicle",
     "entries": [
       {
+        "name": "GB_GetNumVehicles",
+        "start": 5491792,
+        "size": 8
+      },
+      {
         "name": "GB_GetVehicle",
         "start": 5491800,
         "size": 44
@@ -2440,7 +2440,7 @@
         "size": 176
       },
       {
-        "name": "FUN_0053f6b0",
+        "name": "GB_GetCOOPRespawnHoverBike",
         "start": 5502640,
         "size": 800
       },
@@ -2475,7 +2475,7 @@
         "size": 28
       }
     ],
-    "start": 5491800,
+    "start": 5491792,
     "end": 5503688
   }
 ]

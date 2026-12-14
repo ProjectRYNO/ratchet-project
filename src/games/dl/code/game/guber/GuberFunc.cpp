@@ -26,7 +26,7 @@ Hero *GB_GetHeroMobyController(MobyInstance *pMoby) __asm__("GB_GetHeroMobyContr
 void GB_AssignLocalPlayerToWeapon(MobyInstance *pMoby, Hero **ppHero) __asm__("GB_AssignLocalPlayerToWeapon");
 float GB_GetDistSquaredToClosestPlayer3D(vec4 &, Hero **) __asm__("GB_GetDistSquaredToClosestPlayer3D");
 bool GB_IsCoopLevel() __asm__("GB_IsCoopLevel");
-Guber *GB_GetDamager(MobyInstance *pMoby) __asm__("FUN_00510ee0");
+Guber *GB_GetDamager(MobyInstance *pMoby) __asm__("GB_GetDamager");
 Hero *GB_GetHeroDamager(MobyInstance *pMoby) __asm__("GB_GetHeroDamager");
 int GB_IsClientAlive(int index) __asm__("GB_IsClientAlive");
 
@@ -161,7 +161,7 @@ GAME_SECTION(GB_IsCoopLevel) bool GB_IsCoopLevel()
 
 JUNK_ASM(func_00510EC8, "\taddiu $29, $29, 0x10\n\tnop\n\taddiu $29, $29, 0x50\n\tnop\n\taddiu $29, $29, 0x10\n\tnop\n");
 
-GAME_SECTION(FUN_00510ee0) Guber *GB_GetDamager(MobyInstance *pMoby)
+GAME_SECTION(GB_GetDamager) Guber *GB_GetDamager(MobyInstance *pMoby)
 {
 	Guber *pObj = 0;
 	if (GetMobyFunctions(pMoby)) {

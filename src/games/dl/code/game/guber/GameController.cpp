@@ -7,6 +7,8 @@
 #include "../network/nw.h"
 #include "../network/nwObjects.h"
 #include "../hud.h"
+#include "../gameglobals.h"
+#include "../help.h"
 #include "../mobyutil.h"
 extern u32 g_NetMessageId[19];
 s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *) __asm__("NetSendApplicationMessage");
@@ -17,10 +19,10 @@ void GB_GameControllerSessionMasterEndGame(s32) __asm__("GB_GameControllerSessio
 extern LocalHero g_LocalHero[];
 extern s32 s_juggernautIndex;
 void ConvertToJuggernaut(Hero *) __asm__("ConvertToJuggernaut");
-void UnconvertJuggernaut(Hero *) __asm__("FUN_00516140");
+void UnconvertJuggernaut(Hero *) __asm__("UnconvertJuggernaut");
 void SendConvertToJuggernaut(Hero *) __asm__("SendConvertToJuggernaut");
 void Help_QueueMessageOnce(s16, s16, s32) __asm__("Help_QueueMessageOnce");
-void GB_UpdateJuggernaut() __asm__("FUN_00541b68");
+void GB_UpdateJuggernaut() __asm__("GB_UpdateJuggernaut");
 void srand(u32) __asm__("srand");
 s32 GB_GetRandomFirstRez(Hero *, s32 *, s32) __asm__("GB_GetRandomFirstRez");
 u8 bMPHudInitialized GAME_GP_DATA = false;
@@ -198,7 +200,195 @@ GAME_SECTION(GB_DisplayFragMess) s32 GB_DisplayFragMess(MobyInstance *pMoby)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_DisplayGameOverMsg);
+// Header of tGameOverData in dltypes.txt.
+typedef struct gameOverHeader {
+	/* 0x00 */ s32 version;
+	/* 0x04 */ s32 gameType;
+	/* 0x08 */ s32 gameRules;
+	/* 0x0c */ s32 gameSubRules;
+	/* 0x10 */ s32 gameDuration;
+	/* 0x14 */ s32 gameEndReason;
+	/* 0x18 */ s32 teamPlay;
+	/* 0x1c */ s32 winningTeam;
+	/* 0x20 */ s32 winningPlayer;
+	/* 0x24 */ s32 ctfPointsToWin;
+} gameOverHeader_t;
+
+extern gameOverHeader_t mpGameOverData;
+extern char winnerFormat[] __asm__("D_220E10");
+extern char resultFormat[] __asm__("D_220E18");
+extern s32 Level;
+extern s32 screenMode;
+extern HelpDef Help;
+extern HelpDatum HelpDataMessages[];
+extern SCRN Scrn;
+char *GetTeamColorStr(s32) __asm__("GetTeamColorStr");
+bool Help_QueueMessageOncePerLevel(s16, s16, s32) __asm__("Help_QueueMessageOncePerLevel");
+bool Help_IsMessageInQueue(s16) __asm__("Help_IsMessageInQueue");
+void GUI_CancelRadarSelect(s32) __asm__("GUI_CancelRadarSelect");
+bool GUI_IsRadarSelectActive(s32) __asm__("GUI_IsRadarSelectActive");
+s32 FontLen(char *, s32) __asm__("FontLen");
+void DrawTextShadow(s32, s32, s32, s32, s32, s32) __asm__("DrawTextShadow");
+void Gui_DrawRC1_Help_Decorator(float, float, float, float, s32, s32) __asm__("Gui_DrawRC1_Help_Decorator");
+void FontPrint(float, float, unsigned long, char *, s32, float, float, s32, bool, unsigned long, float, float) __asm__("FontPrint");
+s32 GB_DisplayGameOverMsg(MobyInstance *) __asm__("GB_DisplayGameOverMsg");
+
+GAME_SECTION(GB_DisplayGameOverMsg) s32 GB_DisplayGameOverMsg(MobyInstance *pMoby)
+{
+	if (Hud.noDraw) return 0;
+
+	u32 color = 0x80d6cbbe;
+	char text[64];
+	s32 tag = -1, flag = -1;
+	if (mpGameOverData.winningPlayer != -1) {
+		sprintf(text, winnerFormat, g_NW_GameSettings->playerNames[mpGameOverData.winningPlayer], msg_string(0x2cf0));
+		bool won = false;
+		s32 i = 0;
+		LocalHero *hero = &g_LocalHero[i];
+		for (; i < *gNumLocalHeroes; ++i, hero = &g_LocalHero[i]) {
+			if (hero->mpIndex == mpGameOverData.winningPlayer) {
+				won = true;
+				break;
+			}
+		}
+		if (won) {
+			tag = 0x339f;
+			flag = 0x7e0;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+		} else {
+			tag = 0x33a0;
+			flag = 0x7e1;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+		}
+	} else if (mpGameOverData.winningTeam != -1) {
+		sprintf(text, msg_string(0x1b9f), GetTeamColorStr(mpGameOverData.winningTeam));
+		switch (mpGameOverData.winningTeam) {
+		case 0:
+			tag = 0x33a1;
+			flag = 0x7e2;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 1:
+			tag = 0x33a2;
+			flag = 0x7e3;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 2:
+			tag = 0x33a3;
+			flag = 0x7e4;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 3:
+			tag = 0x33a4;
+			flag = 0x7e5;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 4:
+			tag = 0x33a7;
+			flag = 0x7e8;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 5:
+			tag = 0x33a6;
+			flag = 0x7e7;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 6:
+			tag = 0x34f1;
+			flag = 0x7fc;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		case 7:
+			tag = 0x33a5;
+			flag = 0x7e6;
+			Help_QueueMessageOncePerLevel(tag, flag, 2);
+			break;
+		default: {
+			bool won = false;
+			s32 i = 0;
+			LocalHero *hero = &g_LocalHero[i];
+			for (; i < *gNumLocalHeroes; ++i, hero = &g_LocalHero[i]) {
+				if (hero->mpTeam == mpGameOverData.winningTeam) {
+					won = true;
+					break;
+				}
+			}
+			if (won) {
+				tag = 0x339f;
+				flag = 0x7e0;
+				Help_QueueMessageOncePerLevel(tag, flag, 2);
+			} else {
+				tag = 0x33a0;
+				flag = 0x7e1;
+				Help_QueueMessageOncePerLevel(tag, flag, 2);
+			}
+			break;
+		}
+		}
+	} else if (g_GameControllerData.gameEndReason != 1) {
+		tag = 0x34f3;
+		flag = 0x7fe;
+		Help_QueueMessageOncePerLevel(tag, flag, 2);
+		sprintf(text, resultFormat, msg_string(0x3477));
+	} else {
+		tag = 0x34f4;
+		flag = 0x7ff;
+		Help_QueueMessageOncePerLevel(tag, flag, 2);
+		sprintf(text, resultFormat, msg_string(0x185e));
+	}
+
+	if (tag != -1 && flag != -1) {
+		if ((HelpDataMessages[flag].level_die & (1 << ((Level - 1) % 20))) &&
+			!Help.suspend && !Help_IsMessageInQueue(tag)) {
+			Help.suspend = 1;
+			Help.suspend_timer = 60;
+		}
+		HelpDataMessages[0x7fd].level_die |= 1 << ((Level - 1) % 20);
+		HelpDataMessages[0x7fe].level_die |= 1 << ((Level - 1) % 20);
+		HelpDataMessages[0x7ff].level_die |= 1 << ((Level - 1) % 20);
+		HelpDataMessages[0x800].level_die |= 1 << ((Level - 1) % 20);
+	}
+
+	LocalHero *hero = g_LocalHero;
+	for (s32 i = 0; i < *gNumLocalHeroes; ++i, hero = &g_LocalHero[i]) {
+		GUI_SetHudPanelVisibility(hero->slot, 0x20, 0);
+		if (GUI_IsRadarSelectActive(hero->slot)) GUI_CancelRadarSelect(hero->slot);
+	}
+
+	s32 current = g_CurrentFontName;
+	s32 x = 0, y = 0, height = 0, font = 1;
+	switch (screenMode) {
+	case 0:
+		y = -140;
+		height = 40;
+		break;
+	case 2:
+	case 3:
+		x = 20;
+		y = -60;
+		height = 20;
+		font = 0;
+		break;
+	case 1:
+		y = -60;
+		height = 20;
+		font = 0;
+		break;
+	}
+	FontSet(font);
+	s32 width = (FontLen(text, -1) + 10) / 2;
+	DrawTextShadow(Scrn.size_y / 2 + y, Scrn.size_y / 2 + y + height,
+		Scrn.size_x / 2 - width + x, Scrn.size_x / 2 + width + x, 0x33, 0x33423e39);
+	Gui_DrawRC1_Help_Decorator(Scrn.size_y / 2 + y, Scrn.size_y / 2 + y + height,
+		Scrn.size_x / 2 - width + x, Scrn.size_x / 2 + width + x, 0x33, 0x6080786d);
+
+	register s32 py __asm__("$6") = Scrn.size_y / 2 + y + 2;
+	register s32 px __asm__("$3") = Scrn.size_x / 2 + x;
+	float offset = 2.0f;
+	FontPrint(px, py, color, text, -1, 1.0f, 1.0f, 1, true, 0x80000000, offset, offset);
+	FontSet(current);
+	return 0;
+}
 
 s32 g_CurrentFontName GAME_GP_DATA = 0;
 
@@ -229,7 +419,7 @@ GAME_SECTION(ClearJuggernaut) void ClearJuggernaut()
 	GB_ConvertToJuggernautMsgCB(0, 0, 0, &playerIndex);
 }
 
-GAME_SECTION(FUN_00541b68) void GB_UpdateJuggernaut()
+GAME_SECTION(GB_UpdateJuggernaut) void GB_UpdateJuggernaut()
 {
 	if (s_juggernautIndex >= 0) {
 		Hero *pJuggernaut = g_Hero[s_juggernautIndex];
