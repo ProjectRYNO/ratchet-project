@@ -623,65 +623,422 @@ entries above are for 2.96; these are what 3.2 needs. Probe with `run32.sh`.
   `sltiu 18`.
 - Example: FUN_01ec6650.
 
-### 12.9 Unsolved in 3.2: a call result kept in a temporary
-- Retail often moves a call result into t5 to t7 (`move t7,v0` in a `bnez` delay slot) and
-  back to v0 at the epilogue. When the C assigns the result straight from the call, our 3.2
-  keeps it in v0. This blocks FUN_01ec49f0, FUN_01ec72e0, FUN_01ec57d8 and FUN_01ec77c0.
+### 12.9 A call result kept in a temporary
+- Asm: `move t7,v0` (or t5/t6) in a `bnez` delay slot, and `move v0,t7` at the epilogue.
+- C: give each call result its own block-local variable and return it at once:
+  `{ int r = f(...); if (r != 0) return r; }`. Write the other exits as plain `return X;`
+  rather than `ret = X; goto end;`.
+- Does not work: one function-wide `ret` assigned from each call. 3.2 keeps it in v0.
+- Examples: FUN_01ec72e0, FUN_01ec7368's near miss.
+- Still open: which temporary is used. FUN_01ec49f0 gets t5 where retail has t7, whatever the
+  scope of `r`; FUN_01ec57d8 and FUN_01ec77c0 do not improve.
+
+### 12.9a A result that shares a parameter's register
+- Asm: `bnez s0,...` with `li s0,4` in the delay slot, and `move s0,zero` on the other path,
+  where s0 held a parameter.
+- C: declare `int r;` without an initialiser and set it on both paths:
+  `if (a == 0) { ...; r = 0; ... } else r = 4;`. `r` is then not live before the test, so it
+  can take the parameter's register.
+- Does not work: `int r = 4; if (a == 0) ...` (separate registers), or reusing the
+  parameter itself (`a = 0` is dropped as redundant).
+- Example: FUN_01ec3ff8. Its struct copy is written field by field to get retail's
+  `lw`/`lwc1`/`sw`/`swc1` sequence; `*out = m` gives `ldl`/`ldr` block moves.
+
+### 12.9b A byte header with an optional flag bit
+- Asm: `ori t7,n,0x80` then `movz t7,n,lo` and `sb`.
+- C: `{ unsigned int c = n | 0x80; if (lo == 0) c = n; *q++ = c; }` with `n` an
+  `unsigned int`. A ternary, or an `unsigned char n`, gives `li -128`/`or`.
+- Example: FUN_01ec39f0.
+
+### 12.9c One shared `return 0` block
+- Asm: every zero exit branches to one `move t7,zero` block before the epilogue.
+- C: nest the last piece of work (`if (st == 2) { ...; }`) and end with a single
+  `return 0;`, instead of an early `if (st != 2) return 0;`. An early exit that should share
+  it is `goto zero;` to a label on that `return 0;`.
+- This is what fixed "result in t5 instead of t7" for FUN_01ec49f0.
+- Examples: FUN_01ec49f0, FUN_01ec5618, FUN_01ec77c0's near miss.
+
+### 12.9d Blocks placed after the epilogue
+- Asm: code after `jr ra` that ends with `b` back into the body, with a store in the delay
+  slot.
+- C: write those blocks after the final `return` as labels reached by `goto`, each ending
+  in `goto` back (`m1: merge = 1; goto test;`). A plain if/else keeps them inline.
+- Examples: FUN_01ec4290, FUN_01ec5618.
+
+### 12.9e Smaller 3.2 shapes
+- A constant used in a compare and later stored (`li s3,7`): a block-local
+  `unsigned int seven = 7;` declared where it is first used (FUN_01ec6008).
+- Copy bytes into the stack message buffer first, then store from it, to get retail's load
+  and store order (FUN_01ec5d90).
+- A read pointer bumped in a call's delay slot: `unsigned char *q = p;` at the declaration
+  and `f(q++, ...)` (FUN_01ec85b8).
+- Pointer parameters declared `int` change alias analysis: loads through them no longer move
+  above stack stores. Use real pointer types when retail loads early (FUN_01ec4318).
+- A second, unmasked `mfhi` for `x % 100` after `x / 100`: declare `x` `unsigned short`, not
+  `unsigned int` (FUN_01ec8930).
+- A call with more arguments than the callee's definition takes goes through a function-pointer
+  cast, `((VERCHK)FUN_01ec78e8)(a, b, c, 0)` (FUN_01ec8930).
+- A global loaded in another register order: read it through a local pointer,
+  `unsigned int *pc = &D_169544; *handle = *pc + 1;` (FUN_01ec4318).
+- `andi 0xf9` instead of `li -7; and`: a block-local `unsigned char m = 0xF9;` (FUN_01ec8290).
+- Loading a value into a variable before a test lets the later argument load move into the
+  branch delay slot, and a variable that holds a constant changes which temporary the constant
+  gets (FUN_01ec7e20: `k = cnt;` before the callback test, and `ext = have;` after a dead
+  `have = 1;`).
+- With no branch-probability notes, reorg fills a `bnez` as `bnezl`. A branch from inside a loop
+  to a label outside it is predicted not taken and stays `bnez` (FUN_01ec4d48: a
+  `for (;;) { ...; break; }` shape). `__builtin_expect(x == 1, 0)` does the same for one test
+  (FUN_01ec8ba8).
+- Fill a function table field by field, then store the table pointer last; the first scheduling
+  pass moves that store to retail's second slot (FUN_01ec3288).
+- A redundant `else i = 0;` turns a `beqzl` into retail's `beqz` (FUN_01ec4ab8). Enum-typed
+  accesses through `(RT_MSGC_TYPE *)` move stores (FUN_01ec4e30).
+- A branch laid out as the likely path: `else if (__builtin_expect(x == 1, 1))` (FUN_01ec77c0).
+
+### 12.10 Switch case order follows the jump-table layout
+- Asm: the case bodies after a `jr` through a jump table appear in a fixed order.
+- C: write the cases in that order, including `default:` in the middle if retail places it
+  there; 3.2 lays the bodies out in source order.
+- Example: FUN_01ec5a10 (53-entry table, `default` before the last group of cases).
+
+### 12.11 Unaligned 64-bit loads go through `uld_order.py`
+- Copying an 8-byte struct from an unaligned offset (`*(RT_LINKADDRESS *)(a + 0x10)` passed by
+  value) makes 3.2 emit the `uld` macro. The build rewrites it as `ldr` then `ldl`
+  (`tools/uld_order.py`), the order of the 3.2 assembler; the 2.96 assembler alone gives
+  `ldl` first.
+- Example: FUN_01ec54f8.
+
+## 13. 2.96 shapes from batches 53 to 78
+
+### 13.1 Field and callee types decide the schedule
+- Asm: a load scheduled above or below a store differently from our build, or `v0`/`v1` swapped
+  around a call.
+- C: type-based aliasing lets gcc move a load past a store only when the types differ. Store
+  through an enum view (`*(NetClientStatusE *)&info->ClientStatus = x;`), type a field `HDME`
+  instead of `void *`, or store through a typed pointer (`*(CID **)&cid->remote_ip = ...`).
+  Declaring a callee `int` instead of `void` fixes many `v0`/`v1` swaps after the call.
+- The schedulers keep a load or store behind an earlier store of the same alias set even when
+  the bases differ (stack against a pointer, or a reloaded global). Giving one of the two fields
+  another type, such as `int` against `void *`, or `void (*)(int *)` against `void (*)(void *)`,
+  frees it.
+- Examples: `ArbitrateJoinPacketHandler`, `RequestOwnershipPacketHandler`, `sceBInetCreate`,
+  `NetISendTo`, `NetCheckForPingTimeouts`, `MetricsEvent`, `NetILeave`, `MediusDisconnect`.
+
+### 13.2 Unaligned copies with `__builtin_memcpy`
+- Asm: `lwl`/`lwr` or byte copies the scheduler does not cross.
+- C: `__builtin_memcpy(&dst, &src, n)`; it is allowed under `-fno-builtin`. Struct assignment
+  lets loads move above the copy.
+- Examples: `MediusUniqueCallbackUniverseVariableInfoHandler`, `OnReceivedLANFindRequest`,
+  `rt_p2p_process_game_session_key`.
+
+### 13.3 Second C name for one symbol
+- Asm: two separate `lui`s for addresses gcc would derive from one base.
+- C: `extern char D_001AF2C0_b[] __asm__("D_001AF2C0");` and use the alias for the second address.
+- Examples: `sceBLibnetInitialize`, `udp_resolve_cb` (`mediusNatServiceAddr_b`).
+
+### 13.4 An empty loop as a scheduling barrier
+- Asm: a block retail left unscheduled, or two exits retail did not cross-jump.
+- C: `do { } while (0);` after the statement. gcc 2.96 emits loop notes, which stop scheduling
+  and cross-jumping. It can change the block layout around the preceding branch.
+- Examples: `rt_circ_buf_free`, `rt_circ_buf_use`, `rt_p2p_quit_overlay`, `rt_udp_broadcast`.
+
+### 13.5 A zero initialiser for an extra register copy
+- Asm: a `move` of a value into a second register that seems redundant.
+- C: initialise the local to 0 at its declaration (`unsigned int nType = 0;`).
+- Examples: `rt_parse_register`, `rt_p2p_process_join_overlay`,
+  `rt_p2p_generate_grid_fill_empties`.
+
+### 13.6 Switch with breaks out of loops
+- Asm: branches where gcc emits `movz`.
+- C: `for` loops whose exits `break` out of the switch, and
+  `case 1: default: if (state != 1) return -0x15; break;` before one `return 0`.
+- Example: `MediusDList/src/MediusDList.c:ParseMsg_`.
+
+### 13.7 An empty asm against jump threading
+- Asm: retail's `bnez` before a loop targets the duplicated loop-entry test; ours jumps past it.
+- C: `__asm__("");` between the preceding `if` block and the loop. gcc's jump threading after the
+  first CSE pass moves the branch past the test; the asm statement stops it. Casts fold away
+  before that pass and do not help.
+- The same statement keeps gcc from cross-jumping identical tails (after each of three
+  `rt_token_add_ownership` calls in `rt_token_update_ownership`; `do { } while (0);` does not
+  work there), and from hoisting an error constant above its branch, which gives retail's
+  `beqzl/bnezl; b exit; li` (`if (bad) { __asm__(""); result = ERR; } else { ...; result = 0; }`,
+  asm before the assignment). Examples: `rt_token_release_ownership`, `rt_token_create_table`.
+- Example: `AddToObjectUpdateList`.
+
+### 13.8 Sweep field types against the schedule
+- Asm: loads and stores in another order than ours, with no statement order fixing it.
+- C: try `int`, `void *` and an enum for each field in the block, compile every combination
+  (`claude/b59B_var.py` with a generator), then turn the winner into real field types. Two
+  fields may need two different enums.
+- Examples: `MyClientConnectsPeerToPeer`, `NetIResolveAddr` (`DmeGlobals.f14` as `void *`,
+  `NetTypeClientInfo.ClientStatus` as an enum), `InitLANFindReply`.
+
+### 13.9 A result variable set before the guard
+- Asm: `blezl`/`beqzl` where retail has a plain branch, because the delay-slot pass annuls a
+  `li v0,ERR` it took from the return block.
+- C: `ret = ERR;` right after the call that feeds the guard, every exit in the block sets `ret`
+  and does `goto out;`, success is `ok: ret = 0; out: return ret;`. Initialising `ret` at its
+  declaration or returning directly does not work.
+- Example: `rt_comm_platform_wait_for_interface_startup`.
+
+### 13.10 Shared tail through a goto
+- Asm: one store block reached from a loop exit and from the final test.
+- C: `goto host;` from the loop to a label inside the final `if (...) { host: *pIsHost = 1; }`,
+  with `__asm__("");` in the early error return (13.7).
+- Example: `NetIsPeerToPeerHost`.
+
+### 13.11 A shared `return 0` label
+- Asm: `blez`/`beqz ...; move v0,zero` before a shared exit, with later temporaries in `v0`;
+  ours drops the `move` and pushes temporaries to `v1`.
+- C: after `if (r) return r;` gcc 2.96 drops the `v0 = 0` of a following `return 0` and keeps
+  `v0` live. Send the zero exits to one label, `if (r <= 0) goto out; ... out: return 0;`.
+- Examples: `rt_p2p_generate_grid_add_peer`, `rt_udp_process_version_exchange`.
+
+### 13.12 Keeping a `move v0,zero` with a clobber
+- Asm: retail sets `v0 = 0` in an early `return 0` that ours folds into the shared exit.
+- C: `if (!n) { __asm__("" ::: "$2"); return 0; }`. The clobber makes gcc set `v0` after it.
+- Example: `CreateClientKeyExchangeMsg`.
+
+### 13.13 Smaller shapes from batch 61
+- `lhu` of one half of a word field: `((volatile unsigned short *)&p->field)[1]`
+  (`CreateClientHelloMsg`).
+- Stack-array stores addressed as `(sp+8)+n*16`: write every `dma[0]`/`dma[1]` as `dma[n]` with
+  `n` live (`dma_pump_update`). Sony's all-`unsigned int` `sceSifDmaData` fields give retail's
+  store order (13.1).
+- State tests as a `switch` with fallthrough cases (`rt_udp_process_version_exchange`).
+- A dead `int n = 0;` before `n = p->len;` makes `n` the head of cse's register class, so a
+  later `n = len` copy survives and gives retail's `move s0,a2; slt; movn` min (`sceBInetRecvFrom`).
+- A second `lhu` of a field retail reloads: read it once more through
+  `*(volatile unsigned short *)&m.size` (`LANFindPacketHandler`).
+
+### 13.14 Error blocks placed before a loop
+- Asm: an error block (`li v0,100; b fail`) sits between the setup and a loop, ahead of the
+  loop head; ours puts it after the loop.
+- C: `if (0) { nomem: ret = 100; goto fail; }` written before the loop and reached by
+  `goto nomem;`. The loop condition can carry the call: `while (memcpy(...), (p = find()) != 0)`.
+- Examples: `rt_udp_create`, `FUN_01ec0fa8`.
+
+### 13.15 Smaller shapes from batch 63
+- One `||` chain with a shared `return 0` gives retail's `bnezl; b` layout where separate early
+  returns give `beqzl` (`NetStreamMediaGetChannelOwners`).
+- A size constant held across a call: `int n = sizeof(T);` used for both the `memset` and the
+  stored size (`NetUpdateAll`).
+- A divide-by-zero trap is a scheduling barrier: stores written before the divide stay above it
+  (`rt_parse_fragment_message`).
+- A switch whose cases do the same thing still needs one body per case for gcc to build the
+  jump table retail has (`FUN_01ec0fa8`).
+- An out parameter declared `RT_U4BYTE Ref[1]` instead of a scalar changes gcc's alias guess for
+  it (`FUN_01ec0fa8`).
+
+### 13.16 A loop-alignment nop without a loop
+- Asm: a `nop` before a backward-branch target that gcc only emits for a real loop, but a real
+  loop lets loop.c hoist constants retail reloads.
+- C: keep the `goto`-built loop and put `__asm__(".p2align 3");` before its label. This depends
+  on the function's retail address being 8-aligned.
+- Example: `rt_udp_process_message`.
+
+### 13.17 Smaller shapes from batch 64
+- Array sizes written `n * sizeof(void *)` instead of `n * 4`; the plain constant gives `dsll`
+  (`rt_p2p_create`).
+- Callback fields typed as distinct function-pointer types, so their loads and stores schedule
+  as retail's (13.1; `rt_p2p_create`).
+- A local struct reached through `#define item item_.it` inside a larger padded struct keeps the
+  frame size (`ParseTBSCertificate`).
+
+### 13.18 Smaller shapes from batch 65
+- `while (c) { }` and `do { } while (c);` schedule constants differently: in
+  `NetStreamMediaRecordVideo` one of two otherwise identical send loops must be a plain `while`
+  for retail's `li` before the `jal`.
+- Interface-table fills follow field order except where retail does not; the out-of-order
+  store is real and must be kept (`StreamMediaResolveInterface`: `Disconnect` after
+  `OverlayDataCb`).
+- Two `return 0` tests folded into one `||` condition, as in 13.15, also replace an older
+  `goto out` with `__asm__("")` (`rt_p2p_process_grid_data`).
+- An `__asm__("")` left over from an earlier near miss can itself be the last difference; try
+  removing each one (`rt_p2p_process_new_peer`).
+
+### 13.19 Stack-slot order of address-taken locals
+- 2.96 places address-taken locals by mode, not by declaration order:
+  - HImode and QImode scalars (`RT_U2BYTE`, `RT_PEER_INDEX`) are promoted and get no
+    ADDRESSOF; their slot is allocated at the first `&x` in the source.
+  - SImode scalars and one-field HImode structs go through ADDRESSOF and get slots afterwards,
+    at purge, in the order of first use in the instruction stream.
+  - BLKmode objects (arrays, and multi-field structs aligned below 4) get a 16-aligned slot at
+    their declaration.
+- So to move a local in the frame, change its kind: a `u2` scalar, a one-field struct
+  (`typedef struct { RT_U2BYTE Flags; } RT_UDP_PACKET_HEADER;`) or a one-element array.
+- Examples: `rt_udp_send_messages`, `rt_p2p_generic_disconnect` (near misses).
+
+### 13.20 Smaller shapes from batch 66
+- A plain `for (k = 0; k < n; k++) { c = f(k); if (c) ... }` swaps two registers compared
+  with the same loop written with `k++` after the call (`GetFreeNetObjectBlock`).
+- An error tail written `if (!result) return 0; Last = result; return Err;` with no result
+  local gives retail's early `move v0,zero` (`MediusUpdateUniverseInformation`).
+- Switch cases that only `break` still need listing (`case 0: case 1: case 11: break;`) so the
+  jump table covers the full range (`rt_udp_event_check`).
+
+### 13.21 Smaller shapes from batch 67
+- A success exit written `goto one;` to a final `one: return 1;`, with the error store inside
+  the last test (`if (c) { bad: lastError = 9; return 0; }`), gives retail's `beqzl`/`li v0,1`
+  without the older `__asm__("" ::: "$2")` (`rt_pack_cstring`).
+- Bytes written through `p = buf; *p++ = ...;` and passed as length `p - buf` give retail's
+  `subu a2,s6,sp` (`CalculateMAC`).
+- A carry test that re-reads the field just stored (`if (s->lo == 0)`) instead of `lo + 1 == 0`
+  (`CalculateMAC`).
+- A second pointer copy (`m = pMod;`) driving the first loop gives retail's s-register priority
+  (`RSA2048Encrypt`).
+- A `void *` field typed `unsigned int *` in a local view struct (13.1) fixed an allocation
+  difference (`NetICreateObject`).
+
+### 13.22 Duplicated tails for allocation priority
+- Asm: retail copies incoming arguments into other registers at entry (`move t1,a2` and so on),
+  which ours does not, because a different value outranks them in global allocation.
+- C: give each branch its own full copy of the shared tail. The extra uses raise the arguments'
+  priority, and gcc merges the identical tails again after allocation, so no extra code is
+  emitted.
+- Example: `rt_p2p_get_peer_address`, stuck since batch 28.
+
+### 13.23 A union view against strict aliasing
+- Zeroing a small struct with `*(int *)&hdr = 0;` lets gcc move a later half-word store above
+  the zero store, because the two do not alias. Writing it through a union of the struct and an
+  `int` (`((GFUHdrU *)&hdr)->w = 0;`) keeps retail's order.
+- Example: `SendGroupedFieldUpdate`.
+
+### 13.24 Empty asm operands to steer cse and allocation
+- An empty `__asm__` with register operands emits nothing but changes how a value is seen:
+  - `__asm__ volatile("" : "+r"(slot));` on one of two copies of a value hides it from cse, so
+    the other copy becomes the canonical one (`StreamMediaBufferRequestHandler`: the loop test and
+    decrement use `i`, as in retail).
+  - `__asm__ volatile("" :: "r"(p));` adds one use, raising `p`'s allocation priority just enough
+    to take a different s-register (`rt_token_list_release_ownership`). A `"+r"` operand counts
+    as a use and a def and can overshoot.
+- These are workarounds: they reproduce retail's registers, not anything in Sony's source.
+
+### 13.25 One pointer variable reused for two roles
+- Asm: two unrelated pointers (a struct entry and a later `memcpy` source) both live in `a1`.
+- C: declare one `char *p`, assign it the first pointer (cast where it is used as a struct),
+  then reassign it the second. Separate variables get separate registers.
+- Example: `NetISendObjectFullUpdate`.
+
+### 13.26 Compute a value inside the only branch that uses it
+- Asm: retail keeps a pointer and a derived value in the same register, because the derived value
+  is computed only on one path.
+- C: compute it inside that branch (`if (end < blkend) { left = end - *pdata; ... }`) instead of
+  before the test. This replaced an empty-asm register steer with plain C.
+- Example: `dma_pump_get_block`.
+
+### 13.27 A return constant hoisted above its test
+- Asm: retail loads `-1` into `v0` for a compare and returns `0xB` from a separate path; ours
+  loads `v0 = 11` before the compare, because gcc's jump pass moves the `return 0xB` constant up.
+- C: put the success path inside the test (`if (x == -1) { ...; return 0; } return 0xB;`), or
+  jump to a `busy: return 0xB;` at the end. Drop any `none = -1` variable, so both paths load
+  `-1` into the same register and the delay-slot pass merges them.
+- Example: `NetIRequestObjectPrivateOwnership` (114 to 26 words with this alone).
+
+### 13.28 Register order of single-block constants
+- Values used inside one basic block are placed by the local allocator. At equal priority the
+  first one created after the first scheduling pass gets the lowest free register (`v0`, then
+  `v1`, then `a3`). Writing first the statement whose constant retail keeps in `v0` fixes the
+  order. A stack address keeps the register of the place cse first needed it, so moving its own
+  statement does not move it.
+
+### 13.29 Empty-asm census
+- Across all compiled Medius C there are only 11 scheduling or allocation `asm` statements
+  (seven `__asm__("")`, one clobber, one `"r"`, one `"+r"`, one `.p2align`). Sony's source almost
+  never needed them, so a near miss that only matches with one is more likely missing a plain-C
+  shape (13.26, 13.27, 13.28) than needing the asm.
+- Scanners for retail shapes across matched functions: `build/medius-work/claude/b73A_scan.py`
+  and `b73B_scan.py` (regex over instruction windows, `-c` prints the matched C).
+
+### 13.30 Smaller shapes from batch 73
+- `x | 0x80U` on an unsigned byte table entry; plain `| 0x80` gives `li -128; or`
+  (`pool_alloc`).
+- A scan loop that retail peels behind a guard: keep a separate run-end variable (`end`) apart
+  from the scan index, test both against the count, and reuse the index as the counter of the
+  following fill loop (`pool_alloc`).
+- Two callback fields with the same type get scheduled as aliases; giving one a distinct
+  function-pointer type (13.1) frees retail's store order (`NetJoin2`: `NetConnInfo.pfCallback`).
+
+### 13.31 Shapes from batch 74
+- A list-building loop written like an already-matched sibling matches where a fresh rewrite did
+  not: `p->pPeerList[nPeers] = peer; nPeers++;` as in `rt_p2p_send` fixed `rt_p2p_send_list`.
+  Before polishing a near miss, look for a matched function in the same module with the same
+  loop and copy its exact statement shape.
+- Spell out every invalid-argument exit in full instead of sharing a `goto bad` tail when retail
+  keeps two arguments in different s registers on those paths (`NetConnect_ClientServerTCP`:
+  315 to 139 words).
+
+### 13.32 Re-read a field instead of caching it in a local
+- Asm: retail's first load of a struct field sits in the loop preheader, after the loop guard's
+  `beqz`, and the field is loaded again after a call.
+- C: write `peer->pMask` at every use instead of keeping it in a local. gcse then puts the first
+  load after the guard and reloads it after the call, as retail does. A cached local is loaded
+  before the guard and kept in an s register.
+- Example: `rt_p2p_send_new_peer_info` (11 words to a match; this also removed the temporary
+  pointer block batch 74 used against its s7/s8 swap).
+
+### 13.33 Empty asm that changes issue cycles
+- An empty `"+r"` asm costs an issue slot in sched2 even when it emits nothing, and the slot can
+  move argument setups around a nearby call. In `NetIReleaseObjectPrivateOwnership` the asm makes
+  memset's `a0 = sp` issue before `a1 = 0`; without it memset is right but other code is wrong.
+  When removing such an asm breaks a different spot, compare the sched2 dumps (`-dS`) cycle by
+  cycle rather than the source order.
+
+### 13.34 Declaration order decides spill slots and allocation ties
+- Locals declared first get the lowest pseudo numbers. At an exact global-allocation priority tie
+  the lower pseudo wins the s register, and spill slots are assigned in pseudo order.
+- Reordering only the declarations (no statements) took `rt_p2p_complete_connection` from 74 to
+  13 words: `myState, nConn, rank` before `peers, my, ...` gives retail's slots 100 to 112 and
+  `my` in s8.
+- A permutation search over declaration lines is cheap: `claude/b78A_perm.py` and
+  `b78A_permrun.sh`.
+- Every `case` label retail's jump table covers must be written out (`case 0:` and `case 9:`
+  even when they share a body); otherwise gcc builds a shorter table or a compare chain.
+
+### 13.35 Register pinning (D27 fake matches)
+- `register T x __asm__("$N") = expr;` keeps `x` in register N for its whole life in 2.96, for
+  s registers, temporaries and addresses alike. Mark it `// fake match: register pinning`.
+- Combine folds the whole of `expr` into that register, so every intermediate whose register
+  matters needs its own pinned variable (`AddVSequence` needs 7).
+- A pinned register can be reused once its value is dead (`e` and `es` both in `$2` in
+  `NetObjectFullUpdatePacketHandler`), which mirrors retail's own reuse of v0.
+- Declare without a value and assign where retail sets the register; a value at the
+  declaration is hoisted (`sceBInetSendEcho`: 51 words with the initializer, 0 without).
+- Pinning to a callee-saved register that retail uses for a long-lived value disturbs the
+  whole function (105 words for `WorldID` in s5); pin short-lived values.
+- CSE or combine can drop a pin silently when the value is a frame address, a constant
+  equivalent, or has a single use that folds into its user.
+- Pins barely affect scheduling: they do not settle memset argument order, a lw/addiu swap or
+  store order. They do add hard-register dependencies, so after pinning every value of a copy
+  block the rest is a statement-order search (`NetConnect_PeerToPeerUDP` 17 to 13).
+- The Sony 3.2 compiler does not respond usefully: pinning any long-lived local changed 80 to
+  480 words in rt_msg_client.
+
+### 13.36 Code that depends on earlier functions in the same file
+- A function's output can depend on compiler state left by the functions compiled before it in
+  the same file, not only on its own code. `rt_p2p_get_peer_grid_edges` (a 33-case switch)
+  changes with any function or statement added before it, in steps, and the state that matches
+  retail has not been found (see batch 78 in MEDIUS.md). When a correct body breaks a later
+  function in the module, check this first by moving the body to the end of the file.
 
 ## Unsolved patterns
 
 Recurring blockers where no shape has fixed the difference yet. Function names are the ones
 the docs list as still assembly.
 
-- **Out-value in `v0` plus shared exit.** Retail keeps `if (result) return result; return 0;`
-  unfolded and loads the compare into `v0`. Entries 1.5 and 1.6 fix some functions, not these:
-  `rt_circ_buf_free`, `rt_circ_buf_use`, `rt_circ_buf_copy`, `rt_time_delay`,
-  `rt_time_timestamp_to_msecs`, `rt_time_timestamp_to_usecs`, `rt_token_create_table`,
-  `rt_token_release_ownership` (retail reloads 0xDAC2 in every slot), `rt_token_update_ownership`,
-  `rt_token_list_release_ownership`.
-- **gcc if-converts to `movz` where retail branches.** `rt_circ_buf_free`, `rt_circ_buf_use`
-  (retail stores the new position after a `beql`).
-- **Scan loop peeled behind a `blez` guard.** `rt_list_buf_pool_alloc`; `pool_free` schedules
-  `mflo` before the remainder `bnez` and leaves the slot empty.
-- **Unfilled delay slot or a `nop` retail keeps.** `rt_comm_linkaddress_isequal`,
-  `rt_comm_check_for_query_response`, `rt_time_platform_update_base` (`cvt.s.w` fills the slot
-  in our build), `NetIAddressToStringAddress`, `rt_udp_buffer_ack` and
-  `rt_comm_metric_update_single` (loop `nop`s), `rt_comm_skip_query_section`.
-- **s-register swaps (priority tie).** `rt_udp_create` (s0/s1, plus a `t0` copy of `pChannel`),
-  `KM_Decrypt2` (`pKeyMaster`/`pBuffer`), `rt_p2p_send_new_peer_info` (`peer` and word base
-  s7/s8), `rt_p2p_incoming_peer` (`p` and `&idx` s1/s2), `ParseX509Name` (`pName`/`oid` s5/s6),
-  `rt_udp_process_data` (s6/s7), `NetIInitialize` (shared constant 1 takes s0), `NetIObjectField`,
-  `NetRegisterStructure`, `AcceptClientIntoGame` (loop counter reuses s0),
-  `StringAddressToNetAddress`, `rt_parse_register`, `rt_token_list_release_ownership`.
-- **Argument or temporary in the wrong scratch register.** `rt_comm_get_host_by_name_nb` (`lui a0`
-  vs `lui v0`), `sceBInetCreate` (`cid` copy t0 vs a3), `RCSaltyInitialize` (ctx in t3),
-  `KM_GetMediusPublicKey` (scratch registers of the unaligned 64-byte copy),
-  `UpdateClientStatusPacketHandler` (switch value in a0, retail a1), `rt_p2p_process_game_session_key`
-  (`gCryptInterfacePtr` in v1, retail a1), `NetGetClientPingInfo` (prologue `sll`/`sltiu`).
-- **Store or load order not reproduced.** `MediusGetUniverseInformation` (UA[56] before `jal`,
-  FP[56] in the slot), `MediusSessionBegin`, `RequestOwnershipPacketHandler` (0x90/0x94 swapped),
-  `rt_p2p_process_internal_message` (case 10 loads 0x218 before 0x200), `NetStreamMediaPlayVideo`,
-  `rt_udp_pre_accept` (`36(s2)` before `12(s2)`), `ArbitrateJoinPacketHandler` (`lbu` before `lw`),
-  `rt_udp_find_connection` (`ld a0` before `ldl/ldr`), `DmeObjectResolveInterface` (about 60
-  scheduled handler stores), `NetUpdateAll`, `NetSetDefaultStreamMediaParams` (hand search).
-- **Cross-jumping differs from retail.** `RemoteClientDisconnectEvent` (shared block target),
-  `rt_p2p_process_token_data` (gcc merges two identical 9-argument callback blocks retail keeps
-  apart).
+- **s-register swaps (priority tie).** `rt_p2p_incoming_peer` (`p` and `&idx` s1/s2),
+  `NetIInitialize` (shared constant 1 takes s0), `NetIObjectField`, `sceBInetSendTo`,
+  `sceBInetVSendTo`, `NetIReleaseObjectPrivateOwnership`.
+- **Store or load order not reproduced.** `DmeObjectResolveInterface`
+  (about 60 scheduled handler stores),
+  `rt_udp_connect`, `rt_p2p_connect`, `NetCreateP2PInfo`,
+  `OnReceivedLANFindReply` (one load pair).
 - **Spill or frame size off.** `rt_p2p_complete_connection` (retail spills `my*4`, 0xD0 vs 0xC0),
-  `rt_p2p_send_peer_info` (0x2A8 vs 0x294), `CalculateMAC` (0x29C vs 0x2A8),
-  `rt_p2p_send_token_list_msg` (message and vector slots), `rt_p2p_send_overlay`.
-- **Missing element-pointer copy.** `rt_p2p_process_join_overlay` (`move t0,v0`), `rt_p2p_process_overlay_type`
-  (retail loads `OverlayInfo` after the 8-byte message copy).
-- **Retail does not tail-call; no legal prototype.** `NetIGetDataStream`, `MyClientJoins`
-  (only a `long` callee fixes them, which would change matched callers),
-  `KM_DeleteSymmetricKey` (last `memset` is a `jal`), `MediusSetQueuedRequest`,
-  `MediusGetQueuedRequest`, `rt_udp_get_pool_used`.
-- **Early-return structure or branch layout.** `rt_udp_send`, `rt_udp_broadcast`, `VerifySignature`
-  (odd-key exit), `rt_udp_get_packet_seed`, `rt_udp_set_packet_seed` (`movn` between `p+0x18` and
-  0x10).
-- **Hoisting across a call.** `dma_pump_release_block` (`li s0,16` hoisted over `memset`),
-  `SendGroupedFieldUpdate` (base+4 kept in s0), `NetISendObjectFullUpdate`.
+  `rt_p2p_send_peer_info` (0x2A8 vs 0x294),
+  `rt_p2p_send_overlay`, `DecodeData`, `EncodeData` (retail keeps `count` at 0(sp)).
+- **Early-return structure or branch layout.** `rt_udp_send`.
+- **Redundant store retail keeps.** `FieldUpdatePacketHandler` (`n = 0` twice).
 - **Compiler or hardware limits.** `ElementErrorExceedsThreshold` and `SendClientDataStreams`
-  (soft-float double), `NetIObjectField` (`madd1`/`mflo1`), `SHA1_platform`, `md5_platform`,
-  `RC_platform`, `RCEncrypt`, `RCDecrypt` (MMI), `ScrambleSeed`, `setNewSeed_platform`
-  (COP0), `rt_msg_client` helpers (another compiler).
+  (soft-float double), `NetIObjectField` (`madd1`/`mflo1`). The hand-written `*_platform`
+  functions and `func_01EC8E00` are inline asm (D22, batch 57).
