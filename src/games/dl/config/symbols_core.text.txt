@@ -1669,6 +1669,7 @@ mediusDListSubscriptions = 0x001B7930;
 mediusCommPlatformInitialized = 0x001694FC;
 gLocalIP = 0x00169500;
 mediusCommBroadcastIP = 0x00169504;
+mediusCommPlatformInterfaceList = 0x001B2640;
 mediusCommInetClient = 0x001B26C0;
 mediusUdpInactivityTimeout = 0x00169510;
 mediusUdpVersionString = 0x00169518;

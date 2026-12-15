@@ -1088,7 +1088,93 @@ int MEDIUS_CALLBACK_SECTION(MediusUniqueCallbackUniverseSvoURLHandler) MediusUni
     return buf.cursor - buf.begin;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/callback", MediusUniqueCallbackUniverseVariableInfoHandler);
+typedef struct { // 0x3C0
+    /* 0x000 */ char MessageID[21];
+    /* 0x018 */ MediusCallbackStatus StatusCode;
+    /* 0x01C */ unsigned int InfoFilter;
+    /* 0x020 */ unsigned int UniverseID;
+    /* 0x024 */ char UniverseName[128];
+    /* 0x0A4 */ char DNS[128];
+    /* 0x124 */ int Port;
+    /* 0x128 */ char UniverseDescription[256];
+    /* 0x228 */ int Status;
+    /* 0x22C */ int UserCount;
+    /* 0x230 */ int MaxUsers;
+    /* 0x234 */ char UniverseBilling[8];
+    /* 0x23C */ char BillingSystemName[128];
+    /* 0x2BC */ char ExtendedInfo[128];
+    /* 0x33C */ char SvoURL[128];
+    /* 0x3BC */ char EndOfList;
+} MediusUniverseVariableInformationResponse;
+
+extern unsigned int G_MCL_uiRequestInfoType;
+int memcmp(const void *, const void *, unsigned int);
+
+int MEDIUS_CALLBACK_SECTION(MediusUniqueCallbackUniverseVariableInfoHandler) MediusUniqueCallbackUniverseVariableInfoHandler(int nNotUsed, int WorldID, int SourceClientIndex, char *ThisPacket)
+{
+    MediusUniverseVariableInformationResponse resp;
+    char *p;
+    memset(&resp, 0, sizeof(resp));
+    p = ThisPacket + 0x1D;
+    __builtin_memcpy(resp.MessageID, ThisPacket, 0x15);
+    __builtin_memcpy(&resp.StatusCode, ThisPacket + 0x15, 4);
+    __builtin_memcpy(&resp.InfoFilter, ThisPacket + 0x19, 4);
+    if (resp.InfoFilter & 4) {
+        __builtin_memcpy(&resp.UniverseID, p, 4);
+        p += 4;
+    }
+    if (resp.InfoFilter & 8) {
+        __builtin_memcpy(resp.UniverseName, p, 128);
+        p += 128;
+    }
+    if (resp.InfoFilter & 0x10) {
+        __builtin_memcpy(resp.DNS, p, 128);
+        p += 128;
+        __builtin_memcpy(&resp.Port, p, 4);
+        p += 4;
+    }
+    if (resp.InfoFilter & 0x20) {
+        __builtin_memcpy(resp.UniverseDescription, p, 256);
+        p += 256;
+    }
+    if (resp.InfoFilter & 0x40) {
+        __builtin_memcpy(&resp.Status, p, 4);
+        p += 4;
+        __builtin_memcpy(&resp.UserCount, p, 4);
+        p += 4;
+        __builtin_memcpy(&resp.MaxUsers, p, 4);
+        p += 4;
+    }
+    if (resp.InfoFilter & 0x80) {
+        __builtin_memcpy(resp.UniverseBilling, p, 8);
+        p += 8;
+        __builtin_memcpy(resp.BillingSystemName, p, 128);
+        p += 128;
+    }
+    if (resp.InfoFilter & 0x100) {
+        __builtin_memcpy(resp.ExtendedInfo, p, 128);
+        p += 128;
+    }
+    if (resp.InfoFilter & 0x200) {
+        if (memcmp(resp.MessageID, mediusUniverseSvoURL, 0x15) == 0) {
+            strncpy(resp.SvoURL, mediusUniverseSvoURL + 0x15, 0x80);
+        } else {
+            resp.StatusCode = -0x3C6;
+        }
+    }
+    resp.EndOfList = *p++;
+    if (resp.EndOfList == 1) {
+        if ((unsigned int)resp.StatusCode < 2) {
+            G_MCL_uiCurInfoType |= resp.InfoFilter;
+        } else {
+            G_MCL_uiCurInfoType = G_MCL_uiRequestInfoType;
+        }
+    }
+    if (gMediusFunctionPointers[57]) {
+        ((MediusCallback)gMediusFunctionPointers[57])(&resp, gUserArguments[57]);
+    }
+    return p - ThisPacket;
+}
 
 int MEDIUS_CALLBACK_SECTION(MediusUtilGetServerVersionResponseHandler) MediusUtilGetServerVersionResponseHandler(int nNotUsed, int WorldID, int SourceClientIndex, void *ThisPacket)
 {

@@ -1,6 +1,7 @@
 #include "common.h"
 #include "../../../sdk/sce_missing.h"
 #include "../rt_time.h"
+#include "medius_asm.h"
 
 #define MEDIUS_TIMEP_SECTION(name) __attribute__((section(".medius_timep_" #name)))
 
@@ -105,6 +106,33 @@ int MEDIUS_TIMEP_SECTION(rt_time_platform_init) rt_time_platform_init(void)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_time_platform", rt_time_platform_timer_getcount);
+unsigned int MEDIUS_TIMEP_SECTION(rt_time_platform_timer_getcount) rt_time_platform_timer_getcount(void)
+{
+    __asm__ volatile(
+        ".set noreorder\n.set noat\n"
+        "\tmfc0 $2, $9\n"
+        "\tsync.p\n"
+        "\tjr $31\n"
+        "\tnop\n"
+        ".set at\n.set reorder\n" MEDIUS_ASM_TAIL(rt_time_platform_timer_getcount) : : : "memory");
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_time_platform", rt_time_platform_update_base);
+int MEDIUS_TIMEP_SECTION(rt_time_platform_update_base) rt_time_platform_update_base(void)
+{
+    unsigned int count;
+    unsigned int delta;
+
+    if (!rtTimePlatformInitialized && rt_time_platform_init()) return RT_TIME_ERROR;
+    count = rt_time_platform_timer_getcount();
+    delta = count - rtTimePlatformBase.LastCount;
+    rtTimePlatformBase.LastCount = count;
+    if (delta) {
+        rtTimePlatformBase.Ticks += delta;
+        while (rtTimePlatformBase.Ticks > RT_TIME_PLATFORM_TICKS_PER_SEC) {
+            rtTimePlatformBase.Secs++;
+            rtTimePlatformBase.Ticks -= RT_TIME_PLATFORM_TICKS_PER_SEC;
+        }
+        rtTimePlatformBase.USecs = (float)rtTimePlatformBase.Ticks * 0.0033908420f;
+    }
+    return 0;
+}

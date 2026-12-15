@@ -93,4 +93,42 @@ void MEDIUS_SEQUENCE_SECTION(AddSequence) AddSequence(CSequence *pSequence, NetS
     if (pSequence->m_nBlockCount > 47) pSequence->m_eThreshold = THRESHOLD_HIGH;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/StreamMedia/src/sequence", GetSequenceData);
+unsigned int MEDIUS_SEQUENCE_SECTION(GetSequenceData) GetSequenceData(CSequence *pSequence, NetStreamMediaAudioType *peMedia, unsigned char *pBuffer, unsigned int cbBuffer)
+{
+    unsigned int total = 0;
+    unsigned int i, start, n;
+    SEQBLOCK *pBlock;
+
+    if (pSequence == 0) return 0;
+    i = pSequence->m_iNext & (SEQ_BLOCKS - 1);
+    *peMedia = pSequence->m_eMedia;
+    start = i;
+    if (pSequence->m_eThreshold == THRESHOLD_LOW) return 0;
+    if (cbBuffer == 0) goto done;
+    pBlock = &pSequence->m_Blocks[i];
+    n = pBlock->nSize;
+    if (cbBuffer < n) goto done;
+    for (;;) {
+    do { } while (0);
+    if (n != 0) {
+        memcpy(pBuffer + total, pBlock->data, n);
+        total += n;
+        pBlock->nSize = 0;
+        cbBuffer -= n;
+        pSequence->m_nBlockCount--;
+        pSequence->m_iNext = pBlock->nSequence + 1;
+    } else if (pSequence->m_eThreshold != THRESHOLD_HIGH) {
+        return total;
+    }
+    i = (i + 1) & (SEQ_BLOCKS - 1);
+    if (i == start) break;
+    if (cbBuffer == 0) break;
+    pBlock = &pSequence->m_Blocks[i];
+    n = pBlock->nSize;
+    if (cbBuffer < n) break;
+    }
+done:
+    if (pSequence->m_eThreshold == THRESHOLD_HIGH && pSequence->m_nBlockCount < 48)
+        pSequence->m_eThreshold = THRESHOLD_NORMAL;
+    return total;
+}

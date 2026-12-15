@@ -143,6 +143,15 @@ MEDIUS_OBJECTS = $(OBJ_DIR)/medius/rt_util/rt_memory.o $(OBJ_DIR)/medius/rt_util
 	$(OBJ_DIR)/medius/MediusDList/src/MediusDList_shared.o \
 	$(OBJ_DIR)/medius/StreamMedia/src/sequence.o $(OBJ_DIR)/medius/StreamMedia/src/vsequence.o \
 	$(OBJ_DIR)/medius/MediusClientLibrary/src/MediusClans.o $(OBJ_DIR)/medius/MediusClientLibrary/src/MediusClient.o \
+	$(OBJ_DIR)/medius/MediusClientLibrary/src/register.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/ps2/LargeInt_platform.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/ps2/RC_platform.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/ps2/SHA1_platform.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/ps2/md5_platform.o \
+	$(OBJ_DIR)/medius/rt_util/ps2/rt_mtrandgen_platform.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/rt_crypt_client.o \
+	$(OBJ_DIR)/medius/dme_client/src/DmeMetrics.o \
+	$(OBJ_DIR)/medius/rt_crypt/src/RSA2048.o \
 	$(OBJ_DIR)/medius/dme_client/src/DmeAddress.o \
 	$(OBJ_DIR)/medius/MediusClientLibrary/src/MediusBilling.o $(OBJ_DIR)/medius/MediusClientLibrary/src/MediusFileServices.o \
 	$(OBJ_DIR)/medius/MediusDList/src/MediusDType.o $(OBJ_DIR)/medius/MediusDList/src/MediusDArgList.o \
@@ -176,12 +185,14 @@ endif
 
 MEDIUS_CC = $(EEGCC296)
 $(OBJ_DIR)/medius/rt_msg/src/rt_msg_client/rt_msg_client.o: MEDIUS_CC = $(EEGCC32)
+$(OBJ_DIR)/medius/rt_msg/src/rt_msg_client/rt_msg_client.o: MEDIUS_ULD = 1
 $(OBJ_DIR)/medius/rt_msg/src/rt_msg_client/rt_msg_client.o: | ee-gcc32
 
 $(MEDIUS_OBJECTS): $(OBJ_DIR)/%.o: code/%.c
 	@$(MKDIR) -p $(dir $@)
 	$(MEDIUS_CC) -S $(MEDIUS_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
 	$(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
+	$(if $(MEDIUS_ULD),$(PYTHON) $(TOOLS)/uld_order.py $(@:.o=.s))
 	$(EEAS296) $(MEDIUS_AS_FLAGS) $(@:.o=.s) -o $@
 
 # Boot libdma matches the same historical 991111-01 toolchain used by libm.

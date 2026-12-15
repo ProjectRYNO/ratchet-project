@@ -15,6 +15,7 @@
 typedef struct LibnetClient { char pad[0x24]; int server; char pad2[8]; int size; } LibnetClient;
 
 int strlen(const char *);
+void *memcpy(void *, const void *, int);
 char *strcpy(char *, const char *);
 int CallRpc(LibnetClient *cd, int fno, void *buf, int ssize, int rsize);
 int MemcpyD(LibnetClient *cd, unsigned int *net_buf, int offset, void *src, int size);
@@ -22,6 +23,8 @@ int MemcpyS(LibnetClient *cd, void *dst, unsigned int *net_buf, int offset, int 
 int GetInterfaceID(LibnetClient *cd, unsigned int *net_buf, int *if_id, int n);
 
 int scePrintf(const char *, ...);
+int sceSifMUnBindRpc(void *cd, int mode);
+int sceSifMBindRpcParam(void *cd, unsigned int sid, unsigned int mode, int bufsz, int a, int b);
 int sceSifMCallRpc(void *cd, int fno, int mode, void *send, int ssize, void *recv, int rsize, void *end_func, void *end_para);
 
 int sceInetGetInterfaceList(LibnetClient *cd, unsigned int *net_buf, int *interface_id_list, int n);
@@ -42,9 +45,29 @@ int MEDIUS_LIBNET_SECTION(CallRpc) CallRpc(LibnetClient *cd, int fno, void *buf,
     return sceSifMCallRpc(cd, fno, 0, buf, ssize, buf, rsize, 0, 0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", MemcpyD);
+int MEDIUS_LIBNET_SECTION(MemcpyD) MemcpyD(LibnetClient *cd, unsigned int *net_buf, int offset, void *src, int size)
+{
+    int off = offset * 4;
+    int avail = cd->size - off;
+    if (src == 0)
+        return 0;
+    if (size < 0 || avail < size)
+        return -0x21F;
+    memcpy((void *)(off + (int)net_buf), src, size);
+    return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", MemcpyS);
+int MEDIUS_LIBNET_SECTION(MemcpyS) MemcpyS(LibnetClient *cd, void *dst, unsigned int *net_buf, int offset, int size)
+{
+    int off = offset * 4;
+    int avail = cd->size - off;
+    if (dst == 0)
+        return 0;
+    if (size < 0 || avail < size)
+        return -0x21F;
+    memcpy(dst, (void *)(off + (int)net_buf), size);
+    return 0;
+}
 
 int MEDIUS_LIBNET_SECTION(StrcpyD) StrcpyD(LibnetClient *cd, unsigned int *net_buf, int offset, char *src)
 {
@@ -61,7 +84,26 @@ int MEDIUS_LIBNET_SECTION(StrcpyD) StrcpyD(LibnetClient *cd, unsigned int *net_b
     return len;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", sceInetName2Address);
+int MEDIUS_LIBNET_SECTION(sceInetName2Address) sceInetName2Address(LibnetClient *cd, unsigned int *net_buf, int flags, void *paddr, const char *name, int ms, int nretry, ...)
+{
+    int ret;
+    char *ap;
+    ap = (char *)__builtin_next_arg(nretry);
+    net_buf[0] = flags;
+    net_buf[1] = ms;
+    net_buf[2] = nretry;
+    net_buf[3] = 0;
+    if (flags & 0x80)
+        net_buf[3] = ((int *)ap)[-2];
+    if ((ret = StrcpyD(cd, net_buf, 5, (char *)name)) < 0)
+        return ret;
+    net_buf[4] = ret;
+    if (CallRpc(cd, 6, net_buf, ret + 20, 20) < 0)
+        return -0x21E;
+    if ((ret = MemcpyS(cd, (char *)paddr, net_buf, 1, 16)) < 0)
+        return ret;
+    return net_buf[0];
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", func_01E9BA60);
 
@@ -204,9 +246,54 @@ int MEDIUS_LIBNET_SECTION(sceInetGetNameServers) sceInetGetNameServers(LibnetCli
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", func_01E9BFB0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", sceLibnetInitialize);
+int MEDIUS_LIBNET_SECTION(sceLibnetInitialize) sceLibnetInitialize(LibnetClient *cd, int sz, int a, int b)
+{
+    int i, e;
+    if (sz < 0x100)
+        return -0x21F;
+    if (sz != ((sz + 63) & ~63))
+        return -0x21F;
+    for (;;) {
+        if (sceSifMBindRpcParam(cd, 0x80001201, 0, sz, a, b) < 0)
+            return -0x21C;
+        if (cd->server != 0)
+            break;
+        e = -1;
+        i = 0xFFFF;
+        do {
+            i -= 4;
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+        } while (i != e);
+    }
+    return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnet", sceLibnetTerminate);
+int MEDIUS_LIBNET_SECTION(sceLibnetTerminate) sceLibnetTerminate(LibnetClient *cd)
+{
+    int ret;
+    int i, e;
+    for (;;) {
+        if ((ret = sceSifMUnBindRpc(cd, 0)) < 0)
+            return -0x21C;
+        if (ret == 1)
+            break;
+        e = -1;
+        i = 0xFFFF;
+        do {
+            i -= 4;
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+            __asm__ volatile("nop");
+        } while (i != e);
+    }
+    return 0;
+}
 
 int MEDIUS_LIBNET_SECTION(sceLibnetRegisterHandler) sceLibnetRegisterHandler(LibnetClient *cd, unsigned int *net_buf)
 {

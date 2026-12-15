@@ -24,7 +24,32 @@ MediusErrorCode MEDIUS_FILES_SECTION(MediusFileCreate) MediusFileCreate(MediusFi
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusFileServices", MediusFileUpload);
+typedef struct { // 0xCC
+    /* 0x00 */ MediusFile MediusFileInfo;
+    /* 0xAC */ char *pFileData;
+    /* 0xB0 */ int iFileDataSize;
+    /* 0xB4 */ char MessageID[21];
+} MediusFileUploadRequest;
+
+typedef void (*MediusFileTypeUploadCallback)(void);
+
+// Upload source and size, read by the upload-server request handler in callback.c.
+extern char *G_MFS_pClientUploadData;
+extern int mediusFileUploadDataSize;
+void *memset(void *, int, unsigned int);
+
+MediusErrorCode MEDIUS_FILES_SECTION(MediusFileUpload) MediusFileUpload(MediusFileUploadRequest *MyFileUploadRequest, MediusFileTypeUploadCallback MyFileUploadCallback,void *pUserData)
+{
+    MyFileUploadRequest->MessageID[0x14] = 0;
+    if (GlobalInitFlag != 1) return MediusErrorNotInitialized;
+    if (!(ghMyConnection != 0)) return MediusErrorNotConnected;
+    gMediusFunctionPointers[102] = MyFileUploadCallback;
+    gUserArguments[102] = pUserData;
+    G_MFS_pClientUploadData = MyFileUploadRequest->pFileData;
+    mediusFileUploadDataSize = MyFileUploadRequest->iFileDataSize;
+    if (MediusSendMessage(1, 0xa7, 0xcc, MyFileUploadRequest) != 0) return MediusErrorSendingMessage;
+    return MediusErrorNone;
+}
 
 MediusErrorCode MEDIUS_FILES_SECTION(MediusFileClose) MediusFileClose(MediusFileCloseRequest *MyFileCloseRequest, MediusFileTypeCloseCallback MyFileCloseCallback,void *pUserData)
 {
@@ -74,4 +99,8 @@ MediusErrorCode MEDIUS_FILES_SECTION(MediusFileListFiles) MediusFileListFiles(Me
     return MediusErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusFileServices", MediusFileInitAttributes);
+MediusErrorCode MEDIUS_FILES_SECTION(MediusFileInitAttributes) MediusFileInitAttributes(MediusFileAttributes *pAttributes)
+{
+    memset(pAttributes, 0, sizeof(MediusFileAttributes));
+    return MediusErrorNone;
+}

@@ -554,7 +554,60 @@ RT_RESULT MEDIUS_COMM_SECTION(rt_comm_is_connected) rt_comm_is_connected(RT_COMM
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_comm_get_host_by_name_nb);
+RT_RESULT MEDIUS_COMM_SECTION(rt_comm_get_host_by_name_nb) rt_comm_get_host_by_name_nb(RT_COMM_LOOKUP_PARAMS *pParams)
+{
+    RT_COMM_CHANNEL_OPTIONS options;
+    RT_LINKADDRESS localAddr;
+    RT_U4BYTE nSent;
+    RT_RESULT result;
+    RT_COMM_LOOKUP_DATA *pLookup;
+
+    nSent = 0;
+    if (!pParams) {
+        return RT_INVALID_PARAM;
+    }
+    if (!pParams->pfCommLookupCB) {
+        return RT_INVALID_PARAM;
+    }
+    if (!pParams->szHostName[0]) {
+        return RT_INVALID_PARAM;
+    }
+    if (gCommPlatformInterfacePtr->LinkAddressIsNull(pParams->NSServerIP)) {
+        return RT_INVALID_PARAM;
+    }
+    pLookup = &mediusCommLookupData;
+    if (pLookup->pfLookupCB) {
+        result = RT_COMM_LOOKUP_TIMEOUT - 1;
+        goto ret;
+    }
+    pLookup->pfLookupCB = pParams->pfCommLookupCB;
+    if (rt_isdigit(pParams->szHostName[0]) || gCommPlatformInterfacePtr->LinkAddressIsNull(pParams->NSServerIP)) {
+        memset(pLookup, 0, sizeof(*pLookup));
+        return RT_INVALID_PARAM;
+    }
+    pLookup->serverIP = pParams->NSServerIP;
+    memset(&options, 0, 0x10);
+    options.Info.Type = 1;
+    options.Info.MaxMsgLen = 0x200;
+    gCommPlatformInterfacePtr->LinkAddressSetNull(&localAddr);
+    result = rt_comm_create(&pLookup->cid, localAddr, 0, &options);
+    if (result) {
+        memset(pLookup, 0, sizeof(*pLookup));
+        return result;
+    }
+    rt_comm_generate_lookup_query(pLookup, pParams);
+    result = rt_comm_send_to(pLookup->cid, pLookup->serverIP, 0x35, pLookup->query_pkt, pLookup->query_pkt_len, &nSent);
+    if (result) {
+        rt_comm_destroy(pLookup->cid);
+        memset(pLookup, 0, sizeof(*pLookup));
+        return result;
+    }
+    rt_time_start(&pLookup->ts);
+    pLookup->nsends = 0;
+    return 0;
+ret:
+    return result;
+}
 
 RT_RESULT MEDIUS_COMM_SECTION(rt_comm_generate_lookup_query) rt_comm_generate_lookup_query(RT_COMM_LOOKUP_DATA *pLookup, RT_COMM_LOOKUP_PARAMS *pParams)
 {
@@ -723,7 +776,20 @@ RT_RESULT MEDIUS_COMM_SECTION(rt_comm_process_response_header) rt_comm_process_r
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_comm/src/rt_comm", rt_comm_skip_query_section);
+RT_RESULT MEDIUS_COMM_SECTION(rt_comm_skip_query_section) rt_comm_skip_query_section(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset)
+{
+    RT_U1BYTE nLabelLen = 0;
+    do {
+        rt_msg_get_ubyte(pMsg + *pOffset, &nLabelLen);
+        if (!nLabelLen) {
+            goto done;
+        }
+        *pOffset += nLabelLen + 1;
+    } while (*pOffset <= nMsgLen);
+    return RT_COMM_LOOKUP_PACKET_ERROR;
+done:
+    { RT_U4BYTE o = *pOffset + 5; RT_RESULT r; do { } while (0); r = RT_COMM_LOOKUP_PACKET_ERROR; if (o <= nMsgLen) r = 0; do { } while (0); *pOffset = o; return r; }
+}
 
 RT_RESULT MEDIUS_COMM_SECTION(rt_comm_process_rr) rt_comm_process_rr(RT_COMM_LOOKUP_DATA *pLookup, RT_U1BYTE *pMsg, RT_U4BYTE nMsgLen, RT_U4BYTE *pOffset, RT_LINKADDRESS *pAddr, RT_U4BYTE *pnAddrs)
 {

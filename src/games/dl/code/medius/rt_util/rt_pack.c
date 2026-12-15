@@ -131,4 +131,33 @@ int MEDIUS_PACK_SECTION(rt_pack_cu2byte) rt_pack_cu2byte(int mode, RT_PACK_BUFFE
     return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_pack", rt_pack_cstring);
+int rt_strnlen(const char *s, unsigned int max);
+int MEDIUS_PACK_SECTION(rt_pack_cstring) rt_pack_cstring(int mode, RT_PACK_BUFFER *buffer, char *string)
+{
+    short length;
+    char *start = buffer->cursor;
+
+    if (buffer->lastError) return 0;
+    if (!string) {
+        buffer->lastError = RT_INVALID_PARAM;
+        return 0;
+    }
+    if (mode == RT_PACK) {
+        length = rt_strnlen(string, 0x7FFF);
+        length++;
+        if (length >= 0x7FFF) goto bad;
+    }
+    rt_pack_cu2byte(mode, buffer, (unsigned short *)&length);
+    if (buffer->lastError) return 0;
+    rt_pack_anything(mode, buffer, string, length);
+    if (!buffer->lastError && buffer->cursor[-1] == 0) goto one;
+    buffer->cursor = start;
+    if (buffer->lastError) return 0;
+    if (buffer->cursor[-1] != 0) {
+bad:
+        buffer->lastError = RT_INVALID_CSTRING;
+        return 0;
+    }
+one:
+    return 1;
+}

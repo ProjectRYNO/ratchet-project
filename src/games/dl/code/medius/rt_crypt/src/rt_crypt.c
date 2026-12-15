@@ -759,7 +759,66 @@ unsigned int MEDIUS_CRYPT_SECTION(KM_Decrypt) KM_Decrypt(unsigned int nMasterID,
     return nResult;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_crypt/src/rt_crypt", KM_Decrypt2);
+unsigned int MEDIUS_CRYPT_SECTION(KM_Decrypt2) KM_Decrypt2(KEY_MASTER *pKeyMaster, KEY_CHAIN *pKeyChain, unsigned int nSignature, unsigned char *pBuffer, unsigned int nBytes)
+{
+    RSA_KEYPAIR keyPair;
+    RSA_KEYPAIR localKeyPair;
+    unsigned int nSalt;
+    unsigned int nResult;
+
+    nResult = 0;
+    nSalt = 0;
+    if (!pKeyMaster) return 0xFFFFFFFF;
+    switch (nSignature & 0xE0000000) {
+    case 0xE0000000:
+        RSADecrypt(pKeyMaster->pPubKey, pKeyMaster->pPriKey, pBuffer, pBuffer, nBytes);
+        break;
+    case 0x80000000:
+        GetSoftwareKeyPair(&keyPair.publicKey, &keyPair.privateKey);
+        RSADecrypt(&keyPair.publicKey, &keyPair.privateKey, pBuffer, pBuffer, nBytes);
+        break;
+    case 0x60000000:
+        if (!pKeyChain || IsNullRCKey(pKeyChain->pPeerKey)) {
+            nResult = 0xFFFFFFFF;
+        } else {
+            RCSaltyInitialize(pKeyChain->pDecrypt, pKeyChain->pPeerKey, nSignature);
+            RCDecrypt(pKeyChain->pDecrypt, pBuffer, nBytes);
+        }
+        break;
+    case 0x20000000:
+        if (IsNullRCKey(pKeyMaster->pGameKey)) {
+            nResult = 0xFFFFFFFF;
+        } else {
+            RCSaltyInitialize(pKeyMaster->pDecrypt, pKeyMaster->pGameKey, nSignature);
+            RCDecrypt(pKeyMaster->pDecrypt, pBuffer, nBytes);
+        }
+        break;
+    case 0x40000000:
+        nResult = 0xFFFFFFFF;
+        break;
+    case 0x00000000:
+        break;
+    default:
+        nResult = 0xFFFFFFFF;
+        break;
+    }
+    if (nBytes && !nResult) {
+        KM_SHA1(pBuffer, nBytes, (unsigned char *)&nSalt, 4);
+        nSalt = (nSalt & 0x1FFFFFFF) | (nSignature & 0xE0000000);
+        if (nSignature != nSalt && (nSignature & 0xE0000000) == 0xE0000000) {
+            if ((nSignature & 0xE0000000) == 0x80000000) {
+                GetSoftwareKeyPair(&localKeyPair.publicKey, &localKeyPair.privateKey);
+                KM_RSAAdjust(pBuffer, &localKeyPair.publicKey);
+            } else {
+                KM_RSAAdjust(pBuffer, pKeyMaster->pPubKey);
+            }
+            KM_SHA1(pBuffer, nBytes, (unsigned char *)&nSalt, 4);
+            nSalt = (nSalt & 0x1FFFFFFF) | (nSignature & 0xE0000000);
+        }
+        if (nSignature != nSalt) nResult = 0xFFFFFFFE;
+    }
+    return nResult;
+}
 
 void MEDIUS_CRYPT_SECTION(KM_RSAAdjust) KM_RSAAdjust(unsigned char *pMessage, RSA_KEY *pPubKey)
 {

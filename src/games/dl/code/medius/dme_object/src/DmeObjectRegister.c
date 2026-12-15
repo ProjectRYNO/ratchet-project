@@ -61,7 +61,34 @@ extern MediusObjectLocals *gObjectInterfacePtr;
 
 void RegisterChildStructure(RStruct *dst, RStruct *src, int base);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectRegister", NetIRegisterObjectStart);
+extern int mediusStubCodecHandle;
+extern int D_169B38;
+extern char mediusObjectLocals[];
+int rt_memory_allocate_init_zero(void **p, unsigned long size);
+extern int NetMapRtError(int rtError);
+typedef struct { void *pfFilter; void *pFilterData; } RFilter;
+typedef struct { unsigned int Index; char *Flags; } RFH;
+typedef struct {
+    char pad0[0x104];
+    unsigned int MaxFilters;
+    char pad108[0x118 - 0x108];
+    unsigned int nFilters;
+    char pad11C[0x164 - 0x11C];
+    RFilter *Filters;
+} RFilterView;
+extern char *strncpy(char *, const char *, unsigned int);
+extern int rt_memory_free(void **p);
+
+
+int MEDIUS_OBJREG_SECTION(NetIRegisterObjectStart) NetIRegisterObjectStart(void)
+{
+    if (gObjectInterfacePtr->nStructures >= gObjectInterfacePtr->MaxStructures) {
+        return 8;
+    }
+    D_169B38 = 0;
+    NetMapRtError(rt_memory_allocate_init_zero((void **)(mediusObjectLocals + 0x180), gObjectInterfacePtr->MaxFieldsPerStructure * 4));
+    mediusStubCodecHandle = mediusStubCodecHandle;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectRegister", NetIObjectField);
 
@@ -86,9 +113,71 @@ void MEDIUS_OBJREG_SECTION(RegisterChildStructure) RegisterChildStructure(RStruc
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectRegister", NetIRegisterStructure);
+int MEDIUS_OBJREG_SECTION(NetIRegisterStructure) NetIRegisterStructure(int *pIndex, char *Name, int nFields)
+{
+    unsigned int i = 0;
+    RStruct *s;
+    RField *f;
+    unsigned int j;
+    if (pIndex == 0) return 0x17;
+    if (Name == 0) return 0x17;
+    if (nFields <= 0) return 0x17;
+    if (gObjectInterfacePtr->nStructures >= gObjectInterfacePtr->MaxStructures) return 8;
+    s = &gObjectInterfacePtr->Structs[gObjectInterfacePtr->nStructures];
+    if (s == 0) return 0xA;
+    *(int *)s->pad0 = nFields;
+    s->nFields = 0;
+    strncpy(s->Name, Name, 0x20);
+    for (; i < D_169B38; i++) {
+        if (s->nFields >= gObjectInterfacePtr->MaxFieldsPerStructure) return 8;
+        f = &gObjectInterfacePtr->FieldArr[(*(int **)(mediusObjectLocals + 0x180))[i]];
+        if (f != 0) {
+            if (f->Type >= 0x10) {
+                for (j = 0; j < f->Count; j++) {
+                    RegisterChildStructure(s, &gObjectInterfacePtr->Structs[f->Type - 0x10], f->Offset);
+                }
+            } else {
+                s->Offsets[s->nFields] = f->Offset;
+                s->Fields[s->nFields] = f;
+                s->nFields++;
+            }
+        }
+    }
+    *pIndex = gObjectInterfacePtr->nStructures;
+    gObjectInterfacePtr->nStructures++;
+    rt_memory_free((void **)(mediusObjectLocals + 0x180));
+    return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectRegister", NetIRegisterObjectFilter);
+int MEDIUS_OBJREG_SECTION(NetIRegisterObjectFilter) NetIRegisterObjectFilter(RFilter *pFilter, RFH *pFilterIndex)
+{
+    void *pf;
+    void *d;
+    unsigned int n;
+    RFilterView *p;
+    if (pFilter == 0) {
+        return 0x17;
+    }
+    if (pFilterIndex == 0) {
+        return 0x17;
+    }
+    pf = pFilter->pfFilter;
+    if (pf == 0) {
+        return 0x17;
+    }
+    p = (RFilterView *)gObjectInterfacePtr;
+    n = p->nFilters;
+    if (n >= p->MaxFilters) {
+        return 0x13;
+    }
+    pFilterIndex->Index = n;
+    d = pFilter->pFilterData;
+    p->Filters[n].pfFilter = pf;
+    p->Filters[n].pFilterData = d;
+    p->nFilters++;
+    pFilterIndex->Flags = 0;
+    return 0;
+}
 
 int MEDIUS_OBJREG_SECTION(NetIRegisterRemoteObjectCallback) NetIRegisterRemoteObjectCallback(unsigned int NetStructureIndex, void *ObjectCreationCallback, void *ObjectUpdateCallback, void *ObjectDeletionCallback)
 {

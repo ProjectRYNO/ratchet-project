@@ -105,7 +105,21 @@ int MEDIUS_ACUTIL_SECTION(rt_ac_get_remenant_thread_count) rt_ac_get_remenant_th
     return r;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_ac_util", rt_ac_get_thread_info);
+int MEDIUS_ACUTIL_SECTION(rt_ac_get_thread_info) rt_ac_get_thread_info(int tid, void *out, unsigned int size, int *pSize)
+{
+    IopThreadStatus st;
+
+    if (!pSize) return 2;
+    *pSize = 0;
+    if (!out) return 2;
+    if (size < 0x30) return 2;
+    memset(&st, 0, 0x30);
+    if (ReferThreadStatus(tid, &st) != -1) {
+        __builtin_memcpy(out, &st, 0x30);
+        *pSize = 0x30;
+    }
+    return 0;
+}
 
 int MEDIUS_ACUTIL_SECTION(rt_ac_iop_memory_request) rt_ac_iop_memory_request(unsigned int iopAddr, unsigned int size, RT_MEMORY_ALIGNED *mem)
 {
@@ -126,7 +140,71 @@ int MEDIUS_ACUTIL_SECTION(rt_ac_free_iop_data) rt_ac_free_iop_data(void *p)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_ac_util", rt_ac_iop_query);
+extern unsigned int strlen(const char *);
+extern char *strncpy(char *, const char *, unsigned int);
+typedef struct {
+    /* 0x0 */ void *src;
+    /* 0x4 */ void *dest;
+    /* 0x8 */ int size;
+    /* 0xC */ int attr;
+} SifDmaTransfer;
+extern char D_169580[];
+extern char D_169B35[];
+extern int sceSifAllocSysMemory(int, int, void *);
+extern int sceSifFreeSysMemory(void *);
+extern unsigned int sceSifSetDma(SifDmaTransfer *, int);
+extern int sceSifDmaStat(unsigned int);
+extern int sceSifLoadStartModuleBuffer(void *, int, const char *, int *);
+int MEDIUS_ACUTIL_SECTION(rt_ac_iop_query) rt_ac_iop_query(char *path, char *args, int *pRet)
+{
+    SifDmaTransfer dma;
+    char bufStore[0xFB];
+    char *buf = bufStore;
+    int result;
+    char *p;
+    int len;
+    int size;
+    void *mem;
+    unsigned int id;
+
+    result = 0;
+    *pRet = 0;
+    if (args) {
+        len = strlen(path) + strlen(args) + 2;
+        if (len >= 0xFB) return 0;
+        strncpy(buf, path, 0xFB);
+        p = buf + strlen(path);
+        *p = 0;
+        p++;
+        strncpy(p, args, 0xFB);
+        p += strlen(args);
+        *p = 0;
+    } else {
+        len = strlen(path) + 1;
+        if (len >= 0xFB) return 0;
+        strncpy(buf, path, 0xFB);
+        p = buf + strlen(path);
+        *p = 0;
+    }
+    size = (D_169B35 - D_169580 + 0xF) & -0x10;
+    p = D_169580;
+    mem = (void *)sceSifAllocSysMemory(0, size, 0);
+    if (mem) {
+        dma.src = p;
+        dma.size = size;
+        dma.dest = mem;
+        dma.attr = 0;
+        id = sceSifSetDma(&dma, 1);
+        if (id) {
+            while (sceSifDmaStat(id) >= 0) {
+            }
+            sceSifLoadStartModuleBuffer(mem, len, buf, &result);
+            *pRet = (unsigned int)result >> 8;
+        }
+        sceSifFreeSysMemory(mem);
+    }
+    return 0;
+}
 
 int MEDIUS_ACUTIL_SECTION(rt_ac_iop_relocatable_tweak) rt_ac_iop_relocatable_tweak(unsigned int *p, unsigned int size)
 {

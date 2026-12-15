@@ -56,9 +56,57 @@ int MEDIUS_CIRC_SECTION(rt_circ_buf_clear) rt_circ_buf_clear(RT_CIRC_BUF *buffer
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_free);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_free) rt_circ_buf_free(RT_CIRC_BUF *buffer, unsigned int size)
+{
+    unsigned int used = 0;
+    int result;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_use);
+    if (!buffer) return RT_INVALID_PARAM;
+    if (size) {
+        result = rt_circ_buf_get_used(buffer, &used);
+        if (result != 0) return result;
+        if (used >= size) {
+            if (size < buffer->nSize - buffer->nStartPos) {
+                buffer->nStartPos = buffer->nStartPos + size;
+            } else {
+                buffer->nStartPos = size - (buffer->nSize - buffer->nStartPos);
+            }
+            buffer->nUsed -= size;
+            do { } while (0);
+            result = rt_circ_buf_normalize(buffer, 0);
+            if (result != 0) return result;
+        } else {
+            return RT_CIRC_BUF_ERROR;
+        }
+    }
+    return 0;
+}
+
+int MEDIUS_CIRC_SECTION(rt_circ_buf_use) rt_circ_buf_use(RT_CIRC_BUF *buffer, unsigned int size)
+{
+    unsigned int avail = 0;
+    int result;
+
+    if (!buffer) return RT_INVALID_PARAM;
+    if (size) {
+        result = rt_circ_buf_get_avail(buffer, &avail);
+        if (result != 0) return result;
+        if (avail >= size) {
+            if (size < buffer->nSize - buffer->nEndPos) {
+                buffer->nEndPos = buffer->nEndPos + size;
+            } else {
+                buffer->nEndPos = size - (buffer->nSize - buffer->nEndPos);
+            }
+            buffer->nUsed += size;
+            do { } while (0);
+            result = rt_circ_buf_normalize(buffer, 0);
+            if (result != 0) return result;
+        } else {
+            return RT_CIRC_BUF_ERROR;
+        }
+    }
+    return 0;
+}
 
 int MEDIUS_CIRC_SECTION(rt_circ_buf_store) rt_circ_buf_store(RT_CIRC_BUF *buffer, unsigned char *source, unsigned int size)
 {
@@ -91,7 +139,30 @@ int MEDIUS_CIRC_SECTION(rt_circ_buf_store) rt_circ_buf_store(RT_CIRC_BUF *buffer
     return RT_CIRC_BUF_ERROR;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_copy);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_copy) rt_circ_buf_copy(unsigned char *dest, RT_CIRC_BUF *buffer, unsigned int size)
+{
+    int result;
+    unsigned int used = 0;
+    unsigned int nowrap = 0;
+
+    if (!dest) return RT_INVALID_PARAM;
+    if (!buffer) return RT_INVALID_PARAM;
+    if (!size) return RT_INVALID_PARAM;
+    result = rt_circ_buf_get_used(buffer, &used);
+    if (result != 0) return result;
+    if (used >= size) {
+        result = rt_circ_buf_get_used_nowrap(buffer, &nowrap);
+        if (result != 0) return result;
+        if (nowrap >= size) {
+            memcpy(dest, buffer->pBuf + buffer->nStartPos, size);
+        } else {
+            memcpy(dest, buffer->pBuf + buffer->nStartPos, nowrap);
+            memcpy(dest + nowrap, buffer->pBuf, size - nowrap);
+        }
+        return 0;
+    }
+    return RT_CIRC_BUF_ERROR;
+}
 
 int MEDIUS_CIRC_SECTION(rt_circ_buf_normalize) rt_circ_buf_normalize(RT_CIRC_BUF *buffer, int force)
 {
@@ -100,7 +171,30 @@ int MEDIUS_CIRC_SECTION(rt_circ_buf_normalize) rt_circ_buf_normalize(RT_CIRC_BUF
     return rt_circ_buf_normalize_with_buf(buffer, force, buffer->pScratchBuf);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_circ_buf", rt_circ_buf_normalize_with_buf);
+int MEDIUS_CIRC_SECTION(rt_circ_buf_normalize_with_buf) rt_circ_buf_normalize_with_buf(RT_CIRC_BUF *buffer, int force, unsigned char *scratch)
+{
+    unsigned int used = 0;
+    int result = 0;
+
+    if (!buffer) return RT_INVALID_PARAM;
+    if (force && !scratch) return RT_INVALID_PARAM;
+    if (buffer->nStartPos) {
+        result = rt_circ_buf_get_used(buffer, &used);
+        if (result) return result;
+        if (!used) {
+            buffer->nStartPos = 0;
+            buffer->nEndPos = 0;
+        } else if (force == 1) {
+            result = rt_circ_buf_copy(scratch, buffer, used);
+            if (result) return result;
+            result = rt_circ_buf_clear(buffer);
+            if (result) return result;
+            result = rt_circ_buf_store(buffer, scratch, used);
+            if (result) return result;
+        }
+    }
+    return 0;
+}
 
 int MEDIUS_CIRC_SECTION(rt_circ_buf_get_used) rt_circ_buf_get_used(RT_CIRC_BUF *buffer, unsigned int *used)
 {

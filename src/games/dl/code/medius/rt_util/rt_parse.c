@@ -123,7 +123,20 @@ int MEDIUS_PARSE_SECTION(rt_parse_shutdown) rt_parse_shutdown(void)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_register);
+int MEDIUS_PARSE_SECTION(rt_parse_register) rt_parse_register(unsigned int *pMessageType, unsigned int MessageClass, int (*pCallback)())
+{
+    unsigned int nType = 0;
+    if (rtParseInitialized != 1) return 5;
+    if (!rtParseParsers) return 5;
+    if (!gaTypeCount) return 5;
+    if (!pMessageType) return 2;
+    if (MessageClass >= rtParseMaxClasses) return 2;
+    if (gaTypeCount[MessageClass] > rtParseMaxTypes) return 1003;
+    nType = gaTypeCount[MessageClass]++;
+    rtParseParsers[MessageClass * rtParseMaxTypes + nType] = pCallback;
+    *pMessageType = nType;
+    return 0;
+}
 
 int MEDIUS_PARSE_SECTION(rt_parse_reg_parser) rt_parse_reg_parser(unsigned int MessageType, unsigned int MessageClass, int (*pCallback)())
 {
@@ -197,7 +210,88 @@ int MEDIUS_PARSE_SECTION(rt_parse_get_callback) rt_parse_get_callback(unsigned i
     return 2;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_parse", rt_parse_fragment_message);
+typedef struct { // 0x8
+    void *pData;
+    unsigned int nSize;
+} RT_DATA_INFO;
+typedef struct { // 0x48
+    RT_DATA_INFO aData[8];
+    unsigned int nTotalSize;
+    int nLength;
+} RT_DATA_VECTOR;
+
+int MEDIUS_PARSE_SECTION(rt_parse_fragment_message) rt_parse_fragment_message(unsigned int MessageClass, unsigned int MessageType, unsigned char *pData, unsigned int Length,
+                              int (*pSend)(RT_DATA_VECTOR *pVector, void *pUserData), void *pUserData)
+{
+    RT_PARSE_FRAG_HDR Header;
+    RT_DATA_VECTOR Vector;
+    unsigned char MsgId[2];
+    unsigned int nChunk;
+    unsigned int n1;
+    int result;
+
+    if (MessageClass >= rtParseMaxClasses) return 2;
+    if (MessageType >= rtParseMaxTypes) return 2;
+    if (!pData) return 2;
+    if (!Length) return 2;
+    if (!pSend) return 2;
+    if (Length > rtParseMaxMessageSize) {
+        nChunk = rtParseMaxMessageSize - 0x16;
+        n1 = nChunk - 1;
+        MsgId[0] = 0;
+        MsgId[1] = 2;
+        Header.Count = (Length + n1) / nChunk;
+        Header.MsgClass = MessageClass;
+        Header.MsgType = MessageType;
+        Header.Id = rtParseFragmentId++;
+        Header.TotalSize = Length;
+        Header.Offset = 0;
+        Header.pad6 = 0;
+        for (Header.pad6 = 0; Header.pad6 < Header.Count; Header.pad6++) {
+            Header.Len = Length - Header.Offset;
+            if (Header.Len > rtParseMaxMessageSize - 0x16) Header.Len = rtParseMaxMessageSize - 0x16;
+            Vector.nLength = 0;
+            Vector.nTotalSize = 0;
+            Vector.aData[Vector.nLength].pData = pData + Header.Offset;
+            Vector.aData[Vector.nLength].nSize = Header.Len;
+            Vector.nTotalSize += Header.Len;
+            Vector.nLength++;
+            if (Vector.nLength < 8) {
+                Vector.aData[Vector.nLength].pData = &Header;
+                Vector.aData[Vector.nLength].nSize = sizeof(RT_PARSE_FRAG_HDR);
+                Vector.nTotalSize += sizeof(RT_PARSE_FRAG_HDR);
+                Vector.nLength++;
+            }
+            if (Vector.nLength < 8) {
+                Vector.aData[Vector.nLength].pData = MsgId;
+                Vector.aData[Vector.nLength].nSize = 2;
+                Vector.nTotalSize += 2;
+                Vector.nLength++;
+            }
+            result = pSend(&Vector, pUserData);
+            if (result) return result;
+            Header.Offset += Header.Len;
+        }
+    } else {
+        Vector.nLength = 0;
+        Vector.nTotalSize = 0;
+        MsgId[0] = MessageClass;
+        MsgId[1] = MessageType;
+        Vector.aData[Vector.nLength].pData = pData;
+        Vector.aData[Vector.nLength].nSize = Length;
+        Vector.nTotalSize += Length;
+        Vector.nLength++;
+        if (Vector.nLength < 8) {
+            Vector.aData[Vector.nLength].pData = MsgId;
+            Vector.aData[Vector.nLength].nSize = 2;
+            Vector.nTotalSize += 2;
+            Vector.nLength++;
+        }
+        result = pSend(&Vector, pUserData);
+        if (result) return result;
+    }
+    return 0;
+}
 
 int MEDIUS_PARSE_SECTION(rt_parse_timeout_frag_msg) rt_parse_timeout_frag_msg(void)
 {

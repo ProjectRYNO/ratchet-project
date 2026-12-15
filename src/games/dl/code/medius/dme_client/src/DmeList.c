@@ -45,6 +45,58 @@ NetErrorCode MEDIUS_DMELIST_SECTION(NetBitMaskSet) NetBitMaskSet(NetBitMask *pBi
     return NetErrorNone;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeList", NetGenerateClientList);
+typedef struct {
+    int TargetClient;
+    NetBitMask ClientMask;
+} NetClientList;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeList", NetGenerateJoinedClientList);
+typedef struct {
+    unsigned char pad0[0xC];
+    int ClientStatus;
+    unsigned char pad10[0x10];
+    int bConnected;
+} NetTypeClientInfo;
+
+typedef struct {
+    NetTypeClientInfo *ppClientInfo[256];
+    NetTypeClientInfo *pMyClientInfo;
+    unsigned char pad404[0x5C];
+    int MaxClients;
+} NetTypeConnectionInfo;
+
+extern void *memset(void *pointer, int value, unsigned int size);
+
+NetErrorCode MEDIUS_DMELIST_SECTION(NetGenerateClientList) NetGenerateClientList(NetTypeConnectionInfo *ConnectionHandle, NetClientList *pClientList)
+{
+    int i;
+    NetTypeClientInfo *pClient;
+    if (ConnectionHandle == 0) return NetErrorInvalidArg;
+    if (pClientList == 0) return NetErrorInvalidArg;
+    memset(pClientList, 0, sizeof(NetClientList));
+    pClientList->TargetClient = 256;
+    pClientList->ClientMask.max_id = ConnectionHandle->MaxClients;
+    for (i = 0; i < ConnectionHandle->MaxClients; i++) {
+        pClient = ConnectionHandle->ppClientInfo[i];
+        if (pClient && pClient != ConnectionHandle->pMyClientInfo && pClient->bConnected)
+            NetBitMaskSet(&pClientList->ClientMask, i);
+    }
+    return NetErrorNone;
+}
+
+NetErrorCode MEDIUS_DMELIST_SECTION(NetGenerateJoinedClientList) NetGenerateJoinedClientList(NetTypeConnectionInfo *ConnectionHandle, NetClientList *pClientList)
+{
+    int i;
+    NetTypeClientInfo *pClient;
+    if (ConnectionHandle == 0) return NetErrorInvalidArg;
+    if (pClientList == 0) return NetErrorInvalidArg;
+    memset(pClientList, 0, sizeof(NetClientList));
+    pClientList->TargetClient = 256;
+    pClientList->ClientMask.max_id = ConnectionHandle->MaxClients;
+    for (i = 0; i < ConnectionHandle->MaxClients; i++) {
+        pClient = ConnectionHandle->ppClientInfo[i];
+        if (pClient != ConnectionHandle->pMyClientInfo && pClient && pClient->bConnected
+            && (unsigned int)(pClient->ClientStatus - 4) < 2)
+            NetBitMaskSet(&pClientList->ClientMask, i);
+    }
+    return NetErrorNone;
+}

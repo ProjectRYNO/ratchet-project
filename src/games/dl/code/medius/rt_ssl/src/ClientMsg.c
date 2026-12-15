@@ -89,9 +89,195 @@ void SHAUpdate(void *ctx, unsigned char *data, unsigned int len);
 unsigned int CreateChangeCipherSpecMsg(SSL *pSSL, unsigned char *pMsg);
 int VerifyServerMAC(SSL *pSSL, unsigned char cType, unsigned char *pMsg, unsigned int *pnLen);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/ClientMsg", CreateClientHelloMsg);
+typedef struct { unsigned char b[0x10]; } SSL_RAND16;
+extern unsigned char SSL_RSA_WITH_RC4_128_MD5[];
+void md5Init(void *ctx);
+void SHAInit(void *ctx);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/ClientMsg", CreateClientKeyExchangeMsg);
+unsigned int MEDIUS_CLIENTMSG_SECTION(CreateClientHelloMsg) CreateClientHelloMsg(SSL *pSSL, unsigned char *pMsg, unsigned int nSize)
+{
+    unsigned char *q = pSSL->serverRandom.b;
+    unsigned char *p;
+    unsigned char *body;
+    unsigned int len;
+    unsigned int total;
+    unsigned int i;
+    unsigned char *cs;
+    unsigned int t;
+    unsigned int u;
+
+    md5Init(pSSL->md5Ctx);
+    SHAInit(pSSL->shaCtx);
+    memset(pSSL->clientRandom, 0, 0x20);
+    memset(q, 0, 0x20);
+    if (pSSL->sessionIdLen == 0) {
+        body = pMsg + 2;
+        pMsg[0] = 0x80;
+        pMsg[1] = 0;
+        pMsg[2] = 1;
+        pMsg[3] = 3;
+        pMsg[4] = 0;
+        pMsg[5] = 0;
+        pMsg[6] = 3;
+        pMsg[7] = 0;
+        pMsg[8] = 0;
+        pMsg[9] = 0;
+        pMsg[0xA] = 0x10;
+        pMsg[0xB] = SSL_RSA_WITH_RC4_128_MD5[0];
+        pMsg[0xC] = SSL_RSA_WITH_RC4_128_MD5[1];
+        pMsg[0xD] = SSL_RSA_WITH_RC4_128_MD5[2];
+        q = pMsg + 0xE;
+        i = 0x10;
+        do {
+            unsigned int r = pSSL->pRandom();
+            q[--i] = r;
+            t = r >> 8;
+            q[--i] = t;
+            t = r >> 16;
+            q[--i] = t;
+            t = r >> 24;
+            q[--i] = t;
+        } while (i != 0);
+        *(SSL_RAND16 *)(pSSL->clientRandom + 0x10) = *(SSL_RAND16 *)q;
+        q += 0x10;
+        len = q - body;
+        total = q - pMsg;
+        pMsg[1] = len;
+    } else {
+        pSSL->clientRandom[0] = pSSL->timeNow >> 24;
+        pSSL->clientRandom[1] = ((volatile unsigned short *)&pSSL->timeNow)[1];
+        pSSL->clientRandom[2] = pSSL->timeNow >> 8;
+        pSSL->clientRandom[3] = pSSL->timeNow;
+        p = pSSL->clientRandom + 4;
+        if (p < q) {
+            do {
+                unsigned int r = pSSL->pRandom();
+                *p++ = r;
+                u = r >> 8;
+                *p++ = u;
+                u = r >> 16;
+                *p++ = u;
+                u = r >> 24;
+                *p++ = u;
+            } while (p < q);
+        }
+        body = pMsg + 5;
+        pMsg[1] = 3;
+        pMsg[0] = 0x16;
+        pMsg[2] = 0;
+        pMsg[3] = 0;
+        pMsg[4] = 0;
+        pMsg[5] = 1;
+        pMsg[9] = 3;
+        pMsg[6] = 0;
+        pMsg[7] = 0;
+        pMsg[8] = 0;
+        pMsg[0xA] = 0;
+        q = pMsg + 0x2C;
+        __builtin_memcpy(pMsg + 0xB, pSSL->clientRandom, 0x20);
+        pMsg[0x2B] = pSSL->sessionIdLen;
+        memcpy(q, pSSL->clientRandom - pSSL->sessionIdLen, pSSL->sessionIdLen);
+        q += pSSL->sessionIdLen;
+        *q++ = 0;
+        *q++ = 2;
+        *q++ = SSL_RSA_WITH_RC4_128_MD5[1];
+        *q++ = SSL_RSA_WITH_RC4_128_MD5[2];
+        *q++ = 1;
+        *q++ = 0;
+        len = q - body;
+        total = q - pMsg;
+        pMsg[4] = len;
+        pMsg[3] = len >> 8;
+        len -= 4;
+        pMsg[8] = len;
+        pMsg[7] = len >> 8;
+        len += 4;
+    }
+    md5Update(pSSL->md5Ctx, body, len);
+    SHAUpdate(pSSL->shaCtx, body, len);
+    return total;
+}
+
+// assert string "NULL != pSSL->pServerCert" (0x00199E40)
+extern char D_199E40[];
+typedef struct { unsigned char b[0x30]; } SSL_PREMASTER_BLOCK;
+unsigned int GetCertificatePubKeyLen(TBSCERTIFICATE *pCert);
+unsigned int EncryptByCertificate(TBSCERTIFICATE *pCert, unsigned char *pData, unsigned int nDataSize);
+
+unsigned int MEDIUS_CLIENTMSG_SECTION(CreateClientKeyExchangeMsg) CreateClientKeyExchangeMsg(SSL *pSSL, unsigned char *pMsg, unsigned int nSize)
+{
+    unsigned int keyLen;
+    unsigned int n;
+    unsigned char *p;
+    unsigned char *q;
+    unsigned char *d;
+    unsigned int rnd;
+    unsigned int t;
+    unsigned int r;
+    unsigned char *pRec;
+    unsigned int recLen;
+    unsigned char b;
+
+    if (!pSSL->pServerCert) __assert(mediusClientMsgSourceFile, 0x148, D_199E40);
+    if (!pSSL->pServerCert) return 0;
+    n = 0x30;
+    keyLen = GetCertificatePubKeyLen((TBSCERTIFICATE *)pSSL->pServerCert);
+    if (!keyLen) {
+        __asm__("" ::: "$2"); // fake match: scheduling
+        return 0;
+    }
+    p = pSSL->preMaster + 0x30;
+    do {
+        p--;
+        rnd = pSSL->pRandom();
+        n -= 4;
+        *p = rnd;
+        p--;
+        t = rnd >> 8;
+        *p = t;
+        t = rnd >> 16;
+        p--;
+        *p = t;
+        t = rnd >> 24;
+        p--;
+        *p = t;
+    } while (n);
+    recLen = keyLen + 4;
+    pSSL->preMaster[0] = 3;
+    pSSL->preMaster[1] = 0;
+    q = pMsg + 9;
+    pMsg[0] = 0x16;
+    pMsg[1] = 3;
+    pMsg[3] = recLen >> 8;
+    pRec = pMsg + 5;
+    pMsg[2] = 0;
+    pMsg[4] = recLen;
+    *pRec = 0x10;
+    pMsg[6] = keyLen >> 16;
+    pMsg[7] = keyLen >> 8;
+    pMsg[8] = keyLen;
+    n = keyLen - 0x30;
+    if (n) {
+        do {
+            do {
+                b = pSSL->pRandom();
+            } while (b == 0);
+            n--;
+            q[n] = b;
+        } while (n);
+    }
+    p = q + keyLen;
+    d = p - 0x30;
+    r = p - pMsg;
+    q[1] = 2;
+    q[0] = 0;
+    d[-1] = 0;
+    *(SSL_PREMASTER_BLOCK *)d = *(SSL_PREMASTER_BLOCK *)pSSL->preMaster;
+    EncryptByCertificate((TBSCERTIFICATE *)pSSL->pServerCert, q, keyLen);
+    md5Update(pSSL->md5Ctx, pRec, recLen);
+    SHAUpdate(pSSL->shaCtx, pRec, recLen);
+    return r;
+}
 
 unsigned int MEDIUS_CLIENTMSG_SECTION(CreateChangeCipherSpecMsg) CreateChangeCipherSpecMsg(SSL *pSSL, unsigned char *pMsg)
 {
@@ -116,7 +302,56 @@ unsigned int MEDIUS_CLIENTMSG_SECTION(CreateChangeCipherSpecMsg) CreateChangeCip
     return 6;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_ssl/src/ClientMsg", CreateClientFinishedMsg);
+extern char D_199E68[];
+
+unsigned int MEDIUS_CLIENTMSG_SECTION(CreateClientFinishedMsg) CreateClientFinishedMsg(SSL *pSSL, unsigned char *pMsg)
+{
+    unsigned char *p;
+    unsigned char *start;
+    unsigned char *body;
+    unsigned int len, macLen, r, n, total;
+    unsigned int c;
+
+    p = pMsg;
+    start = p;
+    c = pSSL->eClientCipher;
+    if (c < 3) goto bad;
+    if (c < 5) {
+        macLen = 0x10;
+    } else if (c == 5) {
+        macLen = 0x14;
+    } else {
+bad:
+        __assert(mediusClientMsgSourceFile, 0x1F1, mediusClientMsgAssertZero);
+        macLen = 0x10;
+    }
+    *p++ = 0x16;
+    *p++ = 3;
+    *p++ = 0;
+    *p++ = 0;
+    len = macLen + 0x28;
+    *p++ = len;
+    len -= macLen;
+    body = p;
+    len -= 4;
+    *p++ = 0x14;
+    *p++ = len >> 16;
+    *p++ = len >> 8;
+    *p++ = len;
+    r = CreateFinishedMsg(pSSL, 1, p, 0x24);
+    len += 4;
+    p += r;
+    n = p - body;
+    md5Update(pSSL->md5Ctx, body, n);
+    SHAUpdate(pSSL->shaCtx, body, n);
+    r = CalculateMAC(pSSL, 1, p, *start, body, len);
+    len += macLen;
+    p += r;
+    RC4Code(pSSL->clientRC4, body, len);
+    total = p - start;
+    if ((unsigned char)(p - body) != len) __assert(mediusClientMsgSourceFile, 0x226, D_199E68);
+    return total;
+}
 
 int MEDIUS_CLIENTMSG_SECTION(VerifyServerMAC) VerifyServerMAC(SSL *pSSL, unsigned char cType, unsigned char *pMsg, unsigned int *pnLen)
 {
