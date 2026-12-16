@@ -230,7 +230,43 @@ int MEDIUS_LIST_BUF_SECTION(rt_list_buf_resize_buffer) rt_list_buf_resize_buffer
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_list_buf", pool_alloc);
+unsigned char * MEDIUS_LIST_BUF_SECTION(pool_alloc) pool_alloc(RT_LIST_BUF_POOL *pPool, unsigned int nBytes)
+{
+    unsigned char *result = NULL;
+    unsigned int need;
+    unsigned int left;
+    int count;
+    int i;
+    int end;
+
+    if (!pPool) return NULL;
+    if (!nBytes) return NULL;
+    if (pPool->nBlkSize * pPool->nBlks < nBytes) return NULL;
+    {
+        need = (nBytes + pPool->nBlkSize - 1) / pPool->nBlkSize;
+        left = need;
+        end = pPool->nBlks;
+        count = 0;
+        for (i = 0; i < (int)pPool->nBlks; i++) {
+            if (pPool->pTbl[i] == 0) {
+                if (++count == need) { end = i; break; }
+            } else {
+                count = 0;
+            }
+        }
+        if (end < (int)pPool->nBlks) {
+            i = 1;
+            do {
+                pPool->pTbl[end] = i | 0x80U;
+                left--;
+                i++;
+                result = pPool->pBuf + end * pPool->nBlkSize;
+                end--;
+            } while ((int)left > 0);
+        }
+    }
+    return result;
+}
 
 void MEDIUS_LIST_BUF_SECTION(pool_free) pool_free(RT_LIST_BUF_POOL *pPool, unsigned char *pBuf)
 {

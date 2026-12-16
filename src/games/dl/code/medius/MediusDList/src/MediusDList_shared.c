@@ -52,7 +52,24 @@ MediusErrorCode MEDIUS_DLSHARED_SECTION(MediusDListUpdatePack) MediusDListUpdate
     return rt_pack_1byte(mode, &msg->buffer, &update->numRows) ? MediusErrorNone : MediusErrorInvalidParameter;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList_shared", MediusDListSubscribePack);
+typedef struct {
+    /* 0x00 */ unsigned int fieldMask;
+    /* 0x04 */ unsigned int instanceId;
+    /* 0x08 */ unsigned int relationId;
+    /* 0x0C */ unsigned int filterId;
+    /* 0x10 */ unsigned short listId;
+    /* 0x12 */ char level;
+} MediusDListSubscribe;
+
+MediusErrorCode MEDIUS_DLSHARED_SECTION(MediusDListSubscribePack) MediusDListSubscribePack(int mode, MediusMessage *msg, MediusDListSubscribe *subscription)
+{
+    if (!rt_pack_anything(mode, &msg->buffer, subscription, 4)) return MediusErrorInvalidParameter;
+    if (!rt_pack_anything(mode, &msg->buffer, &subscription->relationId, 4)) return MediusErrorInvalidParameter;
+    if (!rt_pack_anything(mode, &msg->buffer, &subscription->instanceId, 4)) return MediusErrorInvalidParameter;
+    if (!rt_pack_anything(mode, &msg->buffer, &subscription->filterId, 4)) return MediusErrorInvalidParameter;
+    if (!rt_pack_anything(mode, &msg->buffer, &subscription->listId, 2)) return MediusErrorInvalidParameter;
+    return rt_pack_1byte(mode, &msg->buffer, &subscription->level) ? MediusErrorNone : MediusErrorInvalidParameter;
+}
 
 MediusErrorCode MEDIUS_DLSHARED_SECTION(MediusDListRequestPack) MediusDListRequestPack(int mode, MediusMessage *msg, MediusDListRequest *pRequest)
 {

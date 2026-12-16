@@ -133,7 +133,34 @@ int MEDIUS_MMSG_SECTION(constructOut) constructOut(MediusMessage *msg, unsigned 
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusMessage/src/MediusMessage", send);
+int MediusSendMessage(int msgClass, int msgType, unsigned int length, void *data);
+void *memmove(void *, const void *, unsigned int);
+
+int MEDIUS_MMSG_SECTION(send) send(MediusMessage *msg, MediusMessageDest *dest)
+{
+    RT_PACK_BUFFER buf;
+    int r;
+    unsigned int hdr, body;
+    char *p;
+    if (msg == 0) return -0x15;
+    if (dest == 0) return -0x15;
+    buf = msg->buffer;
+    buf.cursor = buf.begin;
+    r = _packMessage(1, &buf, msg);
+    if (r) return r;
+    hdr = buf.cursor - buf.begin;
+    body = msg->buffer.cursor - msg->save.cursor;
+    buf.cursor = buf.begin;
+    msg->length = body + hdr + (msg->buffer.bitOffset > 0);
+    if (!rt_pack_anything(1, &buf, &msg->length, 4)) return -0xA;
+    if (body) {
+        p = msg->save.cursor - hdr;
+        memmove(p, buf.begin, hdr);
+    } else {
+        p = msg->buffer.begin;
+    }
+    return MediusSendMessage(dest->msgClass, dest->msgType, msg->length, p) ? -5 : 0;
+}
 
 int MEDIUS_MMSG_SECTION(sendResponse) sendResponse(MediusMessage *msg, MediusMessageDest *req)
 {

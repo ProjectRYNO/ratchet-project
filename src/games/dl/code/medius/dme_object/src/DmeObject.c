@@ -37,6 +37,7 @@ extern int NetMutexUnlock(void);
 extern int NetMapRtError(int rtError);
 extern void DmeObjectResolveInterface(void);
 extern int NetIRegisterObjectStart(void);
+extern int NetIRegisterStructure(int *pStructureIndex, char *pName, int nFields);
 extern int NetIRegisterRemoteObjectCallback(int NetStructureIndex, void *ObjectCreationCallback, void *ObjectUpdateCallback, void *ObjectDeletionCallback);
 extern char *NetIGetObject(int ObjectIndex);
 extern int NetISendObjectFullUpdate(int TargetClientIndex, void *pObject, int flags);
@@ -149,7 +150,17 @@ int MEDIUS_DOBJ_SECTION(NetReleaseObjectPrivateOwnership) NetReleaseObjectPrivat
     return err;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObject", NetRegisterStructure);
+int MEDIUS_DOBJ_SECTION(NetRegisterStructure) NetRegisterStructure(int *pStructureIndex, char *pName, int nFields)
+{
+    int err;
+    int result;
+    err = NetMapRtError(NetMutexLock());
+    if (err != 0) return err;
+    result = NetIRegisterStructure(pStructureIndex, pName, nFields);
+    err = NetMapRtError(NetMutexUnlock());
+    if (err == 0) err = result;
+    return err;
+}
 
 int MEDIUS_DOBJ_SECTION(NetRegisterRemoteObjectCallback) NetRegisterRemoteObjectCallback(int NetStructureIndex, void *ObjectCreationCallback, void *ObjectUpdateCallback, void *ObjectDeletionCallback)
 {

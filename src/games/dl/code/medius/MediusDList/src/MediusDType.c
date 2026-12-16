@@ -95,9 +95,78 @@ int MEDIUS_DTYPE_SECTION(CmpMediusDFieldId_) CmpMediusDFieldId_(void *first, voi
     return a - b;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDType", createMask);
+void *memset(void *, int, unsigned int);
+void qsort(void *base, unsigned int n, unsigned int size, int (*cmp)(const void *, const void *));
+#define VSTART(AP, L) (AP = ((char *)__builtin_next_arg(L) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0)))
+#define VARG(AP, T) ({ char *p_ = AP; AP = p_ + 8; *(T *)p_; })
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDType", create___dupe2);
+unsigned int MEDIUS_DTYPE_SECTION(createMask) createMask(MediusDType *pType, MediusDFieldId fieldId, ...)
+{
+    MediusDFieldId ids[33];
+    char *ap;
+    unsigned short n = 1;
+    memset(ids, 0, sizeof(ids));
+    VSTART(ap, fieldId);
+    ids[0] = fieldId;
+    if ((ids[1] = VARG(ap, MediusDFieldId)) != 0) {
+        do {
+            n++;
+            if (n >= 32) break;
+        } while ((ids[n] = VARG(ap, MediusDFieldId)) != 0);
+    }
+    qsort(ids, n, 2, (int (*)(const void *, const void *))CmpMediusDFieldId_);
+    return CreateMask_(pType, ids, n);
+}
+
+struct MediusDFieldDef_ { // 0x1C
+    /* 0x00 */ MediusDFieldId fieldId;
+    /* 0x04 */ int rt_typeId;
+    /* 0x08 */ void *constraint;
+    /* 0x0C */ void *check;
+    /* 0x10 */ unsigned int size;
+    /* 0x14 */ void *pack;
+    /* 0x18 */ unsigned int numElem;
+};
+extern int rt_memory_allocate_init_zero(void **pointer, unsigned int size);
+
+MediusDType *MEDIUS_DTYPE_SECTION(create___dupe2) create___dupe2(MediusDMetaType *pMetaType, MediusDFieldMap *pMap)
+{
+    MediusDFieldSpec spec;
+    MediusDType *pType = 0;
+    int bad = 0;
+    int i;
+    unsigned int id;
+    if (pMetaType == 0) return 0;
+    if (pMap == 0) return 0;
+    rt_memory_allocate_init_zero((void **)&pType, pMap->numFields * 8 + 0xC);
+    if (pType == 0) return 0;
+    pType->numFields = pMap->numFields;
+    pType->objectSize = pMap->objectSize + 8;
+    pType->pMetaType = pMetaType;
+    for (i = 0; i < pMap->numFields; i++) {
+        spec = pMap->fieldSpec[i];
+        id = spec.fieldId;
+        if (spec.fieldSize != pMetaType->fieldDef[id]->size) {
+            bad = 1;
+            break;
+        }
+        if (pMetaType->fieldDef[id]->rt_typeId != spec.typeEnum) {
+            bad = 1;
+            PrintTypeId(spec.typeEnum);
+            PrintTypeId(pMetaType->fieldDef[id]->rt_typeId);
+            break;
+        }
+        pType->fieldSpec[i] = spec;
+    }
+    pType->mask = CreateMaskFromMap_(pMap);
+    if (bad) {
+        if (pType) {
+            rt_memory_free((void **)&pType);
+            pType = 0;
+        }
+    }
+    return pType;
+}
 
 int MEDIUS_DTYPE_SECTION(destroy___dupe2) destroy___dupe2(MediusDType *pType)
 {
@@ -145,7 +214,13 @@ MediusDField MEDIUS_DTYPE_SECTION(getThisField___dupe2) getThisField___dupe2(Med
     return field;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDType", getFieldId___dupe2);
+MediusDFieldId MEDIUS_DTYPE_SECTION(getFieldId___dupe2) getFieldId___dupe2(MediusDType *pType, MediusDFieldIndex fieldIndex)
+{
+    if (pType == 0) return 0xFFFF;
+    if (fieldIndex >= 32) return 0xFFFF;
+    if (fieldIndex >= pType->numFields) return 0xFFFF;
+    return pType->fieldSpec[fieldIndex].fieldId;
+}
 
 MediusDFieldIndex MEDIUS_DTYPE_SECTION(getFieldIndex) getFieldIndex(MediusDType *pType, MediusDFieldId fieldId)
 {

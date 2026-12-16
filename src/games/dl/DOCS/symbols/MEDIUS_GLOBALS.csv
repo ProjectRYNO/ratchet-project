@@ -5,6 +5,7 @@ rtTimebaseStarted,0x00168BAC,code/medius/rt_util/rt_timebase.c,"core.data word, 
 rtTimebaseQueryInterval,0x00168BB0,code/medius/rt_util/rt_timebase.c,"core.data word, 3000 in retail; rt_timebase_is_query_ready compares elapsed milliseconds against it",rt_timebase
 rtTimebaseDelays,0x001B2420,code/medius/rt_util/rt_timebase.c,"core.bss 0x198 bytes; 100 delay words, count at 0x190, index at 0x194 (restart/start memset 0x198, update and percentile index it)",rt_timebase
 rtTimebaseQueryTimer,0x001B25B8,code/medius/rt_util/rt_timebase.c,"core.bss 8 bytes directly after rtTimebaseDelays; rt_time_start/rt_time_platform_fast_elapsed_msecs timer, cleared by restart",rt_timebase
+gCryptInterface,0x001B25C0,code/medius/rt_crypt/src/rt_crypt.c,"core.bss 0x7C-byte RT_CRYPT_INTERFACE right after rtTimebaseQueryTimer; rt_crypt_resolve_interface fills its 31 function slots and points gCryptInterfacePtr at it",rt_crypt_resolve_interface
 rtTimeInitialized,0x00168BA0,code/medius/rt_util/rt_time.c,"core.data byte, 0 in retail; rt_time_initialize sets it to 1 after capturing rtTimeBaseStamp, rt_time_get_base_diff tests it",rt_time
 rtTimeBaseStamp,0x001B23E0,code/medius/rt_util/rt_time.c,"core.bss RT_TIME_STAMP; rt_time_initialize captures it, rt_time_get_base_diff measures elapsed time from it",rt_time
 gMT,0x001681B0,code/medius/rt_util/rt_mtrandgen.c,"core.data RT_MT (0x9C8): 625 state words, index at 0x9C4; seedMT/reloadMT/randomMT address both from this base",rt_mtrandgen
@@ -122,3 +123,16 @@ mediusX509AssertRootStatus,0x0019AA10,code/medius/rt_cert/src/x509.c,"core.rdata
 mediusSSLAssertZero,0x0019A108,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""0""",SSLLib
 rtTimePlatformDateValid,0x00168BA2,code/medius/rt_util/ps2/rt_time_platform.c,"core.bss unsigned char, no debug-info name; rt_time_platform_get_date_time refreshes the date once and sets it to 1",rt_time_platform
 mediusMessageLastTransactionId,0x0016A078,code/medius/MediusMessage/src/MediusMessage.c,"core.data word, 0 in retail; _getTransactionId returns it pre-incremented for id 0xFFFFFFFF and wraps 0xFFFFFFFF to 0",MediusMessage
+mediusLibnetbCidTail,0x00167EF0,code/medius/rt_libnet/ee/src/libnetb.c,"core.data pointer, 0 in retail; last node of the CID list that starts at mediusLibnetbCidList, cleared or moved back by sceBInetClose",libnetb
+mediusSSLMasterLabelA,0x0019A488,code/medius/rt_ssl/src/master_secret.c,"core.rdata string ""A"", the first SSL 3.0 master-secret label",master_secret
+mediusSSLMasterLabelBB,0x0019A490,code/medius/rt_ssl/src/master_secret.c,"core.rdata string ""BB"", the second SSL 3.0 master-secret label",master_secret
+mediusSSLMasterLabelCCC,0x0019A498,code/medius/rt_ssl/src/master_secret.c,"core.rdata string ""CCC"", the third SSL 3.0 master-secret label",master_secret
+mediusSSLSenderClient,0x00199EA0,code/medius/rt_ssl/src/SSLLib.c,"core.rdata string ""CLNT"", the SSL 3.0 client sender tag hashed into the Finished message",SSLLib
+mediusSSLSenderServer,0x00199EA8,code/medius/rt_ssl/src/SSLLib.c,"core.rdata string ""SRVR"", the SSL 3.0 server sender tag hashed into the Finished message",SSLLib
+mediusSSLPad1,0x00199EB0,code/medius/rt_ssl/src/SSLLib.c,"core.rdata 0x36 bytes, the SSL 3.0 pad_1 (0x30 used for MD5, 0x28 for SHA)",SSLLib
+mediusSSLPad2,0x00199EE0,code/medius/rt_ssl/src/SSLLib.c,"core.rdata 0x5C bytes, the SSL 3.0 pad_2 (0x30 used for MD5, 0x28 for SHA)",SSLLib
+mediusSSLAssertFinishedMsgSize,0x0019A350,code/medius/rt_ssl/src/SSLLib.c,"core.rdata assert string ""(unsigned int)(pMsg - pMsgBuff) ..."", CreateFinishedMsg line 0x4A9",SSLLib
+mediusSSLAssertCopySize,0x0019A070,code/medius/rt_ssl/src/SSLLib.c,"assert string ""(pSSL->serverMsgOff + pSSL->serverMsgLen + nCopySize) <= pSSL->uiServerMessageSize""; ParseServerMsg line 0x287",ParseServerMsg
+mediusSSLAssertVerMajor,0x0019A0C8,code/medius/rt_ssl/src/SSLLib.c,"assert string ""verMajor == SSL_VERSION_MAJOR""; ParseServerMsg line 0x2B7",ParseServerMsg
+mediusSSLAssertVerMinor,0x0019A0E8,code/medius/rt_ssl/src/SSLLib.c,"assert string ""verMinor == SSL_VERSION_MINOR""; ParseServerMsg line 0x2B8",ParseServerMsg
+gLANMessage,0x0021D9A0,code/medius/dme_client/src/rt_lanmessage.c,"16 bytes: text handler, text user data, raw handler, raw user data; LANTextMessageHandler/LANRawMessageHandler call the handler with the user data copied into the message",LANTextMessageHandler

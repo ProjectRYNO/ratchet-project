@@ -49,6 +49,7 @@ typedef struct {
 
 extern void *memset(void *, int, unsigned int);
 extern int rt_comm_linkaddress_toext(char *pString, RT_LINKADDRESS addr);
+extern char *rt_comm_linkaddress_tostr(char *pszStr, RT_LINKADDRESS LinkAddr);
 
 NetErrorCode MEDIUS_DMEADDR_SECTION(BinaryAddressToNetAddress) BinaryAddressToNetAddress(NetAddress *pNetAddr, NetAddressType Type, RT_U1BYTE *pAddress, RT_U2BYTE Port,
                                        RT_U2BYTE VirtualPort)
@@ -89,7 +90,46 @@ NetErrorCode MEDIUS_DMEADDR_SECTION(BinaryAddressToNetAddress) BinaryAddressToNe
     return err;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeAddress", StringAddressToNetAddress);
+NetErrorCode MEDIUS_DMEADDR_SECTION(StringAddressToNetAddress) StringAddressToNetAddress(NetAddress *pNetAddr, NetAddressType Type, char *pAddress, RT_U2BYTE Port,
+                                       RT_U2BYTE VirtualPort)
+{
+    NetErrorCode result;
+    NetErrorCode err = NetErrorInvalidArg;
+    RT_LINKADDRESS addr;
+
+    result = NetErrorNone;
+    if (pNetAddr == 0) return NetErrorInvalidArg;
+    if (pAddress == 0) return NetErrorInvalidArg;
+    {
+        memset(pNetAddr, 0, sizeof(NetAddress));
+        pNetAddr->AddressType = Type;
+        pNetAddr->Port = Port;
+        switch (Type) {
+        case NetAddressTypeExternal:
+        case NetAddressTypeInternal:
+        case NetAddressTypeNATService:
+            *(NetAddressBuf *)pNetAddr->Address = *(NetAddressBuf *)pAddress;
+            break;
+        case NetAddressTypeBinaryExternal:
+        case NetAddressTypeBinaryInternal:
+            rt_comm_linkaddress_toint(&addr, pAddress);
+            *(RT_LINKADDRESS *)pNetAddr->Address = addr;
+            break;
+        case NetAddressTypeBinaryExternalVport:
+        case NetAddressTypeBinaryInternalVport:
+            rt_comm_linkaddress_toint(&addr, pAddress);
+            *(RT_LINKADDRESS *)pNetAddr->Address = addr;
+            pNetAddr->Port = (VirtualPort << 16) | Port;
+            break;
+        case NetAddressNone:
+        case NetAddressTypeBinaryNATServices:
+        default:
+            result = NetErrorInvalidArg;
+            break;
+        }
+    }
+    return result;
+}
 
 NetErrorCode MEDIUS_DMEADDR_SECTION(NetAddressToBinaryAddress) NetAddressToBinaryAddress(NetAddress *pNetAddr, NetAddressType *pType, RT_LINKADDRESS *pBuf,
                                        RT_U2BYTE *pPort, RT_U2BYTE *pVirtualPort)
@@ -132,6 +172,48 @@ NetErrorCode MEDIUS_DMEADDR_SECTION(NetAddressToBinaryAddress) NetAddressToBinar
     return err;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeAddress", NetIAddressToStringAddress);
+NetErrorCode MEDIUS_DMEADDR_SECTION(NetIAddressToStringAddress) NetIAddressToStringAddress(NetAddress *pNetAddr, NetAddressType *pType, char *pBuf, RT_U4BYTE nBufLength,
+                                        RT_U2BYTE *pPort, RT_U2BYTE *pVirtualPort)
+{
+    NetErrorCode result;
+    NetAddressType type;
+    RT_LINKADDRESS addr;
+
+    result = NetErrorNone;
+    if (pNetAddr == 0) return NetErrorInvalidArg;
+    if (pType == 0) return NetErrorInvalidArg;
+    if (pBuf == 0) return NetErrorInvalidArg;
+    if (pPort == 0) return NetErrorInvalidArg;
+    if (pVirtualPort == 0) return NetErrorInvalidArg;
+    if (nBufLength < 16) return NetErrorInvalidArg;
+    type = pNetAddr->AddressType;
+    *pType = type;
+    *pPort = pNetAddr->Port;
+    *pVirtualPort = 0;
+    switch (type) {
+    case NetAddressTypeExternal:
+    case NetAddressTypeInternal:
+    case NetAddressTypeNATService:
+        *(NetAddressBuf *)pBuf = *(NetAddressBuf *)pNetAddr->Address;
+        break;
+    case NetAddressTypeBinaryExternal:
+    case NetAddressTypeBinaryInternal:
+        addr = *(RT_LINKADDRESS *)pNetAddr->Address;
+        rt_comm_linkaddress_tostr(pBuf, addr);
+        break;
+    case NetAddressTypeBinaryExternalVport:
+    case NetAddressTypeBinaryInternalVport:
+        addr = *(RT_LINKADDRESS *)pNetAddr->Address;
+        rt_comm_linkaddress_tostr(pBuf, addr);
+        *pVirtualPort = pNetAddr->Port >> 16;
+        break;
+    case NetAddressNone:
+    case NetAddressTypeBinaryNATServices:
+    default:
+        result = NetErrorInvalidArg;
+        break;
+    }
+    return result;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeAddress", func_01E9F038);

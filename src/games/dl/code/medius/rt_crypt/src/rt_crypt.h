@@ -108,6 +108,15 @@ unsigned int KM_CopyKeys(unsigned int nSrcMasterID, unsigned int nSrcID, unsigne
 void KM_Destroy(unsigned int nMasterID);
 void KM_Cleanup(unsigned int nMasterType);
 void KM_RSAAdjust(unsigned char *pMessage, RSA_KEY *pPubKey);
+unsigned int KM_DigiSign(unsigned int nMasterID, unsigned int nID, RSA_KEY *pPublicKey, RSA_KEY *pPrivateKey,
+                         unsigned char *pSignature);
+unsigned int KM_DigiVerify(unsigned int nMasterID, unsigned int nID, RSA_KEY *pPublicKey, unsigned char *pSignature);
+unsigned int KM_Encrypt(unsigned int nMasterID, unsigned int nID, unsigned char *pBuffer, unsigned int nBytes);
+unsigned int KM_Encrypt2(KEY_MASTER *pKeyMaster, KEY_CHAIN *pKeyChain, unsigned char *pBuffer, unsigned int nBytes);
+unsigned int KM_Decrypt(unsigned int nMasterID, unsigned int nID, unsigned int nSignature, unsigned char *pBuffer,
+                        unsigned int nBytes);
+unsigned int KM_Decrypt2(KEY_MASTER *pKeyMaster, KEY_CHAIN *pKeyChain, unsigned int nSignature, unsigned char *pBuffer,
+                         unsigned int nBytes);
 // ps2/RC_platform (retained assembly).
 void RCInitialize(RCDATA *pData, RC_KEY *pKey);
 // LargeInt.c: adds the second 512-byte large integer into the first.

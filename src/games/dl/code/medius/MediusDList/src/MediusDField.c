@@ -53,11 +53,52 @@ unsigned int MEDIUS_DFIELD_SECTION(getSize) getSize(MediusDField *f)
     return r;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDField", copy);
+void *memcpy(void *, const void *, unsigned int);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDField", get);
+int MEDIUS_DFIELD_SECTION(copy) copy(MediusDField *dst, MediusDField *src)
+{
+    MediusDFieldDef *d;
+    if (!dst) return -0x15;
+    if (!src) return -0x15;
+    d = dst->def;
+    if (!d) return -0x15;
+    if (d != src->def) return -0x15;
+    if (!dst->pFieldData) return -0x15;
+    if (!src->pFieldData) return -0x15;
+    if (!d->size) return -0x15;
+    memcpy(dst->pFieldData, src->pFieldData, d->size);
+    return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDField", set);
+int MEDIUS_DFIELD_SECTION(get) get(MediusDField *f, void *buf, unsigned int size)
+{
+    MediusDFieldDef *d;
+    if (!f) return -0x15;
+    if (!buf) return -0x15;
+    d = f->def;
+    if (!d) return -0x15;
+    if (!f->pFieldData) return -0x15;
+    if (!d->size) return -0x15;
+    if (d->rt_typeId == 0xB) {
+        if (size < d->size) return -0x15;
+    } else if (d->size != size) return -0x15;
+    memcpy(buf, f->pFieldData, size);
+    return 0;
+}
+
+int MEDIUS_DFIELD_SECTION(set) set(MediusDField *f, void *data, unsigned int size)
+{
+    MediusDFieldDef *d;
+    if (!f) return -0x15;
+    if (!data) return -0x15;
+    d = f->def;
+    if (!d) return -0x15;
+    if (!f->pFieldData) return -0x15;
+    if (!d->size) return -0x15;
+    if (d->size != size) return -0x15;
+    memcpy(f->pFieldData, data, size);
+    return 0;
+}
 
 void MEDIUS_DFIELD_SECTION(PrintValueByTypeId_) PrintValueByTypeId_(unsigned int typeId, void *data)
 {

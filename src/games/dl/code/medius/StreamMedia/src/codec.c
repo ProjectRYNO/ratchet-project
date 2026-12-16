@@ -48,7 +48,105 @@ typedef struct { // 0xA1C
 extern int mediusStubCodecHandle;
 extern int rt_memory_free(void **pointer);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/StreamMedia/src/codec", CreateCodec);
+typedef struct {
+    /* 0x00 */ CODEC_HANDLE (*create)(void);
+    /* 0x04 */ CODEC_INIT_FUNC init;
+    /* 0x08 */ CODEC_DESTROY_FUNC destroy;
+    /* 0x0C */ ENCODE_FRAME_FUNC encode;
+    /* 0x10 */ DECODE_FRAME_FUNC decode;
+} ACODEC_INTERFACE;
+
+extern ACODEC_INTERFACE *mediusACodecGSMInterfacePtr;
+extern ACODEC_INTERFACE *gACodecLPCInterfacePtr;
+extern ACODEC_INTERFACE *gACodecLPC10InterfacePtr;
+extern int rt_memory_allocate_init_zero(void **pointer, unsigned long size);
+void DestroyCodec(CODEC *pCodec);
+CODEC_HANDLE stubCreate(void);
+void stubDestroy(CODEC_HANDLE hCodec);
+void stubInit(CODEC_HANDLE hCodec);
+RT_4BYTE stubEncode(CODEC_HANDLE hCodec, RT_2BYTE *pIn, RT_U1BYTE *pOut);
+RT_4BYTE stubDecode(CODEC_HANDLE hCodec, RT_U1BYTE *pIn, RT_2BYTE *pOut);
+
+#define SETUP_CODEC(IFACE, FRAME, ENC) \
+    pCodec->nBytesPerFrame = FRAME; \
+    pCodec->nBytesEncodedFrame = ENC; \
+    pCodec->nEncodeBytesPerUpdate = FRAME; \
+    pCodec->nDecodeBytesPerUpdate = FRAME; \
+    pCodec->nEncodeBytesLast = FRAME; \
+    pCodec->nDecodeBytesLast = FRAME; \
+    if (IFACE) { \
+        pCodec->hCodec = IFACE->create(); \
+        pCodec->initFunc = IFACE->init; \
+        pCodec->destroyFunc = IFACE->destroy; \
+        pCodec->encodeFunc = IFACE->encode; \
+        pCodec->decodeFunc = IFACE->decode; \
+    }
+
+#define SETUP_STUB \
+    pCodec->hCodec = stubCreate(); \
+    pCodec->initFunc = stubInit; \
+    pCodec->destroyFunc = stubDestroy; \
+    pCodec->nBytesPerFrame = 0; \
+    pCodec->nBytesEncodedFrame = 0; \
+    pCodec->nEncodeBytesPerUpdate = 0; \
+    pCodec->nDecodeBytesPerUpdate = 0; \
+    pCodec->nEncodeBytesLast = 0; \
+    pCodec->nDecodeBytesLast = 0; \
+    pCodec->encodeFunc = stubEncode; \
+    pCodec->decodeFunc = stubDecode;
+
+CODEC *MEDIUS_CODEC_SECTION(CreateCodec) CreateCodec(NetStreamMediaAudioType eMedia, CODEC_MODE eMode)
+{
+    CODEC *pCodec = 0;
+
+    rt_memory_allocate_init_zero((void **)&pCodec, sizeof(CODEC));
+    if (!pCodec) return 0;
+    {
+        pCodec->eMedia = eMedia;
+        pCodec->eMode = eMode;
+        if (pCodec->eMode == 1) {
+            switch (pCodec->eMedia) {
+            case 0:
+            case 1:
+                SETUP_STUB
+                break;
+            case 2:
+                SETUP_CODEC(mediusACodecGSMInterfacePtr, 0x140, 0x21)
+                break;
+            case 4:
+                SETUP_CODEC(gACodecLPC10InterfacePtr, 0x168, 7)
+                break;
+            case 3:
+                SETUP_CODEC(gACodecLPCInterfacePtr, 0x140, 8)
+                break;
+            }
+        } else if (pCodec->eMode == 2) {
+            switch (pCodec->eMedia) {
+            case 0:
+            case 1:
+                SETUP_STUB
+                break;
+            case 2:
+                SETUP_CODEC(mediusACodecGSMInterfacePtr, 0x140, 0x21)
+                break;
+            case 4:
+                SETUP_CODEC(gACodecLPC10InterfacePtr, 0x168, 7)
+                break;
+            case 3:
+                SETUP_CODEC(gACodecLPCInterfacePtr, 0x140, 8)
+                break;
+            }
+        } else {
+            DestroyCodec(pCodec);
+            pCodec = 0;
+        }
+        if (pCodec && !pCodec->hCodec) {
+            DestroyCodec(pCodec);
+            pCodec = 0;
+        }
+    }
+    return pCodec;
+}
 
 void MEDIUS_CODEC_SECTION(DestroyCodec) DestroyCodec(CODEC *pCodec)
 {

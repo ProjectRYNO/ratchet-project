@@ -94,9 +94,56 @@ int MEDIUS_TOKEN_SECTION(rt_token_grant_ownership) rt_token_grant_ownership(RT_T
     return RT_TOKEN_RESULT_INVALID_PARAM;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_release_ownership);
+int MEDIUS_TOKEN_SECTION(rt_token_release_ownership) rt_token_release_ownership(RT_TOKEN_ID tokenID, unsigned int ClientID, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    int result;
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    if (ClientID == RT_TOKEN_NO_OWNER) return 56002;
+    if (pTokenSystem->num_tokens) {
+        if (tokenID >= pTokenSystem->max_tokens) {
+            __asm__(""); // fake match: scheduling
+            return 56002;
+        } else {
+            if (pTokenSystem->p_token_info_array[tokenID].ownerID != ClientID) return 56002;
+            rt_token_remove_ownership(tokenID, pTokenSystem);
+            result = 0;
+        }
+        return result;
+    }
+    return 56002;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_update_ownership);
+int MEDIUS_TOKEN_SECTION(rt_token_update_ownership) rt_token_update_ownership(RT_TOKEN_ID tokenID, unsigned int ownerID, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    if (!pTokenSystem->max_tokens) {
+        if (ownerID != RT_TOKEN_NO_OWNER) {
+            if (rt_token_create_table(tokenID, pTokenSystem)) return 56004;
+            rt_token_add_ownership(tokenID, ownerID, pTokenSystem);
+            __asm__(""); // fake match: scheduling
+            return 0;
+        }
+    } else if (tokenID >= pTokenSystem->max_tokens) {
+        if (ownerID != RT_TOKEN_NO_OWNER) {
+            if (rt_token_expand_table(tokenID, pTokenSystem)) return 56004;
+            rt_token_add_ownership(tokenID, ownerID, pTokenSystem);
+            __asm__(""); // fake match: scheduling
+            return 0;
+        }
+    } else if (pTokenSystem->p_token_info_array[tokenID].ownerID == RT_TOKEN_NO_OWNER) {
+        if (ownerID != RT_TOKEN_NO_OWNER) {
+            rt_token_add_ownership(tokenID, ownerID, pTokenSystem);
+            __asm__(""); // fake match: scheduling
+            return 0;
+        }
+    } else if (ownerID == RT_TOKEN_NO_OWNER) {
+        rt_token_remove_ownership(tokenID, pTokenSystem);
+        return 0;
+    } else {
+        pTokenSystem->p_token_info_array[tokenID].ownerID = ownerID;
+    }
+    return 0;
+}
 
 void MEDIUS_TOKEN_SECTION(rt_token_list_check_ownership) rt_token_list_check_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned short *pOwners, unsigned int *pCount, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
 {
@@ -170,7 +217,45 @@ int MEDIUS_TOKEN_SECTION(rt_token_list_grant_ownership) rt_token_list_grant_owne
     return n ? 0 : 56002;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_list_release_ownership);
+int MEDIUS_TOKEN_SECTION(rt_token_list_release_ownership) rt_token_list_release_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned int ClientID, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    unsigned int byte;
+    unsigned int bit;
+    unsigned char *p;
+    unsigned int id;
+    unsigned char b;
+    unsigned char mask;
+
+    if (!pList) return 56002;
+    if (!pTokenSystem) rt_token_start(&pTokenSystem);
+    if (!pTokenSystem->num_tokens || firstID >= pTokenSystem->max_tokens) return 56002;
+    byte = 0;
+    goto test;
+loop:
+    do {
+        b = *p;
+        mask = 1 << bit;
+        if (b & mask) {
+            unsigned short t = id;
+            if (t <= pTokenSystem->max_tokens - 1
+                && pTokenSystem->p_token_info_array[t].ownerID == ClientID) {
+                rt_token_remove_ownership(t, pTokenSystem);
+            } else {
+                *p = b & ~mask;
+            }
+        }
+        id++;
+        bit++;
+    } while (bit < 8);
+    __asm__ volatile("" :: "r"(p)); // fake match: scheduling
+    byte++;
+test:
+    id = byte * 8 + firstID;
+    bit = 0;
+    p = pList + byte;
+    if (byte < nBytes) goto loop;
+    return 0;
+}
 
 int MEDIUS_TOKEN_SECTION(rt_token_list_update_ownership) rt_token_list_update_ownership(unsigned char *pList, unsigned int nBytes, unsigned int firstID, unsigned short *pOwners, unsigned int mode, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
 {
@@ -215,7 +300,25 @@ int MEDIUS_TOKEN_SECTION(rt_token_list_update_ownership) rt_token_list_update_ow
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/rt_token", rt_token_create_table);
+int MEDIUS_TOKEN_SECTION(rt_token_create_table) rt_token_create_table(unsigned int tokenCount, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
+{
+    int result;
+    unsigned int i;
+
+    if (!pTokenSystem) return RT_TOKEN_RESULT_INVALID_PARAM;
+    pTokenSystem->max_tokens = tokenCount / 16 * 16 + 16;
+    rt_memory_free((void **)&pTokenSystem->p_token_info_array);
+    if (rt_memory_allocate_init_zero((void **)&pTokenSystem->p_token_info_array, pTokenSystem->max_tokens * sizeof(RT_TOKEN_DATA))) {
+        __asm__(""); // fake match: scheduling
+        result = RT_TOKEN_MEM_ALLOC;
+    } else {
+        for (i = 0; i < pTokenSystem->max_tokens; i++) {
+            pTokenSystem->p_token_info_array[i].ownerID = RT_TOKEN_NO_OWNER;
+        }
+        result = 0;
+    }
+    return result;
+}
 
 int MEDIUS_TOKEN_SECTION(rt_token_expand_table) rt_token_expand_table(unsigned int tokenCount, RT_TOKEN_SYSTEM_INFO *pTokenSystem)
 {

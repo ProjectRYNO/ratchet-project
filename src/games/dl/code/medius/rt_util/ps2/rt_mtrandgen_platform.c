@@ -1,5 +1,82 @@
 #include "common.h"
+#include "../rt_mtrandgen.h"
+#include "medius_asm.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_mtrandgen_platform", ScrambleSeed);
+#define MEDIUS_MTRANDP_SECTION(name) __attribute__((section(".medius_mtrandp_" #name)))
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_util/ps2/rt_mtrandgen_platform", setNewSeed_platform);
+void MEDIUS_MTRANDP_SECTION(ScrambleSeed) ScrambleSeed(unsigned int *pSeed, unsigned int a, unsigned int b, unsigned int c)
+{
+    __asm__ volatile(
+        ".set noreorder\n.set noat\n"
+        "\tmfc0 $1, $9\n"
+        "\tsync.p\n"
+        "\tsw $1, 0x0($4)\n"
+        "\tmfc0 $2, $1\n"
+        "\taddu $1, $1, $4\n"
+        "\txor $1, $1, $2\n"
+        "\tsw $1, 0x4($4)\n"
+        "\taddu $1, $1, $5\n"
+        "\tsw $1, 0x8($4)\n"
+        "\taddu $1, $1, $6\n"
+        "\tsw $1, 0xC($4)\n"
+        "\taddu $1, $1, $7\n"
+        "\tsw $1, 0x10($4)\n"
+        "\taddu $1, $1, $8\n"
+        "\tsw $1, 0x14($4)\n"
+        "\taddu $1, $1, $9\n"
+        "\tsw $1, 0x18($4)\n"
+        "\taddu $1, $1, $10\n"
+        "\tsw $1, 0x1C($4)\n"
+        "\taddu $1, $1, $11\n"
+        "\tsw $1, 0x20($4)\n"
+        "\taddu $1, $1, $12\n"
+        "\tsw $1, 0x24($4)\n"
+        "\taddu $1, $1, $13\n"
+        "\tsw $1, 0x28($4)\n"
+        "\taddu $1, $1, $14\n"
+        "\tsw $1, 0x2C($4)\n"
+        "\taddu $1, $1, $15\n"
+        "\tsw $1, 0x30($4)\n"
+        "\tmfc0 $8, $9\n"
+        "\tsync.p\n"
+        "\taddu $1, $1, $8\n"
+        "\tsw $1, 0x34($4)\n"
+        "\tjr $31\n"
+        "\tnop\n"
+        ".set at\n.set reorder\n" MEDIUS_ASM_TAIL(ScrambleSeed) : : : "memory");
+}
+
+void MEDIUS_MTRANDP_SECTION(setNewSeed_platform) setNewSeed_platform(unsigned int skew)
+{
+    __asm__ volatile(
+        ".set noreorder\n.set noat\n"
+        "\taddiu $29, $29, -0x110\n"
+        "\tsd $16, 0x100($29)\n"
+        "\tdaddu $16, $4, $0\n"
+        "\tsd $31, 0x108($29)\n"
+        "\tjal ScrambleSeed\n"
+        "\tdaddu $4, $29, $0\n"
+        "\tlui $2, (0x10001800 >> 16)\n"
+        "\tsw $16, 0x34($29)\n"
+        "\tlui $3, (0x10000800 >> 16)\n"
+        "\tori $3, $3, (0x10000800 & 0xFFFF)\n"
+        "\tlui $6, (0x10001000 >> 16)\n"
+        "\tlw $16, (0x10000000 & 0xFFFF)($2)\n"
+        "\tori $2, $2, (0x10001800 & 0xFFFF)\n"
+        "\tori $6, $6, (0x10001000 & 0xFFFF)\n"
+        "\tdaddu $4, $29, $0\n"
+        "\tsw $16, 0x38($29)\n"
+        "\taddiu $5, $0, 0x40\n"
+        "\tlw $16, 0x0($3)\n"
+        "\tsw $16, 0x3C($29)\n"
+        "\tlw $16, 0x0($6)\n"
+        "\tsw $16, 0x40($29)\n"
+        "\tlw $16, 0x0($2)\n"
+        "\tjal seedMTUsingArray\n"
+        "\tsw $16, 0x44($29)\n"
+        "\tld $16, 0x100($29)\n"
+        "\tld $31, 0x108($29)\n"
+        "\tjr $31\n"
+        "\taddiu $29, $29, 0x110\n"
+        ".set at\n.set reorder\n" MEDIUS_ASM_TAIL(setNewSeed_platform) : : : "memory");
+}

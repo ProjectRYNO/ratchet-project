@@ -140,7 +140,58 @@ int MEDIUS_DMEMSG_SECTION(ServerVersionPacketHandler) ServerVersionPacketHandler
     return 0x10;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeMessage", RequestServersPacketHandler);
+typedef struct { void *p; int len; } NetSendEntry;
+typedef struct { NetSendEntry e[8]; int total; int count; } NetSendList;
+typedef struct { unsigned int Port; RT_LINKADDRESS IP; } ServerRespBody;
+typedef struct {
+    /* 0x00 */ unsigned int SoftwareID;
+    /* 0x04 */ RT_LINKADDRESS HostIP;
+    /* 0x0C */ unsigned int HostPort;
+} DmeGlobalsHost;
+extern NetTypeConnectionInfo *NetGetConnInfo(unsigned int ConnectionID);
+extern int NetIsPeerToPeerHost(NetTypeConnectionInfo *pConnInfo, int *pIsHost);
+extern int NetIGetCurrentUDPSourceBinaryIP(RT_LINKADDRESS *pLinkAddr);
+extern int NetIGetMyIntIP(RT_LINKADDRESS *pIP);
+extern int NetISendTo(RT_LINKADDRESS addr, unsigned int port, unsigned int cls, unsigned int id, NetSendList *l);
+
+int MEDIUS_DMEMSG_SECTION(RequestServersPacketHandler) RequestServersPacketHandler(NetTypeConnectionInfo *pConnInfo, int WorldID, int SourceClientIndex, unsigned int *pMsg)
+{
+    RT_LINKADDRESS srcIP;
+    NetSendList list;
+    ServerRespBody body;
+    int isHost;
+    unsigned int port;
+    DmeGlobalsHost *g;
+
+    isHost = 0;
+    if (NetIsPeerToPeerHost(NetGetConnInfo(0), &isHost)) goto ret;
+    NetIGetCurrentUDPSourceBinaryIP(&srcIP);
+    g = (DmeGlobalsHost *)gDmeGlobals;
+    if (g->HostPort == 0 && isHost == 0) goto ret;
+    if (*pMsg != g->SoftwareID) goto ret;
+    port = 0;
+    if (gUDPInterfacePtr) port = gUDPInterfacePtr->Port;
+    if (g->HostPort) {
+        body.IP = g->HostIP;
+    } else {
+        NetIGetMyIntIP(&body.IP);
+    }
+    if (isHost) {
+        body.Port = port;
+    } else {
+        body.Port = ((DmeGlobalsHost *)gDmeGlobals)->HostPort;
+    }
+    list.count = 0;
+    list.total = 0;
+    list.e[list.count].p = &body;
+    list.e[list.count].len = 0xC;
+    list.count++;
+    list.total += 0xC;
+    NetISendTo(srcIP, port, 0, 0x14, &list);
+    return 4;
+ret:
+    return 4;
+}
 
 int MEDIUS_DMEMSG_SECTION(ServerResponsePacketHandler) ServerResponsePacketHandler(NetTypeConnectionInfo *pConnInfo, int WorldID, int SourceClientIndex, void *pMsg)
 {
@@ -149,7 +200,135 @@ int MEDIUS_DMEMSG_SECTION(ServerResponsePacketHandler) ServerResponsePacketHandl
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeMessage", PingPacketHandler);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeMessage", UpdateClientStatusPacketHandler);
+typedef enum { CS0, CS1, CS2, CS3, CS4, CS5 } UCSStatus;
+typedef struct {
+    /* 0x00 */ void *ConnectionHandle;
+    /* 0x04 */ char TransportFlags;
+    /* 0x08 */ int MessageType;
+    /* 0x0C */ int TargetClient;
+    /* 0x10 */ char pad10[0x24];
+    /* 0x34 */ int max_id;
+    /* 0x38 */ int MessageLength;
+    /* 0x3C */ unsigned char *MessageData;
+} UCSInParams;
+typedef struct { char pad00[0x30]; } UCSOutParams;
+typedef struct {
+    char pad0[0xC];
+    UCSStatus Status;
+    int f10;
+    int f14;
+    unsigned short f18;
+    unsigned short pad1A;
+    int f1C;
+    int f20;
+    int pad24;
+    int f28;
+} UCSInfo;
+typedef struct {
+    void *pConn;
+    int ClientIndex;
+    RT_LINKADDRESS *pExt;
+    int Status;
+    int Field20;
+    void *pUserData;
+} UCSCbData;
+typedef struct UCSConn {
+    char pad0[0x400];
+    UCSInfo *pMe;
+    int MyClientIndex;
+    char pad408[0x438 - 0x408];
+    void (*pfCb)(UCSCbData *);
+    void *pCbData;
+    char pad440[0x460 - 0x440];
+    int MaxClients;
+} UCSConn;
+typedef struct {
+    char pad0[0x44];
+    void (*h44)(UCSConn *, int);
+    char pad48[0x94 - 0x48];
+    void (*h94)(UCSConn *, int, int, int);
+    char pad98[0xA8 - 0x98];
+    void (*hA8)(UCSConn *, int, int, int);
+} UCSObjIf;
+extern UCSInfo *NetGetClientInfo();
+extern void rt_comm_linkaddress_toext(char *, RT_LINKADDRESS);
+extern int NetClientIndexToClientIndexPacket(int);
+extern int NetISendMessage();
+extern void *memset(void *, int, unsigned int);
+
+int MEDIUS_DMEMSG_SECTION(UpdateClientStatusPacketHandler) UpdateClientStatusPacketHandler(UCSConn *conn, int WorldID, unsigned int SourceClientIndex, unsigned char *p)
+{
+    UCSInfo *info;
+    int c0;
+    UCSStatus ms;
+    UCSInfo *me;
+    RT_LINKADDRESS ext;
+    UCSCbData cb;
+    unsigned char msg[4];
+    UCSInParams in;
+    UCSOutParams out;
+
+    if (!conn) return 0x10;
+    if (SourceClientIndex >= 0x100) return 0x10;
+    info = NetGetClientInfo(conn, p[1]);
+    if (!info) return -1;
+    if (!info->f20) return 0x10;
+    me = conn->pMe;
+    if (!me) return 0x10;
+    c0 = p[0];
+    info->Status = c0;
+    info->f10 = p[2];
+    info->f14 = p[3];
+    info->f18 = *(unsigned short *)(p + 4);
+    if (c0 == 5) ((UCSObjIf *)gObjectInterfacePtr)->h44(conn, p[1]);
+    if (conn->pfCb && info->f28 == 0) {
+        rt_comm_linkaddress_toext((char *)&ext, *(RT_LINKADDRESS *)info);
+        memset(&cb, 0, 0x18);
+        cb.pConn = conn;
+        cb.ClientIndex = p[1];
+        cb.pExt = &ext;
+        cb.Status = (int)info->Status;
+        cb.pUserData = conn->pCbData;
+        cb.Field20 = *(int *)(p + 0xC);
+        conn->pfCb(&cb);
+        info->f28 = 1;
+        ms = me->Status;
+        if (ms == 3) {
+            info->Status = 0;
+            msg[0] = ms;
+            msg[1] = NetClientIndexToClientIndexPacket(conn->MyClientIndex);
+            msg[2] = me->f10;
+            msg[3] = me->f14;
+            memset(&in, 0, 0x40);
+            in.TransportFlags = 0x50;
+            in.TargetClient = p[1];
+            in.max_id = conn->MaxClients;
+            in.MessageType = 0x15;
+            in.MessageLength = 4;
+            in.MessageData = msg;
+            in.ConnectionHandle = conn;
+            NetISendMessage(&in, &out, 0);
+            return 0x10;
+        }
+    } else {
+        ms = me->Status;
+    }
+    if (*(int *)(p + 8)) info->f1C = *(int *)(p + 8);
+    switch (ms) {
+    case 0:
+    case 1:
+    case 2:
+    case 4:
+        break;
+    case 3:
+        ((UCSObjIf *)gObjectInterfacePtr)->h94(conn, p[1], p[2], p[3]);
+        break;
+    case 5:
+        if (p[0] == 3) ((UCSObjIf *)gObjectInterfacePtr)->hA8(conn, p[1], p[2], p[3]);
+        break;
+    }
+    return 0x10;
+}
 
 void MEDIUS_DMEMSG_SECTION(RegisterDMEmessages) RegisterDMEmessages(void)
 {

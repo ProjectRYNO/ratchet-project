@@ -32,11 +32,226 @@ typedef struct {
 extern char *gP2PInterfacePtr;
 extern void *memset(void *, int, unsigned int);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeToken", HostProcessTokenMessage);
+typedef unsigned char RT_U1BYTE;
+typedef unsigned short RT_U2BYTE;
+typedef unsigned int RT_U4BYTE;
+typedef enum { RT_RESULT_OK = 0 } RT_RESULT;
+typedef enum { NetErrorNone = 0, NetErrorTokenError = 49 } NetErrorCode;
+extern void rt_token_check_ownership(RT_U4BYTE token, RT_U4BYTE *owner, void *system);
+extern RT_RESULT rt_token_grant_ownership(RT_U4BYTE token, RT_U4BYTE *owner, void *system);
+extern RT_RESULT rt_token_release_ownership(RT_U4BYTE token, RT_U4BYTE owner, void *system);
+extern void rt_token_list_check_ownership(RT_U1BYTE *list, RT_U4BYTE size, RT_U4BYTE base, RT_U2BYTE *owners,
+                                               RT_U4BYTE *ownerCount, void *system);
+extern RT_RESULT rt_token_list_grant_ownership(RT_U1BYTE *list, RT_U4BYTE size, RT_U4BYTE base, RT_U4BYTE owner,
+                                               void *system);
+extern RT_RESULT rt_token_list_release_ownership(RT_U1BYTE *list, RT_U4BYTE size, RT_U4BYTE base, RT_U4BYTE owner,
+                                                 void *system);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeToken", TokenEvent);
+NetErrorCode MEDIUS_DMETOKEN_SECTION(HostProcessTokenMessage) HostProcessTokenMessage(NetTypeConnectionInfo *pConnInfo, RT_U4BYTE TokenID, RT_U2BYTE *OwnerID, RT_U1BYTE *pTokenList, RT_U4BYTE TokenListSize, RT_U4BYTE BaseID, RT_U2BYTE *pOwnerList, RT_U4BYTE *OwnerListSize, RT_U4BYTE *TokenMsgType, RT_U4BYTE PeerIndex)
+{
+    int err = 0;
+    RT_U4BYTE owner = 0;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeToken", TokenHostEvent);
+    switch (*TokenMsgType) {
+    case 1:
+        rt_token_check_ownership(TokenID, &owner, pConnInfo->pTokenList);
+        *TokenMsgType = 7;
+        *OwnerID = owner;
+        break;
+    case 2:
+        owner = PeerIndex;
+        if (rt_token_grant_ownership(TokenID, &owner, pConnInfo->pTokenList) != RT_RESULT_OK) {
+            err = 0xDAC7;
+            break;
+        }
+        *TokenMsgType = 8;
+        *OwnerID = owner;
+        break;
+    case 3:
+        owner = PeerIndex;
+        if (rt_token_release_ownership(TokenID, PeerIndex, pConnInfo->pTokenList) != RT_RESULT_OK) {
+            err = 0xDAC7;
+            break;
+        }
+        *TokenMsgType = 10;
+        *OwnerID = 0xFFFF;
+        break;
+    case 4:
+        rt_token_list_check_ownership(pTokenList, TokenListSize, BaseID, pOwnerList, OwnerListSize,
+                                      pConnInfo->pTokenList);
+        *TokenMsgType = 11;
+        break;
+    case 5:
+        owner = PeerIndex;
+        if (rt_token_list_grant_ownership(pTokenList, TokenListSize, BaseID, PeerIndex,
+                                          pConnInfo->pTokenList) == RT_RESULT_OK) {
+            *TokenMsgType = 12;
+            *OwnerID = owner;
+            *OwnerListSize = 1;
+            *pOwnerList = owner;
+        } else {
+            err = 0xDAC7;
+        }
+        break;
+    case 6:
+        owner = PeerIndex;
+        if (rt_token_list_release_ownership(pTokenList, TokenListSize, BaseID, PeerIndex,
+                                            pConnInfo->pTokenList) == RT_RESULT_OK) {
+            *TokenMsgType = 14;
+            *OwnerListSize = 1;
+            *pOwnerList = 0xFFFF;
+        } else {
+            err = 0xDAC7;
+        }
+        break;
+    }
+    return err ? NetErrorTokenError : NetErrorNone;
+}
+
+typedef struct {
+    void *pConnInfo;
+    RT_U4BYTE TokenID;
+    RT_U4BYTE OwnerID;
+    int fC;
+    void *pUserData;
+} NetTokenCallbackData;
+typedef struct {
+    char pad0[0x40C];
+    void *pTokenList;
+    char pad410[0x58];
+    int ConnectionType;
+    char pad46C[8];
+    void *pP2P;
+    char pad478[0x20];
+    void (*pTokenCallback)(NetTokenCallbackData *);
+    void *pTokenUserData;
+    int bUseToken;
+} NetTokenConnInfo;
+extern int rt_token_update_ownership(RT_U4BYTE tokenID, RT_U4BYTE ownerID, void *pTokenSystem);
+extern int rt_token_list_update_ownership(RT_U1BYTE *pList, RT_U4BYTE nBytes, RT_U4BYTE firstID, RT_U2BYTE *pOwners, RT_U4BYTE mode, void *pTokenSystem);
+extern void rt_token_free_owner(RT_U4BYTE OwnerID, void *pTokenSystem);
+
+void MEDIUS_DMETOKEN_SECTION(TokenEvent) TokenEvent(NetTokenConnInfo *pConnInfo, RT_U4BYTE OwnerID, RT_U4BYTE TokenID, RT_U1BYTE *pTokenList, RT_U4BYTE TokenListSize, RT_U4BYTE BaseID, RT_U2BYTE *pOwnerList, RT_U4BYTE OwnerListSize, RT_U4BYTE MsgType)
+{
+    NetTokenCallbackData Data;
+    RT_U4BYTE i, bit, idx, id;
+    RT_U4BYTE owner;
+    RT_U1BYTE mask;
+
+    if (MsgType - 7 >= 9) return;
+    if (pConnInfo->bUseToken) {
+        if (MsgType == 7 || MsgType == 8 || MsgType == 10 || MsgType == 9) {
+            if (rt_token_update_ownership(TokenID, OwnerID, pConnInfo->pTokenList) != 0) return;
+            if (pConnInfo->ConnectionType == 2) {
+                switch (MsgType) {
+                case 8:
+                    if ((*(int (**)(void *, int, int, void *, int, int, int))(gP2PInterfacePtr + 0x84))(pConnInfo->pP2P, OwnerID & 0xFFFF, TokenID & 0xFFFF, 0, 0, 0, 1) != 0) return;
+                    break;
+                case 10:
+                    if ((*(int (**)(void *, int, int, void *, int, int, int))(gP2PInterfacePtr + 0x84))(pConnInfo->pP2P, OwnerID & 0xFFFF, TokenID & 0xFFFF, 0, 0, 0, 0) != 0) return;
+                    break;
+                }
+            }
+        } else if (MsgType == 11 || MsgType == 12 || MsgType == 14 || MsgType == 13) {
+            if (rt_token_list_update_ownership(pTokenList, TokenListSize, BaseID, pOwnerList, OwnerListSize, pConnInfo->pTokenList) != 0) return;
+            if (pConnInfo->ConnectionType == 2) {
+                switch (MsgType) {
+                case 12:
+                    if ((*(int (**)(void *, int, int, void *, int, int, int))(gP2PInterfacePtr + 0x84))(pConnInfo->pP2P, *pOwnerList, 0, pTokenList, TokenListSize, BaseID, 1) != 0) return;
+                    break;
+                case 14:
+                    if ((*(int (**)(void *, int, int, void *, int, int, int))(gP2PInterfacePtr + 0x84))(pConnInfo->pP2P, *pOwnerList, 0, pTokenList, TokenListSize, BaseID, 0) != 0) return;
+                    break;
+                }
+            }
+        } else {
+            rt_token_free_owner(OwnerID, pConnInfo->pTokenList);
+        }
+    }
+    if (pConnInfo->pTokenCallback == 0) return;
+    if (MsgType == 15) return;
+    if (pConnInfo == 0) return;
+    memset(&Data, 0, sizeof(Data));
+    Data.pUserData = pConnInfo->pTokenUserData;
+    if (MsgType == 7 || MsgType == 8 || MsgType == 10 || MsgType == 9) {
+        Data.OwnerID = OwnerID;
+        Data.TokenID = TokenID;
+        Data.pConnInfo = pConnInfo;
+        pConnInfo->pTokenCallback(&Data);
+        return;
+    }
+    idx = 0;
+    owner = 0xFFFF;
+    if (OwnerListSize == 1) owner = *pOwnerList;
+    for (i = 0; i < TokenListSize; i++) {
+        for (bit = 0; bit < 8; bit++) {
+            mask = 1 << bit;
+            if (pTokenList[i] & mask) {
+                id = i * 8 + bit + BaseID;
+                if (OwnerListSize >= 2) owner = pOwnerList[idx];
+                Data.TokenID = id;
+                Data.pConnInfo = pConnInfo;
+                idx++;
+                Data.OwnerID = owner;
+                pConnInfo->pTokenCallback(&Data);
+            }
+        }
+    }
+}
+
+void MEDIUS_DMETOKEN_SECTION(TokenHostEvent) TokenHostEvent(NetTokenConnInfo *pConnInfo, RT_U4BYTE TokenID, RT_U1BYTE *pTokenList, RT_U4BYTE TokenListSize, RT_U4BYTE BaseID, RT_U4BYTE MsgType, RT_U4BYTE PeerIndex)
+{
+    RT_U2BYTE OwnerList[0x3F8];
+    RT_U2BYTE OwnerID;
+    RT_U4BYTE TokenMsgType;
+    RT_U4BYTE OwnerListSize;
+    RT_U4BYTE i, bit, idx, id;
+    RT_U1BYTE mask;
+    RT_U2BYTE *pOwners = OwnerList;
+
+    OwnerID = 0xFFFF;
+    OwnerListSize = 0;
+    TokenMsgType = MsgType;
+    if (pConnInfo->bUseToken == 0) return;
+    memset(pOwners, 0, sizeof(OwnerList));
+    if (HostProcessTokenMessage((NetTypeConnectionInfo *)pConnInfo, TokenID, &OwnerID, pTokenList, TokenListSize, BaseID, pOwners, &OwnerListSize, &TokenMsgType, PeerIndex) != NetErrorNone) return;
+    if (MsgType - 1 < 3) {
+        if ((*(int (**)(void *, int, int, int, int))(gP2PInterfacePtr + 0x7C))(pConnInfo->pP2P, TokenID, OwnerID, TokenMsgType, PeerIndex & 0xFFFF) != 0) return;
+    } else {
+        if ((*(int (**)(void *, int, int, void *, int, void *, int, int))(gP2PInterfacePtr + 0x80))(pConnInfo->pP2P, BaseID, TokenListSize & 0xFF, pTokenList, TokenMsgType, pOwners, OwnerListSize, PeerIndex & 0xFFFF) != 0) return;
+    }
+    {
+        NetTokenCallbackData Data;
+
+        if (pConnInfo->pTokenCallback == 0) return;
+        if (pConnInfo == 0) return;
+        memset(&Data, 0, sizeof(Data));
+        Data.pUserData = pConnInfo->pTokenUserData;
+        if (TokenMsgType == 7 || TokenMsgType == 8 || TokenMsgType == 10 || TokenMsgType == 9) {
+            Data.TokenID = TokenID;
+            Data.OwnerID = OwnerID;
+            Data.pConnInfo = pConnInfo;
+            pConnInfo->pTokenCallback(&Data);
+            return;
+        }
+        idx = 0;
+        if (OwnerListSize == 1) OwnerID = OwnerList[0];
+        for (i = 0; i < TokenListSize; i++) {
+            for (bit = 0; bit < 8; bit++) {
+                mask = 1 << bit;
+                if (pTokenList[i] & mask) {
+                    id = i * 8 + bit + BaseID;
+                    if (OwnerListSize >= 2) OwnerID = OwnerList[idx];
+                    Data.TokenID = id;
+                    Data.pConnInfo = pConnInfo;
+                    idx++;
+                    Data.OwnerID = OwnerID;
+                    pConnInfo->pTokenCallback(&Data);
+                }
+            }
+        }
+    }
+}
 
 void MEDIUS_DMETOKEN_SECTION(TokenNotifyEvent) TokenNotifyEvent(NetTypeConnectionInfo *pConnInfo, int Event)
 {

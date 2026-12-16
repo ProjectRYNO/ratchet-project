@@ -28,6 +28,46 @@ extern int mediusBillingLoaded;
 extern char *strncpy(char *, const char *, unsigned int);
 extern int sprintf(char *, const char *, ...);
 
+typedef struct { int w[25]; } MediusBillingExtra;
+typedef struct {
+    /* 0x000 */ int LoginValue;
+    /* 0x004 */ int Field4;
+    /* 0x008 */ char AccountName[0x100];
+    /* 0x108 */ char Password[0x40];
+    /* 0x148 */ MediusBillingExtra Extra;
+    char pad1AC[4];
+} MediusBillingLoginParams;
+typedef struct {
+    /* 0x000 */ void *pUserData;
+    /* 0x004 */ unsigned char Ver0;
+    /* 0x005 */ unsigned char Ver1;
+    /* 0x008 */ int LoginValue;
+    /* 0x00C */ int Field4;
+    /* 0x010 */ char AccountName[0x100];
+    /* 0x110 */ char Password[0x40];
+    /* 0x150 */ MediusBillingExtra Extra;
+} MediusBillingLoginRequest;
+extern int D_169BC0;
+extern char D_169BC8[];
+extern int D_169BDC;
+extern void (*D_169C90)(int, unsigned int *, void *);
+extern void *D_169CC0;
+extern int FUN_01ed5538(void);
+extern int FUN_01ed5528(void);
+
+typedef struct {
+    void *pEcho;
+    int Status;
+    char Major;
+    char Minor;
+    char pad[6];
+    unsigned int LoginValue;
+    short Length;
+    char Text[1];
+} MediusBillingLoginResponse;
+
+void MediusBillingLogInCallback(void *a0, void *a1, void *a2, MediusBillingLoginResponse *pResp);
+
 mbill_Result MEDIUS_BILLING_SECTION(MediusBillingClientVersion) MediusBillingClientVersion(char *pVersion, int buffSize)
 {
     char version[64];
@@ -67,9 +107,59 @@ mbill_Result MEDIUS_BILLING_SECTION(MediusBillingIsLoaded) MediusBillingIsLoaded
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusBilling", func_01ED4478);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusBilling", MediusBillingAccountLogin);
+int MEDIUS_BILLING_SECTION(MediusBillingAccountLogin) MediusBillingAccountLogin(MediusBillingLoginParams *pParams, void *pfCallback, void *pUserData)
+{
+    MediusBillingLoginRequest req;
+    int ver;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusClientLibrary/src/MediusBilling", MediusBillingLogInCallback);
+    if (!mediusBillingLoaded || (ver = FUN_01ed5538()) != 1) return -5;
+    if (!FUN_01ed5528()) return -6;
+    D_169BDC = pParams->LoginValue;
+    strncpy(D_169BC8, pParams->AccountName, 0x14);
+    D_169C90 = pfCallback;
+    D_169CC0 = MediusBillingLogInCallback;
+    D_169BC8[0x13] = 0;
+    switch (D_169BC0) {
+    case 1: case 2: case 3: case 4:
+        {
+            req.Ver0 = ver;
+            req.Ver1 = ver;
+            req.LoginValue = pParams->LoginValue;
+            req.Field4 = pParams->Field4;
+            req.pUserData = pUserData;
+            strncpy(req.AccountName, pParams->AccountName, 0x100);
+            req.AccountName[0xFF] = 0;
+            strncpy(req.Password, pParams->Password, 0x40);
+            req.Password[0x3F] = 0;
+            req.Extra = pParams->Extra;
+            return MediusSendMessage(1, 0xDE, sizeof(req), &req) != 0 ? -7 : 0;
+        }
+    default:
+        return 0;
+    }
+}
+
+void MEDIUS_BILLING_SECTION(MediusBillingLogInCallback) MediusBillingLogInCallback(void *a0, void *a1, void *a2, MediusBillingLoginResponse *pResp)
+{
+    unsigned int value;
+    void *echo = pResp->pEcho;
+    int status;
+
+    sprintf(mediusBillingServerVersion, "Medius Billing Service Version %d.%d", pResp->Major, pResp->Minor);
+    strncpy(D_169BC8, pResp->Text, pResp->Length);
+    status = pResp->Status;
+    if (status == 0) {
+        value = pResp->LoginValue;
+        switch (value) {
+        case 2: case 3:
+            mediusBillingState = 2;
+            break;
+        }
+    } else {
+        value = 0;
+    }
+    if (D_169C90) D_169C90(status, &value, echo);
+}
 
 mbill_Result MEDIUS_BILLING_SECTION(MediusBillingAccountLogout) MediusBillingAccountLogout(MediusBillingLogoutCallback Callback, void *cbEcho)
 {

@@ -147,6 +147,9 @@ extern int mediusNetOpen;
 extern int NetIClose(void);
 extern int rt_mutex_destroy(void *mutex);
 extern void ClearInterfacePointers(void);
+extern int NetIInitialize(NetInitializeInParams *pIn, void *pOut);
+extern int rt_mutex_create(void *mutex);
+typedef struct { int a; int ErrorCode; } NetInitOut2;
 
 int MEDIUS_DME_SECTION(NetGetClientVersion) NetGetClientVersion(char *ReturnedVersion)
 {
@@ -180,7 +183,49 @@ int MEDIUS_DME_SECTION(NetSetDefaultInitializeParams) NetSetDefaultInitializePar
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/Dme", NetInitialize);
+int MEDIUS_DME_SECTION(NetInitialize) NetInitialize(NetInitializeInParams *pIn, NetInitOut2 *pOut)
+{
+    int bDefault;
+    int result;
+    int err;
+    gDmeGlobals->bInitialized = 0;
+    if (pOut == 0) return 0x17;
+    pOut->ErrorCode = 0x12;
+    pOut->a = 1;
+    if (pIn == 0) {
+        pOut->ErrorCode = 0x17;
+        return 0x17;
+    }
+    bDefault = pIn->bDefaultSet;
+    if (bDefault != 1) {
+        pOut->ErrorCode = 0x26;
+        return 0x17;
+    }
+    if (mediusNetOpenCount != 0) {
+        mediusNetOpenCount++;
+        pOut->ErrorCode = 0;
+        return 0;
+    }
+    if (gDmeGlobals->bInitialized != 0 || rt_mutex_create(gDmeGlobals->Mutex) != 0) {
+        pOut->ErrorCode = 0x2B;
+        return 0x2B;
+    }
+    gDmeGlobals->bInitialized = bDefault;
+    mediusNetOpen = bDefault;
+    err = NetMapRtError(NetMutexLock());
+    if (err != 0) return err;
+    result = NetIInitialize(pIn, pOut);
+    err = NetMapRtError(NetMutexUnlock());
+    if (err != 0) return err;
+    if (result != 0) {
+        mediusNetOpenCount = bDefault;
+        mediusNetOpen = 0;
+        return result;
+    }
+    mediusNetOpenCount = bDefault;
+    mediusNetOpen = bDefault;
+    return err;
+}
 
 int MEDIUS_DME_SECTION(NetClose) NetClose(void)
 {

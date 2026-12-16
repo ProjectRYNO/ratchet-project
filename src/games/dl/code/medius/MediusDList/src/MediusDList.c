@@ -39,7 +39,12 @@ typedef struct {
 } MediusMessage;
 
 typedef struct {
-    MediusErrorCode (*constructIn)(MediusMessage *, void *);
+    /* 0x00 */ MediusErrorCode (*constructIn)(MediusMessage *, void *);
+    /* 0x04 */ MediusErrorCode (*constructOut)(MediusMessage *, unsigned int);
+    /* 0x08 */ void *pad8;
+    /* 0x0C */ MediusErrorCode (*send)(MediusMessage *, void *);
+    /* 0x10 */ void *pad10[3];
+    /* 0x1C */ unsigned int (*getObjectSize)(unsigned int);
 } MediusMessageInterface;
 
 typedef struct {
@@ -73,7 +78,7 @@ extern MediusMessageInterface MediusMessage_I;
 
 void *memset(void *, int, unsigned int);
 int rt_parse_reg_parser(int, int, void *);
-void ParseMsg_(MediusMessage *pMsg);
+int ParseMsg_(MediusMessage *pMsg);
 void DestroyPlayerListMetaType(void);
 void MediusDListCleanUpSubscriptions(void);
 void ErrorEvent_(MediusDListSubscription *pSubscription, MediusMessage *pMsg, MediusCallbackStatus error, int extent, unsigned int retryTimeout);
@@ -89,7 +94,9 @@ MediusErrorCode SendDRequest_(MediusDListSubscription *pSubscription, int reques
 MediusErrorCode SendSubscription_(MediusDListSubscription *pSubscription, MediusTransactionId *pTransactionId);
 void FreeSubscription_(MediusDListSubscription *pSubscription);
 typedef struct {
-    unsigned int (*getMask)(MediusDType *);
+    /* 0x00 */ unsigned int (*getMask)(MediusDType *);
+    /* 0x04 */ void *pad4[2];
+    /* 0x0C */ MediusDMetaType *(*getMetaType)(MediusDType *);
 } MediusDTypeInterface;
 extern MediusDTypeInterface MediusDType_I;
 MediusBool SuscriptionIsValid_(MediusDListSubscription *pSubscription);
@@ -173,9 +180,131 @@ int MEDIUS_DLIST_SECTION(MediusGetInterestId) MediusGetInterestId(unsigned int i
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList", SendSubscription_);
+typedef struct { // 0x18
+    /* 0x00 */ int worldId;
+    /* 0x04 */ int sourceClientIndex;
+    /* 0x08 */ int msgClass;
+    /* 0x0C */ int msgType;
+    /* 0x10 */ MediusTransactionId transactionId;
+    /* 0x14 */ unsigned int clientContextId;
+} MediusMessageDest;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList", subscribe);
+typedef struct { // 0x14
+    /* 0x00 */ unsigned int fieldMask;
+    /* 0x04 */ unsigned int instanceId;
+    /* 0x08 */ unsigned int relationId;
+    /* 0x0C */ int filterId;
+    /* 0x10 */ unsigned short listId;
+    /* 0x12 */ char level;
+} MediusDListSubscribe;
+
+typedef struct { // 0x10
+    /* 0x00 */ unsigned int fieldMask;
+    /* 0x04 */ unsigned short listId;
+    /* 0x08 */ unsigned int instanceId;
+    /* 0x0C */ char request;
+} MediusDListRequest;
+
+typedef struct { // 0x18
+    /* 0x00 */ MediusCallbackStatus error;
+    /* 0x04 */ unsigned int fieldMask;
+    /* 0x08 */ unsigned int timeStamp;
+    /* 0x0C */ unsigned int assocMask;
+    /* 0x10 */ unsigned int subscriptionMask;
+    /* 0x14 */ unsigned char action;
+    /* 0x15 */ unsigned char numRows;
+} MediusDListUpdate;
+
+MediusMessageDest MediusMessageDestCreate(int worldId, int sourceClientIndex, int msgClass, int msgType, MediusTransactionId transactionId, unsigned int clientContextId);
+MediusErrorCode MediusDListSubscribePack(int mode, MediusMessage *msg, MediusDListSubscribe *subscription);
+MediusErrorCode MediusDListRequestPack(int mode, MediusMessage *msg, MediusDListRequest *pRequest);
+MediusErrorCode MediusDListUpdatePack(int mode, MediusMessage *msg, MediusDListUpdate *update);
+int UpdateDList_(MediusDListUpdate *pUpdate, MediusMessage *pMsg, MediusDListSubscription *pSubscription, char *pRowData);
+
+typedef struct MediusDArgList_ MediusDArgList;
+typedef struct { // 0x38
+    /* 0x00 */ MediusErrorCode (*construct)(MediusDArgList *pArgList, RT_PACK_BUFFER *pMsg, MediusDMetaType *pMetaType, unsigned int fieldMask);
+    /* 0x04 */ void *destruct;
+    /* 0x08 */ unsigned short (*getTopFieldId)(MediusDArgList *pArgList);
+    /* 0x0C */ void *getTopTypeId;
+    /* 0x10 */ void *popField;
+    /* 0x14 */ MediusErrorCode (*popFieldData)(MediusDArgList *pArgList, void *pFieldData, unsigned int size);
+    /* 0x18 */ void *pushField;
+    /* 0x1C */ void *pushRowData;
+    /* 0x20 */ void *popRowData;
+    /* 0x24 */ void (*rewindMask)(MediusDArgList *pArgList);
+    /* 0x28 */ MediusErrorCode (*flush)(MediusDArgList *pArgList);
+    /* 0x2C */ void *getNumArguments;
+    /* 0x30 */ unsigned int (*getObjectSize)(void);
+} MediusDArgListInterface;
+extern const MediusDArgListInterface MediusDArgList_I;
+typedef struct { // MediusDType function table at 0x001994A8 (MediusDType_I is its +0x28 slot)
+    /* 0x00 */ void *slot00[13];
+    /* 0x34 */ MediusDMetaType *(*getMetaType)(MediusDType *pType);
+} MediusDTypeTable;
+extern const MediusDTypeTable D_1994A8;
+
+MediusErrorCode MEDIUS_DLIST_SECTION(SendSubscription_) SendSubscription_(MediusDListSubscription *pSubscription, MediusTransactionId *pTransactionId)
+{
+    MediusDListSubscribe sub;
+    MediusMessageDest dest;
+    MediusMessage *m;
+    MediusErrorCode result;
+    unsigned int (*gos)(unsigned int);
+    dest = MediusMessageDestCreate(0, 0, 4, 0x20, -1, 1 << pSubscription->instanceId);
+    gos = MediusMessage_I.getObjectSize;
+    m = __builtin_alloca(gos(0x14));
+    MediusMessage_I.constructOut(m, gos(0x14));
+    sub.listId = pSubscription->listId;
+    sub.level = pSubscription->serviceLevel;
+    sub.filterId = pSubscription->filterId;
+    sub.fieldMask = MediusDType_I.getMask(pSubscription->pRowType);
+    sub.relationId = pSubscription->relationId;
+    sub.instanceId = pSubscription->instanceId;
+    if (sub.fieldMask == 0) return -0x15;
+    result = MediusDListSubscribePack(1, m, &sub);
+    if (result != 0) return result;
+    result = MediusMessage_I.send(m, &dest);
+    if (result != 0) return result;
+    if (pTransactionId != 0) {
+        *pTransactionId = m->transactionId;
+        pSubscription->pendingTransactionId = m->transactionId;
+    }
+    return result;
+}
+
+MediusErrorCode MEDIUS_DLIST_SECTION(subscribe) subscribe(MediusDListSubscription **ppSubscription, MediusTransactionId *pTransactionId, unsigned int listId, unsigned int relationId, void *pFilter, MediusDType *pRowType, unsigned int level, MediusDListActionCallback pUserCallback, void *pUserData)
+{
+    unsigned int instanceId = GetNextInstanceId_();
+    MediusDListSubscription *pSubscription;
+    MediusErrorCode result;
+    if (pUserCallback == 0) return -0x15;
+    if (ppSubscription == 0) return -0x15;
+    if (pRowType == 0) return -0x15;
+    if (pFilter != 0) return -0x15;
+    if (level >= 5) return -0x15;
+    if (listId >= 2) return -0x15;
+    if (instanceId >= 32) return -0x17;
+    if (MediusDType_I.getMetaType(pRowType) != mediusDListMetaTypes[listId]) return -0x15;
+    pSubscription = &mediusDListSubscriptions[instanceId];
+    pSubscription->instanceId = instanceId;
+    pSubscription->pUserCallback = pUserCallback;
+    pSubscription->pUserData = pUserData;
+    pSubscription->pRowType = pRowType;
+    pSubscription->serviceLevel = level;
+    pSubscription->listId = listId;
+    pSubscription->relationId = relationId;
+    pSubscription->filterId = 0;
+    pSubscription->pInterestCallback = 0;
+    result = SendSubscription_(pSubscription, pTransactionId);
+    if (result != 0) {
+        memset(pSubscription, 0, 0x30);
+        return result;
+    }
+    *ppSubscription = pSubscription;
+    pSubscription->pendingRequestId = 1;
+    return result;
+}
 
 unsigned int MEDIUS_DLIST_SECTION(NextSubscriptionId_) NextSubscriptionId_(unsigned int subscriptionMask, unsigned int lastInstanceId)
 {
@@ -188,7 +317,32 @@ unsigned int MEDIUS_DLIST_SECTION(NextSubscriptionId_) NextSubscriptionId_(unsig
     return 32;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList", SendDRequest_);
+MediusErrorCode MEDIUS_DLIST_SECTION(SendDRequest_) SendDRequest_(MediusDListSubscription *pSubscription, int requestId, MediusTransactionId *pTransactionId)
+{
+    MediusDListRequest req;
+    MediusMessageDest dest;
+    MediusMessage *m;
+    MediusErrorCode result;
+    unsigned int (*gos)(unsigned int);
+    dest = MediusMessageDestCreate(0, 0, 4, 0x21, -1, 1 << pSubscription->instanceId);
+    gos = MediusMessage_I.getObjectSize;
+    m = __builtin_alloca(gos(0x10));
+    MediusMessage_I.constructOut(m, gos(0x10));
+    req.request = requestId;
+    req.listId = pSubscription->listId;
+    req.instanceId = pSubscription->instanceId;
+    req.fieldMask = MediusDType_I.getMask(pSubscription->pRowType);
+    if (req.fieldMask == 0) return -0x15;
+    result = MediusDListRequestPack(1, m, &req);
+    if (result != 0) return result;
+    result = MediusMessage_I.send(m, &dest);
+    if (result != 0) return result;
+    if (pTransactionId != 0) {
+        *pTransactionId = m->transactionId;
+        pSubscription->pendingTransactionId = m->transactionId;
+    }
+    return result;
+}
 
 MediusErrorCode MEDIUS_DLIST_SECTION(unsubscribe) unsubscribe(MediusDListSubscription *pSubscription, MediusTransactionId *pTransactionId)
 {
@@ -321,7 +475,65 @@ fail:
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList", UpdateDList_);
+int MEDIUS_DLIST_SECTION(UpdateDList_) UpdateDList_(MediusDListUpdate *pUpdate, MediusMessage *pMsg, MediusDListSubscription *pSubscription, char *pRowData)
+{
+    RT_PACK_BUFFER save;
+    RT_PACK_BUFFER next;
+    unsigned int rowId;
+    MediusDArgList *pArgList;
+    MediusDInterestCallback *pInterest;
+    int numRows;
+    unsigned short i;
+    int interestId;
+    unsigned int action;
+    MediusErrorCode result;
+
+    pArgList = __builtin_alloca(MediusDArgList_I.getObjectSize());
+    if (pUpdate == 0) return -0x15;
+    if (pMsg->buffer.begin == 0) return -0x15;
+    numRows = pUpdate->numRows;
+    result = MediusDArgList_I.construct(pArgList, &pMsg->buffer, D_1994A8.getMetaType(pSubscription->pRowType), pUpdate->fieldMask);
+    if (result != 0) return result;
+    if (numRows == 0) {
+        action = pUpdate->action;
+        if (ActionValid_(action, pSubscription->serviceLevel)) {
+            pSubscription->pUserCallback(action, pUpdate->error, pMsg->transactionId, 0, 0, 0, 0, pSubscription->pUserData);
+        }
+        return 0;
+    }
+    for (i = 0; i < (unsigned short)numRows; i++) {
+        MediusDArgList_I.rewindMask(pArgList);
+        save = pMsg->buffer;
+        if (MediusDArgList_I.getTopFieldId(pArgList) != 0) return -0x15;
+        if (D_1994A8.getMetaType(pSubscription->pRowType) == (MediusDMetaType *)pSubscription->pRowType) return -0x15;
+        result = MediusDArgList_I.popFieldData(pArgList, &rowId, 4);
+        if (result != 0) return result;
+        MediusDArgList_I.rewindMask(pArgList);
+        pMsg->buffer = save;
+        MediusDArgList_I.flush(pArgList);
+        next = pMsg->buffer;
+        MediusDArgList_I.rewindMask(pArgList);
+        pMsg->buffer = save;
+        action = pUpdate->action;
+        if (ActionValid_(action, pSubscription->serviceLevel)) {
+            pSubscription->pUserCallback(action, pUpdate->error, pMsg->transactionId, 0, (unsigned short)(numRows - i - 1), rowId, pArgList, pSubscription->pUserData);
+        }
+        interestId = MediusGetInterestId(pSubscription->listId);
+        if (((int *)pRowData)[interestId] == 0) {
+            pInterest = &(&mediusDListPlayerInterestCallback)[interestId];
+            if (pInterest != 0 && pInterest->pUserCallback != 0
+                && (pInterest->fieldMask & pUpdate->fieldMask) == pInterest->fieldMask
+                && ActionValidI_(pUpdate->action, pInterest->serviceLevel)) {
+                MediusDArgList_I.rewindMask(pArgList);
+                pMsg->buffer = save;
+                pInterest->pUserCallback(pUpdate->action, pUpdate->error, pMsg->transactionId, 0, (unsigned short)(numRows - i - 1), rowId, pArgList, pSubscription->pUserData);
+                ((int *)pRowData)[interestId] = 1;
+            }
+        }
+        pMsg->buffer = next;
+    }
+    return 0;
+}
 
 void MEDIUS_DLIST_SECTION(FreeSubscription_) FreeSubscription_(MediusDListSubscription *pSubscription)
 {
@@ -341,7 +553,63 @@ void MEDIUS_DLIST_SECTION(ServiceTransaction_) ServiceTransaction_(MediusMessage
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/MediusDList/src/MediusDList", ParseMsg_);
+int MEDIUS_DLIST_SECTION(ParseMsg_) ParseMsg_(MediusMessage *pMsg)
+{
+    MediusDListUpdate update;
+    RT_PACK_BUFFER save;
+    char rowData[0x80];
+    MediusDListSubscription *pSubscription;
+    unsigned int mask;
+    unsigned int id;
+    int result;
+    int action;
+    int status;
+
+    switch (pMsg->transactionState) {
+    case 0:
+    case 3:
+        memset(rowData, 0, 0x80);
+        result = MediusDListUpdatePack(2, pMsg, &update);
+        if (result != 0) return result;
+        if (!(update.assocMask & 3)) return -0x15;
+        mask = update.subscriptionMask;
+        if (mask == 0) return -0x15;
+        for (id = NextSubscriptionId_(mask, 0); id != 32; id = NextSubscriptionId_(mask, id + 1)) {
+            pSubscription = &mediusDListSubscriptions[id];
+            save = pMsg->buffer;
+            result = UpdateDList_(&update, pMsg, pSubscription, rowData);
+            pMsg->buffer = save;
+            ServiceTransaction_(pMsg, pSubscription);
+            if (result != 0) {
+                Fault_(pSubscription, pMsg);
+                return result;
+            }
+        }
+        break;
+    case 2:
+    case 4:
+        mask = pMsg->clientContextId;
+        if (pMsg->transactionState == 4) {
+            action = 1;
+            status = pMsg->exceptionEvent.error;
+        } else {
+            status = pMsg->status;
+            action = 2;
+        }
+        for (id = NextSubscriptionId_(mask, 0); id != 32; id = NextSubscriptionId_(mask, id + 1)) {
+            pSubscription = &mediusDListSubscriptions[id];
+            pSubscription->pUserCallback(action, status, pMsg->transactionId, pMsg->transactionState == 4 ? &pMsg->exceptionEvent : 0, 0, 0, 0, pSubscription->pUserData);
+            ServiceTransaction_(pMsg, pSubscription);
+            if ((unsigned int)pMsg->exceptionEvent.exceptExtent >= 200) FreeSubscription_(pSubscription);
+        }
+        break;
+    case 1:
+    default:
+        if (pMsg->transactionState != 1) return -0x15;
+        break;
+    }
+    return 0;
+}
 
 int MEDIUS_DLIST_SECTION(CallbackDListResponseHandler_) CallbackDListResponseHandler_(int connectionIndex, int worldId, int sourceClientIndex, void *pMsgData)
 {
