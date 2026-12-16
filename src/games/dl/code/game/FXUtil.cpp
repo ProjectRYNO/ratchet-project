@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "mathutil.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
 
@@ -56,6 +57,36 @@ void CubicLineSet_InitAsLightning(void *, FXU_CubicLineSet_t &, int, int, int, i
 float FastSin(float) __asm__("FastSin");
 float FastCos(float) __asm__("FastCos");
 
+
+struct FXU_CubicLineStatic_t {
+	/* 0x00 */ int iNumPoints;
+	/* 0x04 */ int coreBlendMode;
+	/* 0x08 */ int coreTexture;
+	/* 0x0c */ float fCoreTexturePerPoint;
+	/* 0x10 */ float fCoreTextureOfs;
+	/* 0x14 */ int iCoreScrollFrames;
+	/* 0x18 */ int glowBlendMode;
+	/* 0x1c */ int glowTexture;
+	/* 0x20 */ float fGlowTexturePerPoint;
+	/* 0x24 */ float fGlowTextureOfs;
+	/* 0x28 */ int iGlowScrollFrames;
+	/* 0x2c */ float fTangentOccRateMin;
+	/* 0x30 */ float fTangentOccRateMax;
+	/* 0x34 */ float fTangentOccAmpMin;
+	/* 0x38 */ float fTangentOccAmpMax;
+	/* 0x3c */ float fPointRandomOfs;
+	/* 0x40 */ float fCoreWidthMin;
+	/* 0x44 */ float fCoreWidthMax;
+	/* 0x48 */ float fGlowScaleMin;
+	/* 0x4c */ float fGlowScaleMax;
+	/* 0x50 */ float fAlphaScaleMin;
+	/* 0x54 */ float fAlphaScaleMax;
+	/* 0x58 */ int iPad[2];
+};
+FXU_CubicLineStatic_t *CubicLineStylesTable[3] __asm__("D_21EC58") GAME_GP_DATA = {0};
+void MB_randVector(vec4 &, float, float) __asm__("MB_randVector");
+float MB_randRot() __asm__("MB_randRot");
+extern MathUtilities MU __asm__("D_222010");
 
 GAME_SECTION(CalcCycleFade) float CalcCycleFade(void *self, float fCycleFrac, int fadeType)
 {
@@ -633,7 +664,61 @@ GAME_SECTION(AttachPointToJoint) int AttachPointToJoint(void *self, void *pTarge
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", CubicLine_Init);
+GAME_SECTION(CubicLine_Init) void CubicLine_Init(void *self, FXU_CubicPoint *pEndPoints, int iNumEndPoints, void *pStyleIn, int preMadeStyle)
+{
+	FXU_CubicLineStatic_t *pStyle = (FXU_CubicLineStatic_t *)pStyleIn;
+	float fMinRate = 0.0f;
+	float fMaxRate = 0.0f;
+	FXU_CubicPoint *pCurrEndPoint;
+	s128 tmp1;
+	s128 tmp2;
+
+	pCurrEndPoint = pEndPoints;
+	if (pStyle) {
+		fMinRate = pStyle->fTangentOccRateMin * 0.017453292f * 0.016666668f;
+		fMaxRate = pStyle->fTangentOccRateMax * 0.017453292f * 0.016666668f;
+		{
+			int iPoint;
+			for (iPoint = 0; iPoint < iNumEndPoints; iPoint++) pCurrEndPoint[iPoint].style = 0;
+		}
+	} else if (preMadeStyle) {
+		pStyle = CubicLineStylesTable[preMadeStyle];
+		fMinRate = pStyle->fTangentOccRateMin * 0.017453292f * 0.016666668f;
+		fMaxRate = pStyle->fTangentOccRateMax * 0.017453292f * 0.016666668f;
+		pCurrEndPoint->style = preMadeStyle;
+		{
+			int iPoint;
+			for (iPoint = 1; iPoint < iNumEndPoints; iPoint++) pCurrEndPoint[iPoint].style = 0;
+		}
+	}
+	pEndPoints->count = iNumEndPoints;
+	pEndPoints->bDisabled = 0;
+	int iPoint;
+	for (iPoint = 0; iPoint < iNumEndPoints; iPoint++) {
+		float a;
+		register s128 sc __asm__("vf15");
+		s128 pair;
+		VU0_OP("vsub.xyzw %0, $vf0, $vf0" : "=j"(tmp1));
+		if (pCurrEndPoint->style) pStyle = CubicLineStylesTable[pCurrEndPoint->style];
+		MB_randVector(pCurrEndPoint->vTangent, pStyle->fTangentOccAmpMin, pStyle->fTangentOccAmpMax);
+		a = MB_randRot();
+		tmp2 = MU.GetVectorSphere(1.0f, a, MB_randRot());
+		{
+			register int bits __asm__("$2");
+			FLOAT_BITS_REG(bits, MB_randRange(fMinRate, fMaxRate) * 0.5f);
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(sc) : "r"(bits));
+		}
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(sc) : "i"(VU0_SIN_COS));
+		{
+			register s128 q __asm__("vf1");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(q) : "r"(pair));
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(tmp2) : "j"(q));
+			VU0_OP("vsuby.w %0, %1, %2y" : "+j"(tmp2) : "j"(tmp1), "j"(q));
+		}
+		pCurrEndPoint->vTangentOccQuat.v = tmp2;
+		pCurrEndPoint++;
+	}
+}
 
 GAME_SECTION(CubicLine_Update) void CubicLine_Update(void *pThis, FXU_CubicPoint *pEndPoints, int iNumEndPoints)
 {

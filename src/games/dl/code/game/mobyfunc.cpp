@@ -62,7 +62,7 @@ void DmaMobyTextures() __asm__("DmaMobyTextures");
 void ProcessMobyShadows() __asm__("ProcessMobyShadows");
 void ProcessMobyTeamTexs() __asm__("ProcessMobyTeamTexs");
 void DrawMobysSetup() __asm__("DrawMobysSetup");
-void *MobyProc(moby *, void *, long, int) __asm__("FUN_00470bf0");
+void *MobyProc(moby *, void *, long, int) __asm__("MobyProc");
 void SetMobyLights(moby *, int, int, int, int) __asm__("SetMobyLights");
 void *SetupMobyVars(int, void *) __asm__("SetupMobyVars");
 void ProcessMobyAnimData() __asm__("ProcessMobyAnimData");
@@ -162,6 +162,17 @@ s128 *GetMobyAnimJointOffset(MobyInstance *, int) __asm__("GetMobyAnimJointOffse
 void PostUpdateMoby(moby *) __asm__("PostUpdateMoby");
 
 void AttachManipulator(MobyInstance *pMoby, int animJoint, Manipulator *pManip) __asm__("AttachManipulator");
+
+struct M9732_Interface_t { // 0x14
+	/* 0x00 */ int (*IsHillHighlightOnScreen)();
+	/* 0x04 */ int (*BuildHillHighlightPrimList)(void *, int);
+	/* 0x08 */ int (*GetHillHighlightColor)();
+	/* 0x0c */ int (*GetHillHighlightAlpha)();
+	/* 0x10 */ int (*GetHillHighlightPrimListSize)();
+};
+extern char *ShadowScratchPad __asm__("ShadowScratchPad");
+extern int ShadowScratchPadSize __asm__("ShadowScratchPadSize");
+void DrawShadow(void *, int, int, int, int) __asm__("DrawShadow");
 
 GAME_SECTION(CreateMoby) MobyInstance *CreateMoby(int mClass, int var_size)
 {
@@ -400,7 +411,47 @@ JUNK_ASM(func_0046CCB0,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", ProcessMobyShadows);
+GAME_SECTION(ProcessMobyShadows) void ProcessMobyShadows()
+{
+	M9732_Interface_t *pInterface;
+	qword *dmaMarker;
+	int bClearStencil;
+	int active;
+	pInterface = (M9732_Interface_t *)MobyGetInterface(0x2604, 0, sizeof(M9732_Interface_t));
+	active = pInterface ? pInterface->IsHillHighlightOnScreen() : 0;
+	if (MobyShadowCnt == 0 && active == 0) {
+		(*((qword *)MobyShadowMarker))[0] = 0x10000000;
+		(*((qword *)MobyShadowMarker))[1] = 0;
+		(*((qword *)MobyShadowMarker))[2] = 0;
+		(*((qword *)MobyShadowMarker))[3] = 0;
+	} else {
+		bClearStencil = 1;
+		dmaMarker = vu1_bufPtr++;
+		(*((qword *)MobyShadowMarker))[0] = 0x20000000;
+		(*((qword *)MobyShadowMarker))[1] = (int)vu1_bufPtr;
+		(*((qword *)MobyShadowMarker))[2] = 0;
+		(*((qword *)MobyShadowMarker))[3] = 0;
+		if (active && pInterface->BuildHillHighlightPrimList(ShadowScratchPad, ShadowScratchPadSize)) {
+			bClearStencil = 0;
+			int iShadowColor = pInterface->GetHillHighlightColor();
+			int iShadowAlpha = pInterface->GetHillHighlightAlpha();
+			DrawShadow(ShadowScratchPad, iShadowColor, iShadowAlpha, 1, 1);
+		}
+		if (MobyShadowCnt) {
+			ShadowBuildPrimList(ShadowScratchPad, ShadowScratchPadSize);
+			DrawShadow(ShadowScratchPad, 0, 0x20, bClearStencil, 0);
+		}
+		(*vu1_bufPtr)[0] = 0x20000000;
+		(*vu1_bufPtr)[1] = (int)(((qword *)MobyShadowMarker) + 1);
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = 0;
+		vu1_bufPtr++;
+		(*dmaMarker)[0] = 0x20000000;
+		(*dmaMarker)[1] = (int)vu1_bufPtr;
+		(*dmaMarker)[2] = 0;
+		(*dmaMarker)[3] = 0;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", ProcessMobyTeamTexs);
 

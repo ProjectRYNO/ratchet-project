@@ -51,7 +51,7 @@ extern s32 *gNumLocalHeroes;
 extern hudGlobals Hud;
 extern char sDroppedPlayerMsg[10][48];
 extern s32 sNumDroppedPlayerMsgs;
-void FontSet(s32) __asm__("FUN_00454350");
+void FontSet(s32) __asm__("FontSet");
 void FontPrintScaled(float, float, unsigned long, char *, s32, float) __asm__("FontPrintScaled");
 u32 strlen(const char *) __asm__("strlen");
 s32 GB_DisplayDroppedPlayerMsg(MobyInstance *) __asm__("GB_DisplayDroppedPlayerMsg");

@@ -1,5 +1,7 @@
 #include "common.h"
 #include "game_section.h"
+#include "stream.h"
+#include "camera.h"
 #include "game_vu0.h"
 #include "fastfunc.h"
 #include "mobyutil.h"
@@ -150,6 +152,42 @@ void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
 int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
 int CollHotspot() __asm__("CollHotspot");
 bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4 &vel, float gmag, bool isMagneGrav) __asm__("WPN_MP_AddGravity");
+
+void SetMobyAmbientLights(moby *, int, int, int) __asm__("SetMobyAmbientLights");
+
+extern "C" void snd_PauseAllSoundsInGroup(int);
+extern "C" int sprintf(char *, const char *, ...);
+extern "C" int strlen(const char *);
+void music_Pause(int) __asm__("music_Pause");
+moby *WPN_CreateMoby(int mobyClass, int oClass, MobyInstance *pReserve) __asm__("WPN_CreateMoby");
+void BangelizeWeapons(MobyInstance *, int, int) __asm__("BangelizeWeapons");
+extern StreamInterface StreamSys __asm__("StreamSys");
+extern int g_stream_handle __asm__("g_stream_handle");
+extern int gFadeVolumes[6] __asm__("gFadeVolumes");
+extern float ScreenFade[2] __asm__("ScreenFade");
+int WPN_UPGRADE_SOUND_QUEUED __asm__("WPN_UPGRADE_SOUND_QUEUED") GAME_GP_DATA = 0;
+int WPN_UPGRADE_SOUND_FAILSAFE_TIMER __asm__("WPN_UPGRADE_SOUND_FAILSAFE_TIMER") GAME_GP_DATA = 0;
+int _WPN_UPGRADE_MODE_TRANS_TIMER __asm__("_WPN_UPGRADE_MODE_TRANS_TIMER") GAME_GP_DATA = 20;
+static inline bool music_StreamActive(unsigned int handle)
+{
+	int state;
+	bool active = false;
+	if (StreamSys.GetState(handle, &state) != 0 && state != 0) active = true;
+	return active;
+}
+void WPN_UpgradeModeInit(Hero *pHero) __asm__("WPN_UpgradeModeInit");
+void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");
+extern int WPN_loopcount[] __asm__("WPN_loopcount");
+extern int WPN_fonttimer[] __asm__("WPN_fonttimer");
+extern u8 *WPN_fontNumber[] __asm__("WPN_fontNumber");
+int WPN_FontTicker(int index, int x, int y, u8 digit, int loops) __asm__("WPN_FontTicker");
+char *msg_string(int) __asm__("msg_string");
+extern char WPN_levelFormat[] __asm__("D_2208D0");
+int WPN_startStatus __asm__("WPN_startStatus") GAME_GP_DATA = 0;
+int WPN_pwrstart __asm__("WPN_pwrstart") GAME_GP_DATA = 0;
+int WPN_pwrend __asm__("WPN_pwrend") GAME_GP_DATA = 0;
+int WPN_scrollTimer __asm__("WPN_scrollTimer") GAME_GP_DATA = 0;
+void WPN_FontScroll() __asm__("WPN_FontScroll");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
@@ -471,7 +509,59 @@ GAME_SECTION(WPN_SetUpgradeGadgetMode) void WPN_SetUpgradeGadgetMode(int gadget,
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpgradeModeInit);
+GAME_SECTION(WPN_UpgradeModeInit) void WPN_UpgradeModeInit(Hero *pHero)
+{
+	int rootID;
+	int mobyClass;
+	int nextLevel;
+
+	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
+	_WPN_umv.heroPos = pHero->pos;
+	_WPN_umv.heroRot = *(vec4 *)&pHero->rot;
+	_WPN_umv.camSavedPos = Camera.pos;
+	_WPN_umv.camSaveduMtx = Camera.uMtx;
+	*(vec4 *)&_WPN_umv.camSavedRot = Camera.rot;
+	_WPN_umv.savedFadeVolumes[0] = gFadeVolumes[0];
+	_WPN_umv.savedFadeVolumes[1] = gFadeVolumes[1];
+	_WPN_umv.savedScreenFade = ScreenFade[0];
+	_WPN_umv.doZoom = 0;
+	snd_PauseAllSoundsInGroup(0xcd);
+	music_Pause(0);
+	snd_FlushSoundCommands();
+	if (!music_StreamActive(g_stream_handle)) {
+		g_stream_handle = StreamSys.Queue(0x50, 4, 0, 0);
+		WPN_UPGRADE_SOUND_QUEUED = 1;
+		WPN_UPGRADE_SOUND_FAILSAFE_TIMER = 0;
+	}
+	_WPN_umv.blackOverlayAlpha = 0;
+	_WPN_umv.state = 0;
+	_WPN_umv.transTimer = _WPN_UPGRADE_MODE_TRANS_TIMER;
+	_WPN_umv.transTimerInv = 1.0f / (float)_WPN_UPGRADE_MODE_TRANS_TIMER;
+	_WPN_umv.updateHero = 0;
+	_WPN_umv.updateCamera = 0;
+	_WPN_umv.scanTimer = 0x84;
+	_WPN_umv.bGlowUp = 1;
+	_WPN_umv.fStep[0] = 0.0f;
+	_WPN_umv.fStep[1] = 0.0f;
+	_WPN_umv.glowTimer = 0;
+	_WPN_umv.drawEnv = 1;
+	rootID = _WPN_umv.weaponId;
+	mobyClass = GadgetBox::GetGadgetDef(rootID, 0).mobyClass;
+	nextLevel = _WPN_umv.curLevel + 1;
+	for (int i = 0; i < 4; i++) _WPN_umv.pGadget[i] = 0;
+	_WPN_umv.pGadget[0] = WPN_CreateMoby(mobyClass, -1, _WPN_umv.pReserveMoby[0]);
+	if (rootID == 2) _WPN_umv.pGadget[1] = WPN_CreateMoby(mobyClass, -1, _WPN_umv.pReserveMoby[1]);
+	_WPN_umv.pGadget[2] = WPN_CreateMoby(mobyClass, -1, _WPN_umv.pReserveMoby[2]);
+	_WPN_umv.pGadget[3] = WPN_CreateMoby(0x2715, -1, _WPN_umv.pReserveMoby[3]);
+	_WPN_umv.pGadget[3]->scale = 0.01f;
+	for (int i = 0; i < 4; i++) {
+		if (_WPN_umv.pGadget[i] && _WPN_umv.pGadget[i]->state != 0xfe && _WPN_umv.pGadget[i]->state != 0xfd) {
+			_WPN_umv.pGadget[i]->modeBits |= 0x41;
+			BangelizeWeapons(_WPN_umv.pGadget[i], rootID, nextLevel);
+		}
+	}
+	_WPN_umv.aligned = 1;
+}
 
 GAME_SECTION(WPN_UpgradeModeUnInit) void WPN_UpgradeModeUnInit()
 {
@@ -499,15 +589,139 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CreateMoby
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DeleteMoby);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", FUN_004eb388);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpgradeModeUpdate);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_PostFX_Showcase);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_PostFX_Screen);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_FontTicker);
+GAME_SECTION(WPN_FontTicker) int WPN_FontTicker(int index, int x, int y, u8 digit, int loops)
+{
+	if (WPN_loopcount[index] >= 0) {
+		int g = 0x78;
+		int b = 0x78;
+		u8 fnc1 = '3';
+		u8 fnc2 = '2';
+		u8 *fn1 = &fnc1;
+		u8 *fn2 = &fnc2;
+		float t;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_FontScroll);
+		if (*WPN_fontNumber[index] == '8') {
+			fnc2 = *WPN_fontNumber[index] + 1;
+			fnc1 = '0';
+		} else if (*WPN_fontNumber[index] == '9') {
+			fnc1 = '1';
+			fnc2 = '0';
+		} else {
+			fnc1 = *WPN_fontNumber[index] + 2;
+			fnc2 = *WPN_fontNumber[index] + 1;
+		}
+		t = (float)WPN_fonttimer[index] / 6.0f;
+		FontPrint(x, y, (int)(t * 180.0f) << 24 | g << 16 | b << 8 | 0x78, (char *)fn1, 1, 2.0f, t * 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		FontPrint(x, y + t * 20.0f, 0xb4 << 24 | g << 16 | b << 8 | 0x78, (char *)fn2, 1, 2.0f, 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		FontPrint(x, (y + 20) + t * 20.0f, (int)((1.0f - t) * 180.0f) << 24 | g << 16 | b << 8 | 0x78, (char *)WPN_fontNumber[index], 1, 2.0f, (1.0f - t) * 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		if (WPN_fonttimer[index] == 6) {
+			WPN_fonttimer[index] = 0;
+			if (*WPN_fontNumber[index] == '9') {
+				*WPN_fontNumber[index] = '0';
+				WPN_loopcount[index]++;
+			} else {
+				++*WPN_fontNumber[index];
+			}
+		} else {
+			WPN_fonttimer[index] += 2;
+		}
+		if (WPN_loopcount[index] == loops && *WPN_fontNumber[index] == digit && WPN_fonttimer[index] == 2) {
+			WPN_fonttimer[index] = 0;
+			WPN_loopcount[index] = -1;
+		}
+	} else if (WPN_loopcount[index] == -1) {
+		float t;
+		int alpha;
+
+		FontPrint(x, y + 10, (int)0xb4787878, (char *)WPN_fontNumber[index], 1, 2.0f, 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		t = (float)WPN_fonttimer[index] / 6.0f;
+		alpha = (int)(t * 120.0f + 120.0f) << 24;
+		FontPrint(x + 10, y + 20, alpha | 0x782d1e, (char *)WPN_fontNumber[index], 1, 2.0f - t + 2.0f, 2.0f - t + 2.0f, 4, false, 0x80000000, 0.0f, 0.0f);
+		FontPrint(x + 10, y + 20, alpha | 0x787878, (char *)WPN_fontNumber[index], 1, t * 3.0f + 2.0f, t * 3.0f + 2.0f, 4, false, 0x80000000, 0.0f, 0.0f);
+		if (WPN_fonttimer[index] == 6) WPN_loopcount[index] = -2;
+		WPN_fonttimer[index]++;
+	} else if (WPN_loopcount[index] == -3) {
+		FontPrint(x, y + 10, (int)0xb4787878, (char *)WPN_fontNumber[index], 1, 2.0f, 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		if (WPN_fonttimer[index] == 6) WPN_loopcount[index] = 0;
+		WPN_fonttimer[index]++;
+	} else {
+		FontPrint(x, y + 10, (int)0xb4787878, (char *)WPN_fontNumber[index], 1, 2.0f, 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+	}
+	return 0;
+}
+
+GAME_SECTION(WPN_FontScroll) void WPN_FontScroll()
+{
+	int rootID = _WPN_umv.weaponId;
+	float fX = 460.0f;
+	GadgetDef *pGadgetDef = &GadgetBox::GetGadgetDef(rootID, 0);
+	int curLevel = _WPN_umv.curLevel;
+	char cLevelString[3];
+	char start[7];
+	int strLen;
+	int len;
+
+	sprintf(cLevelString, WPN_levelFormat, curLevel + 2);
+	strLen = strlen(cLevelString);
+	if (strLen >= 2) fX = 445.0f;
+	FontPrint(fX, 110.0f, 0x78ffffff, msg_string(0x2f20), -1, 2.0f, 2.0f, 2, false, 0x80000000, 0.0f, 0.0f);
+	FontPrint(500.0f, 110.0f, 0x78ffffff, cLevelString, strLen, 2.0f, 2.0f, 2, false, 0x80000000, 0.0f, 0.0f);
+	FontPrint(500.0f, 90.0f, 0x784078ff, msg_string(pGadgetDef->quickSelectTag), -1, 1.4f, 1.4f, 2, false, 0x80000000, 0.0f, 0.0f);
+	if (curLevel < 9) {
+		ModBasicDef *pMod = &GadgetBox::GetModBasicDefDirectly(GadgetBox::GetDefaultBasicMod(rootID, curLevel + 1));
+		FontPrint(420.0f, 389.0f, 0x78ffffff, msg_string(pMod->sModTag), -1, 1.4f, 1.4f, 2, false, 0x80000000, 0.0f, 0.0f);
+		FontPrint(380.0f, 355.0f, 0x784078ff, msg_string(0x2558), -1, 1.4f, 1.4f, 2, false, 0x80000000, 0.0f, 0.0f);
+	}
+	sprintf(start, WPN_levelFormat, WPN_pwrstart);
+	len = strlen(start);
+	if (WPN_startStatus == 0) {
+		FontPrint(170.0f, 350.0f, 0x78787878, start, len, 2.0f, 2.0f, 0, false, 0x80000000, 0.0f, 0.0f);
+		if (WPN_scrollTimer == 20) {
+			WPN_startStatus = 1;
+			WPN_scrollTimer = 0;
+		} else {
+			WPN_scrollTimer++;
+		}
+	} else if (WPN_startStatus == 1) {
+		float t = (float)WPN_scrollTimer / 30.0f;
+		int alpha = (int)((1.0f - t) * 100.0f + 80.0f);
+		float scaleVal = 2.0f - t * 0.5f;
+		FontPrint(170.0f, t * 50.0f + 350.0f, alpha << 24 | 0x787878, start, len, scaleVal, scaleVal, 0, false, 0x80000000, 0.0f, 0.0f);
+		if (WPN_scrollTimer == 30) {
+			WPN_startStatus = 2;
+			WPN_scrollTimer = 0;
+		} else {
+			WPN_scrollTimer++;
+		}
+	} else {
+		int aOffset = 100;
+		if (WPN_pwrend / 10000 > 0) {
+			WPN_FontTicker(0, 0xaa, 0x154, WPN_pwrend / 10000 + '0', 5);
+			aOffset += 20;
+		}
+		if (WPN_pwrend / 1000 > 0) {
+			WPN_FontTicker(1, aOffset + 70, 0x154, WPN_pwrend % 10000 / 1000 + '0', 4);
+			aOffset += 20;
+		}
+		if (WPN_pwrend / 100 > 0) {
+			WPN_FontTicker(2, aOffset + 70, 0x154, WPN_pwrend % 1000 / 100 + '0', 3);
+			aOffset += 20;
+		}
+		WPN_FontTicker(3, aOffset + 70, 0x154, WPN_pwrend % 100 / 10 + '0', 2);
+		WPN_FontTicker(4, aOffset + 90, 0x154, WPN_pwrend % 10 + '0', 1);
+		FontPrint(170.0f, 387.0f, 0x78787878, start, len, 1.5f, 1.5f, 0, false, 0x80000000, 0.0f, 0.0f);
+	}
+	char *pName;
+	if (rootID == 8) pName = msg_string(0x34b2);
+	else pName = msg_string(0x1604);
+	FontPrint(85.0f, 355.0f, 0x784078ff, pName, -1, 1.3f, 1.3f, 0, false, 0x80000000, 0.0f, 0.0f);
+}
 
 GAME_SECTION(WPN_drawIcon) void WPN_drawIcon(void *pMoby)
 {
@@ -541,7 +755,52 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_ShowcaseGa
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_Showcase_Side);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_Showcase_Visor);
+void WPN_Showcase_Visor(moby *pMoby) __asm__("WPN_Showcase_Visor");
+GAME_SECTION(WPN_Showcase_Visor) void WPN_Showcase_Visor(moby *pMoby)
+{
+	mtx3 *cm;
+	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd) return;
+	cm = &Camera.uMtx;
+	{
+		register s128 fwd __asm__("vf3") = cm->m_v0.v;
+		register s128 pos __asm__("vf2") = ((vec4 *)cm)[-2].v;
+		register s128 off __asm__("vf1");
+		register s128 s __asm__("vf5");
+		{
+			register long c __asm__("$4") = 0x40400000; /* 3.0f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(c));
+		}
+		off = fwd;
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(off) : "j"(s));
+		{
+			register long c __asm__("$2") = 0x4029999a; /* 2.65f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(c));
+		}
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(off));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(fwd) : "j"(s));
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(pos) : "j"(fwd));
+		pMoby->pos.v = pos;
+	}
+	{
+		mtx3 *r = &pMoby->rMtx;
+		register s128 neg __asm__("vf4");
+		register s128 v1 __asm__("vf1") = cm->m_v1.v;
+		register s128 v0 __asm__("vf2");
+		{
+			register long c __asm__("$5") = (int)0xbf800000; /* -1.0f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(neg) : "r"(c));
+		}
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(v1) : "j"(neg));
+		r->m_v0.v = v1;
+		v0 = cm->m_v0.v;
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(v0) : "j"(neg));
+		r->m_v1.v = v0;
+		r->m_v2 = cm->m_v2;
+	}
+	pMoby->alpha = 0xff;
+	SetMobyAmbientLights(pMoby, 0xff, 0xff, 0xff);
+	PostUpdateMoby(pMoby);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_ShowcaseGadgets);
 

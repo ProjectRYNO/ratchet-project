@@ -7,7 +7,7 @@ extern unsigned char fontColorsEnabled __asm__("D_21ECEE");
 extern int gsFrame __asm__("gsFrame");
 int FontStringLength(const char *, int, float) __asm__("FontStringLength");
 int FontGetMaxHeight() __asm__("FontGetMaxHeight");
-void FontLoadToGs() __asm__("FUN_00454060");
+void LoadFontToGS() __asm__("LoadFontToGS");
 void FontClampScale(int) __asm__("FontClampScale");
 int FontGetClampScale() __asm__("FontGetClampScale");
 void FontForceInitialize() __asm__("FontForceInitialize");
@@ -45,8 +45,8 @@ extern int g_CurrentFontName __asm__("g_CurrentFontName");
 extern unsigned int *g_FontMetricsArray[4] __asm__("D_21DEA8");
 extern char *g_FontKerningArray[4] __asm__("D_21DEB8");
 void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");
-void FontSet(int) __asm__("FUN_00454350");
-void FontPrintWindow(FontWindow *, unsigned long, char *, int, float, float, unsigned long) __asm__("FUN_00455e78");
+void FontSet(int) __asm__("FontSet");
+void FontPrintWindow(FontWindow *, unsigned long, char *, int, float, float, unsigned long) __asm__("FontPrintWindow");
 void FontPrintWindowList(FontWindow *, unsigned long, char **, int, short, unsigned long, int &, int &, float) __asm__("FontPrintWindowList");
 void FontPrintScaled(float, float, unsigned long, char *, int, float) __asm__("FontPrintScaled");
 void FontPrintCenterScaledLarge(int, int, unsigned long, char *, int, float) __asm__("FontPrintCenterScaledLarge");
@@ -125,9 +125,24 @@ extern fontArray g_FontArray __asm__("D_21DE98");
 
 
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontLoad);
+/* the two font tables as ints, so that each address loads as one la, as in retail */
+extern int g_FontMetricsArrayInt __asm__("D_21DEA8");
+extern int g_FontKerningArrayInt __asm__("D_21DEB8");
+GAME_SECTION(FontLoad) void FontLoad(int font, char *pages, char *metrics)
+{
+	int count = *(int *)metrics;
+	int i;
+	((char **)&g_FontArray)[font] = pages;
+	((unsigned int **)&g_FontMetricsArrayInt)[font] = (unsigned int *)(metrics + 4);
+	((char **)&g_FontKerningArrayInt)[font] = metrics + count * 8 + 4;
+	for (i = 0; i < count; i++) {
+		alFontMetric2 *metric = (alFontMetric2 *)((unsigned int **)&g_FontMetricsArrayInt)[font] + i;
+		alFontKerning *kerning = (alFontKerning *)((char **)&g_FontKerningArrayInt)[font] + metric->kern;
+		if (kerning && kerning->end) metric->kern = 0;
+	}
+}
 
-GAME_SECTION(FUN_00454060) void FontLoadToGs()
+GAME_SECTION(LoadFontToGS) void LoadFontToGS()
 {
 	int i;
 	int j;
@@ -174,13 +189,13 @@ extern char dinmittelschrift_alternate_metrics[] __asm__("D_17C740");
 extern char bootfont_pages[] __asm__("D_3E5940");
 extern char bootfont_metrics[] __asm__("D_3F0640");
 
-void FontInitialize() __asm__("FUN_00454298");
+void FontInitialize() __asm__("FontInitialize");
 // Small views: retail stores each font table's third entry through a whole-address sw.
 extern char *g_FontArrayHead __asm__("D_21DE98");
 extern unsigned int *g_FontMetricsHead __asm__("D_21DEA8");
 extern char *g_FontKerningHead __asm__("D_21DEB8");
 
-GAME_SECTION(FUN_00454298) void FontInitialize()
+GAME_SECTION(FontInitialize) void FontInitialize()
 {
 	FontLoad(0, dinmittelschrift_pages, dinmittelschrift_metrics);
 	FontLoad(1, dinmittelschrift_alternate_pages, dinmittelschrift_alternate_metrics);
@@ -199,7 +214,7 @@ GAME_SECTION(FontForceInitialize) void FontForceInitialize()
 	fontLastFrame = gsFrame - 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FUN_00454350);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontSet);
 
 GAME_SECTION(FontGetCharacterCount) int FontGetCharacterCount()
 {
@@ -389,7 +404,7 @@ GAME_SECTION(FontSetWindow) void FontSetWindowData(fontWindow_t *w, int a, int b
 	w->h2 = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FUN_00455e78);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrintWindow);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrintWindowList);
 
@@ -549,7 +564,7 @@ GAME_SECTION(FontPrintWindowScaledGenericList) void FontPrintWindowScaledGeneric
 
 GAME_SECTION(LoadFontToGs) void LoadFontToGs()
 {
-	FontLoadToGs();
+	LoadFontToGS();
 }
 
 JUNK_ASM(func_004577D0,

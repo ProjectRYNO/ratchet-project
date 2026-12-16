@@ -7,7 +7,7 @@
 struct COLL_DAM_OUT;
 MoveVars_V2 *MB_GetMoveVars(moby *) __asm__("MB_GetMoveVars_2");
 float MobyMayaFrame(moby *) __asm__("MobyMayaFrame");
-void FUN_00481298(moby *, float &, float *, vec4 *, char *, COLL_DAM_OUT *) __asm__("FUN_00481298");
+void MB_ProcessDamage_2___dupe2(moby *, float &, float *, vec4 *, char *, COLL_DAM_OUT *) __asm__("MB_ProcessDamage_2___dupe2");
 int MB_Move_2(moby *, s128, float, float, int) __asm__("MB_Move_2");
 void MVE_SpawnLavaSplash(moby *, MoveVars_V2 *) __asm__("MVE_SpawnLavaSplash");
 float MB_IncomingAnimationMayaFrame(moby *) __asm__("MB_IncomingAnimationMayaFrame");
@@ -23,7 +23,7 @@ int MB_StopReaction_2(moby *) __asm__("MB_StopReaction_2");
 
 
 int MB_UpdateReaction(moby *) __asm__("MB_UpdateReaction_2");
-void FUN_00484710(moby *, int, int) __asm__("FUN_00484710");
+void MB_HandleDeath(moby *, int, int) __asm__("MB_HandleDeath");
 int MB_SetMoveDamper(moby *, float, int) __asm__("MB_SetMoveDamper");
 int MB_SetMoveAngularSpeeds(moby *, float, float, float) __asm__("MB_SetMoveAngularSpeeds");
 int MB_SetMoveDistanceThresholds(moby *, float, float, float, float) __asm__("MB_SetMoveDistanceThresholds");
@@ -216,14 +216,14 @@ GAME_SECTION(MB_StopReaction_2) int MB_StopReaction_2(moby *pMoby)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", FUN_00481298);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_ProcessDamage_2___dupe2);
 
 GAME_SECTION(MB_ProcessDamage_2) void MB_ProcessDamage_2(moby *pMoby, float &hpDamage, COLL_DAM_OUT *cdo)
 {
 	char hitPart;
 	float friendDamage;
 	vec4 hitPos;
-	FUN_00481298(pMoby, hpDamage, &friendDamage, &hitPos, &hitPart, cdo);
+	MB_ProcessDamage_2___dupe2(pMoby, hpDamage, &friendDamage, &hitPos, &hitPart, cdo);
 }
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_UpdateReaction_2);
@@ -339,7 +339,7 @@ GAME_SECTION(MB_SwitchToDeathState) void MB_SwitchToDeathState(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", FUN_00484710);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_HandleDeath);
 
 GAME_SECTION(MB_MoveSystemUpdateAction) void MB_MoveSystemUpdateAction(moby *pMoby, MoveVars_V2 *pMoveVars)
 {
@@ -391,7 +391,7 @@ GAME_SECTION(MB_MoveSystemUpdateReaction) void MB_MoveSystemUpdateReaction(moby 
 {
 	int r = MB_UpdateReaction(pMoby);
 	if (r & 1) {
-		if (r & 2) FUN_00484710(pMoby, -1, 1);
+		if (r & 2) MB_HandleDeath(pMoby, -1, 1);
 	} else if (r & 2) {
 		MB_StopReaction_2(pMoby);
 	}

@@ -1,5 +1,7 @@
 #include "common.h"
 #include "game_section.h"
+#include "group_control.h"
+#include "fastfunc.h"
 #include "path.h"
 #include "game_vu0.h"
 #include "mobyutil.h"
@@ -128,6 +130,28 @@ int NAVG_EdgeGetCliffSpline(unsigned short) __asm__("NAVG_EdgeGetCliffSpline");
 
 
 
+int navg_TestInside(navg_node *node, vec4 &pos, vec4 &lpoint) __asm__("navg_TestInside");
+
+void navg_FindBestInterSectorPathStep(navg_hnode source, navg_hnode destination, int traversalFlags, navg_hnode &bestPath, navg_hedge &bestEdge, int &shortestDist) __asm__("navg_FindBestInterSectorPathStep");
+void navg_FindBestInterClusterPath(navg_hnode source, navg_hnode destination, int traversalFlags, navg_hnode &bestPath, navg_hedge &bestEdge, int &shortestDist) __asm__("navg_FindBestInterClusterPath");
+void navg_FindBestInterSectorPath(navg_hnode source, navg_hnode destination, int traversalFlags, navg_hnode &bestPath, navg_hedge &bestEdge, int &shortestDist) __asm__("navg_FindBestInterSectorPath");
+void NAVG_UpdateMe(NavigationVars *navVars, vec4 &myPos) __asm__("NAVG_UpdateMe");
+int NAVG_UpdateNavigation(NavigationVars *navVars) __asm__("NAVG_UpdateNavigation");
+typedef struct navgBest {
+	/* 0x00 */ navg_hnode path;
+	/* 0x02 */ navg_hedge edge;
+	/* 0x04 */ int dist;
+} navgBest_t;
+typedef struct navgFlag {
+	/* 0x00 */ u8 value;
+} navgFlag_t;
+static inline navgFlag_t navg_IsRepathing(void)
+{
+	navgFlag_t flag;
+	flag.value = g_navSys->repathCurrentNode < g_navSys->numNodes || g_navSys->repathStackSize > 0;
+	return flag;
+}
+
 GAME_SECTION(navg_CollideLineSegmentBoxLocalZeroVec) float navg_CollideLineSegmentBoxLocalZeroVec(vec4f &start)
 {
 	float fst = 0.0f;
@@ -156,7 +180,59 @@ JUNK_ASM(func_0048B1C0,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_CollideLineSegmentCylinderLocal);
+GAME_SECTION(navg_CollideLineSegmentCylinderLocal) float navg_CollideLineSegmentCylinderLocal(vec4f &start, vec4f &end)
+{
+	float st = 0.0f;
+	float et = 1.0f;
+	float fst;
+	float fet;
+	float sl2;
+	float el2;
+	float com;
+	float a;
+	float b;
+	float c;
+	float det;
+	float det2;
+	float oo2a;
+
+	if (start.z < end.z) {
+		if (start.z > 1.0f || end.z < -1.0f) return -1.0f;
+		float di = end.z - start.z;
+		if (start.z < -1.0f) fst = (-1.0f - start.z) / di;
+		else fst = 0.0f;
+		if (end.z > 1.0f) fet = (1.0f - start.z) / di;
+		else fet = 1.0f;
+	} else {
+		if (end.z > 1.0f || start.z < -1.0f) return -1.0f;
+		float di = end.z - start.z;
+		if (start.z > 1.0f) fst = (1.0f - start.z) / di;
+		else fst = 0.0f;
+		if (end.z < -1.0f) fet = (-1.0f - start.z) / di;
+		else fet = 1.0f;
+	}
+	if (fst > st) st = fst;
+	if (fet < et) et = fet;
+	if (st > et) return -1.0f;
+	sl2 = start.x * start.x + start.y * start.y;
+	el2 = end.x * end.x + end.y * end.y;
+	com = start.x * end.x + start.y * end.y;
+	a = sl2 + el2 - 2.0f * com;
+	b = 2.0f * (com - sl2);
+	c = sl2 - 1.0f;
+	det = b * b - 4.0f * a * c;
+	if (det < 0.0f || a == 0.0f) return -1.0f;
+	oo2a = 0.5f / a;
+	det2 = fastSqrt(det);
+	if (sl2 > 1.0f) fst = (-b - det2) * oo2a;
+	else fst = 0.0f;
+	if (el2 > 1.0f) fet = (-b + det2) * oo2a;
+	else fet = 1.0f;
+	if (fst > st) st = fst;
+	if (fet < et) et = fet;
+	if (st > et) return -1.0f;
+	return st;
+}
 
 JUNK_ASM(func_0048B468,
 	"\taddiu $29, $29, 0x50\n"
@@ -488,7 +564,62 @@ JUNK_ASM(func_0048D058,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_FindClosestNode);
+GAME_SECTION(NAVG_FindClosestNode) unsigned short NAVG_FindClosestNode(vec4 &pos, float *dist)
+{
+	int nearestNode;
+	float nearestSubDist2;
+	float nearestDist2;
+	navg_node *n;
+	navg_node *end;
+	vec4 lpoint;
+	int i;
+	if (!g_navSys) return 0xffff;
+	nearestNode = 0xffff;
+	n = g_navSys->nodeArray;
+	i = 0;
+	end = n + g_navSys->numNodes;
+	nearestDist2 = 1000000.0f;
+	nearestSubDist2 = nearestDist2;
+	for (; n < end; n++, i++) {
+		if (!(*(unsigned char *)&n->flags & 1)) continue;
+		if (n->type == 5) continue;
+		if (navg_TestInside(n, pos, lpoint)) {
+			s128 res[1];
+			register s128 c __asm__("vf2") = n->centroid.v;
+			register s128 one __asm__("vf3");
+			register s128 d __asm__("vf1");
+			register s128 sq __asm__("vf2");
+			s128 acc;
+			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+			d = pos.v;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(c));
+			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(d));
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+			VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(d) : "j"(one), "j"(sq), "j"(acc));
+			res[0] = d;
+			if (vecLowFloat(d) < nearestSubDist2) {
+				nearestNode = i;
+				nearestDist2 = 0.0f;
+				{
+					s128 t;
+					VU0_ASM("qmfc2.ni %0, %1" : "=r"(t) : "j"(d));
+					nearestSubDist2 = vecLowFloat(t);
+				}
+			}
+		} else if (0.0f < nearestDist2) {
+			float dist2 = navg_NodeGetDistSqr(n, pos, lpoint);
+			if (dist2 < nearestDist2) {
+				nearestDist2 = dist2;
+				nearestNode = i;
+			}
+		}
+	}
+	if (dist) {
+		if (0.0f < nearestDist2) *dist = fastSqrt(nearestDist2);
+		else *dist = 0.0f;
+	}
+	return nearestNode;
+}
 
 JUNK_ASM(func_0048D220,
 	"\taddiu $29, $29, 0x20\n"
@@ -519,11 +650,187 @@ GAME_SECTION(navg_FindBestIntraClusterPath) void navg_FindBestIntraClusterPath(u
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_FindBestInterClusterPath);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_FindBestInterSectorPathStep);
+GAME_SECTION(navg_FindBestInterSectorPathStep) void navg_FindBestInterSectorPathStep(navg_hnode source, navg_hnode destination, int traversalFlags, navg_hnode &bestPath, navg_hedge &bestEdge, int &shortestDist)
+{
+	bestPath = 0xffff;
+	bestEdge = 0xffff;
+	shortestDist = 0xffffff;
+	navg_node *sNode = &g_navSys->nodeArray[source];
+	navg_node *dNode = &g_navSys->nodeArray[destination];
+	navg_cluster *sClus = &g_navSys->clusterArray[sNode->cluster];
+	navg_cluster *dClus = &g_navSys->clusterArray[dNode->cluster];
+	navg_sector *s = &g_navSys->sectorArray[sClus->sector];
+	if (s->flags & 0x1000) return;
+	*(unsigned short *)&s->flags |= 0x1000; /* scalar access: retail reloads g_navSys after this store */
+	if (source == destination) {
+		bestPath = source;
+		bestEdge = 0;
+		shortestDist = 0;
+	} else if (sClus->sector == dClus->sector) {
+		navg_hnode testNode;
+		navg_hedge testEdge;
+		int testDist;
+		if (sNode->cluster == dNode->cluster) {
+			navg_FindBestIntraClusterPath(source, destination, traversalFlags, testNode, testEdge, testDist);
+		} else {
+			navg_FindBestInterClusterPath(source, destination, traversalFlags, testNode, testEdge, testDist);
+		}
+		if (testNode != 0xffff && testDist < shortestDist) {
+			bestPath = testNode;
+			bestEdge = testEdge;
+			shortestDist = testDist;
+		}
+	} else {
+		navg_hnode testNode;
+		navg_hedge testEdge;
+		navg_hnode testNode2;
+		navg_hedge testEdge2;
+		int testDist;
+		int testDist2;
+		navg_partition *p = &g_navSys->partitionArray[s->firstPartition];
+		navg_partition *pend = p + s->numPartitions;
+		for (; p != pend; p++) {
+			navg_FindBestInterSectorPathStep(p->nodeB, destination, traversalFlags, testNode, testEdge, testDist);
+			if (testNode == 0xffff) continue;
+			navg_node *n2 = &g_navSys->nodeArray[p->nodeA];
+			if (source == p->nodeA) {
+				navg_neighbor *nbor = &g_navSys->neighborArray[n2->firstNeighbor];
+				navg_neighbor *end = nbor + n2->numNeighbors;
+				for (; nbor != end; nbor++) {
+					if (nbor->node == p->nodeB) {
+						testNode2 = nbor->node;
+						navg_hedge *pEdge = &nbor->edge;
+						testEdge2 = *pEdge;
+						unsigned short *pDist = &nbor->dist;
+						testDist2 = *pDist;
+						break;
+					}
+				}
+				if (nbor == end) testNode2 = 0xffff;
+			} else if (sNode->cluster == n2->cluster) {
+				navg_FindBestIntraClusterPath(source, p->nodeA, traversalFlags, testNode2, testEdge2, testDist2);
+			} else {
+				navg_FindBestInterClusterPath(source, p->nodeA, traversalFlags, testNode2, testEdge2, testDist2);
+			}
+			if (testNode2 != 0xffff) {
+				int d = testDist + testDist2;
+				if (d > 0xffff) d = 0xffff;
+				if (d < shortestDist) {
+					bestPath = testNode2;
+					bestEdge = testEdge2;
+					shortestDist = d;
+				}
+			}
+		}
+	}
+	s->flags &= 0xefff;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_FindBestInterSectorPath);
+GAME_SECTION(navg_FindBestInterSectorPath) void navg_FindBestInterSectorPath(navg_hnode source, navg_hnode destination, int traversalFlags, navg_hnode &bestPath, navg_hedge &bestEdge, int &shortestDist)
+{
+	navg_hnode testNode;
+	navg_hedge testEdge;
+	navg_hnode testNode2;
+	navg_hedge testEdge2;
+	int testDist;
+	int testDist2;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_UpdateNavigationWpEasy);
+	bestPath = 0xffff;
+	bestEdge = 0xffff;
+	shortestDist = 0xffffff;
+	navg_node *sNode = &g_navSys->nodeArray[source];
+	navg_cluster *sClus = &g_navSys->clusterArray[sNode->cluster];
+	navg_sector *s = &g_navSys->sectorArray[sClus->sector];
+	*(unsigned short *)&s->flags |= 0x1000; /* scalar access: retail reloads g_navSys after this store */
+	navg_partition *p = &g_navSys->partitionArray[s->firstPartition];
+	navg_partition *pend = p + s->numPartitions;
+	for (; p != pend; p++) {
+		navg_FindBestInterSectorPathStep(p->nodeB, destination, traversalFlags, testNode, testEdge, testDist);
+		if (testNode == 0xffff) continue;
+		navg_node *n2 = &g_navSys->nodeArray[p->nodeA];
+		if (source == p->nodeA) {
+			navg_neighbor *nbor = &g_navSys->neighborArray[n2->firstNeighbor];
+			navg_neighbor *end = nbor + n2->numNeighbors;
+			for (; nbor != end; nbor++) {
+				if (nbor->node == p->nodeB) {
+					testNode2 = nbor->node;
+					navg_hedge *pEdge = &nbor->edge;
+					testEdge2 = *pEdge;
+					unsigned short *pDist = &nbor->dist;
+					testDist2 = *pDist;
+					break;
+				}
+			}
+			if (nbor == end) testNode2 = 0xffff;
+		} else if (sNode->cluster == n2->cluster) {
+			navg_FindBestIntraClusterPath(source, p->nodeA, traversalFlags, testNode2, testEdge2, testDist2);
+		} else {
+			navg_FindBestInterClusterPath(source, p->nodeA, traversalFlags, testNode2, testEdge2, testDist2);
+		}
+		if (testNode2 != 0xffff) {
+			int d = testDist + testDist2;
+			if (d > 0xffff) d = 0xffff;
+			if (d < shortestDist) {
+				bestPath = testNode2;
+				bestEdge = testEdge2;
+				shortestDist = d;
+			}
+		}
+	}
+	s->flags &= 0xefff;
+}
+
+int NAVG_UpdateNavigationWpEasy(NavigationVars *navVars, vec4 &myPos, vec4 &targetWp) __asm__("NAVG_UpdateNavigationWpEasy");
+GAME_SECTION(NAVG_UpdateNavigationWpEasy) int NAVG_UpdateNavigationWpEasy(NavigationVars *navVars, vec4 &myPos, vec4 &targetWp)
+{
+	navg_hnode targetNode;
+	navg_hnode curNode;
+
+	NAVG_UpdateMe(navVars, myPos);
+	NAVG_SetTargetWp(navVars, targetWp);
+	if (g_navSys == 0) {
+		navVars->edge = navVars->nextNode = 0xffff;
+		navVars->waypointPos = navVars->targetLoc;
+		return 0;
+	}
+	targetNode = NAVG_WpGetNode(navVars->targetLoc);
+	curNode = NAVG_WpGetNode(navVars->location);
+	if (navg_IsRepathing().value) {
+		if (navVars->nextNode == 0xffff) {
+			navVars->nextNode = curNode;
+			navVars->edge = 0;
+		}
+	} else if (curNode != targetNode) {
+		navgBest_t best;
+		best.path = 0xffff;
+		best.edge = 0xffff;
+		best.dist = 0x7fffffff;
+		navg_node *myNode = &g_navSys->nodeArray[curNode];
+		navg_node *tNode = &g_navSys->nodeArray[targetNode];
+		if (myNode->cluster == tNode->cluster) {
+			navg_FindBestIntraClusterPath(curNode, targetNode, navVars->traversalFlags, best.path, best.edge, best.dist);
+		} else {
+			navg_cluster *sClus = &g_navSys->clusterArray[myNode->cluster];
+			navg_cluster *dClus = &g_navSys->clusterArray[tNode->cluster];
+			if (sClus->sector == dClus->sector) {
+				navg_FindBestInterClusterPath(curNode, targetNode, navVars->traversalFlags, best.path, best.edge, best.dist);
+			} else {
+				navg_FindBestInterSectorPath(curNode, targetNode, navVars->traversalFlags, best.path, best.edge, best.dist);
+			}
+		}
+		if (best.path == 0xffff) {
+			navVars->waypointPos = myPos;
+			navVars->nextNode = navVars->edge = 0xffff;
+			return 2;
+		}
+		navVars->nextNode = best.path;
+		navVars->edge = best.edge;
+	} else {
+		navVars->nextNode = targetNode;
+		navVars->edge = 0;
+	}
+	return NAVG_UpdateNavigation(navVars);
+}
 
 GAME_SECTION(NAVG_SetTargetWp) int NAVG_SetTargetWp(NavigationVars *navVars, vec4 &wp)
 {
@@ -533,7 +840,135 @@ GAME_SECTION(NAVG_SetTargetWp) int NAVG_SetTargetWp(NavigationVars *navVars, vec
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_UpdateMe);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_UpdateNavigation);
+GAME_SECTION(NAVG_UpdateNavigation) int NAVG_UpdateNavigation(NavigationVars *navVars)
+{
+	navg_hnode myNode;
+	navg_hnode targetNode;
+	s128 tmp[3];
+	vec4 center;
+	vec4 unit;
+	navg_node *n;
+	navg_neighbor *nbor;
+	int i;
+	float t;
+	vec4 *pUnit;
+
+	if (!g_navSys) {
+		navVars->waypointPos = navVars->targetLoc;
+		return 0;
+	}
+	myNode = NAVG_WpGetNode(navVars->location);
+	targetNode = NAVG_WpGetNode(navVars->targetLoc);
+	navVars->command = 0;
+	if (NAVG_NodeGetTraversalFlags(myNode) & 1) navVars->command = 2;
+	if (navVars->pathCurIndex != -1) {
+		Path *p = Paths[NAVG_NodeGet3DSpline(myNode)];
+		navVars->waypointPos = p->nodes[navVars->pathCurIndex];
+	} else if (myNode == targetNode) {
+		navVars->waypointPos = navVars->targetLoc;
+	} else if (navVars->nextNode == targetNode) {
+		navVars->waypointPos = navVars->targetLoc;
+	} else {
+		NAVG_NodeGetCenter(navVars->nextNode, center);
+		navVars->waypointPos = center;
+	}
+	if (NAVG_EdgeGetType(navVars->edge) == 0x100) {
+		n = &g_navSys->nodeArray[myNode];
+		nbor = &g_navSys->neighborArray[n->firstNeighbor];
+		for (i = 0; i < n->numNeighbors; i++, nbor++) {
+			if (nbor->node != navVars->nextNode) continue;
+			if (nbor->edge != navVars->edge) continue;
+			if (nbor->traversalFlags & 0x100) {
+				navVars->command = 4;
+				goto done;
+			}
+			if (!(nbor->traversalFlags & 0x200)) return 0;
+			{
+				/* Named arguments: calling directly lets the loop pass hoist the float and int constants. */
+				vec4 a = navVars->location;
+				vec4 b = navVars->waypointPos;
+				int path = NAVG_EdgeGetCliffSpline(navVars->edge);
+				t = navg_CollideLineSegmentPath(a, b, path, 0);
+			}
+			if (!(t >= 0.0f)) return 0;
+			{
+				s128 l0 = navVars->location.v;
+				register s128 loc __asm__("vf4") = l0;
+				register s128 ones __asm__("vf5");
+				register s128 dif __asm__("vf3");
+				register s128 prod __asm__("vf1");
+				register s128 sum __asm__("vf1");
+				register s128 d2 __asm__("$2");
+				s128 acc; /* stands for ACC, so the operation can stay non-volatile */
+				float dist2;
+				VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+				s128 w0 = navVars->waypointPos.v;
+				dif = w0;
+				VU0_OP("vsub.xyz %0, %0, %1" : "+j"(dif) : "j"(loc));
+				VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(dif));
+				VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(prod));
+				VU0_OP("vmaddz.x %0, %2, %3z" : "=j"(sum) : "j"(acc), "j"(ones), "j"(prod));
+				VU0_OP("qmfc2.ni %0, %1" : "=r"(d2) : "j"(sum));
+				float tSqr = t * t;
+				float jumpSqr = navVars->jumpDistance * navVars->jumpDistance;
+				dist2 = vecLowFloatOrdered(d2);
+				tmp[0] = sum;
+				if (!(tSqr * dist2 < jumpSqr)) break;
+				{
+					register s128 ts __asm__("vf1");
+					register s128 pos __asm__("vf1");
+					register s128 prod2 __asm__("vf2");
+					register s128 sum2 __asm__("vf2");
+					register s64 len __asm__("$2");
+					s128 acc2; /* ACC */
+					register int one __asm__("$3");
+					{
+						register int bits __asm__("$3") = floatBits(t);
+						register long c __asm__("$2") = bits;
+						VU0_ASM("qmtc2.ni %1, %0" : "=j"(ts) : "r"(c));
+						one = 1;
+					}
+					VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(dif) : "j"(ts));
+					navVars->command = one;
+					VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod2) : "j"(dif));
+					VU0_OP("vmove.xyzw %0, %1" : "=j"(pos) : "j"(dif));
+					VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc2) : "j"(prod2));
+					VU0_OP("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(loc));
+					VU0_OP("vmaddz.x %0, %2, %3z" : "=j"(sum2) : "j"(acc2), "j"(ones), "j"(prod2));
+					navVars->waypointPos.v = pos;
+					VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum2));
+					pUnit = &unit;
+					unit.v = dif;
+					VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum2));
+					tmp[1] = sum2;
+					if (len) {
+						register s128 u __asm__("vf1");
+						VU0_ASM("vwaitq" : : : "memory");
+						u = pUnit->v;
+						VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(u));
+						pUnit->v = u;
+					} else {
+						s128 zero;
+						VU0_OP("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+						tmp[2] = zero;
+						unit.v = zero;
+					}
+				}
+				{
+					s128 w1 = navVars->waypointPos.v;
+					s128 u1 = unit.v;
+					register s128 w __asm__("vf1") = w1;
+					register s128 u __asm__("vf3") = u1;
+					VU0_OP("vadd.xyz %0, %0, %1" : "+j"(u) : "j"(w));
+					navVars->waypointPos.v = u;
+				}
+			}
+			break;
+		}
+	}
+done:
+	return 0;
+}
 
 JUNK_ASM(func_0048E650,
 	"\tori $2, $0, 0xffff\n"

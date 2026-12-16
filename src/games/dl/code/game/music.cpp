@@ -174,7 +174,40 @@ GAME_SECTION(music_StartTrackBody) void music_StartTrackBody(int track, int flag
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Transition);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Stop);
+extern int g_delay_time __asm__("D_21F350");
+int FastSitAndSpin(int) __asm__("FastSitAndSpin");
+void sound_Update() __asm__("sound_Update");
+
+void music_Stop() __asm__("music_Stop");
+GAME_SECTION(music_Stop) void music_Stop()
+{
+	gMusicStopping = 1;
+	sound_Update();
+	do {
+		FastSitAndSpin(g_delay_time);
+	} while (snd_FlushSoundCommands());
+	Music.play.status = 5;
+	music_Unpause();
+	while (Music.play.status) {
+		music_UpdateStream(musicStart.play);
+		do {
+			FastSitAndSpin(g_delay_time);
+		} while (snd_FlushSoundCommands());
+	}
+	Music.play.status = 0;
+	Music.play.flags = 0;
+	Music.play.handle = 0;
+	if (Music.transition_track != -1) Music.play.track = Music.transition_track;
+	Music.speech.status = 0;
+	Music.speech.flags = 0;
+	Music.speech.handle = 0;
+	Music.trans.status = 0;
+	Music.trans.flags = 0;
+	Music.trans.handle = 0;
+	Music.transition = 0;
+	Music.transition_transition = Music.transition_track = -1;
+	gMusicStopping = 0;
+}
 
 GAME_SECTION(music_Pause) void music_Pause(int immediate)
 {

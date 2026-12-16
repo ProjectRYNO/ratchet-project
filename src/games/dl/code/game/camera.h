@@ -103,6 +103,14 @@ union CamCtrl { // 0x280
 	/* 0x000 */ unsigned char data[640];
 };
 
+/* retail render camera at the Camera label: position, rotation and camera matrix lead the 0xc0-byte object */
+struct RenderCameraView {
+	/* 0x00 */ vec4 pos;
+	/* 0x10 */ vec4 rot;
+	/* 0x20 */ mtx3 uMtx;
+};
+extern RenderCameraView Camera __asm__("Camera");
+
 extern vec4 GameCameraPos[4] __asm__("GameCameraPos");
 extern RETICULE Reticule __asm__("Reticule");
 extern UpdateCam BackupCam[4] __asm__("BackupCam");

@@ -3,6 +3,7 @@
 #include "mobyutil.h"
 #include "draw.h"
 #include "globals.h"
+#include "gameglobals.h"
 #include "help.h"
 
 int bootTimeOutCounter __asm__("D_21E1E8") GAME_GP_DATA = 0;
@@ -36,12 +37,6 @@ struct LangOffset {
 	/* 0x00 */ int offset;
 	/* 0x04 */ int size;
 };
-struct BootSettingsDef {
-	/* 0x00 */ char unk00[0xbd];
-	/* 0xbd */ unsigned char Language;
-	/* 0xbe */ char unkbe[0x42];
-};
-extern BootSettingsDef bootSettings __asm__("bootSettings");
 extern HelpDef Help __asm__("Help");
 extern HelpMsg *HelpMsgs __asm__("HelpMsgs");
 LangOffset *helpLangTable __asm__("D_21E1CC") GAME_GP_DATA = 0;
@@ -79,7 +74,7 @@ GAME_SECTION(SetLanguage) void SetLanguage(unsigned short language)
 	LangOffset *table = helpLangTable;
 	if (!table || !helpDecompBuffer) return;
 	bootSettings.Language = language;
-	switch (bootSettings.Language) {
+	switch ((unsigned char)bootSettings.Language) {
 	case 0:
 	case 1:
 		src = (char *)table + table[0].offset;

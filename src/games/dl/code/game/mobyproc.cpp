@@ -921,8 +921,8 @@ GAME_SECTION(MobyAnimProc) void MobyAnimProc(void)
 		".set at\n.set reorder" : : : "memory");
 }
 
-void FUN_00470bf0(void) __asm__("FUN_00470bf0");
-GAME_SECTION(FUN_00470bf0) void FUN_00470bf0(void)
+void MobyProc(void) __asm__("MobyProc");
+GAME_SECTION(MobyProc) void MobyProc(void)
 {
 	__asm__ volatile(
 		".set noreorder\n.set noat\n"
@@ -2534,7 +2534,7 @@ GAME_SECTION(FUN_00470bf0) void FUN_00470bf0(void)
 		"\tori $1, $1, (0x1000d000 & 0xffff)\n"
 		"\tj func_00471978\n"
 		"\tnop\n"
-		".set at\n.set reorder\n" GAME_ASM_TAIL(FUN_00470bf0) : : : "memory");
+		".set at\n.set reorder\n" GAME_ASM_TAIL(MobyProc) : : : "memory");
 }
 
 void SetMobyLightCuboid(void *) __asm__("SetMobyLightCuboid");

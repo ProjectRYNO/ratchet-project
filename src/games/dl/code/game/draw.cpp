@@ -138,8 +138,8 @@ extern SceneDef Scene __asm__("Scene");
 extern int g_easyAbort __asm__("g_easyAbort");
 extern int g_CurrentFontName __asm__("g_CurrentFontName");
 float FastCos(float) __asm__("FastCos");
-unsigned long FastTweenColor(int, int, float) __asm__("FastTweenColor");
-void FontSet(int) __asm__("FUN_00454350");
+int FastTweenColor(int, int, float) __asm__("FastTweenColor");
+void FontSet(int) __asm__("FontSet");
 char *msg_string(int) __asm__("msg_string");
 void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");
 void DrawLogoAndStart() __asm__("DrawLogoAndStart");
@@ -167,6 +167,9 @@ extern s128 GIFtag_PrimRgba __asm__("GIFtag_PrimRgba");
 extern s128 GIFtag_Vert __asm__("GIFtag_Vert");
 extern s128 GIFtag_PrimSprite __asm__("GIFtag_PrimSprite");
 void DrawSprite(float, float, float, float, int, int, int, int, unsigned long, unsigned long) __asm__("DrawSprite___dupe2");
+
+bool DrawSpriteFontGouraud(float sc_x, float sc_y, float sc_w, float sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long *rgba, unsigned long tex0, int one_to_one) __asm__("DrawSpriteFontGouraud");
+bool DrawSpriteFontWithShadow(float sc_x, float sc_y, float sc_w, float sc_h, float shd_x, float shd_y, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long shd_rgba, unsigned long tex0, int one_to_one) __asm__("DrawSpriteFontWithShadow");
 
 GAME_SECTION(DrawIOPInfo) void DrawIOPInfo()
 {
@@ -357,7 +360,35 @@ GAME_SECTION(GetFrustumDef) FrustumDef *GetFrustumDef(int frustrumIndex)
 	return &SpecialFrustums[frustrumIndex];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", GetScreenFrustumIndex);
+GAME_SECTION(GetScreenFrustumIndex) int GetScreenFrustumIndex(int screenIndex)
+{
+	if (screenIndex == 4) return 0;
+	switch (screenMode) {
+	case 3:
+		switch (screenIndex) {
+		case 3: return 9;
+		case 2: return 8;
+		case 1: return 7;
+		case 0: return 6;
+		}
+	case 2:
+		switch (screenIndex) {
+		case 2: return 5;
+		case 1: return 4;
+		case 0: break;
+		}
+		return 3;
+	case 1:
+		switch (screenIndex) {
+		case 1: return 2;
+		case 0:
+		default: return 1;
+		}
+	case 0:
+	default:
+		return 0;
+	}
+}
 
 GAME_SECTION(GetScreenFrustumCoords) void GetScreenFrustumCoords(int index, int &x0, int &y0, int &x1, int &y1)
 {
@@ -559,7 +590,25 @@ GAME_SECTION(ExecuteDrawFunctions) void ExecuteDrawFunctions(void *&pVoidHeader)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", FadeToBlack);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawLogoAndStart);
+GAME_SECTION(DrawLogoAndStart) void DrawLogoAndStart()
+{
+	int y;
+	float tween;
+	int colour;
+	int current_name;
+	if (g_easyAbort == 1) {
+		y = 0x14f;
+		tween = (float)(Scene.iframe % 100) / 50.0f - 1.0f;
+		if (SettingsWide[0]) y = 0x186;
+		if (tween < -1.0f) tween = -1.0f;
+		if (1.0f < tween) tween = 1.0f;
+		colour = FastTweenColor(0x7fe0e0e0, 0x5f66ccff, (FastCos(tween * 3.1415927f) + 1.0f) * 0.5f);
+		current_name = g_CurrentFontName;
+		FontSet(0);
+		FontPrint(256.0f, (float)y, colour, msg_string(0x244), -1, 1.0f, 1.0f, 1, true, 0x80000000, 1.0f, 1.0f);
+		FontSet(current_name);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSubtitles);
 
@@ -688,9 +737,115 @@ GAME_SECTION(DrawSpriteFont) bool DrawSpriteFont(float sc_x, float sc_y, float s
 	return true;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSpriteFontGouraud);
+GAME_SECTION(DrawSpriteFontGouraud) bool DrawSpriteFontGouraud(float sc_x, float sc_y, float sc_w, float sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long *rgba, unsigned long tex0, int one_to_one)
+{
+	int sc_left;
+	int sc_right;
+	int sc_top;
+	int sc_bot;
+	int tx_left;
+	int tx_right;
+	int tx_r;
+	int tx_b;
+	unsigned long *reg;
+	sc_left = (int)(sc_x * 16.0f) + Scrn.ofs_x - 8;
+	sc_right = (int)((sc_x + sc_w) * 16.0f) + Scrn.ofs_x - 8;
+	tx_r = tx_u + tx_w;
+	tx_left = tx_u * 16;
+	tx_b = tx_v + tx_h;
+	tx_right = tx_r * 16;
+	sc_top = (int)(sc_y * 16.0f) + Scrn.ofs_y - 8;
+	sc_bot = (int)((sc_y + sc_h) * 16.0f) + Scrn.ofs_y - 8;
+	if (sc_left > 0x9000 || sc_right < 0x7000 || sc_top > 0x9000 || sc_bot < 0x7000) return false;
+	if (one_to_one) {
+		sc_left = (sc_left & 0xfff0) + 8;
+		sc_right = (sc_right & 0xfff0) + 8;
+		sc_top = (sc_top & 0xfff0) + 8;
+		sc_bot = (sc_bot & 0xfff0) + 8;
+	}
+	reg = (unsigned long *)vu1_bufPtr;
+	reg[0] = tex0;
+	reg[1] = 0x154;
+	{
+		unsigned long t = (long)(tx_r - 1) << 14 | 10;
+		reg[2] = (long)tx_u << 4 | t | (long)tx_v << 24 | (long)(tx_b - 1) << 34;
+	}
+	reg[3] = rgba[0];
+	reg[4] = (tx_v << 20) + tx_left;
+	reg[5] = (long)sc_left | (long)sc_top << 16;
+	reg[6] = rgba[1];
+	reg[7] = (tx_v << 20) + tx_right;
+	reg[8] = (long)sc_right | (long)sc_top << 16;
+	reg[9] = rgba[2];
+	reg[10] = (tx_b << 20) + tx_left;
+	reg[11] = (long)sc_left | (long)sc_bot << 16;
+	reg[12] = rgba[3];
+	reg[13] = (tx_b << 20) + tx_right;
+	reg[14] = (long)sc_right | (long)sc_bot << 16;
+	reg[15] = 0;
+	vu1_bufPtr += 8;
+	FXRegDraw.ZUpdateRegisterValue(6, tex0);
+	return true;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSpriteFontWithShadow);
+GAME_SECTION(DrawSpriteFontWithShadow) bool DrawSpriteFontWithShadow(float sc_x, float sc_y, float sc_w, float sc_h, float shd_x, float shd_y, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long shd_rgba, unsigned long tex0, int one_to_one)
+{
+	int sc_left;
+	int sc_right;
+	int sc_top;
+	int sc_bot;
+	int shd_ix;
+	int shd_iy;
+	int shd_left;
+	int shd_right;
+	int shd_top;
+	int shd_bot;
+	unsigned long *reg;
+	sc_left = (int)(sc_x * 16.0f) + Scrn.ofs_x - 8;
+	sc_right = (int)((sc_x + sc_w) * 16.0f) + Scrn.ofs_x - 8;
+	sc_top = (int)(sc_y * 16.0f) + Scrn.ofs_y - 8;
+	sc_bot = (int)((sc_y + sc_h) * 16.0f) + Scrn.ofs_y - 8;
+	shd_ix = (int)(shd_x * 16.0f);
+	shd_iy = (int)(shd_y * 16.0f);
+	shd_left = sc_left + shd_ix;
+	shd_right = sc_right + shd_ix;
+	shd_top = sc_top + shd_iy;
+	shd_bot = sc_bot + shd_iy;
+	if (sc_left > 0x9000 || sc_right < 0x7000 || sc_top > 0x9000 || sc_bot < 0x7000) return false;
+	if (one_to_one) {
+		sc_left = (sc_left & 0xfff0) + 8;
+		sc_right = (sc_right & 0xfff0) + 8;
+		sc_top = (sc_top & 0xfff0) + 8;
+		sc_bot = (sc_bot & 0xfff0) + 8;
+		shd_left = (shd_left & 0xfff0) + 8;
+		shd_right = (shd_right & 0xfff0) + 8;
+		shd_top = (shd_top & 0xfff0) + 8;
+		shd_bot = (shd_bot & 0xfff0) + 8;
+	}
+	reg = (unsigned long *)vu1_bufPtr;
+	reg[0] = tex0;
+	reg[1] = 0x156;
+	{
+		unsigned long t = (long)(tx_u + tx_w - 1) << 14 | 10;
+		reg[2] = (long)tx_u << 4 | t | (long)tx_v << 24 | (long)(tx_v + tx_h - 1) << 34;
+	}
+	reg[3] = shd_rgba;
+	reg[4] = tx_v << 20 | tx_u << 4;
+	reg[5] = (long)shd_left | (long)shd_top << 16;
+	reg[6] = (tx_v + tx_h) << 20 | (tx_u + tx_w) << 4;
+	reg[7] = (long)shd_right | (long)shd_bot << 16;
+	reg[8] = tex0;
+	reg[9] = 0x156;
+	reg[10] = reg[2];
+	reg[11] = rgba;
+	reg[12] = reg[4];
+	reg[13] = (long)sc_left | (long)sc_top << 16;
+	reg[14] = reg[6];
+	reg[15] = (long)sc_right | (long)sc_bot << 16;
+	vu1_bufPtr += 8;
+	FXRegDraw.ZUpdateRegisterValue(6, tex0);
+	return true;
+}
 
 JUNK_ASM(func_0044AA50,
 	"\taddiu $29, $29, 0x10\n"

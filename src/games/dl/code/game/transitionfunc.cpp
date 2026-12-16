@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "mobyutil.h"
 #include "gameglobals.h"
+#include "fonts.h"
 
 struct TransitionData_Undefined {
 	/* 0x00 */ int m_Timer;
@@ -18,7 +19,10 @@ void TransitionDraw_Undefined() __asm__("TransitionDraw_Undefined");
 void Transition_SetKeepLastFrame(bool) __asm__("Transition_SetKeepLastFrame");
 bool TransitionPre_E3(unsigned int, unsigned int) __asm__("TransitionPre_E3");
 struct TransitionData_E3 {
-	/* 0x00 */ char unk00[0x4c];
+	/* 0x00 */ unsigned char *m_pImage;
+	/* 0x04 */ char m_Text[64];
+	/* 0x44 */ char m_TextDots[7];
+	/* 0x4b */ char pad4b;
 	/* 0x4c */ int m_Timer;
 	/* 0x50 */ unsigned char m_bUnloadedSounds;
 	/* 0x51 */ char unk51[0xf];
@@ -122,7 +126,7 @@ extern SCRN Scrn __asm__("Scrn");
 extern int g_CurrentFontName __asm__("g_CurrentFontName");
 int FontStringLength(const char *, int, float) __asm__("FontStringLength");
 void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");
-void FontSet(int) __asm__("FUN_00454350");
+void FontSet(int) __asm__("FontSet");
 void SetupGifPaging(int) __asm__("SetupGifPaging");
 void DoGifPaging() __asm__("DoGifPaging");
 void VU1_addGSregister(unsigned int, unsigned long, int) __asm__("VU1_addGSregister");
@@ -178,7 +182,37 @@ GAME_SECTION(TransitionUpdate_E3) bool TransitionUpdate_E3(bool bLevelLoadAlmost
 	return (FastDecTimer(g_TransitionData_E3.m_Timer) & bLevelLoadAlmostDone_) != 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionDraw_E3);
+extern "C" int sprintf(char *, const char *, ...);
+extern "C" void *memset(void *, int, unsigned int);
+extern "C" unsigned int strlen(const char *);
+extern "C" char *strcpy(char *, const char *);
+extern GSMEM GSmem __asm__("GSmem");
+extern int gsFrame __asm__("gsFrame");
+unsigned long UploadGSMemLinear(void *ram, int gs_loc, int width, int height) __asm__("UploadGSMemLinear");
+void SetFontWindow(FontWindow *window, int win_top, int win_bot, int win_left, int win_right, int text_x, int text_y, int line_spacing, int flags) __asm__("SetFontWindow");
+void FontPrintWindow(FontWindow *, unsigned long, char *, int, float, float, unsigned long) __asm__("FontPrintWindow");
+void DrawRectOverlay(int top, int bot, int left, int right, unsigned long color) __asm__("DrawRectOverlay");
+void TransitionDraw_E3(bool) __asm__("TransitionDraw_E3");
+GAME_SECTION(TransitionDraw_E3) void TransitionDraw_E3(bool)
+{
+	FontWindow fontWindow;
+	UploadGSMemLinear(g_TransitionData_E3.m_pImage, GSmem.draw, 0x200, 0x200);
+	SetupGifPaging(1);
+	strcpy(g_TransitionData_E3.m_Text, "Loading");
+	if ((gsFrame & 3) == 0) {
+		if (strlen(g_TransitionData_E3.m_TextDots) < 6) {
+			g_TransitionData_E3.m_TextDots[strlen(g_TransitionData_E3.m_TextDots)] = '.';
+			g_TransitionData_E3.m_TextDots[strlen(g_TransitionData_E3.m_TextDots) + 1] = 0;
+		} else {
+			memset(g_TransitionData_E3.m_TextDots, 0, 7);
+		}
+	}
+	sprintf(g_TransitionData_E3.m_Text, "%s%s", g_TransitionData_E3.m_Text, g_TransitionData_E3.m_TextDots);
+	SetFontWindow(&fontWindow, 0, Scrn.size_y, 0, Scrn.size_x, 0x14d, 0xe3, 0x10, 2);
+	FontPrintWindow(&fontWindow, 0x80808080, g_TransitionData_E3.m_Text, strlen(g_TransitionData_E3.m_Text), 1.0f, 1.0f, 0x80000000);
+	DoGifPaging();
+	DrawRectOverlay(0x10e, 0x12c, 0x15e, 0x1d6, (int)0x80000000);
+}
 
 GAME_SECTION(TransitionSpace_ResetParticles) void TransitionSpace_ResetParticles()
 {
@@ -186,7 +220,7 @@ GAME_SECTION(TransitionSpace_ResetParticles) void TransitionSpace_ResetParticles
 	PartUpdate[0x7f] = (void *)UpdatePart_127;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", FUN_004f5890);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionPre_Space);
 
 GAME_SECTION(TransitionSpace_InitMoby) void TransitionSpace_InitMoby(moby *pMoby_)
 {

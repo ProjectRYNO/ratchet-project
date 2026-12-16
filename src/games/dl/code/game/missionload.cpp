@@ -22,7 +22,7 @@ extern "C" {
 	void StopAllFs(int) __asm__("StopAll");
 	void sound_StopAllSounds() __asm__("sound_StopAllSounds");
 	void music_Stop() __asm__("music_Stop");
-	void sound_Update() __asm__("FUN_004e0858");
+	void sound_Update() __asm__("sound_Update");
 	int snd_FlushSoundCommands();
 	void sceGsSyncV(int);
 }

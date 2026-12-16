@@ -61,7 +61,7 @@ extern localGameOptions_t g_LocalGameOptions __asm__("g_LocalGameOptions");
 int nFluxingAlpha __asm__("D_220F24") GAME_GP_DATA = 0;
 int nDir __asm__("D_220F28") GAME_GP_DATA = 0;
 float nFontYPosition __asm__("D_220F2C") GAME_GP_DATA = 0;
-extern unsigned char SettingsLanguage __asm__("D_171DF5");
+extern unsigned char SettingsLanguage[] __asm__("D_171DF5");
 extern char *tm_sLoadingString[] __asm__("D_3E57C0");
 void FontPrintCenterScaledLarge(int, int, unsigned long, const char *, int, float) __asm__("FontPrintCenterScaledLarge");
 int FastDecTimer(int *) __asm__("FastDecTimer");
@@ -180,7 +180,18 @@ GAME_SECTION(TransitionDraw_Lobby) void TransitionDraw_Lobby()
 	DoGifPaging();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", Transition_LobbyDrawTitle);
+GAME_SECTION(Transition_LobbyDrawTitle) void Transition_LobbyDrawTitle()
+{
+	int nCenterX = Scrn.size_x >> 1;
+	unsigned long mptrans_titleRgba = (nFluxingAlpha << 24) | 0x66ccff;
+	nFluxingAlpha += nDir * 2;
+	if (nFluxingAlpha < 0x20) {
+		nDir = 1;
+	} else if (nFluxingAlpha > 0x80) {
+		nDir = -1;
+	}
+	FontPrintCenterScaledLarge(nCenterX, (int)(nFontYPosition * (float)Scrn.size_y), mptrans_titleRgba, tm_sLoadingString[SettingsLanguage[0]], -1, 1.2f);
+}
 
 void TransitionPre_Multiplayer(unsigned int, unsigned int) __asm__("TransitionPre_Multiplayer");
 GAME_SECTION(TransitionPre_Multiplayer) void TransitionPre_Multiplayer(unsigned int, unsigned int)

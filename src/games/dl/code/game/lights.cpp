@@ -42,8 +42,8 @@ extern int SS_TieCacheListTail[4] __asm__("SS_TieCacheListTail");
 extern int SS_TieCacheListTop[4] __asm__("SS_TieCacheListTop");
 extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
 void ResetTieLightingCache() __asm__("ResetTieLightingCache");
-void TieDetachPointLight(short *, short *, int) __asm__("TieDetachPointLight");
-void ShrubDetachPointLight(short *, short *, int) __asm__("ShrubDetachPointLight");
+int TieDetachPointLight(short *, short *, int) __asm__("TieDetachPointLight");
+int ShrubDetachPointLight(short *, short *, int) __asm__("ShrubDetachPointLight");
 void TfragDetachPointLight(short *, short *, int) __asm__("TfragDetachPointLight");
 /* path */
 int StepPathNode(Path *pPath, int curNode, int step, int wrap) __asm__("StepPathNode");
@@ -77,4 +77,37 @@ JUNK_ASM(func_004612A8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/lights", DetachPointLight);
+/* TieInstances and gNumLocalHeroes read through a cast: retail reloads them after each store */
+extern int TieInstancesInt __asm__("TieInstances");
+extern int gNumLocalHeroesInt __asm__("gNumLocalHeroes");
+GAME_SECTION(DetachPointLight) void DetachPointLight(int index)
+{
+	PL_Data *pdata = &PointLightData[index];
+	short *plist;
+	int ip;
+	if (!pdata->list) return;
+	TieDetachPointLight(pdata->list + pdata->tie_offset, pdata->list + pdata->tie_offset + pdata->tie_count, index);
+	if (**(int **)&gNumLocalHeroesInt > 1) {
+		for (ip = 1; ip < **(int **)&gNumLocalHeroesInt; ip++) {
+			TieInstance *ss_instances = SS_TieInstances[ip];
+			short *tie_list = pdata->list + pdata->tie_offset;
+			int it;
+			for (it = 0; it < pdata->tie_count; it++) {
+				int tie_index = *tie_list++;
+				ss_instances[tie_index].point_lights = (*(TieInstance **)&TieInstancesInt)[tie_index].point_lights;
+			}
+		}
+	}
+	plist = pdata->list;
+	plist += pdata->shrub_offset;
+	pdata->tie_offset = 0;
+	pdata->tie_count = 0;
+	ShrubDetachPointLight(plist, plist + pdata->shrub_count, index);
+	plist = pdata->list;
+	plist += pdata->tfrag_offset;
+	pdata->shrub_offset = 0;
+	pdata->shrub_count = 0;
+	TfragDetachPointLight(plist, plist + pdata->tfrag_count, index);
+	pdata->tfrag_offset = 0;
+	pdata->tfrag_count = 0;
+}

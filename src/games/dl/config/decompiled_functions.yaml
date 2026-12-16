@@ -469,6 +469,69 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  TransitionDraw_E3: 0x004F5700
+  GetScreenFrustumIndex: 0x00448A68
+  WaterTile_PutDrop: 0x004E8458
+  GetLocs: 0x0048ACC0
+  WPN_FontScroll: 0x004ED0C8
+  WPN_FontTicker: 0x004ECAC0
+  WPN_UpgradeModeInit: 0x004EABC8
+  Transition_LobbyDrawTitle: 0x0054B2B8
+  Transition_UpdateClankEffects: 0x004F4A78
+  Transition_DrawClankEffects: 0x004F48B8
+  PostEffects_GetFbTex: 0x004FB4E0
+  PostEffects_FbCopyInit: 0x004FB210
+  PostEffects_RegisterEngine_Blur: 0x004F7420
+  PostEffects_RegisterEngine_AddStrips: 0x004F64B8
+  navg_CollideLineSegmentCylinderLocal: 0x0048B1C8
+  DetachPointLight: 0x004612B8
+  FontLoad: 0x00453FA8
+  PostEffects_RegisterEngineInit: 0x004FB860
+  PostEffects_DofCreateA_new: 0x004FAC38
+  PostEffects_RegisterEngine_BloomInitCreateC_new: 0x004FA398
+  PostEffects_BloomCreateB_new: 0x004FA100
+  PostEffects_RegisterEngine_BloomInitCreateA_new: 0x004F9F28
+  PostEffects_AddPutToScreen_imm: 0x004F8778
+  PostEffects_Blur: 0x004F7008
+  NAVG_UpdateNavigationWpEasy: 0x0048DCC8
+  navg_FindBestInterSectorPath: 0x0048DA78
+  navg_FindBestInterSectorPathStep: 0x0048D758
+  Camera_InitBlenderPolarHero: 0x0043B4B8
+  PostEffects_BloomInit_new: 0x004F9D38
+  PostEffects_BlurOnce: 0x004F77C0
+  music_Stop: 0x00489368
+  memcard_Save: 0x004692C8
+  memcard_SaveNet: 0x00469118
+  GetModuleUnloadCallback: 0x00460498
+  GetModuleLoadCallback: 0x00460448
+  GetModuleLoadCondition: 0x004603F8
+  NAVG_UpdateNavigation: 0x0048E3B0
+  Camera_InitBlender: 0x0043B6D0
+  ShadowDrawStencil: 0x004DCE90
+  ShadowClearStencil: 0x004DCCB8
+  ProcessMobyShadows: 0x0046CCB8
+  PostEffects_RegisterEngine_AddFilterCopy___dupe2: 0x004F6EF8
+  WPN_Showcase_Visor: 0x004EDB80
+  PopMobyStack: 0x004645E8
+  _credits_update: 0x00445630
+  PostEffects_FrameInit_new: 0x004F9B18
+  RemapArmor: 0x00461CD8
+  DrawLogoAndStart: 0x004496E0
+  MF_GetNextMissionIndex: 0x0046AC80
+  MF_UpdateLevelProgress: 0x0046A510
+  SkyDrawShellGouraud: 0x004DF2B8
+  SkyDrawShellTextured: 0x004DF0F8
+  DoSkyGifPaging: 0x004DEF78
+  MB_IssueCommand___dupe2: 0x0047D038
+  MF_GetBestSpawnPointByOther: 0x0046B5B8
+  CubicLine_Init: 0x004512D0
+  Transition_LoadSounds: 0x004F3220
+  NearestPointOnPath: 0x00495FB8
+  NAVG_FindClosestNode: 0x0048D060
+  MB_IssueCommand: 0x0047CE78
+  MB_getTarget: 0x00479B38
+  DrawSpriteFontWithShadow: 0x0044A7D0
+  DrawSpriteFontGouraud: 0x0044A5C8
   MB_MoveSystemUpdateAction: 0x00484F68
   ParseSky: 0x00461740
   FontGetUnicodeCharacter: 0x004577E8
@@ -488,7 +551,7 @@ functions:
   Lerp___dupe3: 0x004756E0
   MB_BundleDamage: 0x00473428
   GetVectorCircle: 0x004FE8D8
-  FUN_00472818: 0x00472818
+  MB_IsDead: 0x00472818
   WPN_GetUp: 0x004EA1C8
   navg_NodeGetDistSqr: 0x0048B580
   SpawnPart_045: 0x00493040
@@ -573,7 +636,7 @@ functions:
   SubLerp: 0x00475710
   MCSTATE_LoadGame: 0x00465AE8
   Hud_GetIconIndex: 0x0045EB08
-  FUN_00454298: 0x00454298
+  FontInitialize: 0x00454298
   ConstructEffectTex0: 0x00449350
   SetFromMat3: 0x004FDE18
   music_Init: 0x00488EB8
@@ -658,7 +721,7 @@ functions:
   PartProc: 0x00490C50
   navg_CollideLineSegmentBoxLocalZeroVec: 0x0048AFF8
   SetMobyLightCuboid: 0x004723E0
-  FUN_00470bf0: 0x00470BF0
+  MobyProc: 0x00470BF0
   PostUpdateMoby: 0x004706F0
   RestoreRegs: 0x004FE4D8
   PreserveRegs: 0x004FE4A0
@@ -771,7 +834,7 @@ functions:
   DrawSpriteFont: 0x0044A410
   Camera_UpdateFov: 0x0043A1E0
   LoadMultiPlayerIOPModules: 0x00460D48
-  FUN_00454060: 0x00454060
+  LoadFontToGS: 0x00454060
   VU1_sendChain: 0x004E7708
   VU1_initChain: 0x004E7638
   mode_movieInit___dupe2: 0x004E4EB8
@@ -831,7 +894,7 @@ functions:
   SpawnPart_021: 0x00492150
   SpawnPart_004: 0x00491B88
   MB_SetMoveDamper: 0x004889E0
-  FUN_0047b7f8: 0x0047B7F8
+  MB_SetTmode: 0x0047B7F8
   MatAdjoint: 0x00476320
   AllocPoseCacheEntry: 0x0046FBA0
   AnimEvaluate: 0x0046EBD0
@@ -881,7 +944,7 @@ functions:
   csf_good_save: 0x00464C70
   QueueIOPModuleLoad: 0x004605A8
   Help_StopVoice: 0x0045E1F8
-  FUN_0045df58: 0x0045DF58
+  Help_DontAddToHelpLogException: 0x0045DF58
   Help_Kill: 0x0045DE88
   Help_KillMenuMessage: 0x0045DE00
   load_mission_bank: 0x00163A28
@@ -1000,8 +1063,8 @@ functions:
   MB_SwitchToDeathState: 0x00484670
   MB_SelectRespawnNode: 0x0047EBC0
   MB_SetMobyTeamTex: 0x0047EB60
-  FUN_0047eb58: 0x0047EB58
-  FUN_0047eb50: 0x0047EB50
+  MB_HeroOnlyCollOn: 0x0047EB58
+  MB_HeroOnlyCollOff: 0x0047EB50
   MB_BobMotion: 0x004795C0
   MB_MP_GadgetDamageIndex: 0x00478C78
   MB_isMorph: 0x00477770
@@ -5483,7 +5546,7 @@ objects:
       - {object: game/bootutil, section: .game_MB_randRot, start: 0x00472690, end: 0x004726D8}
       - {object: game/bootutil, section: .game_MB_randVector, start: 0x004726D8, end: 0x00472798}
       - {object: game/bootutil, section: .game_MB_randSphere, start: 0x00472798, end: 0x00472818}
-      - {object: game/bootutil, section: .game_FUN_00472818, start: 0x00472818, end: 0x004728B0}
+      - {object: game/bootutil, section: .game_MB_IsDead, start: 0x00472818, end: 0x004728B0}
   game/credits:
     text_start: 0x004454E0
     text_end: 0x00446C50
@@ -5636,7 +5699,7 @@ objects:
       - {object: game/mobyproc, section: .game_PostUpdateMobyBsphere, start: 0x00470870, end: 0x00470878}
       - {object: game/mobyproc, section: .game_BuildMobyTextureDma, start: 0x00470878, end: 0x00470B38}
       - {object: game/mobyproc, section: .game_MobyAnimProc, start: 0x00470B38, end: 0x00470BF0}
-      - {object: game/mobyproc, section: .game_FUN_00470bf0, start: 0x00470BF0, end: 0x004723E0}
+      - {object: game/mobyproc, section: .game_MobyProc, start: 0x00470BF0, end: 0x004723E0}
       - {object: game/mobyproc, section: .game_SetMobyLightCuboid, start: 0x004723E0, end: 0x00472510}
       - {object: game/mobyproc, section: .game_func_00472510, start: 0x00472510, end: 0x00472518}
   game/bmain:
@@ -5780,8 +5843,8 @@ objects:
       - {object: game/stats, section: .game_ST_GetNumDifficultyStars, start: 0x004FC518, end: 0x004FC650}
       - {object: game/stats, section: .game_ST_GetNumRemainingDifficultyStars, start: 0x004FC650, end: 0x004FC678}
       - {object: game/stats, section: .game_ST_RegisterEnemyKill, start: 0x004FC678, end: 0x004FC6F0}
-      - {object: game/stats, section: .game_FUN_004fc6f0, start: 0x004FC6F0, end: 0x004FCE78}
-      - {object: game/stats, section: .game_FUN_004fce78, start: 0x004FCE78, end: 0x004FD198}
+      - {object: game/stats, section: .game_ST_RegisterStatKill, start: 0x004FC6F0, end: 0x004FCE78}
+      - {object: game/stats, section: .game_ST_CalculateExterminatorCardVisibility, start: 0x004FCE78, end: 0x004FD198}
       - {object: game/stats, section: .game_ST_GetNumExterminatorCardsCollected, start: 0x004FD198, end: 0x004FD244}
   game/transitionfunc:
     text_start: 0x004F5530
@@ -5795,7 +5858,7 @@ objects:
       - {object: game/transitionfunc, section: .game_TransitionUpdate_E3, start: 0x004F56A8, end: 0x004F5700}
       - {object: game/transitionfunc, section: .game_TransitionDraw_E3, start: 0x004F5700, end: 0x004F5868}
       - {object: game/transitionfunc, section: .game_TransitionSpace_ResetParticles, start: 0x004F5868, end: 0x004F5890}
-      - {object: game/transitionfunc, section: .game_FUN_004f5890, start: 0x004F5890, end: 0x004F5AA8}
+      - {object: game/transitionfunc, section: .game_TransitionPre_Space, start: 0x004F5890, end: 0x004F5AA8}
       - {object: game/transitionfunc, section: .game_TransitionSpace_InitMoby, start: 0x004F5AA8, end: 0x004F5B50}
       - {object: game/transitionfunc, section: .game_TransitionUpdate_Space, start: 0x004F5B50, end: 0x004F5C80}
       - {object: game/transitionfunc, section: .game_TransitionPostUpdate_Space, start: 0x004F5C80, end: 0x004F5E18}
@@ -5856,7 +5919,7 @@ objects:
       - {object: game/vendor, section: .game_Vendor_GetAvailableItems, start: 0x004E6048, end: 0x004E6F98}
       - {object: game/vendor, section: .game_Vendor_IsCheatOn, start: 0x004E6F98, end: 0x004E6FA0}
       - {object: game/vendor, section: .game_Vendor_CanPurchaseItem, start: 0x004E6FA0, end: 0x004E7000}
-      - {object: game/vendor, section: .game_FUN_004e7000, start: 0x004E7000, end: 0x004E7378}
+      - {object: game/vendor, section: .game_Vendor_PurchaseItem, start: 0x004E7000, end: 0x004E7378}
       - {object: game/vendor, section: .game_func_004E7378, start: 0x004E7378, end: 0x004E7388}
       - {object: game/vendor, section: .game_Vendor_IsGadgetAvailableForPurchase, start: 0x004E7388, end: 0x004E73D0}
       - {object: game/vendor, section: .game_func_004E73D0, start: 0x004E73D0, end: 0x004E73D8}
@@ -5913,11 +5976,11 @@ objects:
     text_end: 0x00457A58
     slots:
       - {object: game/fonts, section: .game_FontLoad, start: 0x00453FA8, end: 0x00454060}
-      - {object: game/fonts, section: .game_FUN_00454060, start: 0x00454060, end: 0x00454258}
+      - {object: game/fonts, section: .game_LoadFontToGS, start: 0x00454060, end: 0x00454258}
       - {object: game/fonts, section: .game_GetCharacterIndex, start: 0x00454258, end: 0x00454298}
-      - {object: game/fonts, section: .game_FUN_00454298, start: 0x00454298, end: 0x00454338}
+      - {object: game/fonts, section: .game_FontInitialize, start: 0x00454298, end: 0x00454338}
       - {object: game/fonts, section: .game_FontForceInitialize, start: 0x00454338, end: 0x00454350}
-      - {object: game/fonts, section: .game_FUN_00454350, start: 0x00454350, end: 0x00454400}
+      - {object: game/fonts, section: .game_FontSet, start: 0x00454350, end: 0x00454400}
       - {object: game/fonts, section: .game_FontGetCharacterCount, start: 0x00454400, end: 0x00454420}
       - {object: game/fonts, section: .game_FontGetMaxHeight, start: 0x00454420, end: 0x004545F8}
       - {object: game/fonts, section: .game_FontEnableColors, start: 0x004545F8, end: 0x00454600}
@@ -5928,7 +5991,7 @@ objects:
       - {object: game/fonts, section: .game_FontPrint, start: 0x00454A70, end: 0x004553D8}
       - {object: game/fonts, section: .game_FontPrint___dupe2, start: 0x004553D8, end: 0x00455E40}
       - {object: game/fonts, section: .game_FontSetWindow, start: 0x00455E40, end: 0x00455E78}
-      - {object: game/fonts, section: .game_FUN_00455e78, start: 0x00455E78, end: 0x00456918}
+      - {object: game/fonts, section: .game_FontPrintWindow, start: 0x00455E78, end: 0x00456918}
       - {object: game/fonts, section: .game_FontPrintWindowList, start: 0x00456918, end: 0x004571C0}
       - {object: game/fonts, section: .game_GetFontMaxHeight, start: 0x004571C0, end: 0x004571E0}
       - {object: game/fonts, section: .game_EnableFontColors, start: 0x004571E0, end: 0x00457200}
@@ -5977,7 +6040,7 @@ objects:
       - {object: game/help, section: .game_Help_Resume, start: 0x0045DEE0, end: 0x0045DEF0}
       - {object: game/help, section: .game_Help_ClearUsedSinceDeath, start: 0x0045DEF0, end: 0x0045DF28}
       - {object: game/help, section: .game_Help_CheckIfEmptyText, start: 0x0045DF28, end: 0x0045DF58}
-      - {object: game/help, section: .game_FUN_0045df58, start: 0x0045DF58, end: 0x0045E020}
+      - {object: game/help, section: .game_Help_DontAddToHelpLogException, start: 0x0045DF58, end: 0x0045E020}
       - {object: game/help, section: .game_Help_DoAddToHelpLogException, start: 0x0045E020, end: 0x0045E038}
       - {object: game/help, section: .game_msg_string, start: 0x0045E038, end: 0x0045E078}
       - {object: game/help, section: .game_func_0045E078, start: 0x0045E078, end: 0x0045E080}
@@ -6266,7 +6329,7 @@ objects:
       - {object: game/mobyutil, section: .game_MB_AttachMobyToJoint, start: 0x00479820, end: 0x00479960}
       - {object: game/mobyutil, section: .game_MB_ComputeTargetScore, start: 0x00479960, end: 0x00479B38}
       - {object: game/mobyutil, section: .game_MB_getTarget, start: 0x00479B38, end: 0x00479D28}
-      - {object: game/mobyutil, section: .game_FUN_00479d28, start: 0x00479D28, end: 0x0047AA28}
+      - {object: game/mobyutil, section: .game_MB_autoTarget3D, start: 0x00479D28, end: 0x0047AA28}
       - {object: game/mobyutil, section: .game_func_0047AA28, start: 0x0047AA28, end: 0x0047AA40}
       - {object: game/mobyutil, section: .game_MB_GetLocalSpaceVector, start: 0x0047AA40, end: 0x0047AAE8}
       - {object: game/mobyutil, section: .game_MB_GetWorldSpaceVector, start: 0x0047AAE8, end: 0x0047AB20}
@@ -6288,7 +6351,7 @@ objects:
       - {object: game/mobyutil, section: .game_MB_BlowCorn, start: 0x0047B320, end: 0x0047B6A8}
       - {object: game/mobyutil, section: .game_MB_BlowFlamingCorn, start: 0x0047B6A8, end: 0x0047B7E8}
       - {object: game/mobyutil, section: .game_func_0047B7E8, start: 0x0047B7E8, end: 0x0047B7F8}
-      - {object: game/mobyutil, section: .game_FUN_0047b7f8, start: 0x0047B7F8, end: 0x0047B978}
+      - {object: game/mobyutil, section: .game_MB_SetTmode, start: 0x0047B7F8, end: 0x0047B978}
       - {object: game/mobyutil, section: .game_func_0047B978, start: 0x0047B978, end: 0x0047B9B8}
       - {object: game/mobyutil, section: .game_MB_SpawnInit, start: 0x0047B9B8, end: 0x0047BA28}
       - {object: game/mobyutil, section: .game_func_0047BA28, start: 0x0047BA28, end: 0x0047BA40}
@@ -6329,8 +6392,8 @@ objects:
       - {object: game/mobyutil, section: .game_MB_GetRandomShadowSurfacePoint, start: 0x0047DED8, end: 0x0047E4C8}
       - {object: game/mobyutil, section: .game_MB_GetRandomShadowSurfacePoints, start: 0x0047E4C8, end: 0x0047EB40}
       - {object: game/mobyutil, section: .game_func_0047EB40, start: 0x0047EB40, end: 0x0047EB50}
-      - {object: game/mobyutil, section: .game_FUN_0047eb50, start: 0x0047EB50, end: 0x0047EB58}
-      - {object: game/mobyutil, section: .game_FUN_0047eb58, start: 0x0047EB58, end: 0x0047EB60}
+      - {object: game/mobyutil, section: .game_MB_HeroOnlyCollOff, start: 0x0047EB50, end: 0x0047EB58}
+      - {object: game/mobyutil, section: .game_MB_HeroOnlyCollOn, start: 0x0047EB58, end: 0x0047EB60}
       - {object: game/mobyutil, section: .game_MB_SetMobyTeamTex, start: 0x0047EB60, end: 0x0047EBB0}
       - {object: game/mobyutil, section: .game_func_0047EBB0, start: 0x0047EBB0, end: 0x0047EBC0}
       - {object: game/mobyutil, section: .game_MB_SelectRespawnNode, start: 0x0047EBC0, end: 0x0047EC08}
@@ -6352,7 +6415,7 @@ objects:
       - {object: game/move, section: .game_MB_Action_2, start: 0x00480FB8, end: 0x00481100}
       - {object: game/move, section: .game_MB_StopAction_2, start: 0x00481100, end: 0x00481240}
       - {object: game/move, section: .game_MB_StopReaction_2, start: 0x00481240, end: 0x00481298}
-      - {object: game/move, section: .game_FUN_00481298, start: 0x00481298, end: 0x00482888}
+      - {object: game/move, section: .game_MB_ProcessDamage_2___dupe2, start: 0x00481298, end: 0x00482888}
       - {object: game/move, section: .game_MB_ProcessDamage_2, start: 0x00482888, end: 0x004828B0}
       - {object: game/move, section: .game_MB_UpdateReaction_2, start: 0x004828B0, end: 0x00483330}
       - {object: game/move, section: .game_func_00483330, start: 0x00483330, end: 0x00483340}
@@ -6370,7 +6433,7 @@ objects:
       - {object: game/move, section: .game_MB_IncomingAnimationMayaFrame, start: 0x00484598, end: 0x004845B8}
       - {object: game/move, section: .game_MB_IncomingMayaFrameTrigger, start: 0x004845B8, end: 0x00484670}
       - {object: game/move, section: .game_MB_SwitchToDeathState, start: 0x00484670, end: 0x00484710}
-      - {object: game/move, section: .game_FUN_00484710, start: 0x00484710, end: 0x00484F68}
+      - {object: game/move, section: .game_MB_HandleDeath, start: 0x00484710, end: 0x00484F68}
       - {object: game/move, section: .game_MB_MoveSystemUpdateAction, start: 0x00484F68, end: 0x00485198}
       - {object: game/move, section: .game_func_00485198, start: 0x00485198, end: 0x004851A0}
       - {object: game/move, section: .game_MB_UpdateReactionEffects, start: 0x004851A0, end: 0x00486188}
@@ -6608,7 +6671,7 @@ objects:
       - {object: game/weapons, section: .game_WPN_SetOClass, start: 0x004EAF58, end: 0x004EAFB8}
       - {object: game/weapons, section: .game_WPN_CreateMoby, start: 0x004EAFB8, end: 0x004EB2B8}
       - {object: game/weapons, section: .game_WPN_DeleteMoby, start: 0x004EB2B8, end: 0x004EB388}
-      - {object: game/weapons, section: .game_FUN_004eb388, start: 0x004EB388, end: 0x004EBD30}
+      - {object: game/weapons, section: .game_WPN_UpgradeModeUpdate, start: 0x004EB388, end: 0x004EBD30}
       - {object: game/weapons, section: .game_WPN_PostFX_Showcase, start: 0x004EBD30, end: 0x004EC3F0}
       - {object: game/weapons, section: .game_WPN_PostFX_Screen, start: 0x004EC3F0, end: 0x004ECAC0}
       - {object: game/weapons, section: .game_WPN_FontTicker, start: 0x004ECAC0, end: 0x004ED0C8}
@@ -6843,7 +6906,7 @@ objects:
       - {object: game/sound, section: .game_sound_setVolumes, start: 0x004E04E0, end: 0x004E0638}
       - {object: game/sound, section: .game_sound_Init, start: 0x004E0638, end: 0x004E0820}
       - {object: game/sound, section: .game_sound_LevelInit, start: 0x004E0820, end: 0x004E0858}
-      - {object: game/sound, section: .game_FUN_004e0858, start: 0x004E0858, end: 0x004E1978}
+      - {object: game/sound, section: .game_sound_Update, start: 0x004E0858, end: 0x004E1978}
       - {object: game/sound, section: .game_IsMobyPlayingSound, start: 0x004E1978, end: 0x004E19D0}
       - {object: game/sound, section: .game_func_004E19D0, start: 0x004E19D0, end: 0x004E19D8}
       - {object: game/sound, section: .game_sound_KillById, start: 0x004E19D8, end: 0x004E1A58}
@@ -6851,7 +6914,7 @@ objects:
       - {object: game/sound, section: .game_sound_Kill, start: 0x004E1AE8, end: 0x004E1B18}
       - {object: game/sound, section: .game_sound_KillByChannel, start: 0x004E1B18, end: 0x004E1B58}
       - {object: game/sound, section: .game_sound_GetFreeChannel, start: 0x004E1B58, end: 0x004E1C00}
-      - {object: game/sound, section: .game_FUN_004e1c00, start: 0x004E1C00, end: 0x004E1F90}
+      - {object: game/sound, section: .game_sound_Play, start: 0x004E1C00, end: 0x004E1F90}
       - {object: game/sound, section: .game_sound_MobyPlay, start: 0x004E1F90, end: 0x004E2038}
       - {object: game/sound, section: .game_sound_MobyPlay___dupe2, start: 0x004E2038, end: 0x004E2118}
       - {object: game/sound, section: .game_sound_MobyPlay___dupe3, start: 0x004E2118, end: 0x004E21D8}
@@ -7283,6 +7346,21 @@ objects:
       - {object: game/water, section: .game_WaterTile_PutDrop, start: 0x004E8458, end: 0x004E8A00}
       - {object: game/water, section: .game_WaterTile_GetHeight, start: 0x004E8A00, end: 0x004E8D38}
       - {object: game/water, section: .game_func_004E8D38, start: 0x004E8D38, end: 0x004E8DD0}
+  game/quad:
+    text_start: 0x004FB980
+    text_end: 0x004FBDAC
+    slots:
+      - {object: game/quad, section: .game_QuadResetQuad, start: 0x004FB980, end: 0x004FBA10}
+      - {object: game/quad, section: .game_QuadScaleQuad, start: 0x004FBA10, end: 0x004FBA50}
+      - {object: game/quad, section: .game_func_004FBA50, start: 0x004FBA50, end: 0x004FBA58}
+      - {object: game/quad, section: .game_QuadDrawBillboard, start: 0x004FBA58, end: 0x004FBDAC}
+  game/shadow:
+    text_start: 0x004DCCB8
+    text_end: 0x004DD544
+    slots:
+      - {object: game/shadow, section: .game_ShadowClearStencil, start: 0x004DCCB8, end: 0x004DCE90}
+      - {object: game/shadow, section: .game_ShadowDrawStencil, start: 0x004DCE90, end: 0x004DD150}
+      - {object: game/shadow, section: .game_DrawShadow, start: 0x004DD150, end: 0x004DD544}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
@@ -10742,6 +10820,9 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/posteffects, function: PostEffects_GetFbTex, section: .game_PostEffects_GetFbTex.rodata, start: 0x003D3330, end: 0x003D3350}
+      - {object: game/stream, function: GetLocs, section: .game_GetLocs.rodata, start: 0x003D0F80, end: 0x003D0F9C}
+      - {object: game/credits, function: _credits_update, section: .game__credits_update.rodata, start: 0x003CFFB0, end: 0x003CFFD0}
       - {object: game/fonts, function: FontGetUnicodeCharacter, section: .game_FontGetUnicodeCharacter.rodata, start: 0x003D0550, end: 0x003D0570}
       - {object: game/guber/GadgetBox, function: MPUpgradeGadget, section: .game_MPUpgradeGadget.rodata, start: 0x003d4d40, end: 0x003d4d7c}
       - {object: game/guber/GadgetBox, function: BangelizeWeapons, section: .game_BangelizeWeapons.rodata, start: 0x003d4d80, end: 0x003d4db8}

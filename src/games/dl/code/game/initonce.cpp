@@ -9,7 +9,7 @@ void *g_pNoNetHeapAlloc __asm__("g_pNoNetHeapAlloc") GAME_GP_DATA = 0;
 extern "C" void free(void *);
 void DeinitNoNetHeap() __asm__("DeinitNoNetHeap");
 
-void FontInitialize() __asm__("FUN_00454298");
+void FontInitialize() __asm__("FontInitialize");
 void *LoadFont(void *addr) __asm__("LoadFont");
 extern "C" int sceCdMmode(int);
 void SetMediaMode() __asm__("SetMediaMode");

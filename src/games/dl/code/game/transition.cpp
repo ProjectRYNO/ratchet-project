@@ -328,6 +328,9 @@ void sceVu0RotMatrixY(sceVu0FMATRIX m0, sceVu0FMATRIX m1, float ry) __asm__("sce
 void sceVu0RotMatrixZ(sceVu0FMATRIX m0, sceVu0FMATRIX m1, float rz) __asm__("sceVu0RotMatrixZ");
 }
 
+/* retail reaches level_base through the upper memory-slot label here */
+extern MemSlotsUpper MemSlotsUpperView __asm__("D_0023AB10");
+
 GAME_SECTION(Transition_GetDropshipTexture) int Transition_GetDropshipTexture(int level)
 {
 	int tex = 0;
@@ -452,7 +455,35 @@ GAME_SECTION(Transition_UnloadSounds) void Transition_UnloadSounds()
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_LoadWad);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_LoadSounds);
+void Transition_LoadSounds(int NumSounds_, int *pSoundIds_) __asm__("Transition_LoadSounds");
+GAME_SECTION(Transition_LoadSounds) void Transition_LoadSounds(int NumSounds_, int *pSoundIds_)
+{
+	TrHdr *pHdr = (TrHdr *)MemSlotsUpperView.level_base;
+	char *pMainData = (char *)pHdr + pHdr->main_offset;
+	int SoundIds[16];
+	int i;
+	int sram_addr;
+	for (i = 0; i < 16; i++) {
+		g_TransitionSoundIds[i] = -1;
+		g_TransitionSoundHandles[i] = -1;
+	}
+	if (!pSoundIds_) {
+		for (i = 0; i < NumSounds_; i++) SoundIds[i] = i;
+		pSoundIds_ = SoundIds;
+	}
+	Sound.handles[0x83] = -1;
+	sram_addr = 0x5040;
+	for (i = 0; i < NumSounds_; i++) {
+		int Id = pSoundIds_[i];
+		char *pHeaders = (char *)&((TrSFXBlock *)pMainData)->hdr;
+		int sram_size;
+		g_TransitionSoundIds[Id] = i;
+		sram_size = ((TrSFXHeader *)(pHeaders + pHdr->sound_offsets[Id]))->sram_size;
+		Transition_LoadSoundBank(pMainData + pHdr->sound_offsets[Id], (int *)&g_TransitionSoundBanks[i], sram_addr, sram_size);
+		sram_addr += sram_size;
+	}
+	snd_ResolveBankXREFS();
+}
 
 GAME_SECTION(Transition_LoadPlanetTex) void Transition_LoadPlanetTex(int PlanetId_, int &Size_, void *pPlanetTex_)
 {
@@ -806,11 +837,42 @@ GAME_SECTION(Transition_UpdateMovieCamera) bool Transition_UpdateMovieCamera()
 	return bCut;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_DrawClankEffects);
+/* g_TransitionClank*: statics in the prototype. GlowPos is a vec4 there; as an int its address loads as one la, as in retail */
+extern int g_TransitionClankGlowPos __asm__("D_221F10");
+extern int g_TransitionClankGlowColor __asm__("D_221F30");
+extern float g_TransitionClankGlowSize __asm__("D_221F34");
+extern float g_TransitionClankGlowOfs __asm__("D_221F38");
+extern float g_TransitionClankLightAng __asm__("D_221F3C");
+void MB_DrawGlowFX(vec4 pos, int rgba, float scale, float pushForward) __asm__("MB_DrawGlowFX");
+void Transition_DrawClankEffects(MobyInstance *pMoby_) __asm__("Transition_DrawClankEffects");
+GAME_SECTION(Transition_DrawClankEffects) void Transition_DrawClankEffects(MobyInstance *pMoby_)
+{
+	MB_DrawGlowFX(*(vec4 *)&g_TransitionClankGlowPos, g_TransitionClankGlowColor, g_TransitionClankGlowSize, g_TransitionClankGlowOfs);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_MovieRobotEyeGlow);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_UpdateClankEffects);
+void Transition_MovieRobotEyeGlow(MobyInstance *pMoby, int a, int b, int c, int d, int e, int f, int g, int h) __asm__("Transition_MovieRobotEyeGlow");
+void GetMobyJointWorld(MobyInstance *pMoby, int joint, vec4 &pos) __asm__("GetMobyJointWorld");
+float FastAddRots(float, float) __asm__("FastAddRots");
+float FastSin(float) __asm__("FastSin");
+void RegisterDrawFunction(void *&, void (*)(moby *), MobyInstance *) __asm__("RegisterDrawFunction");
+void Transition_UpdateClankEffects(MobyInstance *pMoby) __asm__("Transition_UpdateClankEffects");
+GAME_SECTION(Transition_UpdateClankEffects) void Transition_UpdateClankEffects(MobyInstance *pMoby)
+{
+	vec4 pos;
+	float s;
+	pMoby->modeBits |= 0x10;
+	Transition_MovieRobotEyeGlow(pMoby, 0x38, 0x88, 0x40, 0x80, 0x18, 0x40, 0x18, 100);
+	GetMobyJointWorld(pMoby, pMoby->oClass == 10, pos);
+	g_TransitionClankLightAng = FastAddRots(g_TransitionClankLightAng, 0.0669042915f);
+	s = FastSin(g_TransitionClankLightAng);
+	*(vec4 *)&g_TransitionClankGlowPos = pos;
+	g_TransitionClankGlowSize = 0.04f;
+	g_TransitionClankGlowOfs = 0.07f;
+	g_TransitionClankGlowColor = ((int)((s * 0.5f + 0.5f) * 13.0f) + 0x17) << 24 | 0xc0;
+	RegisterDrawFunction(pRegistered_MobyDraws, Transition_DrawClankEffects, pMoby);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_UpdateMovieMobys);
 

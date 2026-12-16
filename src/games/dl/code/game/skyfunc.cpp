@@ -1,26 +1,12 @@
 #include "common.h"
 #include "game_section.h"
+#include "skyfunc.h"
+#include "gameglobals.h"
 
 
-typedef struct skyShell {
-	/* 0x00 */ short unk00;
-	/* 0x02 */ unsigned short flags;
-} skyShell_t;
-typedef struct skyData {
-	/* 0x00 */ char unk00[6];
-	/* 0x06 */ short numShells;
-	/* 0x08 */ short sprite_cnt;
-	/* 0x0a */ short sprite_max;
-	/* 0x0c */ short texCnt;
-	/* 0x0e */ short fx_cnt;
-	/* 0x10 */ long *tex;
-	/* 0x14 */ char unk14[8];
-	/* 0x1c */ struct skySprite *sprites;
-	/* 0x20 */ skyShell_t *shells[1];
-} skyData_t;
-extern skyData_t *Sky __asm__("Sky");
-void SkyDrawShellGouraud(skyShell_t *) __asm__("SkyDrawShellGouraud");
-void SkyDrawShellTextured(skyShell_t *) __asm__("SkyDrawShellTextured");
+extern skyDef_t *Sky __asm__("Sky");
+void SkyDrawShellGouraud(skyShellDef_t *) __asm__("SkyDrawShellGouraud");
+void SkyDrawShellTextured(skyShellDef_t *) __asm__("SkyDrawShellTextured");
 typedef struct skySprite {
 	/* 0x00 */ unsigned char type;
 	/* 0x01 */ char unk01[3];
@@ -56,6 +42,13 @@ void SkyUpdateNightSprites() __asm__("SkyUpdateNightSprites");
 extern int *vu1_bufPtrV[1] __asm__("vu1_bufPtr");
 extern int GifLoadCntV[1] __asm__("GifLoadCnt");
 extern int GSlocV[1] __asm__("GSloc");
+/* D23 view: the Sky pointer as a one-element array; retail reloads it after every store through it, as for an aggregate */
+extern skyDef_t *SkyPtr[1] __asm__("Sky");
+void PreserveRegs() __asm__("PreserveRegs");
+void RestoreRegs() __asm__("RestoreRegs");
+void SkyBsphereCheck(skyClusterDef_t *, int, char *) __asm__("SkyBsphereCheck");
+void SkyShellSetup() __asm__("SkyShellSetup");
+int SkyProcessVerts(char *, char *, int) __asm__("SkyProcessVerts");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SkyInitNightSprites);
 
@@ -89,7 +82,7 @@ GAME_SECTION(SkyLevelGeneric) void SkyLevelGeneric()
 	}
 	update_cnt = worldUpdateTime - skyWorldUpdateTime;
 	if (update_cnt > 2) update_cnt = 2;
-	for (ishell = 0; ishell < Sky->numShells; ishell++) {
+	for (ishell = 0; ishell < Sky->shell_cnt; ishell++) {
 		UpdateSkyShellMatrix(ishell, update_cnt);
 		SkyDrawShell(ishell);
 		if (do_stars && ishell == star_shell) SkySpriteProc();
@@ -106,12 +99,34 @@ GAME_SECTION(SetupSkyGifPaging) void SetupSkyGifPaging()
 	p += 4;
 	vu1_bufPtrV[0] = p;
 	GifLoadCntV[0] = 0;
-	for (i = 0; i < Sky->texCnt; i++) {
-		Sky->tex[i * 2] = 0;
+	for (i = 0; i < SkyPtr[0]->tex_cnt; i++) {
+		SkyPtr[0]->tex_defs[i].tex0 = 0;
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", DoSkyGifPaging);
+GAME_SECTION(DoSkyGifPaging) void DoSkyGifPaging()
+{
+	int *p = vu1_bufPtrV[0];
+	sky_gif_page_markerB = p;
+	p += 4;
+	vu1_bufPtrV[0] = p;
+	sky_gif_page_markerA[0] = 0x20000000;
+	sky_gif_page_markerA[1] = (int)vu1_bufPtrV[0];
+	sky_gif_page_markerA[2] = 0;
+	sky_gif_page_markerA[3] = 0;
+	BuildGifTextureDma();
+	VU1_texFlush();
+	vu1_bufPtrV[0][0] = 0x20000000;
+	vu1_bufPtrV[0][1] = (int)(sky_gif_page_markerA + 4);
+	vu1_bufPtrV[0][2] = 0;
+	vu1_bufPtrV[0][3] = 0;
+	vu1_bufPtrV[0] = vu1_bufPtrV[0] + 4;
+	sky_gif_page_markerB[0] = 0x20000000;
+	sky_gif_page_markerB[1] = (int)vu1_bufPtrV[0];
+	sky_gif_page_markerB[2] = 0;
+	sky_gif_page_markerB[3] = 0;
+	GSlocV[0] = GSbase;
+}
 
 JUNK_ASM(func_004DF090,
 	"\taddiu $29, $29, 0x10\n"
@@ -119,16 +134,98 @@ JUNK_ASM(func_004DF090,
 
 GAME_SECTION(SkyDrawShell) void SkyDrawShell(int index)
 {
-	if (index < Sky->numShells) {
-		skyShell_t *shell = Sky->shells[index];
+	if (index < Sky->shell_cnt) {
+		skyShellDef_t *shell = Sky->shells[index];
 		if (shell->flags & 1) SkyDrawShellGouraud(shell);
 		else SkyDrawShellTextured(shell);
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SkyDrawShellTextured);
+int SkyDrawClusterTextured(int, char *, char *, char *, int) __asm__("SkyDrawClusterTextured");
+extern char sky_ref_textured[] __asm__("sky_ref_textured");
+extern char sky_ref_textured_bloom[] __asm__("sky_ref_textured_bloom");
+extern int g_BloomFlag __asm__("g_BloomFlag");
+extern int g_BloomFlagV[1] __asm__("g_BloomFlag"); /* D23 view: retail stores g_BloomFlag via lui/%lo after a gp-relative load */
+GAME_SECTION(SkyDrawShellTextured) void SkyDrawShellTextured(skyShellDef_t *shell)
+{
+	unsigned char *off_screen;
+	int bDrawn;
+	int bBloomShell;
+	int active_tex_id;
+	skyClusterDef_t *pcluster;
+	int icluster;
+	char *tri_ptr;
+	char *st_ptr;
+	char *vert_ptr;
+	if (shell->cluster_cnt != 0) {
+		PreserveRegs();
+		SkyBsphereCheck(shell->clusters, shell->cluster_cnt, (char *)0x70003f00);
+		SkyShellSetup();
+		off_screen = (unsigned char *)0x70003f00;
+		bBloomShell = ((unsigned short)shell->flags >> 1) & 1;
+		vu1_bufPtrV[0][0] = 0x30000007;
+		vu1_bufPtrV[0][2] = 0;
+		vu1_bufPtrV[0][3] = 0x50000007;
+		bDrawn = 0;
+		if (bBloomShell) vu1_bufPtrV[0][1] = (int)sky_ref_textured_bloom;
+		else vu1_bufPtrV[0][1] = (int)sky_ref_textured;
+		vu1_bufPtrV[0] = vu1_bufPtrV[0] + 4;
+		active_tex_id = -1;
+		pcluster = shell->clusters;
+		for (icluster = 0; icluster < shell->cluster_cnt; icluster++, pcluster++, off_screen++) {
+			if (*off_screen == 0) {
+				tri_ptr = (char *)pcluster->data + pcluster->tri_ofs;
+				vert_ptr = (char *)pcluster->data + pcluster->vert_ofs;
+				st_ptr = (char *)pcluster->data + pcluster->st_ofs;
+				if (SkyProcessVerts(vert_ptr, (char *)0x70000000, pcluster->vert_cnt) == 0) {
+					active_tex_id = SkyDrawClusterTextured(pcluster->tri_cnt, tri_ptr, st_ptr, (char *)0x70000000, active_tex_id);
+					bDrawn = 1;
+				}
+			}
+		}
+		RestoreRegs();
+		if (bBloomShell && bDrawn) g_BloomFlagV[0] = g_BloomFlag | 4;
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SkyDrawShellGouraud);
+void SkyDrawClusterGouraud(int, char *, char *, char *) __asm__("SkyDrawClusterGouraud");
+extern char sky_ref_gouraud[] __asm__("sky_ref_gouraud");
+void VU1_addGSregister(unsigned int, unsigned long, int) __asm__("VU1_addGSregister");
+extern GSMEM GSmem __asm__("GSmem");
+GAME_SECTION(SkyDrawShellGouraud) void SkyDrawShellGouraud(skyShellDef_t *shell)
+{
+	unsigned char *off_screen;
+	skyClusterDef_t *pcluster;
+	int icluster;
+	char *tri_ptr;
+	char *rgb_ptr;
+	char *vert_ptr;
+	if (shell->cluster_cnt != 0) {
+		PreserveRegs();
+		SkyBsphereCheck(shell->clusters, shell->cluster_cnt, (char *)0x70003f00);
+		SkyShellSetup();
+		off_screen = (unsigned char *)0x70003f00;
+		vu1_bufPtrV[0][0] = 0x30000007;
+		vu1_bufPtrV[0][1] = (int)sky_ref_gouraud;
+		vu1_bufPtrV[0][2] = 0;
+		vu1_bufPtrV[0][3] = 0x50000007;
+		vu1_bufPtrV[0] = vu1_bufPtrV[0] + 4;
+		pcluster = shell->clusters;
+		for (icluster = 0; icluster < shell->cluster_cnt; icluster++, pcluster++, off_screen++) {
+			if (*off_screen == 0) {
+				tri_ptr = (char *)pcluster->data + pcluster->tri_ofs;
+				vert_ptr = (char *)pcluster->data + pcluster->vert_ofs;
+				rgb_ptr = (char *)pcluster->data + pcluster->st_ofs;
+				if (SkyProcessVerts(vert_ptr, (char *)0x70000000, pcluster->vert_cnt) == 0) {
+					SkyDrawClusterGouraud(shell->clusters[icluster].tri_cnt, tri_ptr, rgb_ptr, (char *)0x70000000);
+				}
+			}
+		}
+		RestoreRegs();
+		VU1_addGSregister(0x47, 0x3180b, 0);
+		VU1_addGSregister(0x4e, (unsigned long)(GSmem.zbuf >> 13) | (unsigned long)1 << 24 | (unsigned long)1 << 32, 0);
+	}
+}
 
 GAME_SECTION(SkySpriteProc) void SkySpriteProc(void)
 {

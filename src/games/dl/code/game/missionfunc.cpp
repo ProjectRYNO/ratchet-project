@@ -1,5 +1,9 @@
 #include "common.h"
 #include "game_section.h"
+#include "gameglobals.h"
+#include "guber/LevelBox.h"
+#include "mathutil.h"
+#include "game_vu0.h"
 #include "missionfunc.h"
 #include "guber/LocalHero.h"
 #include "loaders.h"
@@ -135,6 +139,12 @@ bool MF_IsMissionIndexVisibleToMenu(int, int) __asm__("MF_IsMissionIndexVisibleT
 
 
 
+extern MathUtilities MU __asm__("D_222010");
+bool MF_CheckSpawnPoint(vec4 *) __asm__("MF_CheckSpawnPoint");
+
+extern SpaceDef Space __asm__("Space");
+extern unsigned int MoviesPlayedRecord[] __asm__("MoviesPlayedRecord");
+
 GAME_SECTION(MF_SetupSwitchMissionIndex) void MF_SetupSwitchMissionIndex(int missionIndex)
 {
 	MF_ClearMissionSpecificData();
@@ -200,7 +210,78 @@ GAME_SECTION(MF_UpdateProgress) void MF_UpdateProgress()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_UpdateLevelProgress);
+GAME_SECTION(MF_UpdateLevelProgress) void MF_UpdateLevelProgress(int level)
+{
+	bool campaignComplete;
+	bool allComplete;
+	int i;
+	int j;
+	int k;
+	int m;
+	int n;
+	int numMissions;
+	bool levelComplete;
+	bool levelAllComplete;
+	int count;
+	int count2;
+	if (CheckVisibleLevel(ConvertLevelIndex(level)) & 0xff) MF_GetLevelStat(level)->status |= 1;
+	if (!MF_IsLevelUnlocked(level)) {
+		if (CheckUnlockLevel(ConvertLevelIndex(level)) & 0xff) MF_GetLevelStat(level)->status |= 2;
+	} else if (level == 1 || level == 0x15) {
+		campaignComplete = true;
+		allComplete = true;
+		for (i = 0; i < 64; i++) {
+			MissionDef *pDef = MF_GetMissionDef(level, i);
+			if (MF_IsMissionComplete(level, i) && pDef->mission_type == 0 && MF_GetMissionStat(level, i)->completes == 0) {
+				campaignComplete = false;
+				break;
+			}
+		}
+		for (j = 0; j < 64; j++) {
+			if (!campaignComplete) {
+				allComplete = false;
+				break;
+			}
+			MissionDef *pDef = MF_GetMissionDef(level, j);
+			if (MF_TestBit(mf_levelStats[(level - 1) % 20].mission[j].status, 1) && pDef->mission_type == 1 && pDef->visibility_type == 0 && mf_levelStats[(level - 1) % 20].mission[j].completes == 0) {
+				allComplete = false;
+				break;
+			}
+		}
+		if (campaignComplete) MF_GetLevelStat(level)->status |= 8;
+		else MF_GetLevelStat(level)->status &= ~8;
+		if (allComplete) MF_GetLevelStat(level)->status |= 0x10;
+		else MF_GetLevelStat(level)->status &= ~0x10;
+	} else if (!MF_IsLevelComplete(level)) {
+		levelComplete = true;
+		count = GetLevelMissionCount(ConvertLevelIndex(level));
+		for (k = 0; k < count; k++) {
+			MissionDef *pDef = MF_GetMissionDef(level, k);
+			if (pDef->mission_type == 0 && MF_GetMissionStat(level, k)->completes == 0) {
+				levelComplete = false;
+				break;
+			}
+		}
+		if (levelComplete) MF_GetLevelStat(level)->status |= 8;
+	} else if (!MF_TestBit(MF_GetLevelStat(level)->status, 4)) {
+		levelAllComplete = true;
+		count2 = GetLevelMissionCount(ConvertLevelIndex(level));
+		for (m = 0; m < count2; m++) {
+			MissionDef *pDef = MF_GetMissionDef(level, m);
+			if (pDef->mission_type == 1 && pDef->visibility_type == 0 && MF_GetMissionStat(level, m)->completes == 0) {
+				levelAllComplete = false;
+				break;
+			}
+		}
+		if (levelAllComplete) MF_GetLevelStat(level)->status |= 0x10;
+	}
+	if (MF_IsLevelUnlocked(level)) {
+		numMissions = GetLevelMissionCount(ConvertLevelIndex(level));
+		for (n = 0; n < numMissions; n++) {
+			MF_UpdateMissionProgress(level, n);
+		}
+	}
+}
 
 GAME_SECTION(MF_UpdateMissionProgress) void MF_UpdateMissionProgress(int level, int missionIndex)
 {
@@ -248,7 +329,52 @@ GAME_SECTION(MF_IsMissionIndexVisibleToMenu) bool MF_IsMissionIndexVisibleToMenu
 	return true;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_GetNextMissionIndex);
+int MF_GetNextMissionIndex() __asm__("MF_GetNextMissionIndex");
+GAME_SECTION(MF_GetNextMissionIndex) int MF_GetNextMissionIndex()
+{
+	int numMissions;
+	int i;
+	int missionIndex;
+	int result;
+	int count;
+	if ((Level == 1 || Level == 0x15) && Space.level_entry && MF_GetMissionStat(Level, 8)->completes) {
+		missionIndex = -1;
+		numMissions = GetLevelMissionCount(ConvertLevelIndex(Level));
+		for (i = 0; i < numMissions; i++) {
+			if (MF_GetMissionDef(Level, i)->mission_type == 0 && MF_IsMissionComplete(Level, i) && MF_GetMissionStat(Level, i)->completes == 0) {
+				missionIndex = i;
+			}
+		}
+		if (missionIndex == 0x29 || missionIndex == 0x2b || missionIndex == 0x2c) {
+			switch (missionIndex) {
+			case 0x29:
+				MoviesPlayedRecord[4] |= 0x4002;
+				break;
+			case 0x2b:
+				MoviesPlayedRecord[4] = (MoviesPlayedRecord[4] & 0xfffeffff) | 0x10004;
+				MoviesPlayedRecord[3] = (MoviesPlayedRecord[3] & 0xfbffffff) | 0x4000000;
+				break;
+			case 0x2c:
+				MoviesPlayedRecord[4] = (MoviesPlayedRecord[4] & 0xfffdffff) | 0x20080;
+				MoviesPlayedRecord[0] = (MoviesPlayedRecord[0] & 0xfff7ffff) | 0x80000;
+				break;
+			}
+			if (MF_GetMissionStat(Level, missionIndex)->completes < 0xff) MF_GetMissionStat(Level, missionIndex)->completes++;
+		}
+		result = 0;
+		for (i = 0; i < 8; i++) {
+			if (MF_IsMissionComplete(Level, i) && MF_GetMissionDef(1, i)->mission_type == 0) result = i;
+		}
+		return result;
+	}
+	count = GetLevelMissionCount(ConvertLevelIndex(Level));
+	for (i = 0; i < count; i++) {
+		if (MF_GetMissionDef(Level, i)->mission_type == 0 && MF_IsMissionComplete(Level, i) && MF_GetMissionStat(Level, i)->completes == 0) {
+			return i;
+		}
+	}
+	return -1;
+}
 
 JUNK_ASM(func_0046B048,
 	"\tdaddu $2, $0, $0\n"
@@ -362,7 +488,35 @@ GAME_SECTION(MF_GetBestSpawnPoint) SpawnPointData *MF_GetBestSpawnPoint(Hero *pH
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_GetBestSpawnPointByOther);
+GAME_SECTION(MF_GetBestSpawnPointByOther) bool MF_GetBestSpawnPointByOther(SpawnPointData **pResult, Hero *pOtherHero, SpawnPointList *pCP)
+{
+	int i;
+	SpawnPointData *pCurrent;
+	s128 tmp[1]; /* the prototype lists s128 tmp; retail stores the squared distance to the stack */
+	if (pCP == 0) {
+		pCP = mf_spawnPointList;
+		if (pOtherHero != 0) pCP = &mf_spawnPointList[pOtherHero->mpIndex];
+	}
+	if (pCP->size > 0) {
+		for (i = 0; i < pCP->size; i++) {
+			pCurrent = &pCP->spawnPoint[MU.WrapValue(pCP->activeIndex - i, 0, 7)];
+			if (pOtherHero != 0) {
+				register s128 a __asm__("vf2") = pCurrent->pos.v;
+				register s128 d __asm__("vf1") = pOtherHero->pos.v;
+				VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(a));
+				VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
+				VU0_OP("vaddy.x %0, %0, %0y" : "+j"(d));
+				tmp[0] = d;
+				if (vecLowFloat(d) < 4.0f) continue;
+			}
+			if (MF_CheckSpawnPoint(&pCurrent->pos)) {
+				*pResult = pCurrent;
+				return true;
+			}
+		}
+	}
+	return false;
+}
 
 JUNK_ASM(func_0046B6D0,
 	"\taddiu $29, $29, 0x10\n"

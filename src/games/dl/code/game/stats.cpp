@@ -52,7 +52,7 @@ struct ST_MissionData {
 extern ST_MissionData ST_MissionStatistics __asm__("D_MISSIONSTATS");
 extern int mf_missionStatus __asm__("mf_missionStatus");
 extern int worldUpdateTime __asm__("worldUpdateTime");
-int FUN_004fce78(int, int *, int *) __asm__("FUN_004fce78");
+int ST_CalculateExterminatorCardVisibility(int, int *, int *) __asm__("ST_CalculateExterminatorCardVisibility");
 int ConvertSkillPointIndex(int, int) __asm__("ConvertSkillPointIndex");
 SkillPointDef *GetSkillPointDef(int) __asm__("GetSkillPointDef");
 int ConvertMissionIndex(int, int) __asm__("ConvertMissionIndex");
@@ -206,18 +206,18 @@ GAME_SECTION(ST_RegisterEnemyKill) void ST_RegisterEnemyKill(int id)
 	if (ST_EnemyKills[i].id != -1) ST_EnemyKills[i].count++;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", FUN_004fc6f0);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_RegisterStatKill);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", FUN_004fce78);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_CalculateExterminatorCardVisibility);
 
 GAME_SECTION(ST_GetNumExterminatorCardsCollected) int ST_GetNumExterminatorCardsCollected()
 {
 	int numCards = 0;
-	if (FUN_004fce78(0x26fa, 0, 0)) numCards++;
-	if (FUN_004fce78(0x26fb, 0, 0)) numCards++;
-	if (FUN_004fce78(0x26fc, 0, 0)) numCards++;
-	if (FUN_004fce78(0x26fd, 0, 0)) numCards++;
-	if (FUN_004fce78(0x26fe, 0, 0)) numCards++;
-	if (FUN_004fce78(0x2716, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x26fa, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x26fb, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x26fc, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x26fd, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x26fe, 0, 0)) numCards++;
+	if (ST_CalculateExterminatorCardVisibility(0x2716, 0, 0)) numCards++;
 	return numCards;
 }

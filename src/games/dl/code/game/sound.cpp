@@ -56,7 +56,7 @@ struct SndMobyClass {
 };
 extern unsigned char MobyClassLookup[] __asm__("MobyClassLookup");
 extern SndMobyClass *MobyClassPtrs[] __asm__("MobyClassPtrs");
-int sound_Play(SoundDef *, unsigned int, moby *, float *, int) __asm__("FUN_004e1c00");
+int sound_Play(SoundDef *, unsigned int, moby *, float *, int) __asm__("sound_Play");
 static inline SndMobyClass *sound_GetMobyClass(int oClass)
 {
 	int idx;
@@ -99,11 +99,6 @@ extern "C" {
 void sound_StopAllSounds() __asm__("sound_StopAllSounds");
 void lineEmitterSetAttrib(lineEmitter *pEmitter, unsigned int attrib, void *value) __asm__("lineEmitterSetAttrib");
 
-/* Camera is only reached here for its position quadword */
-struct CameraPosView {
-	/* 0x00 */ s128 pos;
-};
-extern CameraPosView Camera __asm__("Camera");
 int sound_GetFade(SoundData *, s128 &, s128 *, bool) __asm__("sound_GetFade___dupe2");
 
 
@@ -181,7 +176,7 @@ GAME_SECTION(sound_GetFade___dupe2) int sound_GetFade(SoundData *channel, s128 &
 	volatile s128 tmp;
 	volatile s128 tmp2;
 	float dist;
-	if (!camPos) camPos = &Camera.pos;
+	if (!camPos) camPos = &Camera.pos.v;
 	{
 		register s128 c __asm__("vf3") = *camPos;
 		register s128 one __asm__("vf2");
@@ -240,7 +235,7 @@ GAME_SECTION(sound_LevelInit) void sound_LevelInit()
 	GadgetCache::Reset();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", FUN_004e0858);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Update);
 
 GAME_SECTION(IsMobyPlayingSound) int IsMobyPlayingSound(moby *pMoby, short handle)
 {
@@ -323,7 +318,7 @@ GAME_SECTION(sound_GetFreeChannel) int sound_GetFreeChannel(MobyInstance *pMoby)
 	return i == max_channel ? -1 : i;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", FUN_004e1c00);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Play);
 
 GAME_SECTION(sound_MobyPlay) short sound_MobyPlay(unsigned int sound, unsigned int flags, moby *pMoby)
 {

@@ -40,7 +40,7 @@ void FastMemSet(void *, int, int) __asm__("FastMemSet");
 void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
 void memcard_RestoreInfo(char *, int, int) __asm__("memcard_RestoreInfo");
 extern "C" int sceCdReadClock(sceCdCLOCK *);
-extern "C" int sceScfGetLocalTimefromRTC(sceCdCLOCK *);
+extern "C" void sceScfGetLocalTimefromRTC(sceCdCLOCK *);
 extern sceCdCLOCK LastSaveTime __asm__("LastSaveTime");
 extern unsigned char mc_gameprepbuff[] __asm__("mc_gameprepbuff");
 extern mc_data mc_netdata[] __asm__("mc_netdata");
@@ -282,7 +282,21 @@ GAME_SECTION(memcard_LoadNet) bool memcard_LoadNet()
 	return g_memcard.nextstage == 0x20;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/memcard", memcard_SaveNet);
+GAME_SECTION(memcard_SaveNet) int memcard_SaveNet()
+{
+	sceCdReadClock(&LastSaveTime);
+	sceScfGetLocalTimefromRTC(&LastSaveTime);
+	if (g_memcard.useslot == -1) return 0;
+	if (g_memcard.autosave && g_memcard.stage < 3 && g_memcard.nextstage < 0) {
+		g_memcard.addr = (char *)mc_gameprepbuff;
+		memcard_PrepData((char *)mc_gameprepbuff, 0, mc_netdata);
+		if (g_memcard.nextstage < 0) {
+			g_memcard.nextstage = 0x22;
+			g_memcard.nextslot = g_memcard.useslot;
+		}
+	}
+	return g_memcard.nextstage == 0x22;
+}
 
 GAME_SECTION(memcard_LoadPatch) int memcard_LoadPatch(unsigned char *buffer_start, unsigned int buffer_size)
 {
@@ -309,7 +323,32 @@ JUNK_ASM(func_004692B8,
 	"\taddiu $2, $0, -0x1\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/memcard", memcard_Save);
+GAME_SECTION(memcard_Save) int memcard_Save(int force)
+{
+	sceCdReadClock(&LastSaveTime);
+	sceScfGetLocalTimefromRTC(&LastSaveTime);
+	if (g_memcard.useslot == -1 || g_memcard.memcards[g_memcard.useslot].saveslot < 0) return force == 0;
+	g_memcard.autosave |= force;
+	if (g_memcard.autosave) {
+		if (!force) MCSTATE_SetCommand(7, 0, 0, 0);
+		if (g_memcard.autosave && g_memcard.stage < 3 && g_memcard.nextstage < 0) {
+			g_memcard.level = GetLevelIndex(GetLevel());
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].bolts = HeroSave.bolts;
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].level = GetLevel();
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].elapsedTime = GetElapsedTime();
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].saveTime = LastSaveTime;
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].completes = GetGameCompleted();
+			g_memcard.memcards[0].info[g_memcard.memcards[0].saveslot].savedDifficultyLevel = TN_savedDifficultyLevel;
+			memcard_PrepData((char *)mc_gameprepbuff, 0, mc_gamedata);
+			memcard_PrepData((char *)mc_levelprepbuff, g_memcard.level, mc_leveldata);
+			if (g_memcard.nextstage < 0) {
+				g_memcard.nextstage = 0xf;
+				g_memcard.nextslot = g_memcard.useslot;
+			}
+		}
+	}
+	return g_memcard.nextstage == 0xf;
+}
 
 GAME_SECTION(memcard_cleanupbeforesession) void memcard_cleanupbeforesession()
 {

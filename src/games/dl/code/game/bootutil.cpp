@@ -28,7 +28,7 @@ struct MoveVars {
 };
 MobyInterface *MobyGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
 MoveVars *MB_GetMoveVars(moby *) __asm__("MB_GetMoveVars_2");
-int FUN_00472818(moby *) __asm__("FUN_00472818");
+int MB_IsDead(moby *) __asm__("MB_IsDead");
 
 GAME_SECTION(MB_IsPntInCuboid) int MB_IsPntInCuboid(vec4 &pnt, int cuboidlink, vec4 *relative)
 {
@@ -76,7 +76,7 @@ GAME_SECTION(MB_randSphere) void MB_randSphere(vec4 &v, float minRad, float maxR
 	v.v = MU.GetVectorSphere(r, a, b);
 }
 
-GAME_SECTION(FUN_00472818) int FUN_00472818(moby *pMoby)
+GAME_SECTION(MB_IsDead) int MB_IsDead(moby *pMoby)
 {
 	MobyInterface *pIface;
 	MoveVars *pMove;

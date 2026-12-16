@@ -161,6 +161,18 @@ struct FlashVars { // 0x10
 	/* 0x0c */ int flags;
 };
 
+typedef int cuboidlink;
+
+struct CommandVars { // 0x14
+	/* 0x00 */ FlashVars *pFlashVars;
+	/* 0x04 */ moby *pDestroy;
+	/* 0x08 */ short commandType;
+	/* 0x0a */ char active;
+	/* 0x0b */ char padA;
+	/* 0x0c */ cuboidlink spot;
+	/* 0x10 */ float parameter;
+};
+
 struct _2legAnim { // 0x50
 	/* 0x00 */ int anim;
 	/* 0x04 */ float stride;

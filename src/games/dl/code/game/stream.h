@@ -22,6 +22,7 @@ struct StreamInterface { // 0x1
 	static void Free(Stream *) __asm__("Free");
 	unsigned int Alloc(Stream **) __asm__("Alloc");
 	void Update(float) __asm__("Update___dupe54");
+	void GetLocs(int, int, int *, int *, char *) __asm__("GetLocs");
 	void WaitForStop(Stream **, int, void (*)(void *), void *) __asm__("WaitForStop");
 	void Reset() __asm__("Reset___dupe3");
 };

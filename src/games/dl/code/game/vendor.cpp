@@ -46,7 +46,7 @@ GAME_SECTION(Vendor_CanPurchaseItem) int Vendor_CanPurchaseItem(VendorItem *pIte
 	return HeroSave.bolts >= pItem->cost;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vendor", FUN_004e7000);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vendor", Vendor_PurchaseItem);
 
 JUNK_ASM(func_004E7378,
 	"\tsb $3, 0x0($4)\n"

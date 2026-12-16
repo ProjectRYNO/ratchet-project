@@ -9,6 +9,7 @@
 #include "mobyfunc.h"
 #include "fs.h"
 #include "iopload.h"
+#include "skyfunc.h"
 
 
 struct MobyClass;
@@ -189,48 +190,6 @@ void LoadHudBanks() __asm__("LoadHudBanks");
 
 
 
-typedef struct skyClusterDef {
-	/* 0x00 */ vec4 bsphere;
-	/* 0x10 */ void *data;
-	/* 0x14 */ short vert_cnt;
-	/* 0x16 */ short tri_cnt;
-	/* 0x18 */ short vert_ofs;
-	/* 0x1a */ short st_ofs;
-	/* 0x1c */ short tri_ofs;
-	/* 0x1e */ short data_size;
-} skyClusterDef_t;
-typedef struct skyShellDef {
-	/* 0x00 */ short cluster_cnt;
-	/* 0x02 */ short flags;
-	/* 0x04 */ short rotx;
-	/* 0x06 */ short roty;
-	/* 0x08 */ short rotz;
-	/* 0x0a */ short rotdeltax;
-	/* 0x0c */ short rotdeltay;
-	/* 0x0e */ short rotdeltaz;
-	/* 0x10 */ skyClusterDef_t clusters[1];
-} skyShellDef_t;
-typedef struct skyTexDef {
-	/* 0x00 */ u64 tex0;
-	/* 0x08 */ unsigned short tex_ofs;
-	/* 0x0a */ unsigned short pal_ofs;
-	/* 0x0c */ short u_log;
-	/* 0x0e */ short v_log;
-} skyTexDef_t;
-typedef struct skyDef {
-	/* 0x00 */ int pad;
-	/* 0x04 */ short clear_screen;
-	/* 0x06 */ short shell_cnt;
-	/* 0x08 */ short sprite_cnt;
-	/* 0x0a */ short sprite_max;
-	/* 0x0c */ short tex_cnt;
-	/* 0x0e */ short fx_cnt;
-	/* 0x10 */ skyTexDef_t *tex_defs;
-	/* 0x14 */ void *tex_data;
-	/* 0x18 */ char *fx_list;
-	/* 0x1c */ void *sprites;
-	/* 0x20 */ skyShellDef_t *shells[8];
-} skyDef_t;
 /* D23 view: the Sky pointer as a one-element array; retail reloads it after every store through it, as for an aggregate */
 extern skyDef_t *SkyPtr[1] __asm__("Sky");
 extern int Level __asm__("Level");
@@ -242,6 +201,9 @@ static inline int skyLog2(int value)
 	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
 	return 0x1e - res;
 }
+
+/* one-element array: retail reloads the end pointer after every store in the loop, as for an aggregate */
+extern MobyInstance *MobyInstanceEndView[1] __asm__("MobyInstanceEnd");
 
 GAME_SECTION(IsSceneLevel) bool IsSceneLevel()
 {
@@ -343,7 +305,7 @@ GAME_SECTION(ParseSky) void ParseSky(char *data)
 	SkyPtr[0]->tex_defs = (skyTexDef_t *)((char *)SkyPtr[0]->tex_defs + (int)data);
 	SkyPtr[0]->tex_data = (char *)SkyPtr[0]->tex_data + (int)data;
 	SkyPtr[0]->fx_list = SkyPtr[0]->fx_list + (int)data;
-	if (SkyPtr[0]->sprites) SkyPtr[0]->sprites = (char *)SkyPtr[0]->sprites + (int)data;
+	if (SkyPtr[0]->sprites) SkyPtr[0]->sprites = (struct skySprite *)((char *)SkyPtr[0]->sprites + (int)data);
 	tex_defs = (int *)SkyPtr[0]->tex_defs;
 	for (itex = 0; itex < SkyPtr[0]->tex_cnt; itex++) {
 		int pal_ofs = *tex_defs++;
@@ -373,7 +335,32 @@ GAME_SECTION(ParseSky) void ParseSky(char *data)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadArmor);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", RemapArmor);
+GAME_SECTION(RemapArmor) void RemapArmor(MobyClass *armor, MobyClass *ratchet)
+{
+	int iseq;
+	MobyInstance *pMoby;
+	if (ratchet && armor) {
+		armor->seq_cnt = ratchet->seq_cnt;
+		armor->sound_cnt = ratchet->sound_cnt;
+		armor->collision = ratchet->collision;
+		armor->anim_joints = ratchet->anim_joints;
+		armor->sound_defs = ratchet->sound_defs;
+		armor->mode_bits = ratchet->mode_bits;
+		armor->mode_bits2 = (ratchet->mode_bits2 & ~8) | (armor->mode_bits2 & 8);
+		armor->type = ratchet->type;
+		for (iseq = 0; iseq < ratchet->seq_cnt; iseq++) armor->seqs[iseq] = ratchet->seqs[iseq];
+		for (pMoby = MobyInstances; pMoby < MobyInstanceEndView[0]; pMoby++) {
+			if (pMoby->pClass && pMoby->state < 0xfd && pMoby->pClass == armor) {
+				unsigned short bits = pMoby->modeBits2;
+				if (bits & 8) {
+					if (!(armor->mode_bits2 & 8)) pMoby->modeBits2 = bits & ~8;
+				} else if (armor->mode_bits2 & 8) {
+					pMoby->modeBits2 = bits | 8;
+				}
+			}
+		}
+	}
+}
 
 GAME_SECTION(SwitchArmor) void SwitchArmor(int armor_index)
 {
@@ -711,7 +698,43 @@ JUNK_ASM(func_00464090,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", PushMobyStack);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", PopMobyStack);
+GAME_SECTION(PopMobyStack) void PopMobyStack()
+{
+	int moby_class;
+	int in_use;
+	if (MobyStack.in_use) {
+		unsigned char *pLookup;
+		in_use = MobyStack.in_use - 1;
+		MobyStack.in_use = in_use;
+		moby_class = MobyStack.oclass[in_use];
+		pLookup = (unsigned char *)&MobyClassLookup[moby_class];
+		if (MobyClassRef[*pLookup] == moby_class) {
+			MobyClassIndex--;
+			*pLookup = 0xff;
+			MobyClassRef[MobyClassIndex] = -1;
+			MobyClasses[MobyClassIndex] = 0;
+		} else if (MobyClassNullRef[*pLookup] == moby_class) {
+			*pLookup = 0xff;
+			MobyClassNullIndex--;
+			MobyClassNullRef[MobyClassNullIndex] = -1;
+		}
+		{
+			int *pOclass = &MobyStack.oclass[MobyStack.in_use];
+			int texcnt = MobyStack.texcnt[MobyStack.in_use];
+			int gsbase = MobyStack.gsbase[MobyStack.in_use];
+			int oclass = *pOclass;
+			*pOclass = 0;
+			((unsigned char *)MobyClassLookup)[oclass] = 0xff;
+			MobyMipDists[MobyClassIndex] = 0;
+			MobyStack.mclass[MobyStack.in_use] = 0;
+			MobyTexCnt = texcnt;
+			GSbase = gsbase;
+		}
+		MobyStack.texcnt[MobyStack.in_use] = 0;
+		MobyStack.gsbase[MobyStack.in_use] = 0;
+		MobyStack.rambase[MobyStack.in_use] = 0;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", QueuePifLoad);
 

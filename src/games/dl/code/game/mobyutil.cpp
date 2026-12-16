@@ -81,8 +81,8 @@ float Lerp___dupe2(float, float, float) __asm__("Lerp___dupe2");
 int MB_isCrateOClass(int) __asm__("MB_isCrateOClass");
 int MB_MP_GadgetDamageIndex(moby *) __asm__("MB_MP_GadgetDamageIndex");
 void MB_BobMotion(moby *, float &, float &, float, float, float) __asm__("MB_BobMotion");
-void FUN_0047eb50() __asm__("FUN_0047eb50");
-void FUN_0047eb58() __asm__("FUN_0047eb58");
+void MB_HeroOnlyCollOff() __asm__("MB_HeroOnlyCollOff");
+void MB_HeroOnlyCollOn() __asm__("MB_HeroOnlyCollOn");
 float MB_CubicInterpolate(float, float, float, float, float) __asm__("MB_CubicInterpolate");
 float MB_CosineInterpolateUnit(float) __asm__("MB_CosineInterpolateUnit");
 void MB_setState(moby *, int, int) __asm__("MB_setState");
@@ -203,7 +203,7 @@ extern float NtscPalFrameTimeInSecondsFloat __asm__("NtscPalFrameTimeInSecondsFl
 void SetNtscPalTiming(int mode) __asm__("SetNtscPalTiming");
 
 void MatAdjoint(mtx3 &dm, mtx3 &u) __asm__("MatAdjoint");
-int FUN_00472818(moby *) __asm__("FUN_00472818");
+int MB_IsDead(moby *) __asm__("MB_IsDead");
 int GadgetIsModSupported(int, int) __asm__("GadgetIsModSupported___dupe2");
 int GetActivePostFXMod(void *, int) __asm__("GetActivePostFXMod");
 static inline moby *RootParent(moby *p)
@@ -224,7 +224,7 @@ struct HeroVtbl {
 extern tTriMode tri_mode[10] __asm__("tri_mode");
 Hero *GB_GetHeroFromPlayerIndex(int) __asm__("GB_GetHeroFromPlayerIndex");
 void GUI_PrintPrompt(int, char *) __asm__("GUI_PrintPrompt");
-int FUN_0047b7f8(int iPlayer, int mode, int msg) __asm__("FUN_0047b7f8");
+int MB_SetTmode(int iPlayer, int mode, int msg) __asm__("MB_SetTmode");
 
 /* retail addresses MB_UpgradeSceneQueue gp-relative, so it is reached through a small-data view */
 struct UQ { };
@@ -328,6 +328,16 @@ extern tNW_Info g_nwInfo __asm__("g_nwInfo");
 extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
 int FastBsphereCheck(vec4 &bSphere, float draw_dist) __asm__("FastBsphereCheck");
 int FastBsphereCheck(vec4 &bSphere, mtx4 &bsMtx, float draw_dist, float &ret_dist) __asm__("FastBsphereCheck___dupe2");
+
+extern IssuedCommand CMD_IssuedCommandBuffer[8] __asm__("D_3D86A0");
+extern int worldUpdateTimeLa[1] __asm__("worldUpdateTime");
+int sound_Play(SoundDef *, unsigned int, moby *, float *, int) __asm__("sound_Play");
+extern moby *MobyTargetableList[512] __asm__("MobyTargetableList");
+int *MobyGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
+float MB_ComputeTargetScore(vec4 &firePos, moby *pMoby, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int &outOfRange) __asm__("MB_ComputeTargetScore");
+moby *MB_getTarget(vec4 firePos, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int rc3AgentTargetMode) __asm__("MB_getTarget");
+void MB_IssueCommand(vec4 target, int commandType, int playerNum) __asm__("MB_IssueCommand");
+void MB_IssueCommand___dupe2(moby *pTarget, int playerNum) __asm__("MB_IssueCommand___dupe2");
 
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
@@ -1340,7 +1350,7 @@ GAME_SECTION(MB_GadgetDamageIndex) int MB_GadgetDamageIndex(MobyInstance *pMoby,
 	case 0x26ea:
 		return 0xa;
 	case 0x1b35:
-		if (!FUN_00472818(pMoby->pParent)) {
+		if (!MB_IsDead(pMoby->pParent)) {
 			if (pMoby->pParent->oClass == 0x24f8) return 9;
 		}
 		return 200;
@@ -1567,9 +1577,45 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AttachMoby
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_ComputeTargetScore);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_getTarget);
+GAME_SECTION(MB_getTarget) moby *MB_getTarget(vec4 firePos, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int rc3AgentTargetMode)
+{
+	moby *pTarget = 0;
+	float bestScore = 1e+08f;
+	moby *pMoby;
+	int i;
+	for (i = 0; (pMoby = MobyTargetableList[i]) != 0; i++) {
+		TargetVars *pTVars = MB_getTargetVars(pMoby);
+		int outOfRange;
+		float score;
+		if (!pTVars) continue;
+		if (pTVars->hitPoints == 0.0f) continue;
+		if (rc3AgentTargetMode) {
+			int *pIface;
+			if (pMoby->modeBits & 2) continue;
+			if (!pMoby) continue;
+			if (pMoby->state == 0xfe) continue;
+			if (pMoby->state == 0xfd) continue;
+			if (!pMoby->drawn) continue;
+			if (!pMoby->pClass) continue;
+			if (pMoby->pClass->type != 5) continue;
+			if (pMoby->oClass == 0x1a17) continue;
+			if (pMoby->oClass == 0x1b27) continue;
+			if (pMoby->oClass == 0x1ae6) continue;
+			if (pMoby->oClass == 0x1d87) continue;
+			pIface = MobyGetInterface(pMoby->oClass, 6, 0xd0);
+			if (pIface && *pIface == 1) continue;
+		}
+		score = MB_ComputeTargetScore(firePos, pMoby, aimingAngZ, range, maxAngDiffThresh, maxElvDiffThresh, outOfRange);
+		if (outOfRange) continue;
+		if (score < bestScore) {
+			bestScore = score;
+			pTarget = pMoby;
+		}
+	}
+	return pTarget;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", FUN_00479d28);
+INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_autoTarget3D);
 
 JUNK_ASM(func_0047AA28,
 	"\taddiu $29, $29, 0xc0\n"
@@ -1841,7 +1887,7 @@ JUNK_ASM(func_0047B7E8,
 	"\taddiu $29, $29, 0x120\n"
 	"\tnop\n");
 
-GAME_SECTION(FUN_0047b7f8) int FUN_0047b7f8(int iPlayer, int mode, int msg)
+GAME_SECTION(MB_SetTmode) int MB_SetTmode(int iPlayer, int mode, int msg)
 {
 	tTriMode *pEntry = &tri_mode[iPlayer];
 	int state = 2;
@@ -2122,9 +2168,98 @@ JUNK_ASM(func_0047CE60,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_IssueCommand);
+GAME_SECTION(MB_IssueCommand) void MB_IssueCommand(vec4 target, int commandType, int playerNum)
+{
+	Bot_Communication *pBC;
+	IssuedCommand *freeCommand;
+	int timeLimit;
+	MobyClass *pClass;
+	int i;
+	pBC = Bot_GetGlobalComm();
+	if (pBC->isLocked || !pBC->initialized || !pBC->botActive) return;
+	freeCommand = 0;
+	for (i = 0; i < 8; i++) {
+		IssuedCommand *p;
+		timeLimit = CMD_CommandData[CMD_IssuedCommandBuffer[i].commandType].timeLimit;
+		if ((CMD_IssuedCommandBuffer[i].pTaker == 0 && timeLimit > 0 && worldUpdateTimeLa[0] - CMD_IssuedCommandBuffer[i].timeIssued >= timeLimit) || worldUpdateTimeLa[0] < CMD_IssuedCommandBuffer[i].timeIssued) {
+			CMD_IssuedCommandBuffer[i].pMoby = 0;
+			CMD_IssuedCommandBuffer[i].commandType = 0;
+			CMD_IssuedCommandBuffer[i].playerNum = -1;
+			CMD_IssuedCommandBuffer[i].pTaker = 0;
+			CMD_IssuedCommandBuffer[i].timeIssued = 0;
+			CMD_IssuedCommandBuffer[i].spot = -1;
+		}
+		p = &CMD_IssuedCommandBuffer[i];
+		if (p->commandType == 0) {
+			freeCommand = p;
+		} else {
+			if (p->commandType == commandType && CMD_CommandData[commandType].isSingleton) return;
+			if (freeCommand == 0) {
+				freeCommand = p;
+			} else if (freeCommand->commandType != 0 && CMD_IssuedCommandBuffer[i].timeIssued < freeCommand->timeIssued) {
+				freeCommand = p;
+			}
+		}
+	}
+	freeCommand->commandType = commandType;
+	freeCommand->playerNum = playerNum;
+	freeCommand->pMoby = 0;
+	freeCommand->timeIssued = worldUpdateTimeLa[0];
+	freeCommand->spot = -1;
+	if (CMD_CommandData[commandType].soundId >= 0) {
+		pClass = MobyClasses[MobyClassLookup[0x268b]];
+		sound_Play((SoundDef *)((char *)pClass->sound_defs + CMD_CommandData[commandType].soundId * 0x20), 0, 0, 0, 0x400);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_IssueCommand___dupe2);
+GAME_SECTION(MB_IssueCommand___dupe2) void MB_IssueCommand___dupe2(moby *pTarget, int playerNum)
+{
+	CommandVars *cVars;
+	IssuedCommand *freeCommand;
+	int timeLimit;
+	MobyClass *pClass;
+	int i;
+	int type;
+	IssuedCommand *q;
+	if (Bot_GetGlobalComm()->isLocked) return;
+	cVars = (CommandVars *)MB_GetCommandVars(pTarget);
+	if (cVars == 0) return;
+	freeCommand = 0;
+	for (i = 0; i < 8; i++) {
+		timeLimit = CMD_CommandData[CMD_IssuedCommandBuffer[i].commandType].timeLimit;
+		if ((CMD_IssuedCommandBuffer[i].pTaker == 0 && timeLimit > 0 && worldUpdateTimeLa[0] - CMD_IssuedCommandBuffer[i].timeIssued >= timeLimit) || worldUpdateTimeLa[0] < CMD_IssuedCommandBuffer[i].timeIssued) {
+			CMD_IssuedCommandBuffer[i].pMoby = 0;
+			CMD_IssuedCommandBuffer[i].commandType = 0;
+			CMD_IssuedCommandBuffer[i].playerNum = -1;
+			CMD_IssuedCommandBuffer[i].pTaker = 0;
+			CMD_IssuedCommandBuffer[i].timeIssued = 0;
+			CMD_IssuedCommandBuffer[i].spot = -1;
+		}
+		q = &CMD_IssuedCommandBuffer[i];
+		if (q->commandType == 0) {
+			freeCommand = q;
+		} else {
+			if (q->commandType == cVars->commandType && CMD_CommandData[q->commandType].isSingleton && CMD_IssuedCommandBuffer[i].pMoby == pTarget) return;
+			if (freeCommand == 0) {
+				freeCommand = &CMD_IssuedCommandBuffer[i];
+			} else if (freeCommand->commandType != 0 && CMD_IssuedCommandBuffer[i].timeIssued < freeCommand->timeIssued) {
+				freeCommand = &CMD_IssuedCommandBuffer[i];
+			}
+		}
+	}
+	type = cVars->commandType;
+	freeCommand->playerNum = playerNum;
+	freeCommand->commandType = type;
+	freeCommand->pMoby = pTarget;
+	freeCommand->timeIssued = worldUpdateTimeLa[0];
+	freeCommand->pTaker = 0;
+	freeCommand->spot = cVars->spot;
+	MB_StartColorFlash(pTarget, 2, CMD_CommandData[type].color, 0);
+	if (CMD_CommandData[freeCommand->commandType].soundId >= 0) {
+		pClass = MobyClasses[MobyClassLookup[0x268b]];
+		sound_Play((SoundDef *)((char *)pClass->sound_defs + CMD_CommandData[freeCommand->commandType].soundId * 0x20), 0, 0, 0, 0x400);
+	}
+}
 
 JUNK_ASM(func_0047D240,
 	"\tsw $4, 0x10($2)\n"
@@ -2265,11 +2400,11 @@ JUNK_ASM(func_0047EB40,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-GAME_SECTION(FUN_0047eb50) void FUN_0047eb50()
+GAME_SECTION(MB_HeroOnlyCollOff) void MB_HeroOnlyCollOff()
 {
 }
 
-GAME_SECTION(FUN_0047eb58) void FUN_0047eb58()
+GAME_SECTION(MB_HeroOnlyCollOn) void MB_HeroOnlyCollOn()
 {
 }
 

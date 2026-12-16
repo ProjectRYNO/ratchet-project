@@ -72,7 +72,7 @@ int HelpQueue_GetInsertIndex(int, short) __asm__("HelpQueue_GetInsertIndex");
 extern unsigned short HelpLog[] __asm__("HelpLog");
 extern int HelpLogPos __asm__("HelpLogPos");
 extern int HelpLogPosLa[1] __asm__("HelpLogPos"); /* D23 view: retail reaches HelpLogPos via lui/%lo after the search loop */
-bool Help_DontAddToHelpLogException(int) __asm__("FUN_0045df58");
+bool Help_DontAddToHelpLogException(int) __asm__("Help_DontAddToHelpLogException");
 bool Help_AddToLog(int) __asm__("Help_AddToLog");
 
 extern int StreamInterface_m_num_open_streams __asm__("StreamInterface_m_num_open_streams");
@@ -297,7 +297,7 @@ GAME_SECTION(Help_CheckIfEmptyText) bool Help_CheckIfEmptyText(int id)
 	return msg_string(id) == (char *)HelpMsgs;
 }
 
-GAME_SECTION(FUN_0045df58) bool Help_DontAddToHelpLogException(int id)
+GAME_SECTION(Help_DontAddToHelpLogException) bool Help_DontAddToHelpLogException(int id)
 {
 	switch (id) {
 	case 0x26d4:

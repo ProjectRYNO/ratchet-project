@@ -1,5 +1,7 @@
 #include "common.h"
 #include "game_section.h"
+#include "gameglobals.h"
+#include "wad.h"
 #include "sound.h"
 #include "stream.h"
 
@@ -110,6 +112,12 @@ extern "C" int sceGsSyncV(int);
 
 
 
+
+extern wadinfo g_wad __asm__("D_001C2040");
+extern levelscenewad g_wadLevelScene __asm__("D_001CFAF8");
+extern int g_sceneSpeechRight[] __asm__("D_001CFB04");
+/* &g_wadLevelScene.scenes[0].speech_r: retail loads this address on its own */
+extern unsigned char SettingsLanguage[] __asm__("D_171DF5");
 
 GAME_SECTION(InitSoundDef) void InitSoundDef(SoundDef *p_def)
 {
@@ -398,7 +406,58 @@ GAME_SECTION(SetGain___dupe2) void StreamInterface::SetGain(Stream *stream)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", GetLocs);
+GAME_SECTION(GetLocs) void StreamInterface::GetLocs(int track, int type, int *left, int *right, char *sz_filename)
+{
+	*left = 0;
+	*right = 0;
+	switch (type) {
+	case 2: {
+		int language = SettingsLanguage[0];
+		if (language) language--;
+		if ((&g_wad.audio.help)[language][track].offset) {
+			*left = (&g_wad.audio.help)[language][track].offset + g_wad.audio.sector;
+		}
+		break;
+	}
+	case 0: {
+		int language = SettingsLanguage[0];
+		if (language) language--;
+		if (g_wad.levelaudio.bindata[track + language].offset) {
+			*left = g_wad.levelaudio.sector + g_wad.levelaudio.bindata[track + language].offset;
+		}
+		break;
+	}
+	case 3:
+		if ((&g_wadLevelScene.scenes[track].speech)[(unsigned char)bootSettings.Language * 2]) {
+			*left = g_wad.levelscene.sector + (&g_wadLevelScene.scenes[track].speech)[(unsigned char)bootSettings.Language * 2];
+			if (*(int *)(track * 0x14c + (unsigned char)bootSettings.Language * 8 + (int)g_sceneSpeechRight)) {
+				*right = g_wad.levelscene.sector + *(int *)(track * 0x14c + (unsigned char)bootSettings.Language * 8 + (int)g_sceneSpeechRight);
+			}
+		}
+		break;
+	case 4:
+		if (g_wad.levelaudio.bindata[track].offset) {
+			*left = g_wad.levelaudio.sector + g_wad.levelaudio.bindata[track].offset;
+		}
+		break;
+	case 1: {
+		int language = SettingsLanguage[0];
+		if (language) language--;
+		if (g_wad.audio.vendor[track + language].offset) {
+			*left = g_wad.audio.sector + g_wad.audio.vendor[track + language].offset;
+		}
+		break;
+	}
+	case 6:
+		if (g_wad.audio.global_sfx[track].offset) {
+			*left = g_wad.audio.sector + g_wad.audio.global_sfx[track].offset;
+		}
+		if (g_wad.audio.global_sfx[track + 1].offset) {
+			*right = g_wad.audio.sector + g_wad.audio.global_sfx[track + 1].offset;
+		}
+		break;
+	}
+}
 
 GAME_SECTION(Callback_PlayVAGStreamByLoc) void StreamInterface3::Callback_PlayVAGStreamByLoc(unsigned int _989_handle, unsigned long data)
 {

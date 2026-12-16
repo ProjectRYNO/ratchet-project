@@ -365,11 +365,38 @@ JUNK_ASM(func_004603F0,
 	"\tlbu $2, 0x264($3)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", GetModuleLoadCondition);
+GAME_SECTION(GetModuleLoadCondition) void *GetModuleLoadCondition(int module)
+{
+	void *result = 0;
+	int i = 0;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", GetModuleLoadCallback);
+	for (i = 0; result == 0 && i < g_iopload_function_table_size; i++) {
+		if (g_iopload_function_table[i].module == module) result = g_iopload_function_table[i].condition;
+	}
+	return result;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", GetModuleUnloadCallback);
+GAME_SECTION(GetModuleLoadCallback) void *GetModuleLoadCallback(int module)
+{
+	void *result = 0;
+	int i = 0;
+
+	for (i = 0; result == 0 && i < g_iopload_function_table_size; i++) {
+		if (g_iopload_function_table[i].module == module) result = g_iopload_function_table[i].load;
+	}
+	return result;
+}
+
+GAME_SECTION(GetModuleUnloadCallback) void *GetModuleUnloadCallback(int module)
+{
+	void *result = 0;
+	int i = 0;
+
+	for (i = 0; result == 0 && i < g_iopload_function_table_size; i++) {
+		if (g_iopload_function_table[i].module == module) result = g_iopload_function_table[i].unload;
+	}
+	return result;
+}
 
 JUNK_ASM(func_004604E8,
 	"\tori $2, $2, 0x9fcc\n"

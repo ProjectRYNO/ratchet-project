@@ -116,14 +116,40 @@ int UpdateAllCameras(int) __asm__("UpdateAllCameras");
 
 
 
-/* retail render camera at the Camera label: position, rotation and camera matrix lead the 0xc0-byte object */
-struct RenderCameraView {
-	/* 0x00 */ vec4 pos;
-	/* 0x10 */ vec4 rot;
-	/* 0x20 */ mtx3 uMtx;
-};
-extern RenderCameraView Camera __asm__("Camera");
 void Camera_CopyGameCameraToRenderCamera(int cameraIndex) __asm__("Camera_CopyGameCameraToRenderCamera");
+
+void Camera_Pos2Polar3d(PolarSm &, vec4 &, vec4 &, vec4 &, vec4 &, vec4 &) __asm__("Camera_Pos2Polar3d");
+void Camera_InitBlenderPolarHero(int) __asm__("Camera_InitBlenderPolarHero");
+void SetFromMat3(quat *pQuat, mtx3 &m) __asm__("SetFromMat3");
+
+static inline vec4 vec4Normal(const vec4 &src, s128 one)
+{
+	s128 tmp[2];
+	vec4 unit;
+	vec4 *p = &unit;
+	register s128 v __asm__("vf1") = src.v;
+	s128 prod;
+	register s128 sum __asm__("vf2");
+	register s64 len __asm__("$2");
+	VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
+	VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
+	VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(prod));
+	unit.v = v;
+	VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
+	tmp[0] = sum;
+	VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+	if (len) {
+		VU0_ASM("vwaitq" : : : "memory");
+		v = p->v;
+		VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(v));
+		p->v = v;
+	} else {
+		VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(v));
+		tmp[1] = v;
+		unit.v = v;
+	}
+	return unit;
+}
 
 GAME_SECTION(Camera_InitFovSystem) void Camera_InitFovSystem(int cameraIndex)
 {
@@ -368,7 +394,29 @@ GAME_SECTION(UpdateAllCameras) int UpdateAllCameras(int cameraIndex)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_Pos2Polar3d);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_InitBlenderPolarHero);
+GAME_SECTION(Camera_InitBlenderPolarHero) void Camera_InitBlenderPolarHero(int cameraIndex)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	CameraHeroData *pHero = &gameCam->camHeroData;
+	CamBlender *pBlend = &gameCam->blender;
+	vec4 fwd;
+	vec4 side;
+	vec4 up;
+	register s128 one __asm__("vf2");
+	s128 ones;
+
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	ones = one;
+	fwd = vec4Normal(pHero->pMoby->rMtx.m_v0, one);
+	side = vec4Normal(pHero->pMoby->rMtx.m_v1, ones);
+	up = vec4Normal(pHero->pMoby->rMtx.m_v2, ones);
+	vec4 *pFwd = &fwd;
+	vec4 *pUp = &up;
+	pBlend->blendData.polarData.fwd = *pFwd;
+	pBlend->blendData.polarData.up = *pUp;
+	Camera_Pos2Polar3d(pBlend->blendData.polarData.orgPol, pBlend->blendData.polarData.pos, pHero->pos, fwd, side, up);
+	pBlend->blendData.polarData.orgQuat = pBlend->blendData.polarData.q;
+}
 
 GAME_SECTION(Camera_CopyLastQuatToPolar) void Camera_CopyLastQuatToPolar(int cameraIndex)
 {
@@ -394,7 +442,148 @@ GAME_SECTION(Camera_CopyLastPolarToQuat) void Camera_CopyLastPolarToQuat(int cam
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_InitBlender);
+void Camera_InitBlender(UpdateCam *pLast) __asm__("Camera_InitBlender");
+GAME_SECTION(Camera_InitBlender) void Camera_InitBlender(UpdateCam *pLast)
+{
+	int cameraIndex = pLast->gameCamIdx;
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	CamBlender *pBlend = &gameCam->blender;
+	s128 tmp[2];
+	vec4 unit0;
+	vec4 unit1;
+	vec4 unit2;
+	vec4 fwd;
+	vec4 side;
+	vec4 up;
+
+	if (pBlend->state == 1) {
+		if (pBlend->reqType == 0) {
+			gameCam->blender.blendData.posData.pos = pLast->pos;
+			SetFromMat3(&pBlend->blendData.posData.q, pLast->mtx);
+		} else if (pBlend->reqType == 2) {
+			gameCam->blender.blendData.polarData.pos = pLast->pos;
+			SetFromMat3(&pBlend->blendData.polarData.q, pLast->mtx);
+			Camera_InitBlenderPolarHero(cameraIndex);
+		} else {
+			register s128 ones __asm__("vf4");
+			vec4 *p0;
+			vec4 *p1;
+			vec4 *p2;
+			{
+				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v0.v;
+				register s128 prod __asm__("vf3");
+				register s128 sum __asm__("vf2");
+				register s64 len __asm__("$2");
+				p0 = &unit0;
+				VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(sum));
+				VU0_OP("vmove.xyzw %0, %1" : "=j"(ones) : "j"(sum));
+				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
+				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
+				VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(sum) : "j"(prod));
+				unit0.v = v;
+				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
+				tmp[0] = sum;
+				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				if (len) {
+					register s128 unit __asm__("vf1");
+					VU0_ASM("vwaitq" : : : "memory");
+					unit = p0->v;
+					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					p0->v = unit;
+				} else {
+					register s128 zero __asm__("vf1");
+					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					tmp[1] = zero;
+					unit0.v = zero;
+				}
+			}
+			fwd = unit0;
+			{
+				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v1.v;
+				register s128 prod __asm__("vf2");
+				register s128 sum __asm__("vf2");
+				register s64 len __asm__("$2");
+				p1 = &unit1;
+				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
+				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
+				VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(ones), "j"(prod));
+				unit1.v = v;
+				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
+				tmp[0] = sum;
+				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				if (len) {
+					register s128 unit __asm__("vf1");
+					VU0_ASM("vwaitq" : : : "memory");
+					unit = p1->v;
+					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					p1->v = unit;
+				} else {
+					register s128 zero __asm__("vf1");
+					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					tmp[1] = zero;
+					unit1.v = zero;
+				}
+			}
+			side = unit1;
+			{
+				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v2.v;
+				register s128 prod __asm__("vf2");
+				register s128 sum __asm__("vf2");
+				register s64 len __asm__("$2");
+				p2 = &unit2;
+				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
+				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
+				VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(ones), "j"(prod));
+				unit2.v = v;
+				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
+				tmp[0] = sum;
+				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				if (len) {
+					register s128 unit __asm__("vf1");
+					VU0_ASM("vwaitq" : : : "memory");
+					unit = p2->v;
+					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					p2->v = unit;
+				} else {
+					register s128 zero __asm__("vf1");
+					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					tmp[1] = zero;
+					unit2.v = zero;
+				}
+			}
+			up = unit2;
+			Camera_Pos2Polar3d(pBlend->blendData.polarData.orgPol, pLast->pos, gameCam->pCurrentUpdCam->pos, fwd, side, up);
+			SetFromMat3(&pBlend->blendData.polarData.orgQuat, pLast->mtx);
+			pBlend->blendData.polarData.q = pBlend->blendData.polarData.orgQuat;
+		}
+	} else if (pBlend->reqType == 2) {
+		Camera_CopyLastQuatToPolar(cameraIndex);
+		Camera_InitBlenderPolarHero(cameraIndex);
+	} else if (pBlend->reqType == 1) {
+		Camera_CopyLastQuatToPolar(cameraIndex);
+		gameCam->blender.blendData.polarData.orgQuat = gameCam->blender.blendData.polarData.q;
+	} else if (pBlend->reqType == 0) {
+		Camera_CopyLastPolarToQuat(cameraIndex);
+	}
+	pBlend->state = 3;
+	pBlend->type = pBlend->reqType;
+	if (pBlend->type == 0) {
+		CamBlenderPosQuat *pPos = &pBlend->blendData.posData;
+		pPos->posInterpFac = pPos->reqPosInterpInit;
+		pPos->posInterpAdd = pPos->reqPosInterpAdd;
+		pPos->reqPosInterpInit = 0.0f;
+		pBlend->blendData.posData.orgPos = pBlend->blendData.posData.pos;
+		pPos->quatInterpFac = pPos->reqQuatInterpInit;
+		pPos->reqQuatInterpInit = 0.0f;
+		pPos->quatInterpAdd = pPos->reqQuatInterpAdd;
+		pBlend->blendData.posData.orgQuat = pBlend->blendData.posData.q;
+	} else {
+		CamBlenderPolarQuat *pPol = &pBlend->blendData.polarData;
+		pPol->reqInterpFrames++;
+		pPol->interpFrames = pPol->reqInterpFrames;
+		pPol->interpMaxInv = 1.0f / (float)pPol->interpFrames;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCamsPosQuat);
 
