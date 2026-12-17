@@ -101,6 +101,150 @@ Use them for EE kernel and libcdvd calls (`kernel.h`: `ee_sema_t`, `CreateSema`,
 (`sceDevctl`, `sceScfGetLocalTimefromRTC`) are declared in `code/sdk/sce_missing.h`.
 Add new ones there rather than in individual files.
 
+## Medius batch 82 (2026-12-16)
+
+No new matches; totals stay at batch 81 (1,353 compile, 22 non-padding `INCLUDE_ASM`). Nothing
+in code/ or config/ changed.
+
+This round tested position (MEDIUS_PATTERNS 13.36) on every near miss with two new tools,
+`claude/b84B_pos.py` (tries the body before each function and at the end) and
+`claude/b84A_split.py`. Position did not bring any function to 0. It also showed the
+cross-function state in rt_p2p is gcc's memory layout rather than the label counter; 13.36 is
+updated.
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_send_overlay | 2 | `b82A_so4.c` | `move a2,zero` / `move t0,zero` swapped around the `beqz` of the duplicated exit test |
+| NetConnect_ClientServerTCP | 2 | `b81B_cs_i.c` | load of offset 192 before offset 4 |
+| NetCreateP2PInfo | 2 | `b82B_cw_v1.c` | `p.f0` / `p.f14` store order |
+| OnReceivedLANFindReply | 2 | `b73B_grv1.c` | `addiu a2,s0,24` before `lw a1,20(s0)` |
+| NetIReleaseObjectPrivateOwnership | 2 | `b76B_h_or_best.c` | memset argument order |
+| FieldUpdatePacketHandler | 6 (from 10), 1 pin, 1 asm | `b84B_h_fu6.c` | second loop: `Offsets` load and `n` register |
+| sceBInetSendTo | 6 | `b83A_h_sendto_best.c` | `cid` register, tmp store order, epilogue order |
+| rt_p2p_connect | 7 | `b75A_pcd500.c` | `VirtualPort` load and callback `lui`s scheduled late |
+| rt_p2p_incoming_peer | 7 | `b83A_h_rip_best.c` | same pattern as rt_p2p_connect |
+| NetIHostPeerToPeer | 10 | `b81B_hp_best.c` | copy-block load/store interleaving |
+| EncodeData | 12 (from 14) | `b82B_h84cdx_b.c` | `nBytesEncodedFrame` load order, delay slot after memcpy |
+| NetConnect_PeerToPeerUDP | 12 | `b81B_pu_best.c` | not worked |
+| NetIInitialize | 12 | `b79C_ii_y.c` | constant 1 in s0, memset arguments, copy order |
+| PingPacketHandler | 13 | `b83B_pgC.c` | `IP` load before `TimeStamp`, CurrentUDPSource block |
+| rt_udp_send | 55 raw | `b84A_h_u8.c` | no-op `xori v1,v1,0` retail keeps, an extra `nop` |
+
+Almost all of these come down to the order of one pair of instructions inside a copy or store
+block. Pins, empty asm and position have not moved them.
+
+## Medius batch 81 (2026-12-16)
+
+**1,353 Medius functions now compile to exact retail bytes** (1,350 after batch 80): 1,332 in
+plain C and 21 fake matches. There are also the 24 inline-asm functions. 22 non-padding
+functions are still `INCLUDE_ASM`. The Medius load segment has 0 differing bytes of 647,072;
+check_medius reports 1,380 PASS lines.
+
+| Module | Added | Kind |
+| --- | --- | --- |
+| `StreamMedia/src/codec.c` | DecodeData | 2 pins |
+| `rt_udp/src/rt_p2p.c` | rt_p2p_complete_connection | 2 pins |
+| `rt_udp/src/rt_p2p.c` | rt_p2p_generic_disconnect | 1 pin, 1 `__asm__("")` |
+
+- DecodeData pins `nIn` to s4 (the parameter is renamed `nIn_`) and `nFrame` to s6; with `nEnc`
+  set before the `nFrame == 0` test, a `goto test; do ... while` loop and one `done:` return,
+  `count` lands in retail's spill slot 0(sp). codec.c gains `memcpy` and `memmove` prototypes.
+- rt_p2p_complete_connection pins `peers` to s2 and `peer` to s1; its jump table
+  `jtbl_001973A0` (0x001973A0–0x001973C7) is registered as rodata.
+- rt_p2p_generic_disconnect is the batch 78 body (`claude/b80B_gd1.c`); its `//@@SUB` turns
+  `pad1e2` into `RT_U2BYTE nCoordConnId`.
+- Both rt_p2p bodies are registered by hand (generic_disconnect is an asm-label alias).
+
+The rt_p2p_get_peer_grid_edges problem (MEDIUS_PATTERNS 13.36) is solved by position:
+rt_p2p_complete_connection's body sits at the end of rt_p2p.c instead of at its INCLUDE_ASM
+line. Each function has its own `.medius_p2p_<name>` section placed by
+`decompiled_functions.yaml`, so its position in the file does not change the link, and with it
+at the end all 97 compiled functions match, with or without generic_disconnect.
+
+Near misses:
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_incoming_peer | 4 (from 11), 6 pins, 2 asm | `b83A_h_rip_best.c` | VirtualPort `lhu` priority against the `cp` loads |
+| sceBInetSendTo | 6 (from 7) | `b83A_h_sendto_best.c` | store priority, a0/a2 delay slot, epilogue order |
+| EncodeData | 14 (from 192) | `b83B_cd_EncodeData_best.c` | two scheduling spots |
+| PingPacketHandler | about 16 (from 22) | `b83B_pgC.c` | IP load order, gDmeGlobals block order, `addu` operands |
+| rt_p2p_send_overlay | 2 | `b82A_so4.c` | CSE replaces `i` with `cnt` in the loop exit test, and combine moves `cnt = 0` |
+
+## Medius batch 80 (2026-12-16)
+
+**1,350 Medius functions now compile to exact retail bytes** (1,347 after batch 79): 1,332 in
+plain C and 18 fake matches. There are also the 24 inline-asm functions. 25 non-padding
+functions are still `INCLUDE_ASM`. The Medius load segment has 0 differing bytes of 647,072;
+check_medius reports 1,377 PASS lines.
+
+| Module | Added | Kind |
+| --- | --- | --- |
+| `rt_udp/src/rt_udp.c` | rt_udp_connect | 6 pins, 4 `__asm__("")` |
+| `rt_libnet/ee/src/libnetb.c` | sceBInetVSendTo | 4 pins, 1 `__asm__("")`, 1 `"r"` asm |
+| `rt_upnp/src/rt_upnp.c` | process_nat_resolution_timeslice | 3 pins, 1 `"+r"` asm, 2 `__asm__("")` |
+
+Declaration changes:
+- rt_udp: adds `RT_UNALIGNED_U8`, `UDP_SEC_E` and prototypes for `rt_udp_find_free_connection`
+  and `rt_udp_add_conn_to_list`; the crypt interface gains `fn2C` and `fn54` in place of padding.
+- libnetb: the `CID_DATA_TO` typedef moves, unchanged, above sceBInetVSendTo. A future
+  sceBInetSendTo body comes before it and must take the typedef along.
+- rt_upnp: adds an `rt_comm_receive_from` prototype and the `UPNP_NAT_REPLY` typedef.
+
+rt_udp_connect needs `__asm__("")` barriers around the unaligned `DestAddress` copy; removing
+any one of the four costs 2 to 27 words.
+
+Near misses:
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| rt_p2p_send_overlay | 2 (from 6), 1 pin | `b82A_so4.c` | `move a2,zero` before the `lhu MaxPeers` instead of after |
+| NetCreateP2PInfo | 2 (from 3) | `b82B_cw_v1.c` | `p.f0`/`p.f14` stores in LUID order |
+| NetConnect_ClientServerTCP | 2 | `b81B_cs_i.c` | store pair ranked by sched2 priority, not a tie |
+| OnReceivedLANFindReply | 2 | `b73B_grv1.c` | sched2 tie decided by LUID |
+| NetIReleaseObjectPrivateOwnership | 2 | `b76B_h_or_best.c` | memset argument order |
+| sceBInetSendTo | 7 (from 9) | `b82A_h_sendto_best.c` | argument-move placement |
+
+rt_p2p_generic_disconnect with `b80B_gd1.c` still leaves rt_p2p_get_peer_grid_edges 114 words
+off, since no rt_p2p function was added this round. sched2 dumps (`-dS -dR -dd`) show the
+ready list per cycle and separate true ties (decided by LUID) from priority differences.
+
+## Medius batch 79 (2026-12-16)
+
+**1,347 Medius functions now compile to exact retail bytes** (1,346 after batch 78): 1,332 in
+plain C and 15 fake matches. There are also the 24 inline-asm functions. 28 non-padding
+functions are still `INCLUDE_ASM`. The Medius load segment has 0 differing bytes of 647,072;
+check_medius reports 1,374 PASS lines.
+
+| Module | Added | Kind |
+| --- | --- | --- |
+| `dme_client/src/DmeGameFind.c` | SendLANFindReply | 3 pins |
+
+SendLANFindReply pins `pa` to s1 in a block-local shadow and the two `rt_msg_set_u2byte`
+address arguments to a0, so the address is built in a0 and copied, as retail does. No
+declarations changed.
+
+rt_p2p_generic_disconnect, continued: `rt_p2p_get_peer_grid_edges` depends on how many labels
+gcc has numbered before it in the file (the counter is not reset between functions). Unused
+labels change nothing; labels that are jumped to do. With `b80B_gd1.c` in place, grid_edges
+matches only after about 88 to 112 extra jumped-to labels, which no natural body provides. The
+four still-assembly functions in front of it (incoming_peer, connect, send_overlay,
+complete_connection) will add labels when they get C bodies, so `b80B_gd1.c` is kept unchanged
+and should be re-tested in the full module after each of them is merged. Probes:
+`claude/b81A_*` (`b81A_gen3.py` adds k goto/label pairs).
+
+Near misses:
+
+| Function | Words | Best | Blocker |
+| --- | --- | --- | --- |
+| NetConnect_ClientServerTCP | 2 (from 10), 2 pins | `b81B_cs_i.c` | retail loads src 192 before src 4 |
+| NetIHostPeerToPeer | 10 (from 18), all registers pinned | `b81B_hp_best.c` | order of six copies |
+| NetConnect_PeerToPeerUDP | 12 (from 13) | `b81B_pu_best.c` | copy-block order |
+| FieldUpdatePacketHandler | 10 | `b78B_fu0.c` | a pin on `f->Count` fixes registers but moves loads (12) |
+
+In NetIHostPeerToPeer's `TokenParams`, source offset 168 is the callback, 172 the data and 176
+`bUseToken`; retail branches on the loaded `bUseToken`, so its copy comes last.
+
 ## Medius batch 78 (2026-12-15): fake matches under D27
 
 **1,346 Medius functions now compile to exact retail bytes** (1,341 after batch 77): 1,332 in
@@ -141,6 +285,13 @@ The 12 empty-asm statements merged before D27 now carry the same marks.
 | Function | Module | Statements |
 | --- | --- | --- |
 | NetObjectFullUpdatePacketHandler | DmeObjectMessage | 9 pins |
+| SendLANFindReply | DmeGameFind | 3 pins (batch 79) |
+| rt_udp_connect | rt_udp | 6 pins, 4 `__asm__("")` (batch 80) |
+| sceBInetVSendTo | libnetb | 4 pins, 2 asm (batch 80) |
+| process_nat_resolution_timeslice | rt_upnp | 3 pins, 3 asm (batch 80) |
+| DecodeData | codec | 2 pins (batch 81) |
+| rt_p2p_complete_connection | rt_p2p | 2 pins (batch 81) |
+| rt_p2p_generic_disconnect | rt_p2p | 1 pin, 1 `__asm__("")` (batch 81) |
 | AddVSequence | vsequence | 7 pins |
 | rt_udp_send_messages | rt_udp | 2 pins |
 | sceBInetSendEcho | libnetb | 1 pin |
