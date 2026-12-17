@@ -241,7 +241,58 @@ int MEDIUS_GAMEFIND_SECTION(SendLANFindResultsOnExchange) SendLANFindResultsOnEx
     return SendLANFindReply(pReply->Reply, pRequest->Field4, x);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeGameFind", SendLANFindReply);
+typedef struct { unsigned int Addr[2]; } __attribute__((packed)) LFLinkAddr;
+typedef struct { void *p; int len; } NetSendEntry;
+typedef struct { NetSendEntry e[8]; int total; int count; } NetSendList;
+typedef struct {
+    char pad0[0x18];
+    /* 0x18 */ LFLinkAddr CurrentUDPSource;
+    /* 0x20 */ unsigned int CurrentUDPSourcePort;
+} LFDmeGlobals;
+typedef struct {
+    int Length;
+    void *pData;
+} LANFindReplyIn;
+extern int InitLANFindReply();
+extern int rt_msg_set_u2byte(void *pDst, unsigned short Value);
+extern int NetISendTo(LFLinkAddr Addr, unsigned int Port, int a, int b, NetSendList *pList);
+
+#define ADD(PTR, LEN)     if (list.count < 8) {         list.e[list.count].p = (PTR);         list.e[list.count].len = (LEN);         list.total += (LEN);         list.count++;     }
+
+int MEDIUS_GAMEFIND_SECTION(SendLANFindReply) SendLANFindReply(void *pReply, int a1, int a2)
+{
+    LANFindReplyIn *pIn = pReply;
+    char reply[0xA0];
+    NetSendList list;
+    unsigned short hdr;
+    unsigned short *pa;
+    unsigned short *pb;
+
+    a2 = 0;
+    a1 = 0;
+    InitLANFindReply(reply);
+    list.count = 0;
+    list.total = 0;
+    if (pIn->Length > 0) {
+        if (pIn->Length >= 0x12D) return 0x1F;
+        {
+        register unsigned short *pa __asm__("$17"); // fake match: register pinning
+        { register unsigned short *t __asm__("$4"); // fake match: register pinning
+          t = (unsigned short *)&a1; pa = t; rt_msg_set_u2byte(t, 0x8002); }
+        rt_msg_set_u2byte(pa + 1, pIn->Length);
+        ADD(pIn->pData, pIn->Length)
+        ADD(pa, 4)
+        }
+    }
+    { register unsigned short *t __asm__("$4"); // fake match: register pinning
+      t = (unsigned short *)&a2; pb = t; rt_msg_set_u2byte(t, 0x8001); }
+    rt_msg_set_u2byte(pb + 1, 0xA0);
+    ADD(reply, 0xA0)
+    ADD(pb, 4)
+    hdr = list.total + 2;
+    ADD(&hdr, 2)
+    return NetISendTo(((LFDmeGlobals *)gDmeGlobals)->CurrentUDPSource, ((LFDmeGlobals *)gDmeGlobals)->CurrentUDPSourcePort, 0, 0x1A, &list);
+}
 
 typedef enum { LFE0, LFE1 } LFE;
 typedef struct {

@@ -196,13 +196,15 @@ typedef struct { // 0x28
 typedef struct {
     char pad0[0x14];
     int (*fn14)(int a, int b);
-    char pad18[0x30 - 0x18];
+    char pad18[0x2C - 0x18];
+    void (*fn2C)(int a, RT_U4BYTE keyIndex, void *pKey);
     int (*fn30)(int a, RT_U4BYTE keyIndex, void *pOut);
     char pad34[0x3C - 0x34];
     int (*fn3C)(int a, RT_U4BYTE keyIndex, void *pData, RT_U4BYTE nSize);
     char pad40[0x50 - 0x40];
     int (*fn50)(int a, RT_U4BYTE keyIndex);
-    char pad54[0x5C - 0x54];
+    void (*fn54)(void *pKey);
+    char pad58[0x5C - 0x58];
     int (*fn5C)(int a);
     int (*fn60)(int a);
 } RT_CRYPT_INTERFACE;
@@ -786,7 +788,97 @@ RT_RESULT MEDIUS_UDP_SECTION(rt_udp_disable_nat_service_heartbeat) rt_udp_disabl
     return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_udp", rt_udp_connect);
+typedef struct { unsigned long long v __attribute__((packed)); } RT_UNALIGNED_U8;
+typedef enum { UDP_SEC_NONE, UDP_SEC_ON } UDP_SEC_E;
+RT_UDP_ICONNECTION *rt_udp_find_free_connection(RT_UDP_ICHANNEL *piChannel);
+void rt_udp_add_conn_to_list(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection);
+
+RT_RESULT MEDIUS_UDP_SECTION(rt_udp_connect) rt_udp_connect(RT_UDP_ICHANNEL *piChannel, RT_UDP_CONNECT_PARAMS *pParams, RT_UDP_ICONNECTION **ppConnection)
+{
+    RT_LINKADDRESS Address;
+    RT_U1BYTE Key[0x40];
+    RT_U4BYTE Port;
+    RT_UDP_ICONNECTION *pConnection;
+    RT_UDP_ACK_LIST *pAck;
+    RT_RESULT result;
+    void *pPool;
+
+    if (ppConnection == 0) return 2;
+    *ppConnection = 0;
+    if (piChannel == 0) return 0xD2F2;
+    if (pParams->m1C == 0) return 2;
+    if (pParams->m20 == 0) return 2;
+    rt_comm_linkaddress_setnull(&Address);
+    Port = 0;
+    rt_udp_get_resolved_address((RT_UDP3_SHARED *)piChannel, &Address, &Port);
+    if (pParams->Port == Port) {
+        if (rt_comm_linkaddress_isequal(Address, pParams->Address)) return 0xD305;
+    }
+    rt_comm_linkaddress_setnull(&Address);
+    Port = 0;
+    rt_udp_get_local_address(piChannel, &Address, &Port);
+    if (pParams->Port == Port) {
+        if (rt_comm_linkaddress_isequal(Address, pParams->Address)) return 0xD305;
+    }
+    pConnection = rt_udp_find_free_connection(piChannel);
+    if (pConnection == 0) return 0xD2F7;
+    *ppConnection = pConnection;
+    if (pParams->SendBufSize == 0) pParams->SendBufSize = piChannel->nSendBufSize;
+    if (pParams->RecvBufSize == 0) pParams->RecvBufSize = piChannel->nRecvBufSize;
+    pPool = piChannel->BufferPool;
+    if (rt_list_buf_create(&pConnection->SendBuf, pPool, pParams->SendBufSize)) goto fail;
+    if (rt_list_buf_create(&pConnection->RecvBuf, pPool, pParams->RecvBufSize)) goto fail;
+    result = rt_memory_allocate_init_zero(&pConnection->pAckList, 0x402);
+    pAck = pConnection->pAckList;
+    if (pAck == 0) goto fail;
+    if (result) goto fail;
+    pAck->Count = 0;
+    pConnection->State = 10;
+    pConnection->SendSeq = randomNonZero(0xFFFF);
+    pConnection->ConnectionId = randomNonZero(0x3FF);
+    {
+    register void *ct __asm__("$4"); // fake match: register pinning
+    register void *ud __asm__("$5"); // fake match: register pinning
+    register int m20 __asm__("$3"); // fake match: register pinning
+    register RT_U2BYTE vp __asm__("$6"); // fake match: register pinning
+    register void *mm __asm__("$2"); // fake match: register pinning
+    register unsigned long long da __asm__("$7"); // fake match: register pinning
+    pConnection->DestPort = pParams->Port;
+    ct = pConnection->ConnectTime;
+    ud = pParams->UserData;
+    m20 = pParams->m20;
+    vp = pParams->VirtualPort;
+    __asm__(""); // fake match: scheduling
+    mm = (void *)pParams->m1C;
+    pConnection->m7C = m20;
+    __asm__(""); // fake match: scheduling
+    pConnection->UserData = ud;
+    pConnection->VirtualPort = vp;
+    __asm__(""); // fake match: scheduling
+    da = ((RT_UNALIGNED_U8 *)&pParams->Address)->v;
+    ((RT_UNALIGNED_U8 *)&pConnection->DestAddress)->v = da;
+    __asm__(""); // fake match: scheduling
+    *(void **)&pConnection->m80 = mm;
+    ((int (*)(RT_U4BYTE *))rt_time_start)(ct);
+    }
+    ((int (*)(RT_U4BYTE *))rt_time_start)(pConnection->LastSendTime);
+    pConnection->Rto = 500;
+    pConnection->LatencyB = 0xFFFE;
+    pConnection->LatencyC = 0;
+    pConnection->LatencyA = 0;
+    pConnection->nPeerID = pParams->nPeerID;
+    if (*(UDP_SEC_E *)&piChannel->Security == UDP_SEC_ON) {
+        gCryptInterfacePtr->fn54(Key);
+        gCryptInterfacePtr->fn2C(-1, pConnection->nKeyIndex, Key);
+    }
+    if (rt_udp_send_version_exchange(piChannel, (int *)pConnection) != 0) {
+fail:
+        pConnection->State = 7;
+        return 0xD2F7;
+    }
+    rt_udp_add_conn_to_list(piChannel, pConnection);
+    return 0;
+}
 
 void MEDIUS_UDP_SECTION(rt_udp_disconnect) rt_udp_disconnect(RT_UDP_ICHANNEL *piChannel, RT_UDP_ICONNECTION *pConnection)
 {

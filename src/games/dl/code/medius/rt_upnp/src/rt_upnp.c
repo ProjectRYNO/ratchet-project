@@ -223,4 +223,69 @@ RT_RESULT MEDIUS_UPNP_SECTION(process_heartbeat_timeslice) process_heartbeat_tim
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_upnp/src/rt_upnp", process_nat_resolution_timeslice);
+extern RT_RESULT rt_comm_receive_from(RT_COMM_CHANNEL_ID CID, RT_LINKADDRESS *pSrc, int *pPort, void *pBuf, RT_U4BYTE nSize, RT_U4BYTE *pnRead);
+typedef struct { RT_U4BYTE ip; unsigned short port; } UPNP_NAT_REPLY;
+RT_RESULT MEDIUS_UPNP_SECTION(process_nat_resolution_timeslice) process_nat_resolution_timeslice(RT_UPNP *pUpnp)
+{
+    UPNP_NAT_REPLY reply;
+    RT_LINKADDRESS src;
+    struct { unsigned short h; unsigned char pad[2]; } port;
+    RT_U1BYTE msg[4];
+    RT_U4BYTE nRead;
+    unsigned short t;
+    int srcPort;
+    RT_U4BYTE nSent;
+    RT_U4BYTE elapsed;
+    RT_RESULT result = 0;
+    RT_RESULT r;
+    register int cid __asm__("$4"); // fake match: register pinning
+    register int k __asm__("$5"); // fake match: register pinning
+    register RT_UPNP *pu __asm__("$4"); // fake match: register pinning
+    nRead = 0;
+    ((union{unsigned char b[2];unsigned short h;} *)&port)->h = 0;
+
+    if (rt_comm_receive_from(pUpnp->CID, &src, &srcPort, &reply, 6, &nRead) == 0 && nRead == 6) {
+        if (pUpnp->ServerAddr.Addr[0] == src.Addr[0] && srcPort == pUpnp->ServerPort) {
+            pUpnp->ExternalAddr.Addr[0] = reply.ip;
+            port.h = (reply.port >> 8) | (reply.port << 8);
+            pUpnp->bHeartbeat = 1;
+            pUpnp->Reserved28 = 0;
+            pUpnp->ExternalPort = port.h;
+            rt_time_get_time_stamp(&pUpnp->SendTime);
+            pUpnp->State = 0;
+            pUpnp->pfResolveCallback(pUpnp, pUpnp->Reserved28, pUpnp->ExternalAddr, pUpnp->ExternalPort);
+        } else {
+            result = 0xD6DF;
+        }
+    }
+    if (pUpnp->State != 0) {
+        rt_time_elapsed(&pUpnp->SendTime, &elapsed);
+        if (elapsed > 800) {
+            pu = pUpnp;
+            if ((RT_U4BYTE)pUpnp->nResolveAttempts < 5) {
+                msg[2] = 0xE4;
+                nSent = 0;
+                cid = pUpnp->CID;
+                __asm__("" : "+r"(cid)); // fake match: scheduling
+                r = rt_comm_send_to(cid, pUpnp->ServerAddr, pUpnp->ServerPort, msg, 4, &nSent);
+                pu = pUpnp;
+                if (r == 0 && nSent == 4) {
+                    rt_time_get_time_stamp(&pUpnp->SendTime);
+                    pUpnp->nResolveAttempts++;
+                } else {
+                    pUpnp->Reserved28 = r;
+                    pUpnp->State = 0;
+                    pUpnp->pfResolveCallback(pu, pUpnp->Reserved28, pu->ExternalAddr, pu->ExternalPort);
+                }
+            } else {
+                pUpnp->Reserved28 = 0xD6D9;
+                __asm__(""); // fake match: scheduling
+                k = 0xD6D9;
+                __asm__(""); // fake match: scheduling
+                pUpnp->State = 0;
+                pUpnp->pfResolveCallback(pu, k, pu->ExternalAddr, pu->ExternalPort);
+            }
+        }
+    }
+    return result;
+}

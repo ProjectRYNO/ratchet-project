@@ -183,7 +183,107 @@ RT_4BYTE MEDIUS_CODEC_SECTION(GetEncodedFrameSize) GetEncodedFrameSize(CODEC *pC
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/StreamMedia/src/codec", EncodeData);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/StreamMedia/src/codec", DecodeData);
+extern void *memcpy(void *, const void *, unsigned int);
+extern void *memmove(void *, const void *, unsigned int);
+
+RT_4BYTE MEDIUS_CODEC_SECTION(DecodeData) DecodeData(CODEC *pCodec, RT_U1BYTE *pIn, RT_4BYTE nIn_, RT_U1BYTE *pOut, RT_4BYTE nOut)
+{
+    register RT_4BYTE nIn __asm__("$20") = nIn_; // fake match: register pinning
+    RT_4BYTE count = 0;
+    RT_4BYTE n;
+    RT_U1BYTE *pEnc;
+    register RT_4BYTE nFrame __asm__("$22") = pCodec->nBytesPerFrame; // fake match: register pinning
+    RT_4BYTE nEnc;
+
+    nEnc = pCodec->nBytesEncodedFrame;
+    if (nFrame == 0) {
+        nEnc = 0x800;
+        goto test;
+        do {
+            if (pCodec->m_RawSizeBytes > 0) {
+                n = pCodec->m_RawSizeBytes;
+                if (nOut < n) n = nOut;
+                memcpy(pOut, pCodec->m_RawBuff, n);
+                pCodec->m_RawSizeBytes -= n;
+                pOut += n;
+                count += n;
+                nOut -= n;
+                if (pCodec->m_RawSizeBytes > 0) memmove(pCodec->m_RawBuff, pCodec->m_RawBuff + n, pCodec->m_RawSizeBytes);
+            } else {
+                if (nIn <= 0) return count;
+                n = nIn;
+                if (nOut < nIn) n = nOut;
+                memcpy(pOut, pIn, n);
+                pOut += n;
+                pIn += n;
+                nOut -= n;
+                nIn -= n;
+                count += n;
+            }
+        test:
+            if (nIn <= 0 && nOut <= 0) goto done;
+        } while (nOut > 0);
+        n = nEnc - pCodec->m_RawSizeBytes;
+        if (nIn < n) n = nIn;
+        if (n <= 0) goto done;
+        memcpy(pCodec->m_RawBuff + pCodec->m_RawSizeBytes, pIn, n);
+        pCodec->m_RawSizeBytes += n;
+    } else {
+        if (nOut > 0 && pCodec->m_RawSizeBytes > 0) {
+            n = pCodec->m_RawSizeBytes;
+            if (nOut < n) n = nOut;
+            memcpy(pOut, pCodec->m_RawBuff, n);
+            pOut += n;
+            nOut -= n;
+            pCodec->m_RawSizeBytes -= n;
+            count += n;
+            if (pCodec->m_RawSizeBytes > 0) memmove(pCodec->m_RawBuff, pCodec->m_RawBuff + n, pCodec->m_RawSizeBytes);
+        }
+        if (pCodec->m_EncodedBytes >= nEnc) {
+            pEnc = (RT_U1BYTE *)pCodec + nEnc;
+            while (pCodec->m_EncodedBytes >= nEnc) {
+                if (nOut >= nFrame) {
+                    pCodec->decodeFunc(pCodec->hCodec, pCodec->m_Encoded, (RT_2BYTE *)pOut);
+                    nOut -= nFrame;
+                    pOut += nFrame;
+                    count += nFrame;
+                    pCodec->m_EncodedBytes -= nEnc;
+                    if (pCodec->m_EncodedBytes > 0) memmove(pCodec->m_Encoded, ((CODEC *)pEnc)->m_Encoded, pCodec->m_EncodedBytes);
+                } else {
+                    if (pCodec->m_RawSizeBytes + nFrame > 0x800) break;
+                    pCodec->decodeFunc(pCodec->hCodec, pCodec->m_Encoded, (RT_2BYTE *)(pCodec->m_RawBuff + pCodec->m_RawSizeBytes));
+                    pCodec->m_RawSizeBytes += nFrame;
+                    pCodec->m_EncodedBytes -= nEnc;
+                    if (pCodec->m_EncodedBytes > 0) memmove(pCodec->m_Encoded, ((CODEC *)pEnc)->m_Encoded, pCodec->m_EncodedBytes);
+                }
+            }
+        }
+        while (nIn > 0) {
+            if (nOut >= nFrame) {
+                pCodec->decodeFunc(pCodec->hCodec, pIn, (RT_2BYTE *)pOut);
+                nIn -= nEnc;
+                nOut -= nFrame;
+                pOut += nFrame;
+                pIn += nEnc;
+                count += nFrame;
+            } else if (pCodec->m_RawSizeBytes + nFrame <= 0x800) {
+                pCodec->decodeFunc(pCodec->hCodec, pIn, (RT_2BYTE *)(pCodec->m_RawBuff + pCodec->m_RawSizeBytes));
+                nIn -= nEnc;
+                pIn += nEnc;
+                pCodec->m_RawSizeBytes += nFrame;
+            } else {
+                if (pCodec->m_EncodedBytes + nEnc > 0x1E0) break;
+                if (nIn < nEnc) break;
+                nIn -= nEnc;
+                memcpy(pCodec->m_Encoded + pCodec->m_EncodedBytes, pIn, nEnc);
+                pIn += nEnc;
+                pCodec->m_EncodedBytes += nEnc;
+            }
+        }
+    }
+done:
+    return count;
+}
 
 CODEC_HANDLE MEDIUS_CODEC_SECTION(stubCreate) stubCreate(void)
 {

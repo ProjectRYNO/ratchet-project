@@ -2141,6 +2141,7 @@ functions:
   TokenEvent: 0x01EA6470
   TokenHostEvent: 0x01EA67C0
   SendLANFindResultsOnExchange: 0x01E9F690
+  SendLANFindReply: 0x01E9F728
   InitLANFindReply: 0x01E9F928
   OnReceivedLANFindRequest: 0x01E9FB40
   LANFindResultsPacketHandler: 0x01E9F498
@@ -2156,6 +2157,7 @@ functions:
   rt_upnp_set_memory_ceiling: 0x01EC2920
   upnp_iresolve_cb: 0x01EC2928
   process_heartbeat_timeslice: 0x01EC2960
+  process_nat_resolution_timeslice: 0x01EC29E8
   NetIRegisterRemoteObjectCallback: 0x01ECFBD8
   RegisterChildStructure: 0x01ECF810
   NetIRegisterStructure: 0x01ECF968
@@ -2604,6 +2606,8 @@ functions:
   rt_p2p_process_quit_overlay: 0x01EBA680
   rt_p2p_process_ignore_update: 0x01EBA758
   rt_p2p_process_grid_data: 0x01EBA7C0
+  rt_p2p_complete_connection: 0x01EBAA38
+  rt_p2p_generic_disconnect: 0x01EBB0E0
   rt_p2p_send_local_broadcast_tests: 0x01EBAD88
   rt_p2p_isend: 0x01EBAE58
   rt_p2p_isend_list: 0x01EBAEE0
@@ -2666,6 +2670,7 @@ functions:
   rt_udp_get_local_address: 0x01EBE188
   rt_udp_get_address: 0x01EBE1B8
   rt_udp_disable_nat_service_heartbeat: 0x01EBE220
+  rt_udp_connect: 0x01EBE248
   rt_udp_disconnect: 0x01EBE4D8
   rt_udp_set_peer_id: 0x01EBE608
   rt_udp_send_list: 0x01EBE908
@@ -2749,6 +2754,7 @@ functions:
   InitCodec: 0x01ED32B8
   GetCodecType: 0x01ED3310
   GetEncodedFrameSize: 0x01ED3318
+  DecodeData: 0x01ED3670
   stubCreate: 0x01ED3A18
   stubDestroy: 0x01ED3A30
   stubInit: 0x01ED3A38
@@ -2841,6 +2847,7 @@ functions:
   sceBInetRecvEcho: 0x01E9CC80
   sceBInetSend: 0x01E9CDC8
   sceBInetVSend: 0x01E9CFD0
+  sceBInetVSendTo: 0x01E9D060
   sceBInetSendEcho: 0x01E9D188
   sceBInetControl: 0x01E9D2A0
   sceBInetGetAvailBytesToRead: 0x01E9D348
@@ -11355,6 +11362,7 @@ rodata:
       - {object: medius/StreamMedia/src/codec, function: CreateCodec, section: .medius_codec_CreateCodec.rodata, start: 0x00197D20, end: 0x00197D34}
       - {object: medius/StreamMedia/src/codec, function: CreateCodec, section: .medius_codec_CreateCodec.rodata.1, start: 0x00197D40, end: 0x00197D54}
       - {object: medius/rt_udp/src/rt_p2p, function: rt_p2p_process_token_data, section: .medius_p2p_rt_p2p_process_token_data.rodata, start: 0x00197460, end: 0x00197498}
+      - {object: medius/rt_udp/src/rt_p2p, function: rt_p2p_complete_connection, section: .medius_p2p_rt_p2p_complete_connection.rodata, start: 0x001973A0, end: 0x001973C8}
       - {object: medius/rt_udp/src/rt_udp, function: rt_udp_event_check, section: .medius_udp_rt_udp_event_check.rodata, start: 0x00197570, end: 0x001975A8}
       - {object: medius/rt_udp/src/rt_udp, function: FUN_01ec0fa8, section: .medius_udp_FUN_01ec0fa8.rodata, start: 0x001975B0, end: 0x001975E8}
       - {object: medius/rt_ssl/src/SSLLib, function: ParseHandshake, section: .medius_ssl_ParseHandshake.rodata, start: 0x0019A140, end: 0x0019A194}

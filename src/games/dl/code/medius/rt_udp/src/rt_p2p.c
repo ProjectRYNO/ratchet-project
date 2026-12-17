@@ -102,7 +102,7 @@ typedef struct { // 0x21c
     /* 0x1d8 */ RT_U4BYTE nOverlays;
     /* 0x1dc */ RT_U4BYTE DefaultOverlayType;
     /* 0x1e0 */ RT_U2BYTE nSessionConnId;
-    /* 0x1e2 */ char pad1e2[2];
+    /* 0x1e2 */ RT_U2BYTE nCoordConnId;
     /* 0x1e4 */ RT_U4BYTE bEnabDisconnectFwd;
     /* 0x1e8 */ RT_U4BYTE bTimebaseSynced;
     /* 0x1ec */ void *pGridCallback;
@@ -2093,7 +2093,6 @@ out:
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_complete_connection);
 
 RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_send_local_broadcast_tests) rt_p2p_send_local_broadcast_tests(RT_P2P *p)
 {
@@ -2190,7 +2189,126 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_send_my_broadcast_flag) rt_p2p_send_my_broad
     return rt_p2p_isend(p, &p->PeerInfo[peerIndex], 0xF000, &vec);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_generic_disconnect);
+RT_RESULT rt_p2p_determine_new_host(RT_P2P *p, short *pHost);
+RT_RESULT rt_p2p_notify_peers_disconnect_forwarding(int reason, RT_P2P *p, int state, RT_PEER_INDEX a, RT_PEER_INDEX peerIndex);
+RT_RESULT rt_p2p_notify_peers_disconnect(RT_P2P *p, RT_PEER_INDEX count, RT_PEER_INDEX peerIndex);
+RT_RESULT rt_p2p_set_host_invactivity_timeout_session(RT_P2P *p);
+RT_RESULT rt_p2p_generic_disconnect_(RT_P2P *p, void *pConnection, int reason, int Error) __asm__("rt_p2p_generic_disconnect");
+
+RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_generic_disconnect) rt_p2p_generic_disconnect_(RT_P2P *p, void *pConnection, int reason, int Error)
+{
+    RT_PEER_INDEX idx[2];
+    RT_VEC vec;
+    RT_U2BYTE msg;
+    int status = 0;
+    RT_PEER_INDEX peerIndex = 0xFFFE;
+    RT_PEER_INDEX invalid = 0xFFFE;
+    RT_P2P_PEER *peer;
+    RT_OVERLAY_INFO *ov;
+    RT_U4BYTE i;
+    RT_RESULT r;
+
+    idx[0] = peerIndex;
+    idx[1] = peerIndex;
+    rt_p2p_get_my_peer_status(p, &status, &idx[0]);
+    peerIndex = rt_p2p_get_peer_by_connection(p, pConnection);
+    if (peerIndex == invalid) {
+        rt_udp_disconnect(p->channel, pConnection);
+        if (status != 7) {
+            if (status != 0) return 0;
+            __asm__(""); // fake match: scheduling
+        }
+        goto fatal;
+    }
+    peer = &p->PeerInfo[peerIndex];
+    if (p->OverlayInfo != 0) {
+        for (i = 0; i < p->nOverlays; i++) {
+            ov = &p->OverlayInfo[i];
+            if (peer == ov->pPeers[peerIndex]) {
+                ov->pPeers[peerIndex] = 0;
+                ov->nPeers--;
+                r = rt_p2p_update_grid(p, ov, idx[0]);
+                if (r) return r;
+            }
+        }
+    }
+    if (peer->pConnection != 0) {
+        rt_udp_disconnect(p->channel, peer->pConnection);
+        peer->pConnection = 0;
+    }
+    if (peer->pAltConnection != 0) {
+        rt_udp_disconnect(p->channel, peer->pAltConnection);
+        peer->pAltConnection = 0;
+    }
+    if (status == 7 && idx[0] != 0xFFFE) {
+        if (peerIndex != p->HostPeerIndex) {
+            peer->state = 5;
+            return 0;
+        }
+        goto fatal;
+    }
+    if (status == 0 || status == 7) {
+    fatal:
+        rt_p2p_disconnect(p);
+        if (p->pErrorCallback != 0) {
+            p->pErrorCallback(0xFFFE, 0, 0xD4E5, p->pUserData);
+        }
+        return 0xD4E5;
+    }
+    p->pConnectCallback(peerIndex, 1, p->pUserData);
+    if (peer->state == 3 || peer->state == 4) {
+        p->nConnected--;
+        if (peer->connId <= p->nCoordConnId && p->bCoordinated == 0 && peer->bCoordinateDone == 0) {
+            if (--p->nPendingCoordinate == 0) {
+                p->pCoordinateCallback(1, 1, p->pUserData);
+                p->bCoordinated = 1;
+                for (i = 0; i < p->MaxPeers; i++) {
+                    p->PeerInfo[i].bCoordinateDone = 0;
+                }
+            }
+        }
+    }
+    if (peer->state == 4) {
+        rt_p2p_determine_new_host(p, (short *)&idx[1]);
+    }
+    if (p->bEnabDisconnectFwd != 0) {
+        rt_p2p_notify_peers_disconnect_forwarding(reason, p, status, idx[0], peerIndex);
+    } else {
+        rt_p2p_notify_peers_disconnect(p, idx[0], peerIndex);
+    }
+    rt_p2p_reset_peer_info(p, peer);
+    if (idx[1] != 0xFFFE) {
+        p->pf1F8(idx[1], p->pUserData);
+        if (p->bCoordinated != 0) {
+            p->bCoordinated = 0;
+            p->nCoordConnId = p->nSessionConnId;
+            { register RT_U2BYTE c __asm__("$3") = p->nConnected; p->nPendingCoordinate += c; } // fake match: register pinning
+            msg = rt_p2p_pack_type(16, 2);
+            vec.nCount = 0;
+            vec.nTotal = 0;
+            vec.e[vec.nCount].pData = &msg;
+            vec.e[vec.nCount].nLength = 2;
+            vec.nTotal += 2;
+            vec.nCount++;
+            r = rt_p2p_isend_list(p, 0, 0, 0xF000, &vec);
+            if (r != 0 && r != 0xD2F3) return r;
+            if (p->nPendingCoordinate == 0) {
+                p->pCoordinateCallback(1, 1, p->pUserData);
+                p->bCoordinated = 1;
+                for (i = 0; i < p->MaxPeers; i++) {
+                    p->PeerInfo[i].bCoordinateDone = 0;
+                }
+            }
+        }
+        if (idx[1] == idx[0]) {
+            rt_p2p_set_host_invactivity_timeout_session(p);
+        }
+    }
+    if (p->pf208 != 0) {
+        ((RT_P2P_TOKEN_CB9)p->pf208)(p->pUserData, peerIndex, 0, 0, 0, 0, 0, 0, 15);
+    }
+    return 0;
+}
 
 RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_determine_new_host) rt_p2p_determine_new_host(RT_P2P *p, short *pHost)
 {
@@ -3096,6 +3214,102 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_process_peer_host_query) rt_p2p_process_peer
             }
             return 0xD4E5;
         }
+    }
+    return 0;
+}
+
+typedef struct {
+    RT_U2BYTE type;
+    RT_PEER_INDEX peerIndex;
+    RT_U1BYTE b4;
+    RT_U1BYTE b5;
+} RT_P2P_CONN_MSG;
+RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_complete_connection) rt_p2p_complete_connection(RT_P2P *p)
+{
+    RT_P2P_CONN_MSG msg;
+    RT_VEC vec;
+    RT_P2P_MSG2 msg2;
+    int myState;
+    RT_U4BYTE nConn = 0;
+    RT_U4BYTE rank = 1;
+    register RT_P2P_PEER *peers __asm__("$18"); // fake match: register pinning
+    register RT_P2P_PEER *peer __asm__("$17"); // fake match: register pinning
+    RT_PEER_INDEX my = 0xFFFE;
+    RT_PEER_INDEX i;
+    RT_U4BYTE nSent = 0;
+    RT_U4BYTE nPending = 0;
+    RT_U2BYTE myConn;
+    RT_RESULT r;
+
+    if (p->MyPeerIndex == my) return 0;
+    my = p->MyPeerIndex;
+    peers = p->PeerInfo;
+    myState = peers[my].state;
+    myConn = peers[my].connId;
+    for (i = 0; i < p->MaxPeers; i++) {
+        switch (peers[i].state) {
+        case 0:
+            break;
+        case 1:
+        case 2:
+            nPending++;
+            break;
+        case 3:
+        case 4:
+            nConn++;
+            if (peers[i].connId < myConn) rank++;
+            break;
+        case 5:
+            msg.type = rt_p2p_pack_type(0x12, 6);
+            msg.peerIndex = i;
+            msg.b4 = 0;
+            vec.nCount = 0;
+            vec.nTotal = 0;
+            vec.e[vec.nCount].pData = &msg;
+            vec.e[vec.nCount].nLength = 6;
+            vec.nTotal += 6;
+            vec.nCount++;
+            r = rt_p2p_isend(p, &peers[p->HostPeerIndex], 0xF000, &vec);
+            if (r) return r;
+            nSent++;
+            peers = p->PeerInfo;
+            peers[i].state = 6;
+            break;
+        case 6:
+            nSent++;
+            break;
+        case 9:
+            break;
+        }
+    }
+    if (myState == 7 && nPending == 0 && nConn != 0 && nSent == 0) {
+    peers[my].state = 8;
+    if (p->pErrorCallback == 0) return 3;
+    p->pErrorCallback(my, rank, 0, p->pUserData);
+    peer = p->PeerInfo;
+    for (i = 0; i < p->MaxPeers; i++, peer++) {
+        if ((unsigned int)(peer->state - 3) < 2) {
+            if (peer->bConnectComplete) {
+                peer->bConnectComplete = 0;
+                p->pConnectCallback(i, 0, p->pUserData);
+            } else if (peer->connId < myConn) {
+                msg2.type = rt_p2p_pack_type(1, 2);
+                vec.nCount = 0;
+                vec.nTotal = 0;
+                vec.e[vec.nCount].pData = &msg2;
+                vec.e[vec.nCount].nLength = 2;
+                vec.nTotal += 2;
+                vec.nCount++;
+                r = rt_p2p_isend(p, peer, 0xF000, &vec);
+                if (r) return r;
+                p->nConnected++;
+            }
+        }
+    }
+    if (p->OverlayInfo && p->nCurrentOverlay != 0xFF) {
+        rt_p2p_join_overlay(p, p->nCurrentOverlay);
+        p->nCurrentOverlay = 0xFF;
+    }
     }
     return 0;
 }
