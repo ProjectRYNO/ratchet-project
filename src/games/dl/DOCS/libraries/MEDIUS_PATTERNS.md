@@ -1021,6 +1021,22 @@ entries above are for 2.96; these are what 3.2 needs. Probe with `run32.sh`.
   changes with any function or statement added before it, in steps, and the state that matches
   retail has not been found (see batch 78 in MEDIUS.md). When a correct body breaks a later
   function in the module, check this first by moving the body to the end of the file.
+- The state is not only gcc's label counter. In batch 82 a broken
+  `rt_p2p_get_peer_grid_edges` had the same label numbers at its start; what changed was the
+  code (a `la` split into `%hi`/`%lo`, an extra cross-jump). Replacing one INCLUDE_ASM line
+  with top-level asm text of different lengths made grid_edges match or break by length alone,
+  so the likely cause is gcc 2.96 hashing rtx by pointer address: the size and order of earlier
+  allocations changes later code. Label counts move along with it.
+- Removing only `rt_p2p_connect`'s or only `rt_p2p_incoming_peer`'s INCLUDE_ASM breaks
+  grid_edges; removing both matches again. Replace those two together, or keep the
+  declarations at the INCLUDE_ASM spot and put the body at the end of the file.
+- Position rarely changes the moved function itself. Across 13 near misses in batch 82 only
+  `NetConnect_ClientServerTCP` (2 words before `NetMapRtError`, 4 after) and `rt_p2p_connect`
+  (`bnezl` becomes `bnez` at some positions) moved, and never to 0.
+- Fix: every Medius function has its own section placed by `decompiled_functions.yaml`, so a
+  body can move anywhere in its file without changing the link. Putting the new body after the
+  sensitive function (here `rt_p2p_complete_connection` at the end of rt_p2p.c) leaves the
+  earlier state untouched.
 
 ## Unsolved patterns
 
