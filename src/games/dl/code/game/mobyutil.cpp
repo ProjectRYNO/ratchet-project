@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "mathutil.h"
 #include "globals.h"
@@ -771,8 +772,8 @@ GAME_SECTION(Lerp___dupe2) float Lerp___dupe2(float val0, float val1, float alph
 
 GAME_SECTION(Lerp___dupe3) s128 Lerp___dupe3(s128 v0, s128 v1, float alpha)
 {
-	register s128 a __asm__("vf2");
-	register s128 b __asm__("vf1");
+	s128 a;
+	s128 b;
 	register s128 s __asm__("vf3");
 	register int ib __asm__("$3");
 	register long bits __asm__("$2");
@@ -780,10 +781,10 @@ GAME_SECTION(Lerp___dupe3) s128 Lerp___dupe3(s128 v0, s128 v1, float alpha)
 	a = v0;
 	bits = ib;
 	b = v1;
-	VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(b) : "j"(a));
+	b = vecSub3Free(b, a);
 	VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
-	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(b) : "j"(s));
-	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	b = vecScale3(b, s);
+	a = vecAdd3(a, b);
 	return a;
 }
 
@@ -1565,7 +1566,7 @@ void MB_AddVectorSphere(vec4 &v, vec4 oldVec, float rad, float ang, float elv) _
 GAME_SECTION(MB_AddVectorSphere) void MB_AddVectorSphere(vec4 &v, vec4 oldVec, float rad, float ang, float elv)
 {
 	s128 r = MU.GetVectorSphere(rad, ang, elv);
-	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(r) : "j"(oldVec.v));
+	r = vecAdd3Free(r, oldVec.v);
 	v.v = r;
 }
 
@@ -1630,12 +1631,12 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetLocalSp
 GAME_SECTION(MB_GetWorldSpaceVector) s128 MB_GetWorldSpaceVector(moby *pMoby)
 {
 	s128 *m = (s128 *)&pMoby->rMtx;
-	register s128 v __asm__("vf3") = ((s128 *)pMoby->pVar)[2];
-	register s128 r __asm__("vf1");
+	s128 v = ((s128 *)pMoby->pVar)[2];
+	s128 r;
 	register s128 pos __asm__("vf4");
-	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(m[0]), "j"(v));
-	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(m[1]), "j"(v));
-	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(m[2]), "j"(v));
+	accMulX(m[0], v);
+	accMaddY(m[1], v);
+	accMaddZ(m[2], v);
 	pos = pMoby->pos.v;
 	VU0_OP("vmaddw.xyzw %0, vf0, %1w\n\tvadd.xyz %0, %0, %2" : "=j"(r) : "j"(v), "j"(pos));
 	return r;
@@ -1653,15 +1654,15 @@ GAME_SECTION(MB_relativeXYComponent) float MB_relativeXYComponent(moby *pMoby, v
 {
 	s128 lenSq[1];
 	s128 res[1];
-	register s128 v __asm__("vf2");
-	register s128 s __asm__("vf1");
+	s128 v;
+	s128 s;
 	float len;
 	v = MB_GetLocalSpaceVector(pMoby, vector, pInvMtx);
-	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(s) : "j"(v));
-	VU0_OP("vaddy.x %0, %0, %0y" : "+j"(s));
-	VU0_ASM("vsqrt Q, %0x" : : "j"(s));
+	s = vecSquareNew(v);
+	s = vecSum2(s);
+	qSqrt(s);
 	lenSq[0] = s;
-	VU0_ASM("vwaitq");
+	qWait();
 	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(s));
 	len = vecLowFloat(s);
 	res[0] = s;
@@ -1677,14 +1678,14 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindGravit
 GAME_SECTION(MB_FindGravity) s128 MB_FindGravity(vec4 referencePos, int up)
 {
 	register s128 gravity __asm__("vf4");
-	register s128 pos __asm__("vf1") = referencePos.v;
+	s128 pos = referencePos.v;
 	s128 res[1];
 	s128 lenSq[1];
 	/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
 	vec4 lenRet[1];
 	if (!SphericalWorld) {
-		register s128 r __asm__("vf1");
-		VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+		s128 r;
+		r = vecUnitX();
 		res[0] = r;
 		gravity = r;
 	} else if (g_gameType != 1) {
@@ -1697,7 +1698,7 @@ GAME_SECTION(MB_FindGravity) s128 MB_FindGravity(vec4 referencePos, int up)
 			register s128 tmp __asm__("vf2");
 			register s128 vA_ __asm__("vf5");
 			register s128 ret __asm__("vf1");
-			register s128 tmp1 __asm__("vf1");
+			s128 tmp1;
 			register s128 tmp2 __asm__("vf3");
 			s128 acc;
 			int itmp;
@@ -1708,32 +1709,32 @@ GAME_SECTION(MB_FindGravity) s128 MB_FindGravity(vec4 referencePos, int up)
 			}
 			gravity = center;
 			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(gravity) : "j"(pos));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(gravScale)));
-			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(gravity));
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+			tmp = vecFromBits(floatBits(gravScale));
+			tmp2 = vecSquareNewFree(gravity);
+			tmp1 = vecOne();
+			acc = accSum2Free(tmp2);
 			vA_ = gravity;
 			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
-			VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
-			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			qRsqrt(tmp, tmp1);
+			itmp = vecBits(tmp1);
 			lenSq[0] = tmp1;
 			if (itmp) {
-				VU0_ASM("vwaitq");
+				qWait();
 				ret = vA_;
-				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+				ret = qScale3(ret);
 				gravity = ret;
 			} else {
 				ret = gravity;
-				VU0_ASM("vsub.xyz %0, vf0, vf0" : "+j"(ret));
+				ret = vecClear3Free(ret);
 				gravity = ret;
 			}
 		}
 	}
 	if (!up) {
-		register s128 t __asm__("vf1");
+		s128 t;
 		long bits = (int)0xbf800000;
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "r"(bits));
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(gravity) : "j"(t));
+		t = vecFromBitsFree(bits);
+		gravity = vecScale3Free(gravity, t);
 	}
 	return gravity;
 }
@@ -1749,43 +1750,43 @@ GAME_SECTION(MB_AddGravity) s128 MB_AddGravity(vec4 referencePos, vec4 input, fl
 	register s128 result __asm__("vf1");
 	s128 in = input.v;
 	if (!SphericalWorld) {
-		register s128 f __asm__("vf2");
+		s128 f;
 		register int ib __asm__("$3") = floatBits(magnitude);
 		register long bits __asm__("$2");
 		result = in;
 		bits = ib;
 		VU0_OP("qmtc2.ni %1, %0" : "=j"(f) : "r"(bits));
-		VU0_OP("vsubx.z %0, %0, %1x" : "+j"(result) : "j"(f));
+		result = vecSubZ(result, f);
 	} else {
 		register s128 gravity __asm__("vf4") = MB_FindGravity(referencePos, 0);
 		register s128 vA_ __asm__("vf5");
-		register s128 ret __asm__("vf1");
+		s128 ret;
 		register s128 tmp __asm__("vf2");
-		register s128 tmp1 __asm__("vf1");
+		s128 tmp1;
 		register s128 tmp2 __asm__("vf3");
-		register s128 sum __asm__("vf2");
+		s128 sum;
 		s128 lenSq[1];
 		/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
 		vec4 lenRet[1];
 		s128 acc;
 		int itmp;
-		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
+		tmp1 = vecOne();
 		VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(gravity));
-		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
-		VU0_ASM("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(magnitude)));
-		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+		acc = accSum2Free(tmp2);
+		tmp = vecFromBits(floatBits(magnitude));
+		tmp1 = accAddZ(tmp1, tmp2, acc);
 		vA_ = gravity; VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
-		VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+		itmp = vecBits(tmp1);
 		lenSq[0] = tmp1;
 		if (itmp) {
-			VU0_ASM("vwaitq");
+			qWait();
 			ret = vA_;
-			VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+			ret = qScale3Free(ret);
 		} else {
 			ret = gravity;
-			VU0_ASM("vsub.xyz %0, vf0, vf0" : "+j"(ret));
+			ret = vecClear3Free(ret);
 		}
-		VU0_OP("vadd.xyz %0, %1, %2" : "=j"(sum) : "0"(in), "j"(ret));
+		sum = vecAdd3Free(in, ret);
 		result = sum;
 	}
 	return result;
@@ -1802,18 +1803,18 @@ static inline float sphericalDistance(s128 v, const vec4 &center, int fromTop)
 {
 	s128 lenSq[1];
 	s128 res[1];
-	register s128 one __asm__("vf3");
+	s128 one;
 	register s128 c __asm__("vf1");
+	one = vecOne();
 	register s128 len __asm__("vf1");
-	register s128 sq __asm__("vf2");
+	s128 sq;
 	s128 acc;
 	float top, dist;
-	VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
 	c = center.v;
 	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(c));
-	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(v));
+	sq = vecSquare(v);
 	VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
-	VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+	one = accAddZFree(one, sq, acc);
 	VU0_ASM("vsqrt Q, %0x" : : "j"(one));
 	lenSq[0] = one;
 	VU0_ASM("vwaitq");
@@ -1834,10 +1835,10 @@ GAME_SECTION(MB_SphericalHeight) float MB_SphericalHeight(vec4 pos)
 GAME_SECTION(MB_AlignWithGravity) void MB_AlignWithGravity(mtx3 &rMtx, s128 gravity, mtx3 *adjMtx)
 {
 	register s128 g __asm__("vf1") = gravity;
-	register s128 tmp __asm__("vf2");
+	s128 tmp;
 	long bits = (int)0xbf800000;
-	VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(bits));
-	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(g) : "j"(tmp));
+	tmp = vecFromBitsFree(bits);
+	g = vecScale3Free(g, tmp);
 	MB_AlignWithNormal(rMtx, g, adjMtx);
 }
 
@@ -2081,18 +2082,18 @@ GAME_SECTION(MB_FastBsphereCheck) int MB_FastBsphereCheck(vec4 bSphere, float dr
 		best_dist = 1048576.0f;
 		if (hit != -1) {
 			mtx4 *m = &GameCamera[0].bsMtx;
-			register s128 a __asm__("vf1") = bSphere.v;
-			register s128 b __asm__("vf2");
-			register s128 one __asm__("vf3");
+			s128 a = bSphere.v;
+			s128 b;
+			s128 one;
 			s128 acc;
 			s128 ret[1];
 			float d;
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+			one = vecOne();
 			b = m->m_v3.v;
-			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-			VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(a));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(a));
-			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(a), "j"(acc));
+			a = vecSub3Free(a, b);
+			a = vecSquareSelf(a);
+			acc = accSum2Free(a);
+			one = accAddZ(one, a, acc);
 			d = vecLowFloat(one);
 			ret[0] = one;
 			if (d < best_dist) best_dist = d;

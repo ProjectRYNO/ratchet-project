@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "mobyupd.h"
 #include "mobyfunc.h"
@@ -310,7 +311,7 @@ GAME_SECTION(AttachManipulator) void AttachManipulator(MobyInstance *pMoby, int 
 {
 	if (pManip->state == 0) {
 		register s128 _xy __asm__("$3");
-		register s128 _zw __asm__("$2");
+		s128 _zw;
 		s128 tmp, sc;
 
 		MMI_OP("lui $6, 0x3f80
@@ -319,11 +320,11 @@ GAME_SECTION(AttachManipulator) void AttachManipulator(MobyInstance *pMoby, int 
 		MMI_OP("addiu $8, $0, 0
 	lui $7, 0x3f80
 	pextlw %0, $8, $7" : "=r"(_zw) : : "$7", "$8");
-		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(_zw), "r"(_xy));
+		tmp = wordsJoinLowFree(_zw, _xy);
 		pMoby->animFlags |= 0x80;
 		((float *)&pManip->q)[3] = 1.0f;
 		sc = pManip->scale.v;
-		VU0_OP("vmove.xyz %0, %1" : "+j"(sc) : "j"(tmp));
+		sc = vecCopyXyzFree(sc, tmp);
 		pManip->state = 1;
 		pManip->scale.v = sc;
 		pManip->animJoint = animJoint;

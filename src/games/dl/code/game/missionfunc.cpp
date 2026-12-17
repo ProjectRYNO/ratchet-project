@@ -4,6 +4,7 @@
 #include "guber/LevelBox.h"
 #include "mathutil.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "missionfunc.h"
 #include "guber/LocalHero.h"
 #include "loaders.h"
@@ -501,10 +502,10 @@ GAME_SECTION(MF_GetBestSpawnPointByOther) bool MF_GetBestSpawnPointByOther(Spawn
 		for (i = 0; i < pCP->size; i++) {
 			pCurrent = &pCP->spawnPoint[MU.WrapValue(pCP->activeIndex - i, 0, 7)];
 			if (pOtherHero != 0) {
-				register s128 a __asm__("vf2") = pCurrent->pos.v;
+				s128 a = pCurrent->pos.v;
 				register s128 d __asm__("vf1") = pOtherHero->pos.v;
-				VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(a));
-				VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
+				d = vecSub3Free(d, a);
+				d = vecSquareSelfFree(d);
 				VU0_OP("vaddy.x %0, %0, %0y" : "+j"(d));
 				tmp[0] = d;
 				if (vecLowFloat(d) < 4.0f) continue;

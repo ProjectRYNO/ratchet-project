@@ -4,6 +4,7 @@
 #include "fastfunc.h"
 #include "path.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "navsysglobal.h"
 
@@ -267,7 +268,7 @@ GAME_SECTION(navg_NodeGetDistSqr) float navg_NodeGetDistSqr(navg_node *node, vec
 		t = navg_CollideLineSegmentBoxLocalZeroVec(*(vec4f *)&lpoint);
 	} else if (node->type == 2) {
 		vec4 zero;
-		register s128 xy __asm__("$2");
+		s128 xy;
 		MMI_OP("addiu $4, $0, 0\n\taddiu $3, $0, 0\n\tpextlw %0, $4, $3" : "=r"(xy) : : "$3", "$4");
 		MMI_OP("pcpyld %0, %1, %1" : "=r"(xy) : "r"(xy));
 		zero.v = xy;
@@ -286,22 +287,22 @@ GAME_SECTION(navg_NodeGetDistSqr) float navg_NodeGetDistSqr(navg_node *node, vec
 	}
 	{
 		s128 lenSq[1];
-		register s128 c __asm__("vf3") = node->centroid.v;
+		s128 c = node->centroid.v;
 		register s128 one __asm__("vf2");
-		register s128 d __asm__("vf1");
-		register s128 s __asm__("vf3");
+		s128 d;
+		s128 s;
 		s128 acc;
 		register long bits __asm__("$2");
 		register int ib __asm__("$3");
-		VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
-		VU0_ASM("lqc2 %0, %1" : "=j"(d) : "m"(pos.v));
+		one = vecOneFree();
+		d = vecLoad(pos.v);
 		ib = floatBits(t);
-		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(c));
+		d = vecSub3Free(d, c);
 		bits = ib;
 		VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(s));
-		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
-		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(d));
+		d = vecScale3Free(d, s);
+		d = vecSquareSelfFree(d);
+		acc = accSum2Free(d);
 		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(d), "j"(acc));
 		lenSq[0] = one;
 		return vecLowFloat(one);
@@ -585,16 +586,16 @@ GAME_SECTION(NAVG_FindClosestNode) unsigned short NAVG_FindClosestNode(vec4 &pos
 		if (n->type == 5) continue;
 		if (navg_TestInside(n, pos, lpoint)) {
 			s128 res[1];
-			register s128 c __asm__("vf2") = n->centroid.v;
+			s128 c = n->centroid.v;
 			register s128 one __asm__("vf3");
 			register s128 d __asm__("vf1");
 			register s128 sq __asm__("vf2");
 			s128 acc;
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+			one = vecOne();
 			d = pos.v;
-			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(c));
-			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(d));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+			d = vecSub3Free(d, c);
+			sq = vecSquareNew(d);
+			acc = accSum2Free(sq);
 			VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(d) : "j"(one), "j"(sq), "j"(acc));
 			res[0] = d;
 			if (vecLowFloat(d) < nearestSubDist2) {
@@ -602,7 +603,7 @@ GAME_SECTION(NAVG_FindClosestNode) unsigned short NAVG_FindClosestNode(vec4 &pos
 				nearestDist2 = 0.0f;
 				{
 					s128 t;
-					VU0_ASM("qmfc2.ni %0, %1" : "=r"(t) : "j"(d));
+					t = vecToGpr(d);
 					nearestSubDist2 = vecLowFloat(t);
 				}
 			}
@@ -896,30 +897,30 @@ GAME_SECTION(NAVG_UpdateNavigation) int NAVG_UpdateNavigation(NavigationVars *na
 				register s128 loc __asm__("vf4") = l0;
 				register s128 ones __asm__("vf5");
 				register s128 dif __asm__("vf3");
-				register s128 prod __asm__("vf1");
+				s128 prod;
 				register s128 sum __asm__("vf1");
-				register s128 d2 __asm__("$2");
+				s128 d2;
 				s128 acc; /* stands for ACC, so the operation can stay non-volatile */
 				float dist2;
-				VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(ones));
+				ones = vecOne();
 				s128 w0 = navVars->waypointPos.v;
 				dif = w0;
-				VU0_OP("vsub.xyz %0, %0, %1" : "+j"(dif) : "j"(loc));
-				VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(dif));
-				VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(prod));
+				dif = vecSub3Free(dif, loc);
+				prod = vecSquareFree(dif);
+				acc = accSum2Free(prod);
 				VU0_OP("vmaddz.x %0, %2, %3z" : "=j"(sum) : "j"(acc), "j"(ones), "j"(prod));
-				VU0_OP("qmfc2.ni %0, %1" : "=r"(d2) : "j"(sum));
 				float tSqr = t * t;
 				float jumpSqr = navVars->jumpDistance * navVars->jumpDistance;
+				d2 = sum;
 				dist2 = vecLowFloatOrdered(d2);
 				tmp[0] = sum;
 				if (!(tSqr * dist2 < jumpSqr)) break;
 				{
-					register s128 ts __asm__("vf1");
+					s128 ts;
 					register s128 pos __asm__("vf1");
 					register s128 prod2 __asm__("vf2");
 					register s128 sum2 __asm__("vf2");
-					register s64 len __asm__("$2");
+					s64 len;
 					s128 acc2; /* ACC */
 					register int one __asm__("$3");
 					{
@@ -928,28 +929,28 @@ GAME_SECTION(NAVG_UpdateNavigation) int NAVG_UpdateNavigation(NavigationVars *na
 						VU0_ASM("qmtc2.ni %1, %0" : "=j"(ts) : "r"(c));
 						one = 1;
 					}
-					VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(dif) : "j"(ts));
+					dif = vecScale3Free(dif, ts);
 					navVars->command = one;
-					VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod2) : "j"(dif));
-					VU0_OP("vmove.xyzw %0, %1" : "=j"(pos) : "j"(dif));
-					VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc2) : "j"(prod2));
+					prod2 = vecSquareNew(dif);
+					acc2 = accSum2Free(prod2);
+					pos = dif;
 					VU0_OP("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(loc));
 					VU0_OP("vmaddz.x %0, %2, %3z" : "=j"(sum2) : "j"(acc2), "j"(ones), "j"(prod2));
 					navVars->waypointPos.v = pos;
-					VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum2));
+					len = vecBits(sum2);
 					pUnit = &unit;
 					unit.v = dif;
-					VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum2));
+					qInvSqrt(sum2);
 					tmp[1] = sum2;
 					if (len) {
-						register s128 u __asm__("vf1");
-						VU0_ASM("vwaitq" : : : "memory");
+						s128 u;
+						qWait();
 						u = pUnit->v;
-						VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(u));
+						u = qScale3Free(u);
 						pUnit->v = u;
 					} else {
 						s128 zero;
-						VU0_OP("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+						zero = vecZero3Free();
 						tmp[2] = zero;
 						unit.v = zero;
 					}
@@ -957,9 +958,9 @@ GAME_SECTION(NAVG_UpdateNavigation) int NAVG_UpdateNavigation(NavigationVars *na
 				{
 					s128 w1 = navVars->waypointPos.v;
 					s128 u1 = unit.v;
-					register s128 w __asm__("vf1") = w1;
+					s128 w = w1;
 					register s128 u __asm__("vf3") = u1;
-					VU0_OP("vadd.xyz %0, %0, %1" : "+j"(u) : "j"(w));
+					u = vecAdd3Free(u, w);
 					navVars->waypointPos.v = u;
 				}
 			}

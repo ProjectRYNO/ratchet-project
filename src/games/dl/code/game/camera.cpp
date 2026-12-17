@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "draw.h"
 #include "camera.h"
@@ -131,20 +132,20 @@ static inline vec4 vec4Normal(const vec4 &src, s128 one)
 	s128 prod;
 	register s128 sum __asm__("vf2");
 	register s64 len __asm__("$2");
-	VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
-	VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
-	VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(prod));
+	prod = vecSquareFree(v);
+	accSum2(prod);
+	sum = accAddZAny(one, prod);
 	unit.v = v;
-	VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
+	len = vecBits(sum);
 	tmp[0] = sum;
-	VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+	qInvSqrt(sum);
 	if (len) {
-		VU0_ASM("vwaitq" : : : "memory");
+		qWait();
 		v = p->v;
-		VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(v));
+		v = qScale3Free(v);
 		p->v = v;
 	} else {
-		VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(v));
+		v = vecZero3Free();
 		tmp[1] = v;
 		unit.v = v;
 	}
@@ -405,7 +406,7 @@ GAME_SECTION(Camera_InitBlenderPolarHero) void Camera_InitBlenderPolarHero(int c
 	register s128 one __asm__("vf2");
 	s128 ones;
 
-	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	one = vecOneFree();
 	ones = one;
 	fwd = vec4Normal(pHero->pMoby->rMtx.m_v0, one);
 	side = vec4Normal(pHero->pMoby->rMtx.m_v1, ones);
@@ -426,7 +427,7 @@ GAME_SECTION(Camera_CopyLastQuatToPolar) void Camera_CopyLastQuatToPolar(int cam
 		pBlender->blendData.polarData.pos.v = pos;
 		if (pBlender->reqType == 2) {
 			s128 m = GameCamera[cameraIndex].camHeroData.moveActualFromExternal.v;
-			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(m) : "j"(pos));
+			m = vecAdd3(m, pos);
 			pBlender->blendData.polarData.pos.v = m;
 		}
 		pBlender->blendData.polarData.q = pBlender->blendData.posData.q;
@@ -465,61 +466,61 @@ GAME_SECTION(Camera_InitBlender) void Camera_InitBlender(UpdateCam *pLast)
 			SetFromMat3(&pBlend->blendData.polarData.q, pLast->mtx);
 			Camera_InitBlenderPolarHero(cameraIndex);
 		} else {
-			register s128 ones __asm__("vf4");
+			s128 ones;
 			vec4 *p0;
 			vec4 *p1;
 			vec4 *p2;
 			{
-				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v0.v;
+				s128 v = gameCam->camHeroData.pMoby->rMtx.m_v0.v;
 				register s128 prod __asm__("vf3");
 				register s128 sum __asm__("vf2");
-				register s64 len __asm__("$2");
+				s64 len;
 				p0 = &unit0;
-				VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(sum));
-				VU0_OP("vmove.xyzw %0, %1" : "=j"(ones) : "j"(sum));
-				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
-				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
-				VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(sum) : "j"(prod));
+				sum = vecOneFree();
+				ones = sum;
+				prod = vecSquareFree(v);
+				accSum2(prod);
+				sum = accAddZ(sum, prod);
 				unit0.v = v;
 				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
 				tmp[0] = sum;
-				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				qInvSqrt(sum);
 				if (len) {
-					register s128 unit __asm__("vf1");
-					VU0_ASM("vwaitq" : : : "memory");
+					s128 unit;
+					qWait();
 					unit = p0->v;
-					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					unit = qScale3Free(unit);
 					p0->v = unit;
 				} else {
-					register s128 zero __asm__("vf1");
-					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					s128 zero;
+					zero = vecZero3();
 					tmp[1] = zero;
 					unit0.v = zero;
 				}
 			}
 			fwd = unit0;
 			{
-				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v1.v;
-				register s128 prod __asm__("vf2");
+				s128 v = gameCam->camHeroData.pMoby->rMtx.m_v1.v;
+				s128 prod;
 				register s128 sum __asm__("vf2");
-				register s64 len __asm__("$2");
+				s64 len;
 				p1 = &unit1;
-				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
-				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
-				VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(ones), "j"(prod));
+				prod = vecSquare(v);
+				accSum2(prod);
+				sum = accAddZAny(ones, prod);
 				unit1.v = v;
 				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
 				tmp[0] = sum;
-				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				qInvSqrt(sum);
 				if (len) {
-					register s128 unit __asm__("vf1");
-					VU0_ASM("vwaitq" : : : "memory");
+					s128 unit;
+					qWait();
 					unit = p1->v;
-					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					unit = qScale3(unit);
 					p1->v = unit;
 				} else {
-					register s128 zero __asm__("vf1");
-					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					s128 zero;
+					zero = vecZero3Free();
 					tmp[1] = zero;
 					unit1.v = zero;
 				}
@@ -527,26 +528,26 @@ GAME_SECTION(Camera_InitBlender) void Camera_InitBlender(UpdateCam *pLast)
 			side = unit1;
 			{
 				register s128 v __asm__("vf1") = gameCam->camHeroData.pMoby->rMtx.m_v2.v;
-				register s128 prod __asm__("vf2");
+				s128 prod;
 				register s128 sum __asm__("vf2");
-				register s64 len __asm__("$2");
+				s64 len;
 				p2 = &unit2;
-				VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
-				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(prod));
-				VU0_ASM("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(ones), "j"(prod));
+				prod = vecSquareFree(v);
+				accSum2(prod);
+				sum = accAddZAny(ones, prod);
 				unit2.v = v;
 				VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(sum));
 				tmp[0] = sum;
-				VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(sum));
+				qInvSqrt(sum);
 				if (len) {
-					register s128 unit __asm__("vf1");
-					VU0_ASM("vwaitq" : : : "memory");
+					s128 unit;
+					qWait();
 					unit = p2->v;
-					VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(unit));
+					unit = qScale3Free(unit);
 					p2->v = unit;
 				} else {
 					register s128 zero __asm__("vf1");
-					VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+					zero = vecClear3Free(zero);
 					tmp[1] = zero;
 					unit2.v = zero;
 				}

@@ -451,6 +451,7 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", Transi
 
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "gameglobals.h"
 #include "mobyutil.h"
 
@@ -468,8 +469,8 @@ GAME_SECTION(TransitionMP_SetupSpinningMoby) void TransitionMP_SetupSpinningMoby
 {
 	vec4 skin_pos;
 	MobyInstance *pMoby;
-	register s128 xy __asm__("$7");
-	register s128 zw __asm__("$2");
+	s128 xy;
+	s128 zw;
 	register s128 tmp __asm__("$2");
 	Moby2dReset();
 	Moby2dSetWindow(200, 500, 0, 400);
@@ -481,14 +482,14 @@ GAME_SECTION(TransitionMP_SetupSpinningMoby) void TransitionMP_SetupSpinningMoby
 	lui $5, 0xbf59
 	ori $5, $5, 0x999a
 	pextlw %0, $6, $5" : "=r"(zw) : : "$5", "$6");
-	MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(zw), "r"(xy));
+	tmp = wordsJoinLowFree(zw, xy);
 	skin_pos.v = tmp;
 	if (SettingsWide[0]) {
 		MMI_OP("addiu $4, $0, 0
 	lui $3, 0xbf33
 	ori $3, $3, 0x3333
 	pextlw %0, $4, $3" : "=r"(zw) : : "$3", "$4");
-		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(zw), "r"(xy));
+		tmp = wordsJoinLow(zw, xy);
 		skin_pos.v = tmp;
 	}
 	pMoby = Moby2dCreate(0, 0x255d, skin_pos);

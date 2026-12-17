@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mathutil.h"
 
 
@@ -17,24 +18,24 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mathutil", GetVectorSphe
 GAME_SECTION(GetVectorCircle) s128 MathUtilities::GetVectorCircle(float rad, float ang)
 {
 	register s128 a __asm__("vf15");
-	register s128 sc __asm__("$4");
+	s128 sc;
 	register s128 zw __asm__("$3");
-	register s128 xy __asm__("$2");
+	s128 xy;
 	float sincos[2];
 	{
-		register int bits __asm__("$4") = floatBits(ang);
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(a) : "r"(bits));
+		register s128 bits __asm__("$4"); FLOAT_BITS_REG(bits, ang);
+		a = bits;
 	}
 	MMI_OP("addiu $4, $0, 0\n\taddiu $2, $0, 0\n\tpextlw %0, $4, $2" : "=r"(zw) : : "$2", "$4");
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sc), "+j"(a) : "i"(VU0_SIN_COS));
+	sc = vecSinCos(a);
 	{
-		register s128 ry __asm__("$2");
+		s128 ry;
 		register float sn __asm__("$f1");
 		register float cs __asm__("$f2");
 		float x;
 		float y;
 		sn = vecLowFloat(sc);
-		VU0_ASM("prot3w %0, %1" : "=r"(ry) : "r"(sc));
+		ry = wordsYzx(sc);
 		cs = vecLowFloat(ry);
 		y = rad * sn;
 		x = rad * cs;
@@ -47,8 +48,8 @@ GAME_SECTION(GetVectorCircle) s128 MathUtilities::GetVectorCircle(float rad, flo
 		}
 	}
 	{
-		register s128 v __asm__("$2");
-		VU0_ASM("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+		s128 v;
+		v = wordsJoinLowFree(zw, xy);
 		return v;
 	}
 }

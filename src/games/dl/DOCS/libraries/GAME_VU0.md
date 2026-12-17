@@ -7,6 +7,10 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
 > `mathfunc_inline.h`-style helpers. We can try to replace it with C at a later date, once those helpers
 > are reconstructed or an intrinsic form is found that compiles to the same bytes. When a function no longer
 > needs asm, move it to the "Plain C" table.
+>
+> `code/game/mathfunc_inline.h` is a first reconstruction of those helpers, with our own names. The root files
+> use it wherever the function still matches. On December 16 they went from 285 asm statements to 87, and from
+> 227 register pins to 120. Try these helpers before writing new asm.
 
 ## How these functions are written
 
@@ -22,8 +26,18 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
     `struct vec4 { s128 v; }`. Copies of either compile to `lq`/`sq`.
   - A function that returns a vector in `$2` returns `s128`, not a struct.
   - Many functions that `vu_list.py` reports as "MMI" are only `vec4` copies and need no asm.
+- **Helpers before raw asm (decision D28).** Use the inline functions in `code/game/mathfunc_inline.h` for VU0 and MMI
+  operations, for example `pos = vecAdd3(pos, offset);`.
+  - The plain form keeps source order. Try the `Free` form when retail schedules the operation elsewhere, and the
+    `New` form when retail gives the result a register of its own.
+  - If no form matches, use `VU0_ASM`/`MMI_ASM` for that one operation and keep the helpers for the rest.
+  - If an operation has no helper, add one there when more than one function needs it.
+- **Moves the compiler writes itself.** These need no asm when the function still matches:
+  - `vmove.xyzw` between VU registers is `a = b;`.
+  - `lqc2`/`sqc2` with an offset is a field access such as `mat->m_v1.v`.
+  - `qmtc2.ni` is `v = bits;` when `bits` is declared `s128`. An `s32` gets sign extended first.
 - **Asm only for the operation.**
-  - Write VU0 operations (`vadd`, `vmul*`, `vmadd*`, `vcallms`, ...) with `VU0_ASM`, and MMI operations
+  - Write the remaining VU0 operations (`vadd`, `vmul*`, `vmadd*`, `vcallms`, ...) with `VU0_ASM`, and MMI operations
     (`p*`, `qfsrv`, ...) with `MMI_ASM`.
   - Use `j` operands. The only hard-coded registers allowed are `vf0`, `ACC`, `I` and `Q`.
   - Retail interleaves loads between VU operations, which shows that each operation was its own statement.
@@ -65,6 +79,9 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
   with `q` pinned to vf15 and `r0`–`r2` pinned to vf27–vf29 (`CS_MoveFree`).
 - **Storing a zero quadword.** Retail's `sq $0, off($x)` is `register s128 zero __asm__("$0"); p->v = zero;`.
   Assigning `0` gives `por $x,$0,$0` and a `sq` of that register.
+- **Draft without register pins.** On December 16 about half of the pins in the game code, GPR, FPR and VU, turned out
+  to be unnecessary. Write plain variables first, add a pin only where the register choice is wrong, and try removing
+  each pin again once the function matches.
 - **Pinning a VU register (last resort).** When the instructions and their order match but GCC picks
   different `vf` registers, bind the variable to the retail register:
 

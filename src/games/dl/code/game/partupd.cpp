@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "mobyutil.h"
 #include "guber/Hero.h"
+#include "mathfunc_inline.h"
 
 struct part;
 part *CreatePart(int) __asm__("CreatePart");
@@ -363,23 +364,23 @@ GAME_SECTION(SpawnPart_045) part *SpawnPart_045(vec4 &pos, float size, float *zH
 		rs = MB_randRange(0.0015f, 0.0025f);
 		{
 			register s128 a __asm__("vf15");
-			register s128 sc __asm__("$4");
-			register s128 zw __asm__("$3");
+			s128 sc;
+			s128 zw;
 			register s128 xy __asm__("$2");
 			register s128 v __asm__("$3");
 			vec2 sincos;
-			register int bits __asm__("$4") = floatBits(rr);
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(a) : "r"(bits));
+			register s128 bits __asm__("$4"); FLOAT_BITS_REG(bits, rr);
+			a = bits;
 			MMI_OP("addiu $4, $0, 0\n\taddiu $2, $0, 0\n\tpextlw %0, $4, $2" : "=r"(zw) : : "$2", "$4");
-			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sc), "+j"(a) : "i"(VU0_SIN_COS));
+			sc = vecSinCos(a);
 			{
-				register s128 ry __asm__("$2");
+				s128 ry;
 				register float sn __asm__("$f2");
 				register float cs __asm__("$f3");
 				float vx;
 				float vy;
 				sn = vecLowFloat(sc);
-				VU0_ASM("prot3w %0, %1" : "=r"(ry) : "r"(sc));
+				ry = wordsYzx(sc);
 				cs = vecLowFloat(ry);
 				vy = cs * rs;
 				vx = sn * rs;
@@ -393,7 +394,7 @@ GAME_SECTION(SpawnPart_045) part *SpawnPart_045(vec4 &pos, float size, float *zH
 			}
 			{
 				s128 vel = pVar->vel.v;
-				VU0_ASM("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+				v = wordsJoinLow(zw, xy);
 				VU0_OP("vmove.xyz %0, %1" : "+j"(vel) : "j"(v));
 				pVar->vel.v = vel;
 			}

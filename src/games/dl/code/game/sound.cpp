@@ -3,6 +3,7 @@
 #include "vector.h"
 #include "guber/Hero.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "gameglobals.h"
 #include "wad.h"
@@ -178,18 +179,17 @@ GAME_SECTION(sound_GetFade___dupe2) int sound_GetFade(SoundData *channel, s128 &
 	float dist;
 	if (!camPos) camPos = &Camera.pos.v;
 	{
-		register s128 c __asm__("vf3") = *camPos;
-		register s128 one __asm__("vf2");
+		s128 c = *camPos;
+		s128 one;
 		register s128 d __asm__("vf1");
-		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+		one = vecOne();
 		d = soundPos;
-		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(c));
-		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
-		VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(d));
-		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(d));
-		VU0_ASM("vsqrt Q, %0x" : : "j"(one));
+		d = vecSub3(d, c);
+		d = vecSquareSelf(d);
+		one = vecSum3(one, d);
+		qSqrt(one);
 		tmp = one;
-		VU0_ASM("vwaitq");
+		qWait();
 		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(d));
 		tmp2 = d;
 		VU0_OP("qmfc2.ni %0, %1" : "=r"(dist) : "j"(d));

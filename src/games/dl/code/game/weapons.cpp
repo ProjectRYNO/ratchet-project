@@ -3,6 +3,7 @@
 #include "stream.h"
 #include "camera.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "fastfunc.h"
 #include "mobyutil.h"
 #include "vector.h"
@@ -215,12 +216,12 @@ GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 		vec4 *self = &n;
 		{
 			register vec4 *pc __asm__("$3") = &((vec4 *)SphericalCenterLa)[1];
-			register s128 p __asm__("vf2") = pos.v;
-			register s128 c __asm__("vf1") = pc->v;
-			register s128 z __asm__("vf4");
+			s128 p = pos.v;
+			s128 c = pc->v;
+			s128 z;
 			register s128 v __asm__("vf2");
-			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(c) : "j"(p));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(z) : "r"(fastZero()));
+			c = vecSub3Free(c, p);
+			z = vecFromBitsFree(fastZero());
 			up.v = c;
 			v = c;
 			VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(v) : "j"(z));
@@ -229,25 +230,25 @@ GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 		}
 		{
 			register s128 tmp1 __asm__("vf3");
-			register s128 tmp2 __asm__("vf4");
+			s128 tmp2;
 			s128 acc;
 			int itmp;
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
-			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(self->v));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
-			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
-			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			tmp1 = vecOneFree();
+			tmp2 = vecSquareFree(self->v);
+			acc = accSum2Free(tmp2);
+			tmp1 = accAddZFree(tmp1, tmp2, acc);
+			itmp = vecBits(tmp1);
 			lenSq[0] = tmp1;
-			VU0_ASM("vrsqrt Q, vf0w, %0x" : : "j"(tmp1));
+			qInvSqrt(tmp1);
 			if (itmp) {
-				register s128 r __asm__("vf1");
-				VU0_ASM("vwaitq");
+				s128 r;
+				qWait();
 				r = self->v;
-				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(r));
+				r = qScale3(r);
 				self->v = r;
 			} else {
-				register s128 r __asm__("vf1");
-				VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(r));
+				s128 r;
+				r = vecZero3();
 				ret[0].v = r;
 				n.v = r;
 			}
@@ -259,9 +260,9 @@ GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 		s128 center = pHero->sphereCenter.v;
 		float gravScale = 1.0f;
 		s128 hi, w;
-		register s128 tmp __asm__("vf4");
-		register s128 vA_ __asm__("vf6");
-		register s128 ret __asm__("vf5");
+		s128 tmp;
+		s128 vA_;
+		s128 ret;
 		register s128 tmp1 __asm__("vf2");
 		register s128 tmp2 __asm__("vf1");
 		s128 lenSq[1];
@@ -274,34 +275,34 @@ GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 		}
 		{
 			register s128 c __asm__("vf3") = center;
-			register s128 p __asm__("vf1") = pos.v;
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
-			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(c) : "j"(p));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(floatBits(gravScale)));
+			s128 p = pos.v;
+			tmp1 = vecOneFree();
+			c = vecSub3Free(c, p);
+			tmp = vecFromBitsFree(floatBits(gravScale));
 			up.v = c;
 			vA_ = c;
 		}
 		ret = vA_;
 		VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(ret));
-		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
-		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
-		VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
-		VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+		acc = accSum2Free(tmp2);
+		tmp1 = accAddZFree(tmp1, tmp2, acc);
+		qRsqrt(tmp, tmp1);
+		itmp = vecBits(tmp1);
 		lenSq[0] = tmp1;
 		if (itmp) {
-			VU0_ASM("vwaitq");
+			qWait();
 			ret = vA_;
-			VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+			ret = qScale3Free(ret);
 		} else {
-			VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(ret));
+			ret = vecClear3Free(ret);
 		}
 		up.v = ret;
 		return;
 	}
 	{
-		register s128 r __asm__("vf1");
+		s128 r;
 		s128 res[1];
-		VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+		r = vecUnitX();
 		up.v = r;
 		res[0] = r;
 	}
@@ -312,7 +313,7 @@ GAME_SECTION(WPN_MP_AddGravity) bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4
 	if (isMagneGrav) {
 		vec4 tmp;
 		{
-			register s128 vA_ __asm__("vf5") = up.v;
+			s128 vA_ = up.v;
 			register s128 t __asm__("vf3");
 			register s128 ret __asm__("vf4");
 			register s128 tmp1 __asm__("vf1");
@@ -321,51 +322,51 @@ GAME_SECTION(WPN_MP_AddGravity) bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4
 			vec4 out[1];
 			s128 acc;
 			int itmp;
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(tmp1));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "r"(floatBits(-6.0f)));
+			tmp1 = vecOneFree();
+			t = vecFromBitsFree(floatBits(-6.0f));
 			ret = vA_;
 			VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(tmp2) : "j"(ret));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
-			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
-			VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(t), "j"(tmp1));
-			VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+			acc = accSum2Free(tmp2);
+			tmp1 = accAddZFree(tmp1, tmp2, acc);
+			qRsqrt(t, tmp1);
+			itmp = vecBits(tmp1);
 			lenSq[0] = tmp1;
 			if (itmp) {
-				VU0_ASM("vwaitq");
+				qWait();
 				ret = vA_;
-				VU0_ASM("vmulq.xyz %0, %0, Q" : "+j"(ret));
+				ret = qScale3Free(ret);
 			} else {
-				VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(ret));
+				ret = vecZero3Free();
 			}
 			tmp.v = ret;
 			{
-				register s128 p __asm__("vf1") = pos.v;
-				VU0_OP("vadd.xyz %0, %0, %1" : "+j"(ret) : "j"(p));
+				s128 p = pos.v;
+				ret = vecAdd3Free(ret, p);
 			}
 			tmp.v = ret;
 		}
 		if (CollLine_Fix(&pos, &tmp, 2, 0, 0) && CollHotspot() == 2) {
 		} else {
-			register s128 r __asm__("vf1");
+			s128 r;
 			register s128 s __asm__("vf2");
 			s128 res[1];
 			register long bits __asm__("$2");
 			register int ib __asm__("$3");
-			VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(r));
+			r = vecUnitX();
 			up.v = r;
 			res[0] = r;
 			ib = floatBits(gmag);
 			bits = ib;
 			isMagneGrav = 0;
 			VU0_ASM("qmtc2.ni %1, %0" : "=j"(s) : "r"(bits));
-			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r) : "j"(s));
+			r = vecScale3Free(r, s);
 			up.v = r;
 		}
 	}
 	{
-		register s128 u __asm__("vf2") = up.v;
-		register s128 v __asm__("vf1") = vel.v;
-		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(u));
+		s128 u = up.v;
+		s128 v = vel.v;
+		v = vecSub3Free(v, u);
 		vel.v = v;
 	}
 	return isMagneGrav;
@@ -762,38 +763,38 @@ GAME_SECTION(WPN_Showcase_Visor) void WPN_Showcase_Visor(moby *pMoby)
 	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd) return;
 	cm = &Camera.uMtx;
 	{
-		register s128 fwd __asm__("vf3") = cm->m_v0.v;
-		register s128 pos __asm__("vf2") = ((vec4 *)cm)[-2].v;
-		register s128 off __asm__("vf1");
+		s128 fwd = cm->m_v0.v;
+		s128 pos = ((vec4 *)cm)[-2].v;
+		s128 off;
 		register s128 s __asm__("vf5");
 		{
 			register long c __asm__("$4") = 0x40400000; /* 3.0f */
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(c));
 		}
 		off = fwd;
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(off) : "j"(s));
+		off = vecScale3Free(off, s);
 		{
-			register long c __asm__("$2") = 0x4029999a; /* 2.65f */
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(c));
+			long c = 0x4029999a; /* 2.65f */
+			s = vecFromBitsFree(c);
 		}
-		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(off));
+		pos = vecAdd3Free(pos, off);
 		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(fwd) : "j"(s));
-		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(pos) : "j"(fwd));
+		pos = vecSub3Free(pos, fwd);
 		pMoby->pos.v = pos;
 	}
 	{
 		mtx3 *r = &pMoby->rMtx;
-		register s128 neg __asm__("vf4");
-		register s128 v1 __asm__("vf1") = cm->m_v1.v;
-		register s128 v0 __asm__("vf2");
+		s128 neg;
+		s128 v1 = cm->m_v1.v;
+		s128 v0;
 		{
 			register long c __asm__("$5") = (int)0xbf800000; /* -1.0f */
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(neg) : "r"(c));
 		}
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(v1) : "j"(neg));
+		v1 = vecScale3Free(v1, neg);
 		r->m_v0.v = v1;
 		v0 = cm->m_v0.v;
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(v0) : "j"(neg));
+		v0 = vecScale3Free(v0, neg);
 		r->m_v1.v = v0;
 		r->m_v2 = cm->m_v2;
 	}

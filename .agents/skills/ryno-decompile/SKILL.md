@@ -45,6 +45,11 @@ scratch file names. Merge into an existing declaration when the name is taken, a
 use a descriptive name plus a comment only for a view that matching truly requires
 (see INSTRUCTIONS.md invariant 11).
 
+Keep inline assembly to a minimum (decision D28). In Deadlocked game code, try plain C++,
+then the helpers in `code/game/mathfunc_inline.h`, and only then a single-operation asm
+macro. Add register pins (`register T x __asm__("$3")`) only where matching fails without
+them. Read [GAME_VU0.md](../../../src/games/dl/DOCS/libraries/GAME_VU0.md) before writing either.
+
 Inspect `config/decompiled_functions.yaml`, `tools/split_dl.py`, and
 `tools/gen_matching_symbols.py` (tools are under `src/games/tools`). Register the
 function's real entry address and its placement within the owning object's bounds.

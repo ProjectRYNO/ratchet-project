@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "mathutil.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 
 
@@ -704,14 +705,12 @@ GAME_SECTION(CubicLine_Init) void CubicLine_Init(void *self, FXU_CubicPoint *pEn
 		a = MB_randRot();
 		tmp2 = MU.GetVectorSphere(1.0f, a, MB_randRot());
 		{
-			register int bits __asm__("$2");
-			FLOAT_BITS_REG(bits, MB_randRange(fMinRate, fMaxRate) * 0.5f);
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(sc) : "r"(bits));
+			sc = vecFromFloatFree(MB_randRange(fMinRate, fMaxRate) * 0.5f);
 		}
 		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(sc) : "i"(VU0_SIN_COS));
 		{
-			register s128 q __asm__("vf1");
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(q) : "r"(pair));
+			s128 q;
+			q = pair;
 			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(tmp2) : "j"(q));
 			VU0_OP("vsuby.w %0, %1, %2y" : "+j"(tmp2) : "j"(tmp1), "j"(q));
 		}
@@ -725,10 +724,10 @@ GAME_SECTION(CubicLine_Update) void CubicLine_Update(void *pThis, FXU_CubicPoint
 	if (iNumEndPoints == 0) iNumEndPoints = pEndPoints->count;
 	if (iNumEndPoints > 0) {
 		long bits = 0x3fb504f3;
-		register s128 sqrt2 __asm__("vf4");
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(sqrt2) : "r"(bits));
+		s128 sqrt2;
+		sqrt2 = vecFromBits(bits);
 		do {
-			register s128 q __asm__("vf1") = pEndPoints->vTangentOccQuat.v;
+			s128 q = pEndPoints->vTangentOccQuat.v;
 			register s128 v __asm__("vf2");
 			register s128 t __asm__("vf3");
 			iNumEndPoints--;
