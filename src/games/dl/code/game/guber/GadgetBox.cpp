@@ -6,6 +6,7 @@
 #include "../hud.h"
 #include "../update/moby4244.h"
 #include "../network/nw.h"
+#include "../pad.h"
 bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
 void AddPoolMod(GadgetBox *, modBasicType_e, s32, s32) __asm__("AddPoolMod");
 bool ActivateMod(GadgetBox *, s32, modPostFXType_e) __asm__("ActivateMod___dupe2");
@@ -86,6 +87,12 @@ modPostFXDef_t &GetModPostFXDefDirectly(s32 id) __asm__("GetModPostFXDefDirectly
 modWeaponDef_t &GetModWeaponDefDirectly(s32 id) __asm__("GetModWeaponDefDirectly");
 
 extern s32 g_gameType;
+extern tNW_Info g_nwInfo;
+extern u32 kInvalidUID;
+extern u32 gadgetMessageIds[] __asm__("D_002120F8");
+s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *) __asm__("NetSendApplicationMessage");
+bool QueueGadgetEvent(GadgetBox *, u8, PAD *, bool, s32, u8, s16, u8, MobyInstance *, tNW_GadgetEventMessage *)
+	__asm__("QueueGadgetEvent___dupe2");
 extern s32 g_AmmoModChart[];
 s32 NumModActive(GadgetBox *, s32, s32) __asm__("NumModActive");
 s16 GetGadgetMaxAmmo(GadgetBox *, s32) __asm__("GetGadgetMaxAmmo");
@@ -138,13 +145,13 @@ extern s32 secondTimer[1] __asm__("GB_msgTimer02");
 
 GAME_SECTION(GB_QueuePrintMsg) void GB_QueuePrintMsg(char *msg, s32 canvas, s32 time)
 {
-	register char *source __asm__("$9") = msg;
+	char *source = msg;
 	if (!source || time <= 0 || canvas < 0)
 		return;
 
 	char *dest = GB_msg01;
-	register s32 *timer __asm__("$8") = &GB_msgTimer01;
-	register s32 *index __asm__("$7") = GB_iCanvas01;
+	s32 *timer = &GB_msgTimer01;
+	s32 *index = GB_iCanvas01;
 	s32 remaining = firstTimer[0];
 	if (remaining > 0 && secondTimer[0] > 0)
 		return;
@@ -365,11 +372,6 @@ GAME_SECTION(GetGadgetPower) s32 GetGadgetPower(GadgetBox *box, s32 rootID)
 
 JUNK_ASM(func_00548548, "\tlw $2, 0xa38($3)\n\tnop\n");
 
-GAME_SECTION(GetGadgetSpeed) float GetGadgetSpeed(s32 rootID)
-{
-	return GadgetBox::GetGadgetDef(rootID, 0).metersPerSec1 * (1.0f / 60.0f);
-}
-
 GAME_SECTION(GetGadgetRefireRate) float GetGadgetRefireRate(s32 rootID)
 {
 	float shotsPerSec = GadgetBox::GetGadgetDef(rootID, 0).shotsPerSec1;
@@ -383,14 +385,128 @@ GAME_SECTION(GetGadgetRefireRate) float GetGadgetRefireRate(s32 rootID)
 	return 1.0f / shotsPerSec;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GadgetBox", FUN_00548620);
+// SN GCC computes incoming stack offsets using the preceding function's register precision.
+// Keep the leaf GetGadgetSpeed adjacent to QueueGadgetEvent. The first attribute is skipped.
+#define GADGET_EVENT_PRECISION \
+	__attribute__((register_precision($16, 128), register_precision($16, 128), register_precision($17, 128), \
+		register_precision($18, 128), register_precision($19, 128), register_precision($20, 128), \
+		register_precision($21, 128), register_precision($22, 128)))
+
+GADGET_EVENT_PRECISION
+GAME_SECTION(GetGadgetSpeed) float GetGadgetSpeed(s32 rootID)
+{
+	return GadgetBox::GetGadgetDef(rootID, 0).metersPerSec1 * (1.0f / 60.0f);
+}
+
+static inline s32 duplicateEventIndex(GadgetBox *box, GadgetEvent *event)
+{
+	register s32 i __asm__("$6") = 0;
+	register s32 result __asm__("$2");
+	register s32 unusedType __asm__("$8") = 255;
+	GadgetBox *cursor = box;
+	for (; i < 32; ++i) {
+		if (cursor->gadgetEventSlots[0].cGadgetType != unusedType &&
+			cursor->gadgetEventSlots[0].iActiveTime > 0 &&
+			cursor->gadgetEventSlots[0].cPlayerIndex == event->cPlayerIndex &&
+			((volatile GadgetBox *)cursor)->gadgetEventSlots[0].gadgetID == event->gadgetID &&
+			cursor->gadgetEventSlots[0].gadgetEventType == event->gadgetEventType) {
+			result = i;
+			goto matched;
+		}
+		cursor = (GadgetBox *)((u8 *)cursor + sizeof(GadgetEvent));
+	}
+	result = 0;
+matched:
+	return result;
+}
+
+GADGET_EVENT_PRECISION
+GAME_SECTION(QueueGadgetEvent___dupe2) bool QueueGadgetEvent(GadgetBox *box, u8 cGadgetEventType, PAD *pPad,
+	bool bIsLocal, s32 iActiveTime, u8 cPlayerIndex, s16 rootID, u8 cGadgetType, MobyInstance *pGadgetMoby,
+	tNW_GadgetEventMessage *netMsg)
+{
+	GadgetEvent newGadgetEvent;
+	if (box->cNumGadgetEvents >= 32) goto fail;
+	if (iActiveTime == -1)
+		iActiveTime = g_nwInfo.NetFrameTime + (s32)(pPad->lagFrames * 16.666666f);
+	newGadgetEvent.iActiveTime = iActiveTime;
+	newGadgetEvent.gadgetID = rootID;
+	newGadgetEvent.cGadgetType = cGadgetType;
+	newGadgetEvent.gadgetEventType = cGadgetEventType;
+	newGadgetEvent.cPlayerIndex = cPlayerIndex;
+	newGadgetEvent.pNextGadgetEvent = 0;
+	if (g_gameType != 1) {
+		s32 index = duplicateEventIndex(box, &newGadgetEvent);
+		if (index) return false;
+	}
+
+	for (s32 i = 0; i < 32; ++i) {
+		if (box->gadgetEventSlots[i].cGadgetType != 255) continue;
+		GadgetEvent *pNewGadgetEvent = &box->gadgetEventSlots[i];
+		s32 activeTime = ((volatile GadgetEvent *)&newGadgetEvent)->iActiveTime;
+		register u8 gadgetID __asm__("$3") = newGadgetEvent.gadgetID;
+		register u8 playerIndex __asm__("$2") = ((volatile GadgetEvent *)&newGadgetEvent)->cPlayerIndex;
+		u8 type = newGadgetEvent.cGadgetType;
+		u8 eventType = newGadgetEvent.gadgetEventType;
+		((volatile GadgetEvent *)pNewGadgetEvent)->gadgetID = gadgetID;
+		((volatile GadgetEvent *)pNewGadgetEvent)->cPlayerIndex = playerIndex;
+		pNewGadgetEvent->cGadgetType = type;
+		pNewGadgetEvent->iActiveTime = activeTime;
+		pNewGadgetEvent->gadgetEventType = eventType;
+		pNewGadgetEvent->pNextGadgetEvent = 0;
+		if (bIsLocal) {
+			tNW_GadgetEventMessage gadgetEventMessage;
+			s32 code = gadgetID;
+			register u32 target __asm__("$3") = kInvalidUID;
+			gadgetEventMessage.activeTime = activeTime;
+			gadgetEventMessage.targetUID = target;
+			gadgetEventMessage.gadgetId = code;
+			gadgetEventMessage.gadgetEventType = eventType;
+			gadgetEventMessage.playerIndex = cPlayerIndex;
+			gadgetEventMessage.extraData = GetGadgetLevel(box, pNewGadgetEvent->gadgetID);
+			GadgetDef gadgetDef = GadgetBox::GetGadgetDef(pNewGadgetEvent->gadgetID, 0);
+			if (gadgetDef.gadgetTargetFunc && pGadgetMoby && gadgetDef.mobyClass == pGadgetMoby->oClass) {
+				((void (*)(MobyInstance *, tNW_GadgetEventMessage *))gadgetDef.gadgetTargetFunc)(
+					pGadgetMoby, &gadgetEventMessage);
+				pNewGadgetEvent->iActiveTime = gadgetEventMessage.activeTime;
+			}
+			pNewGadgetEvent->gadgetEventMsg = gadgetEventMessage;
+			if (pNewGadgetEvent->iActiveTime != -1) {
+				if (!g_nwInfo.onlyLocalPlayers)
+					NetSendApplicationMessage((u8)g_nwInfo.m_RussiaHouseTransportFlagHack, g_nwInfo.MyConnectionIndex,
+						-1, gadgetMessageIds[14], sizeof(gadgetEventMessage), &gadgetEventMessage);
+			} else {
+				pNewGadgetEvent->iActiveTime = g_nwInfo.NetFrameTime;
+				pNewGadgetEvent->gadgetEventMsg.activeTime = g_nwInfo.NetFrameTime;
+			}
+		} else if (netMsg) {
+			pNewGadgetEvent->gadgetEventMsg = *netMsg;
+		}
+
+		GadgetEvent *pGadgetTail = box->pNextGadgetEvent;
+		while (pGadgetTail && pGadgetTail->pNextGadgetEvent &&
+			pGadgetTail->pNextGadgetEvent->iActiveTime < pNewGadgetEvent->iActiveTime)
+			pGadgetTail = pGadgetTail->pNextGadgetEvent;
+		if (!pGadgetTail) {
+			box->pNextGadgetEvent = pNewGadgetEvent;
+			pNewGadgetEvent->pNextGadgetEvent = 0;
+		} else {
+			pNewGadgetEvent->pNextGadgetEvent = pGadgetTail->pNextGadgetEvent;
+			pGadgetTail->pNextGadgetEvent = pNewGadgetEvent;
+		}
+		++box->cNumGadgetEvents;
+		return true;
+	}
+fail:
+	return false;
+}
+#undef GADGET_EVENT_PRECISION
 
 GAME_SECTION(GadgetBox_ShouldDebrisGadgetsBail) bool GadgetBox_ShouldDebrisGadgetsBail(bool isLocal, tNW_Player *player, GadgetEvent *event)
 {
 	return false;
 }
 
-extern tNW_Info g_nwInfo;
 void FastMemCopy(void *, const void *, s32) __asm__("FastMemCopy");
 s32 PeekGadgetEvent(GadgetBox *, u8, bool, bool, tNW_Player *, s32, GadgetEvent *) __asm__("PeekGadgetEvent___dupe2");
 
@@ -398,8 +514,8 @@ GAME_SECTION(PeekGadgetEvent___dupe2) s32 PeekGadgetEvent(GadgetBox *box, u8 gad
 	bool local, tNW_Player *player, s32 rootID, GadgetEvent *out)
 {
 	s32 result;
-	register GadgetEvent *first __asm__("$2") = box->pNextGadgetEvent;
-	register s32 type __asm__("$17") = (u8)gadgetType;
+	GadgetEvent *first = box->pNextGadgetEvent;
+	s32 type = (u8)gadgetType;
 	GadgetEvent *event;
 	if (!first)
 		goto fail;
@@ -450,9 +566,9 @@ GAME_SECTION(GetGadgetEvent___dupe2) s32 GetGadgetEvent(GadgetBox *box, u8 gadge
 	bool firedOnly, bool local, tNW_Player *player, s32 rootID, GadgetEvent *out)
 {
 	s32 result;
-	register GadgetEvent *first __asm__("$2") = box->pNextGadgetEvent;
-	register s32 type __asm__("$20") = gadgetType;
-	register s32 index __asm__("$23") = playerIndex;
+	GadgetEvent *first = box->pNextGadgetEvent;
+	s32 type = gadgetType;
+	s32 index = playerIndex;
 	GadgetEvent *event, *prev;
 	if (!first)
 		goto fail;
@@ -750,7 +866,7 @@ GAME_SECTION(BangelizeWeapons) void BangelizeWeapons(MobyInstance *moby, s32 id,
 		if (WPN_IsUpgradeMoby(moby))
 			return;
 		// dltypes.txt update8454::myBall, also loaded at +0x33c in retail.
-		register MobyInstance *ball __asm__("$4") = *(MobyInstance **)((u8 *)moby->pVar + 0x33c);
+		MobyInstance *ball = *(MobyInstance **)((u8 *)moby->pVar + 0x33c);
 		if (!ball || ball->state == 0xfe || ball->state == 0xfd || ball->oClass != 0x210b)
 			return;
 		moby = ball;
@@ -974,7 +1090,7 @@ GAME_SECTION(ActivateMod) bool ActivateMod(GadgetBox *box, s32 rootID, modBasicT
 	if (g_gameType == 1)
 		slots = 10;
 
-	register s32 i __asm__("$4") = 0;
+	s32 i = 0;
 	if (slots > 0) {
 		s32 offset = rootID * sizeof(GadgetEntry);
 		u8 *base = (u8 *)box->gadgets[0].modActiveBasic;
@@ -1133,14 +1249,14 @@ GAME_SECTION(Init___dupe38) void Init(GadgetBox *box)
 		box->gadgetEventSlots[i].cGadgetType = 0xff;
 
 	register u8 *down __asm__("$2") = box->bButtonDown;
-	register s16 *up __asm__("$6") = box->sButtonUpFrames;
-	register s32 level __asm__("$5") = -1;
+	s16 *up = box->sButtonUpFrames;
+	s32 level = -1;
 	for (s32 count = 31; count >= 0; --count)
 		box->gadgets[count].level = level;
 
-	register u8 *buttons __asm__("$5") = down;
-	register s16 *frames __asm__("$4") = up;
-	register s32 k __asm__("$3") = 0;
+	u8 *buttons = down;
+	s16 *frames = up;
+	s32 k = 0;
 	for (; k < 10; ++k, ++frames) {
 		buttons[k] = 0;
 		*frames = 0;

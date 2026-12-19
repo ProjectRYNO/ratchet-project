@@ -9,6 +9,7 @@
 #include "../network/nw.h"
 #include "../fastfunc.h"
 #include "game_vu0.h"
+#include "../mathfunc_inline.h"
 #include "../gameglobals.h"
 struct WaterTile;
 extern WaterTile *WaterTiles;
@@ -125,13 +126,13 @@ s32 StepPathNode(Path *, s32, s32, s32) __asm__("StepPathNode");
 static inline float bigY(s128 v)
 {
 	s128 y;
-	MMI_OP("prot3w %0, %1" : "=r"(y) : "r"(v));
+	y = wordsYzx(v);
 	return vecLowFloat(y);
 }
 static inline float bigZ(s128 v)
 {
 	s128 z;
-	MMI_OP("pextuw %0, $0, %1" : "=r"(z) : "r"(v));
+	z = wordsZFirst(v);
 	return vecLowFloat(z);
 }
 void FPS_ResetCameraHeight(Hero *) __asm__("FPS_ResetCameraHeight");
@@ -173,7 +174,7 @@ s32 InitBodyState(Hero *, s32, s32, bool, bool) __asm__("InitBodyState");
 static inline float netY(s128 v)
 {
 	s128 t;
-	MMI_ASM("prot3w %0, %1" : "=r"(t) : "r"(v) : "memory");
+	t = wordsYzxFree(v);
 	return vecLowFloat(t);
 }
 
@@ -302,22 +303,22 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		hero->desiredCam = 0;
 		hero->stateType = HERO_TYPE_DEATH;
 		DecHitPoints(hero, 50.0f);
-		register float water __asm__("$f1") = ((volatile Hero *)hero)->ground.waterHeight;
-		register float speed __asm__("$f0") = ((volatile vec4f *)&hero->move.actual)->z;
-		register float offset __asm__("$f3") = 0.37f;
-		register float z __asm__("$f2") = ((volatile vec4f *)&hero->pos)->z;
-		register float scale __asm__("$f4") = 0.2f;
+		float water = ((volatile Hero *)hero)->ground.waterHeight;
+		float speed = ((volatile vec4f *)&hero->move.actual)->z;
+		float offset = 0.37f;
+		float z = ((volatile vec4f *)&hero->pos)->z;
+		float scale = 0.2f;
 		__asm__("");
-		register s32 only __asm__("$2") = 1;
+		s32 only = 1;
 		__asm__("");
-		register float height __asm__("$f1") = water - offset;
+		float height = water - offset;
 		register float limit __asm__("$f5") = -0.116666675f;
-		register float rate __asm__("$f0") = speed * scale;
+		float rate = speed * scale;
 		hero->wrenchOnly = only;
 		hero->surf.surfHeightSpeed = 0.0f;
 		float depth = z - height;
 		((volatile Hero *)hero)->surf.surfHeight = height;
-		register float clamped __asm__("$f0") = rate >? limit;
+		float clamped = rate >? limit;
 		hero->surf.sinkRate = clamped;
 		hero->surf.sinkDepth = depth;
 		if (anim_switch) TransAnim(hero, 0x4b, 0, 11.0f, 0);
@@ -346,34 +347,34 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		register s32 flag __asm__("$2") = (u8)outside;
 		if (flag) {
 			register s128 vx __asm__("vf1");
-			register s128 vy __asm__("vf3");
+			s128 vy;
 			register s128 vz __asm__("vf2");
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(vx) : "r"(pos));
-			register s32 bound2 __asm__("$4") = 0x40000000;
+			vx = vecFromBitsFree(pos);
+			s32 bound2 = 0x40000000;
 			register float bound0 __asm__("$2") = 2.0f;
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(vz) : "r"(bound0));
 			register long bound4 __asm__("$2") = 0x40000000;
-			VU0_OP("vmaxx.x %0, %0, %1x" : "+j"(vx) : "j"(vz));
+			vx = vecMaxXFree(vx, vz);
 			register float bound1 __asm__("$3") = 1021.0f;
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(vz) : "r"(bound1));
-			VU0_ASM("vmove.xyzw %0, %1" : "=j"(vy) : "j"(vx));
+			vy = vecCopy(vx);
 			register long bound3 __asm__("$3") = 0x447f4000;
-			VU0_ASM("sqc2 %1, %0" : "=m"(hero->pos.v) : "j"(vx));
-			VU0_ASM("vminix.x %0, %0, %1x" : "+j"(vy) : "j"(vz));
+			vecStore(hero->pos.v, vx);
+			vy = vecMinX(vy, vz);
 			((volatile vec4 *)&hero->pos)->v = vy;
-			VU0_OP("vmove.xyzw %0, %1" : "=j"(vz) : "j"(vy));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(vx) : "r"(bound2));
+			vz = vy;
+			vx = vecFromBitsFree(bound2);
 			VU0_ASM("vmaxx.y %0, %0, %1x" : "+j"(vz) : "j"(vx));
 			hero->pos.v = vz;
 			VU0_ASM("qmtc2.ni %1, %0" : "=j"(vy) : "r"(bound3));
-			VU0_OP("vminix.y %0, %0, %1x" : "+j"(vz) : "j"(vy));
-			VU0_OP("vmove.xyzw %0, %1" : "=j"(vx) : "j"(vz));
+			vz = vecMinYFree(vz, vy);
+			vx = vz;
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(vy) : "r"(bound4));
 			VU0_OP("vmaxx.z %0, %0, %1x" : "+j"(vx) : "j"(vy));
 			hero->pos.v = vx;
 			register float bound5 __asm__("$2") = 1021.0f;
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(vz) : "r"(bound5));
-			VU0_OP("vminix.z %0, %0, %1x" : "+j"(vx) : "j"(vz));
+			vx = vecMinZFree(vx, vz);
 			hero->pos.v = vx;
 		}
 		break;
@@ -386,54 +387,54 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		if (hero->previousType == HERO_TYPE_SWIM) {
 			SpawnWaterSplash(hero, 3, 10, 0);
 			register s32 flags __asm__("$6");
-			register WaterTile *water __asm__("$4") = WaterTiles;
+			WaterTile *water = WaterTiles;
 			if (water) {
 				flags = 0;
-				register s128 p __asm__("$2") = hero->pos.v;
-				register s32 tiles __asm__("$5") = WaterTileCnt;
+				s128 p = hero->pos.v;
+				s32 tiles = WaterTileCnt;
 				register s128 ybits __asm__("$3");
-				MMI_ASM("prot3w %0, %1" : "=r"(ybits) : "r"(p) : "memory");
-				register float y __asm__("$f13");
+				ybits = wordsYzxFree(p);
+				float y;
 				VEC_LOW_ORDERED(y, ybits);
-				register float amount __asm__("$f14") = 0.4f;
-				register float x __asm__("$f12") = vecLowFloat(p);
-				register float rate __asm__("$f15") = 0.3f;
+				float amount = 0.4f;
+				float x = vecLowFloat(p);
+				float rate = 0.3f;
 				WaterTile_PutDrop(water, tiles, x, y, amount, rate, flags);
 			}
 		} else {
-			register float plungeLimit __asm__("$f0") = -0.008333334f;
+			float plungeLimit = -0.008333334f;
 			if (((vec4f *)&hero->move.actual)->z < plungeLimit) {
 				s32 count = (s32)(fastAbs(((vec4f *)&hero->move.actual)->z) * 300.0f);
 				SpawnWaterSplash(hero, 3, count <? 40, 1);
 				register s32 flags __asm__("$6") = 0;
-				register WaterTile *water __asm__("$4") = WaterTiles;
+				WaterTile *water = WaterTiles;
 				if (water) {
-					register s128 p __asm__("$2") = hero->pos.v;
-					register s32 tiles __asm__("$5") = WaterTileCnt;
+					s128 p = hero->pos.v;
+					s32 tiles = WaterTileCnt;
 					register s128 ybits __asm__("$3");
-					MMI_OP("prot3w %0, %1" : "=r"(ybits) : "r"(p) : "memory");
-					register float y __asm__("$f13");
+					ybits = wordsYzxFree(p);
+					float y;
 					VEC_LOW_ORDERED(y, ybits);
-					register float amount __asm__("$f14") = 0.5f;
-					register float x __asm__("$f12") = vecLowFloat(p);
-					register float rate __asm__("$f15") = -0.4f;
+					float amount = 0.5f;
+					float x = vecLowFloat(p);
+					float rate = -0.4f;
 					WaterTile_PutDrop(water, tiles, x, y, amount, rate, flags);
 				}
 				hero->swim.plunge_bubbles = 75;
 			}
 		}
-		register float drag __asm__("$f1") = 0.37f;
-		register s32 bits __asm__("$2");
+		float drag = 0.37f;
+		s32 bits;
 		register float water __asm__("$f4") = hero->ground.waterHeight;
 		register float depth __asm__("$f2") = ((vec4f *)&hero->pos)->z;
-		register float speed __asm__("$f0") = ((volatile vec4f *)&hero->move.actual)->z;
+		float speed = ((volatile vec4f *)&hero->move.actual)->z;
 		depth -= water;
 		register s128 motion __asm__("vf1");
-		VU0_ASM("lqc2 %0, %1" : "=j"(motion) : "m"(hero->move.actualFromBehavior.v));
-		register float level __asm__("$f3") = -0.12f;
-		register float rate __asm__("$f0") = speed * drag;
+		motion = vecLoad(hero->move.actualFromBehavior.v);
+		float level = -0.12f;
+		float rate = speed * drag;
 		bits = fastZero();
-		register float cap __asm__("$f1") = -0.116666675f;
+		float cap = -0.116666675f;
 		depth -= level;
 		hero->surf.sinkRate = rate >? cap;
 		hero->surf.sinkDepth = depth;
@@ -442,8 +443,8 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		hero->surf.surfHeightSpeed = 0.0f;
 		register s128 taper __asm__("vf2");
 		register s128 zero __asm__("vf3");
-		VU0_OP("vmove.xyzw %0, %1" : "=j"(taper) : "j"(motion));
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(zero) : "r"(bits));
+		taper = motion;
+		zero = vecFromBitsFree(bits);
 		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(taper) : "j"(zero));
 		hero->move.taper.v = taper;
 		hero->move.taper.v = VecLimitLen3(hero->move.taper.v, 0.09166667f);
@@ -508,7 +509,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			if (hero->prePreviousState == HERO_STATE_FALL || hero->prePreviousState == HERO_STATE_SWING_FALL) frames = 18;
 			if (hero->prePreviousType == HERO_TYPE_JUMP && hero->jump.land_timer >= 6) frames = 13;
 			if (hero->stickStrength > 0.18f) hero->subState = -1;
-			register s32 step __asm__("$2") = hero->subState;
+			s32 step = hero->subState;
 			s32 animID = step + 6;
 			s32 slot = 1;
 			if (step >= 0) slot = step;
@@ -539,18 +540,18 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 	}
 	case HERO_STATE_WALK_TO_POS: {
 		register s128 v __asm__("vf1");
-		VU0_ASM("lqc2 %0, %1" : "=j"(v) : "m"(hero->move.actualFromBehavior.v));
-		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(v));
+		v = vecLoad(hero->move.actualFromBehavior.v);
+		v = vecSquareFree(v);
 		hero->stateType = HERO_TYPE_WALK;
-		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(v));
+		v = vecSum2(v);
 		hero->desiredCam = 0;
 		VU0_ASM("nop\n\tnop\n\tvsqrt Q, %0x" : : "j"(v));
 		vec4 lengths[2];
 		lengths[0].v = v;
-		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(v));
+		v = qWaitRead();
 		((volatile u8 &)hero->gadgetsOff) = 1;
 		register s32 speed __asm__("$4");
-		VU0_OP("qmfc2.ni %0, %1" : "=r"(speed) : "j"(v));
+		speed = vecBitsFree(v);
 		*(volatile s32 *)&hero->thrust.actual = (s32)speed;
 		lengths[1].v = v;
 		EndFiringAnim(hero);
@@ -594,7 +595,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		break;
 	case HERO_STATE_PULLSHOT_ATTACH: {
 		register HERO_TYPE_ENUM type __asm__("$2") = HERO_TYPE_PULL;
-		register MobyInstance *anchor __asm__("$4") = hero->pullShot.pTarget;
+		MobyInstance *anchor = hero->pullShot.pTarget;
 		hero->desiredCam = 0;
 		hero->stateType = type;
 		register s128 pos __asm__("$3") = ((volatile vec4 *)&hero->pos)->v;
@@ -603,7 +604,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pos));
 		float py = vecLowFloat(tmp);
 		s128 other;
-		MMI_ASM("prot3w %0, %1" : "=r"(other) : "r"(target));
+		other = wordsYzx(target);
 		float y = vecLowFloat(other) - py;
 		float x = vecLowFloat(target) - vecLowFloat(pos);
 		hero->turn.ideal = FastArcTan(x, y);
@@ -621,7 +622,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		__asm__("");
 		hero->desiredCam = 7;
 		__asm__("");
-		register MobyInstance *anchor __asm__("$4") = hero->grapple.pTarget;
+		MobyInstance *anchor = hero->grapple.pTarget;
 		hero->stateType = type;
 		register s128 pos __asm__("$3") = ((volatile vec4 *)&hero->pos)->v;
 		register s128 target __asm__("$2") = ((volatile vec4 *)&anchor->pos)->v;
@@ -629,11 +630,11 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pos));
 		float py = vecLowFloat(tmp);
 		s128 other;
-		MMI_ASM("prot3w %0, %1" : "=r"(other) : "r"(target));
-		register float ty __asm__("$f13") = vecLowFloatOrdered(other);
-		register float tx __asm__("$f0") = vecLowFloatOrdered(target);
+		other = wordsYzx(target);
+		float ty = vecLowFloatOrdered(other);
+		float tx = vecLowFloatOrdered(target);
 		float y = ty - py;
-		register float px __asm__("$f12") = vecLowFloat(pos);
+		float px = vecLowFloat(pos);
 		float x = tx - px;
 		hero->turn.ideal = FastArcTan(x, y);
 		if (hero->previousState == HERO_STATE_GRIND_JUMP) hero->move.taper = hero->move.behavior;
@@ -659,22 +660,22 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 	case HERO_STATE_GRAPPLE_PULL_VEHICLE: {
 		hero->stateType = HERO_TYPE_GRAPPLE;
 		hero->desiredCam = 7;
-		register s128 sum __asm__("vf3");
-		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(sum));
+		s128 sum;
+		sum = vecOneFree();
 		hero->gadgetsOff = 1;
 		hero->grapple.speed = 0.0f;
 		hero->grapple.straightenOut = 0;
-		register s128 distance __asm__("vf1") = hero->pos.v;
-		register s128 target __asm__("vf2") = hero->grapple.pTarget->pos.v;
-		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(distance) : "j"(target));
-		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(distance));
+		s128 distance = hero->pos.v;
+		s128 target = hero->grapple.pTarget->pos.v;
+		distance = vecSub3(distance, target);
+		distance = vecSquare(distance);
 		VU0_ASM("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z\n\tnop\n\tnop\n\tvsqrt Q, %0x"
 			: "+j"(sum) : "j"(distance));
 		vec4 lengths[2];
 		lengths[0].v = sum;
-		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(distance));
+		distance = qWaitRead();
 		register s32 len __asm__("$6");
-		VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(distance));
+		len = vecBits(distance);
 		*(s32 *)&hero->grapple.cableLen = (s32)len;
 		lengths[1].v = distance;
 		if (anim_switch) TransAnim(hero, 0x22, 1, 5.0f, 0);
@@ -717,27 +718,27 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pos));
 			float py = vecLowFloat(tmp);
 			s128 other;
-			MMI_ASM("prot3w %0, %1" : "=r"(other) : "r"(target));
-			register float ty __asm__("$f13") = vecLowFloatOrdered(other);
-			register float tx __asm__("$f0") = vecLowFloatOrdered(target);
+			other = wordsYzx(target);
+			float ty = vecLowFloatOrdered(other);
+			float tx = vecLowFloatOrdered(target);
 			float y = ty - py;
-			register float px __asm__("$f12") = vecLowFloat(pos);
+			float px = vecLowFloat(pos);
 			float x = tx - px;
 			hero->swing.forwardAng = FastArcTan(x, y);
-			register s128 sum __asm__("vf3");
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(sum));
-			register s128 distance __asm__("vf1") = hero->pos.v;
-			register s128 targetPos __asm__("vf2") = hero->swing.pTarget->pos.v;
-			VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(distance) : "j"(targetPos));
-			VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(distance));
+			s128 sum;
+			sum = vecOneFree();
+			s128 distance = hero->pos.v;
+			s128 targetPos = hero->swing.pTarget->pos.v;
+			distance = vecSub3(distance, targetPos);
+			distance = vecSquare(distance);
 			VU0_ASM("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z\n\tnop\n\tnop\n\tvsqrt Q, %0x"
 				: "+j"(sum) : "j"(distance));
 			vec4 lengths[2];
 			lengths[0].v = sum;
-			VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(distance));
+			distance = qWaitRead();
 			lengths[1].v = distance;
 			register s32 len __asm__("$7");
-			VU0_ASM("qmfc2.ni %0, %1" : "=r"(len) : "j"(distance) : "memory");
+			len = vecBits(distance);
 			*(s32 *)&hero->swing.curCableLen = (s32)len;
 		}
 		hero->swing.gravity = ((volatile float &)NtscPalAccelPerSecAdjuster) * 27.0f * hero->heroSpeedAdjuster;
@@ -789,68 +790,67 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		hero->grind.rampTrigger = 0;
 		hero->grind.rampJumpQueued = 0;
 		GetPathPoint(hero->grind.pPath, sample.forwardPos, sample.curNode, sample.curSegLen, 1.0f, hero->grind.wrap);
-		register s128 one __asm__("vf2");
+		s128 one;
 		register s128 initial __asm__("vf4");
 		s128 dir;
 		register s128 delta __asm__("vf1");
-		register s128 temp __asm__("vf3");
+		s128 temp;
 		temp = hero->pos.v;
-		VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+		one = vecOne();
 		register s128 forward __asm__("vf1") = sample.forwardPos.v;
-		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(forward) : "j"(temp));
-		VU0_ASM("vmove.xyzw %0, %1" : "=j"(initial) : "j"(forward));
+		forward = vecSub3(forward, temp);
+		initial = forward;
 
 		VU0_ASM("vmove.xyzw %0, %1" : "=&j"(dir) : "j"(initial));
-		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(delta) : "j"(dir));
+		delta = vecSquare(dir);
 		VU0_ASM("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z\n\tnop\n\tnop\n\tvsqrt Q, %0x" : "+j"(one) : "j"(delta));
 		lengths[0].v = one;
 		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(delta));
-		register float minLen __asm__("$f1") = 0.001f;
+		float minLen = 0.001f;
 		s128 magnitude = delta;
 		lengths[1].v = delta;
 		register s128 unit __asm__("vf5");
-		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(unit));
+		unit = vecOneFree();
 		if (vecLowFloat(magnitude) > minLen) {
-			register s128 sq __asm__("vf1");
+			s128 sq;
 			s32 bits;
 
 			VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(initial));
-			register vec4 *norm __asm__("$3") = &sample.norm;
+			vec4 *norm = &sample.norm;
 			VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(sq) : "memory");
 			norm->v = initial;
 			VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sq) : "j"(unit));
-			VU0_ASM("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sq));
+			bits = vecBits(sq);
 			lengths[0].v = sq;
 			VU0_ASM("nop\n\tnop\n\tvrsqrt Q, vf0w, %0x" : : "j"(sq));
 			if ((s32)bits) {
-				VU0_ASM("vwaitq");
+				qWait();
 				s128 scaled;
 				VU0_ASM("lqc2 %0, 0(%1)\n\tvmulq.xyz %0, %0, Q" : "=j"(scaled) : "r"(norm) : "memory");
 				norm->v = scaled;
 			} else {
-				VU0_ASM("vsub.xyz %0, vf0, vf0" : "=j"(sq));
-				VU0_ASM("sqc2 %1, %0" : "=m"(sample.norm.v) : "j"(sq));
+				sq = vecZero3();
 				lengths[1].v = sq;
+				sample.norm.v = sq;
 			}
 			dir = sample.norm.v;
 			if (((volatile s32 &)hero->previousType) != HERO_TYPE_GRIND) {
-				VU0_ASM("vmul.xyzw %0, %1, %2" : "=j"(sq) : "j"(hero->move.actual.v), "j"(dir));
-				VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(sq));
-				VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sq) : "j"(unit));
+				sq = vecProduct(hero->move.actual.v, dir);
+				sq = vecSum3Self(sq, unit);
 				lengths[0].v = sq;
 				register s32 userSpeed __asm__("$8");
-				VU0_OP("qmfc2.ni %0, %1" : "=r"(userSpeed) : "j"(sq) : "memory");
+				userSpeed = vecBits(sq);
 				*(s32 *)&hero->grind.userSpeed = userSpeed;
 			}
 		}
 		if (hero->grind.pTarget) {
 			register s128 pos __asm__("$3") = ((volatile vec4 *)&hero->pos)->v;
-			register s128 target __asm__("$2") = ((volatile vec4 *)&hero->grind.pTarget->pos)->v;
+			s128 target = ((volatile vec4 *)&hero->grind.pTarget->pos)->v;
 			register s128 tmp __asm__("$5");
 			MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(pos));
 			register float py __asm__("$f13") = vecLowFloat(tmp);
 			s128 other;
-			MMI_ASM("prot3w %0, %1" : "=r"(other) : "r"(target));
+			other = wordsYzx(target);
 			register float targetY __asm__("$f1") = vecLowFloat(other);
 			float y = targetY - py;
 			register float posX __asm__("$f12") = vecLowFloat(pos);
@@ -858,11 +858,11 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			float x = targetX - posX;
 			float angle = FastArcTan(x, y);
 			register s128 facingBits __asm__("$9");
-			VU0_OP("qmfc2.ni %0, %1" : "=r"(facingBits) : "j"(dir));
+			facingBits = dir;
 			register s128 fy __asm__("$2");
 			MMI_ASM("prot3w %0, %1" : "=r"(fy) : "r"(facingBits));
 			register float facingY __asm__("$f13") = vecLowFloat(fy);
-			register float facingX __asm__("$f12") = vecLowFloat(facingBits);
+			float facingX = vecLowFloat(facingBits);
 			float facing = FastArcTan(facingX, facingY);
 			if (FastDiffRots(angle, FastAddRots(hero->grind.heroAngOfs, facing)) > 1.5707964f) {
 				hero->grind.heroAngOfs = 1.5707964f;
@@ -871,28 +871,28 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		}
 		s32 next = StepPathNode(hero->grind.pPath, hero->grind.curNode, hero->grind.pathDir, hero->grind.wrap);
 		vec4 *nextPos = &hero->grind.pPath->nodes[next];
-		register s128 node __asm__("vf1") = nextPos->v;
-		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(node) : "j"(hero->pos.v));
+		s128 node = nextPos->v;
+		node = vecSub3(node, hero->pos.v);
 		s128 line;
-		VU0_OP("qmfc2.ni %0, %1" : "=r"(line) : "j"(node));
-		register s128 ly __asm__("$2");
-		MMI_ASM("prot3w %0, %1" : "=r"(ly) : "r"(line));
+		line = node;
+		s128 ly;
+		ly = wordsYzx(line);
 		float lineY = vecLowFloat(ly);
 		float pathAngle = FastArcTan(vecLowFloat(line), lineY);
-		register s128 startLine __asm__("vf2");
-		VU0_ASM("qmtc2.ni %1, %0" : "=j"(startLine) : "r"(line));
+		s128 startLine;
+		startLine = vecFromBits(line);
 		hero->grind.ang = pathAngle;
 		register s128 flat __asm__("vf1");
-		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(flat) : "j"(startLine));
-		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(flat));
+		flat = vecSquareNewFree(startLine);
+		flat = vecSum2(flat);
 		VU0_ASM("nop\n\tnop\n\tvsqrt Q, %0x" : : "j"(flat));
 		lengths[0].v = flat;
-		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "=j"(flat));
-		register s128 lz __asm__("$2");
-		MMI_ASM("pextuw %0, $0, %1" : "=r"(lz) : "r"(line));
+		flat = qWaitRead();
+		s128 lz;
+		lz = wordsZFirst(line);
 		float lineZ = vecLowFloat(lz);
-		register s128 flatBits __asm__("$3");
-		VU0_ASM("qmfc2.ni %0, %1" : "=r"(flatBits) : "j"(flat));
+		s128 flatBits;
+		flatBits = vecToGpr(flat);
 		lengths[1].v = flat;
 		hero->grind.slope = FastArcTan(vecLowFloat(flatBits), lineZ);
 		if (FastDiffRots(hero->grind.ang, hero->camera->rot.z) > 1.5707964f) hero->grind.heroAngOfs = 3.1415927f;
@@ -911,51 +911,51 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		}
 		PlaySound(hero, 0x14, 0);
 		if (hero->hitPoints <= 0.0f) {
-			register s128 move __asm__("$2") = hero->move.behavior.v;
+			s128 move = hero->move.behavior.v;
 			register s128 tmp __asm__("$3");
 			MMI_ASM("prot3w %0, %1" : "=r"(tmp) : "r"(move));
-			register float my __asm__("$f13") = vecLowFloatOrdered(tmp);
+			float my = vecLowFloatOrdered(tmp);
 			float mx = vecLowFloatOrdered(move);
 			float angle = FastArcTan(mx, my);
 			angle = FastAddRots(angle, 3.1415927f);
 			angle = FastAddRots(angle, MB_randRange2(0.5235988f, 0.61086524f));
-			register s128 trig __asm__("$5");
+			s128 trig;
 			register s128 sinCosVu __asm__("vf15");
 			register s32 rad __asm__("$5") = floatBits(angle);
 			register s128 high __asm__("$3");
 			VU0_OP("qmtc2.ni %3, %1\n\tvcallms %4\n\tqmfc2.i %0, %1\n\taddiu $4, $0, 0\n\taddiu $2, $0, 0\n\tpextlw %2, $4, $2" : "=r"(trig), "=j"(sinCosVu), "=r"(high) : "r"(rad), "i"(VU0_SIN_COS) : "$2", "$4");
 			float speed = ((volatile float &)hero->grind.speed) * 0.7f;
-			register s128 ty __asm__("$2");
-			MMI_ASM("prot3w %0, %1" : "=r"(ty) : "r"(trig));
-			register float x __asm__("$f2") = vecLowFloat(trig);
-			register float y __asm__("$f3") = vecLowFloat(ty);
-			register s128 motion __asm__("vf1");
-			VU0_ASM("lqc2 %0, %1" : "=j"(motion) : "m"(hero->move.actualFromBehavior.v));
-			register s128 z __asm__("vf3");
+			s128 ty;
+			ty = wordsYzx(trig);
+			float x = vecLowFloat(trig);
+			float y = vecLowFloat(ty);
+			s128 motion;
+			motion = vecLoad(hero->move.actualFromBehavior.v);
+			s128 z;
 			register s32 up __asm__("$5") = 0x3d99999a;
 			__asm__("");
 			vec4f sinCos;
-			register s128 xy __asm__("$2");
+			s128 xy;
 			register s128 movement __asm__("vf2");
 			register s32 xBits __asm__("$8");
 			register s32 yBits __asm__("$9");
 			register float xs __asm__("$f0") = x * speed;
 			__asm__("");
-			register s32 time __asm__("$4") = ((volatile Hero *)hero)->grind.EOPtime;
-			register float ys __asm__("$f1") = y * speed;
+			s32 time = ((volatile Hero *)hero)->grind.EOPtime;
+			float ys = y * speed;
 			sinCos.x = x;
 			((volatile vec4f &)sinCos).y = y;
 			__asm__("");
 			VU0_OP("qmtc2.ni %1, %0" : "=j"(z) : "r"(up));
 			FLOAT_BITS_REG(xBits, xs);
-			register s32 early __asm__("$4") = time < 0x10;
+			s32 early = time < 0x10;
 			FLOAT_BITS_ORDERED(yBits, ys);
-			MMI_OP("pextlw %0, %1, %2" : "=r"(xy) : "r"(xBits), "r"(yBits));
-			MMI_OP("pcpyld %0, %0, %1" : "+r"(high) : "r"(xy));
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(movement) : "r"(high));
+			xy = wordsMergeLowNewFree(xBits, yBits);
+			high = wordsJoinLowFree(high, xy);
+			movement = high;
 			VU0_OP("vmove.xyz %0, %1" : "+j"(motion) : "j"(movement));
 			hero->move.actualFromBehavior.v = motion;
-			VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(motion) : "j"(z));
+			motion = vecSetZFree(motion, z);
 			hero->move.actualFromBehavior.v = motion;
 			if (!early) hero->hitPoints = hero->hitPoints >? 2.0f;
 			hero->pMoby->collDamage = 0xff;
@@ -971,38 +971,38 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		register float launchSpeed __asm__("$2") = 0.1833333373f;
 		register s128 behavior __asm__("vf1");
 		register s128 zero __asm__("vf2");
-		register s128 z __asm__("vf3");
+		s128 z;
 		VU0_OP("qmtc2.ni %1, %0" : "=j"(zero) : "rJ"(0));
 		VU0_ASM("qmtc2.ni %1, %0" : "=j"(z) : "r"(launchSpeed));
 		register float cap __asm__("$f2") = 0.041666668f;
-		register float user __asm__("$f0") = hero->grind.userSpeed;
+		float user = hero->grind.userSpeed;
 		VU0_OP("vmove.xyzw %0, %1" : "=j"(behavior) : "j"(zero));
-		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(behavior) : "j"(z));
-		register s128 bits __asm__("$3");
+		behavior = vecSetZFree(behavior, z);
+		s128 bits;
 		hero->grind.getHitSpeed = cap;
-		VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(behavior) : "memory");
+		bits = vecToGpr(behavior);
 		user = user <? cap;
-		register s128 hi __asm__("$2");
-		MMI_OP("pextuw %0, $0, %1" : "=r"(hi) : "r"(bits));
+		s128 hi;
+		hi = wordsZFirstFree(bits);
 		float launch = vecLowFloatOrdered(hi);
-		register s128 motion __asm__("vf1");
-		VU0_ASM("lqc2 %0, %1" : "=j"(motion) : "m"(hero->move.actualFromBehavior.v));
+		s128 motion;
+		motion = hero->move.actualFromBehavior.v;
 		register s32 vertical __asm__("$4");
 		FLOAT_BITS_ORDERED(vertical, launch);
 		register s32 speedZ __asm__("$2") = vertical;
 		hero->grind.userSpeed = user;
 		hero->grind.slopeSpeed = 0.0f;
 		VU0_OP("qmtc2.ni %1, %0" : "=j"(z) : "r"(speedZ));
-		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(motion) : "j"(z));
+		motion = vecSetZFree(motion, z);
 		register s128 clear __asm__("$0");
 		hero->move.actual.v = clear;
-		VU0_ASM("sqc2 %1, %0" : "=m"(hero->move.actualFromBehavior.v) : "j"(motion));
+		vecStore(hero->move.actualFromBehavior.v, motion);
 		hero->move.behavior.v = bits;
 		if (anim_switch) TransAnim(hero, 0x34, 2, -3.0f, 0);
 		break;
 	}
 	case HERO_STATE_LEDGE_GRAB: {
-		register s32 camera __asm__("$2") = 0xd;
+		s32 camera = 0xd;
 		((volatile s32 &)hero->desiredCam) = camera;
 		float height = ((volatile vec4f *)&hero->pos)->z;
 		((volatile Hero *)hero)->stateType = HERO_TYPE_LEDGE;
@@ -1030,20 +1030,20 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			tNW_Info *nw = &g_nwInfo;
 			register s128 pos __asm__("$2") = ((volatile vec4 *)&hero->pos)->v;
 			register u8 index __asm__("$4") = *(volatile u8 *)&hero->mpIndex;
-			register u8 seq __asm__("$6") = local->curPadMsgSequenceNum;
-			register s128 zb __asm__("$3");
-			MMI_ASM("pextuw %0, $0, %1" : "=r"(zb) : "r"(pos));
+			u8 seq = local->curPadMsgSequenceNum;
+			s128 zb;
+			zb = wordsZFirstFree(pos);
 			float z;
-			VEC_LOW_STORED(z, zb);
+			z = vecLowFloatOrdered(zb);
 			register u8 frame __asm__("$5") = *(volatile u8 *)&local->curPadMsgFrame;
-			register float x __asm__("$f1") = vecLowFloat(pos);
-			register float rx __asm__("$f4") = ((volatile Hero *)hero)->rot.x;
+			float x = vecLowFloat(pos);
+			float rx = ((volatile Hero *)hero)->rot.x;
 			register s128 yb __asm__("$7");
-			MMI_ASM("prot3w %0, %1" : "=r"(yb) : "r"(pos) : "memory");
+			yb = wordsYzx(pos);
 			float y;
 			VEC_LOW_STORED(y, yb);
 			register u8 stateByte __asm__("$3") = 0x17;
-			register float ry __asm__("$f3") = hero->rot.y;
+			float ry = hero->rot.y;
 			register float rz __asm__("$f2") = hero->rot.z;
 			s32 onlyLocal = nw->onlyLocalPlayers;
 			msg.netPlayerIndex = index;
@@ -1123,7 +1123,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		}
 		break;
 	case HERO_STATE_SKYDIVE: {
-		register HERO_TYPE_ENUM kind __asm__("$2") = HERO_TYPE_SKYDIVE;
+		HERO_TYPE_ENUM kind = HERO_TYPE_SKYDIVE;
 		hero->stateType = kind;
 		hero->desiredCam = 0;
 		register s128 stopped __asm__("$2");
@@ -1173,8 +1173,8 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 				register MobyInstance *platform __asm__("$2") = hero->ground.pMoby;
 				register float posZ __asm__("$f1") = ((volatile vec4f *)&hero->pos)->z;
 				float groundZ = ((volatile vec4f *)&platform->pos)->z;
-				register float delta __asm__("$f1") = posZ - groundZ;
-				register s32 mode __asm__("$3") = g_gameType;
+				float delta = posZ - groundZ;
+				s32 mode = g_gameType;
 				register s32 multiplayer __asm__("$2") = 1;
 				if (mode != multiplayer || delta <= 3.0f) {
 					((void (*)(Hero *, s32, s32, s32, s32))((void **)hero->__vtable)[15])(hero, 0x83, 1, 0, 1);
@@ -1209,15 +1209,15 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		}
 		hero->move.behavior = hero->move.actualFromBehavior;
 		if (hero->state != HERO_STATE_WATER_JUMP && hero->hotspots.water) {
-			register float water __asm__("$f0") = ((volatile Hero *)hero)->ground.waterHeight;
-			register float z __asm__("$f2") = ((vec4f *)&hero->pos)->z;
+			float water = ((volatile Hero *)hero)->ground.waterHeight;
+			float z = ((vec4f *)&hero->pos)->z;
 			__asm__ volatile("" : : "f"(z));
-			register float offset __asm__("$f1") = 0.5f;
+			float offset = 0.5f;
 			if (splashActive(belowHeight(z, water + offset))) SpawnWaterSplash(hero, 3, 16, 0);
 		}
 		{
 			register Hero *actor __asm__("$4") = hero;
-			register s32 current __asm__("$2") = hero->state;
+			s32 current = hero->state;
 			HERO_STATE_ENUM check = HERO_STATE_QUICKSAND_JUMP;
 			if (current == check) PlaySound(actor, 8, 0);
 		}
@@ -1514,7 +1514,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			hero->jump.nonParab.endThrustTime = hero->jump.nonParab.startThrustTime + 36;
 			s32 timeToPeak = 86;
 			HeroNPJumpThrustStage *table = (HeroNPJumpThrustStage *)HeliPackThrustTable;
-			register s32 flip __asm__("$3") = 1;
+			s32 flip = 1;
 			hero->jump.nonParab.thrustStartFrm = 29.0f;
 			hero->jump.nonParab.peakFrm = 50.0f;
 			hero->jump.nonParab.timeToPeakFrm = timeToPeak;
@@ -1584,32 +1584,32 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			vec4 lengths[2];
 			s32 anim = 0x11;
 			register s128 dest __asm__("vf3") = hero->grind.closestPointSwitch.v;
-			register s128 unit __asm__("vf2");
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(unit));
-			register s128 delta __asm__("vf1") = hero->grind.closestPoint.v;
+			s128 unit;
+			unit = vecOneFree();
+			s128 delta = hero->grind.closestPoint.v;
 			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(delta) : "j"(dest));
 			register s128 ones __asm__("vf5") = unit;
-			VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(dest) : "j"(delta));
+			dest = vecSquare(delta);
 			dir.v = delta;
-			VU0_ASM("vadday.x ACC, %0, %0y" : : "j"(dest));
+			accSum2(dest);
 			vec4 *direction = &dir;
-			VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(unit) : "j"(dest));
+			unit = accAddZ(unit, dest);
 			s32 bits;
 			VU0_ASM("qmfc2.ni %0, %2\n\tsqc2 %2, %1\n\tnop\n\tnop\n\tvrsqrt Q, vf0w, %2x"
 				: "=r"(bits), "=m"(lengths[0].v) : "j"(unit));
 			if (bits) {
-				VU0_ASM("vwaitq" : : : "memory");
+				qWait();
 				VU0_ASM("lqc2 %0, 0(%1)\n\tvmulq.xyz %0, %0, Q" : "=j"(delta), "+r"(direction) : : "memory");
 				direction->v = delta;
 			} else {
-				VU0_OP("vsub.xyz %0, vf0, vf0" : "=j"(delta));
+				delta = vecZero3Free();
 				lengths[1].v = delta;
 				dir.v = delta;
 			}
 			delta = dir.v;
 			unit = hero->pMoby->rMtx.m_v1.v;
-			VU0_OP("vmul.xyzw %0, %0, %1" : "+j"(delta) : "j"(unit));
-			VU0_OP("vadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(ones));
+			delta = vecMul4Free(delta, unit);
+			delta = vecSum3SelfFree(delta, ones);
 			float dot;
 			VU0_OP("qmfc2.ni %0, %1" : "=r"(dot), "+j"(delta));
 			lengths[0].v = delta;
@@ -1816,10 +1816,10 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 		hero->desiredCam = 0;
 		hero->stateType = HERO_TYPE_BOUNCE;
 		float angle = FastAddRots(hero->rot.z, 3.14159265f);
-		register s128 direction __asm__("vf1") = hero->mtx.m_v0.v;
-		register s128 scale __asm__("vf2");
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(0xbf800000));
-		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(direction) : "j"(scale));
+		s128 direction = hero->mtx.m_v0.v;
+		s128 scale;
+		scale = vecFromBitsFree(0xbf800000);
+		direction = vecScale3Free(direction, scale);
 		((volatile Hero *)hero)->attack.bounceAng = angle;
 		hero->attack.bounceVec.v = direction;
 		actuator_dbgplaywave(0x1b, hero->pPad);
@@ -1864,7 +1864,7 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 	case HERO_STATE_GET_FLATTENED: {
 		float height = GetGroundZ(hero->pos.v, 0, 0.5f, 0, 32.0f);
 		register HERO_TYPE_ENUM kind __asm__("$3") = HERO_TYPE_DEATH;
-		register s128 v __asm__("vf1") = hero->pos.v;
+		s128 v = hero->pos.v;
 		register s128 z __asm__("vf2");
 		hero->stateType = kind;
 		hero->desiredCam = 0;
@@ -2022,20 +2022,20 @@ GAME_SECTION(InitBodyState) s32 InitBodyState(Hero *hero, s32 state, s32 anim_sw
 			tNW_Info *nw = &g_nwInfo;
 			register s128 pos __asm__("$2") = ((volatile vec4 *)&hero->pos)->v;
 			register u8 index __asm__("$5") = *(volatile u8 *)&hero->mpIndex;
-			register s128 zb __asm__("$3");
+			s128 zb;
 			MMI_ASM("pextuw %0, $0, %1" : "=r"(zb) : "r"(pos));
 			float z = vecLowFloat(zb);
 			u8 stateByte = hero->state;
 			register u8 seq __asm__("$4") =  local->curPadMsgSequenceNum;
-			register float x __asm__("$f1") = vecLowFloat(pos);
+			float x = vecLowFloat(pos);
 			register u8 frame __asm__("$3") = local->curPadMsgFrame;
 			register s128 yb __asm__("$7");
-			MMI_ASM("prot3w %0, %1" : "=r"(yb) : "r"(pos));
+			yb = wordsYzxFree(pos);
 			float y;
 			VEC_LOW_STORED(y, yb);
-			register float rx __asm__("$f2") = hero->rot.x;
-			register float ry __asm__("$f3") = hero->rot.y;
-			register float rz __asm__("$f4") = hero->rot.z;
+			float rx = hero->rot.x;
+			float ry = hero->rot.y;
+			float rz = hero->rot.z;
 			s32 onlyLocal = nw->onlyLocalPlayers;
 			msg.netPlayerIndex = index;
 			msg.newState = stateByte;
@@ -2090,27 +2090,27 @@ GAME_SECTION(CheckForSquattingYourAss) void CheckForSquattingYourAss(Hero *hero)
 	bool checkGangSquats = false;
 	s32 numGangSquatters = 0;
 	Hero **slot = g_Hero;
-	register s32 i __asm__("$20") = 9;
+	s32 i = 9;
 	s16 *squats = g_GameControllerData.playerStats.squats;
 	vec4 work[2];
-	register s128 one __asm__("vf1");
-	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	s128 one;
+	one = vecOneFree();
 	work[1].v = one;
 
 	do {
 		Hero *other = *slot;
 		if (!other || other == hero) continue;
 
-		register s128 p __asm__("vf2") = other->pos.v;
+		s128 p = other->pos.v;
 		register Hero *test __asm__("$4") = other;
-		register s128 d __asm__("vf1") = hero->pos.v;
-		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(p));
-		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(d));
-		register s128 ones __asm__("vf2") = work[1].v;
-		VU0_OP("vadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(d) : "j"(ones));
-		register s128 raw __asm__("$2");
-		VU0_OP("qmfc2.ni %0, %1" : "=r"(raw) : "j"(d));
-		register float distSq __asm__("$f20") = vecLowFloatOrdered(raw);
+		s128 d = hero->pos.v;
+		d = vecSub3Free(d, p);
+		d = vecSquareSelf(d);
+		s128 ones = work[1].v;
+		d = vecSum3Self(d, ones);
+		s128 raw;
+		raw = d;
+		float distSq = vecLowFloatOrdered(raw);
 		work[0].v = d;
 
 		if (GetJuggSafeTeam(test) != GetJuggSafeTeam(hero)) {

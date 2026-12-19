@@ -180,12 +180,12 @@ verification are in [ASTRM_WORK.md](../libraries/ASTRM_WORK.md);
 Gameplay was not tested. This scoped report preserves concurrent root-game
 progress instead of rewriting its shared snapshot.
 
-The 2026-12-13 Guber checkpoint includes **361 byte-exact C++ functions** across
-17 source modules. All 238,404 bytes in the 17 Guber modules and all 12
-compiled tables (2,040 bytes) match retail. The 472 entries include 361 compiled
-functions, 72 preserved debris regions and 39 retained assembly functions.
-Compiled coverage is 361/400 functions (90.25%) and 121,532/236,292 function
-body bytes (51.43%). InitBodyState accounts for 18,460 of those bytes.
+The 2026-12-14 Guber checkpoint includes **387 byte-exact C++ functions** across
+17 source modules. All 238,404 bytes in the 17 Guber modules and all 13
+compiled tables (2,104 bytes) match retail. The 472 entries include 387 compiled
+functions, 73 preserved debris regions and 12 retained assembly entries.
+Compiled coverage is 387/399 functions (96.99%) and 156,644/236,184 function
+body bytes (66.32%). InitBodyState accounts for 18,460 of those bytes.
 
 The isolated split, full build and slot audit passed. The loaded image matches
 the previous baseline, including 726 existing byte differences outside Guber.

@@ -173,4 +173,14 @@ typedef struct nodesOwned {
 	/* 0x0c */ s32 team;
 } nodesOwned_t;
 
+// Store the network error and help-text flags together before resetting the local slot index.
+#define GB_STORE_DISCONNECT_FLAGS(errorFlag, helpFlag, value) \
+	__asm__("sw %2, %1\n\tsb $0, %0" : "=m"(helpFlag), "=m"(errorFlag) : "r"(value) : "memory")
+
+/* Keep the ground query argument live while transferring the cuboid axis and scaled radius. */
+#define GB_RESURRECTION_INPUTS(cp, upSlot, raw, bits, axis, scale, centerSlot, av, base) \
+	VU0_OP("lq %0, %6\n\tsq %7, %1\n\tmfc1 %2, %8\n\tdaddu %3, %2, $0\n\tlqc2 %4, %1\n\tqmtc2.ni %3, %5" \
+		: "=r"(cp), "=m"(upSlot), "=r"(raw), "=r"(bits), "=j"(axis), "=j"(scale) \
+		: "m"(centerSlot), "r"(av), "f"(base))
+
 #endif

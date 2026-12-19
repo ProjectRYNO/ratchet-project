@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "../mathfunc_inline.h"
 #include "LocalHero.h"
 #include "../mobyupd.h"
 #include "../network/nw.h"
@@ -100,13 +101,13 @@ GAME_SECTION(GB_GetDistSquaredToClosestPlayer3D) float GB_GetDistSquaredToCloses
 			s128 one, delta, acc;
 			float dist;
 			s128 lenSq[1];
-			VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
-			VU0_OP("vsub.xyz %0, %1, %2" : "=j"(delta) : "j"(pHero->pos.v), "j"(pos.v) : "memory");
-			VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(delta));
-			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(delta));
-			VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(one), "j"(acc));
+			one = vecOneFree();
+			delta = vecDiff3(pHero->pos.v, pos.v);
+			delta = vecSquareSelf(delta);
+			acc = accSum2Free(delta);
+			delta = accAddZSelfFree(delta, one, acc);
 			s128 bits;
-			VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(delta) : "memory");
+			bits = vecToGpr(delta);
 			dist = vecLowFloat(bits);
 			lenSq[0] = delta;
 			if (dist < distCompare) {

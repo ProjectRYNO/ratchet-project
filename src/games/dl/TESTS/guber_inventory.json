@@ -158,7 +158,7 @@
         "size": 160
       },
       {
-        "name": "FUN_00548620",
+        "name": "QueueGadgetEvent___dupe2",
         "start": 5539360,
         "size": 1004
       },
@@ -2017,7 +2017,7 @@
         "size": 2404
       },
       {
-        "name": "FUN_0052cba8",
+        "name": "DoBehavior_Jump",
         "start": 5426088,
         "size": 2544
       },

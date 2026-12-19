@@ -426,7 +426,7 @@ $(GAME_SN_OBJS): $(OBJ_DIR)/game/%.o: code/game/%.cpp Makefile code/include/game
 	$(PYTHON) $(TOOLS)/sound_loop_compat.py --likely $(@:.o=.s) $(@:.o=.compat.s)
 	$(EEAS_SNAS136) -G8 -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
 	$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
-	$(PYTHON) $(TOOLS)/game_asm_parts.py $< $(@:.o=.asm.s)
+	$(PYTHON) $(TOOLS)/game_asm_parts.py $< $(@:.o=.asm.s) $(@:.o=.s)
 	$(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s) -o $(@:.o=.asm.o)
 	$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
 	$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) -o $@

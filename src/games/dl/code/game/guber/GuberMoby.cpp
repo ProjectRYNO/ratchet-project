@@ -6,6 +6,7 @@
 #include "Hero.h"
 #include "HeroInitBodyState.h"
 #include "game_vu0.h"
+#include "../mathfunc_inline.h"
 #include "../fastfunc.h"
 #include "../network/nwObjects.h"
 #include "GuberEvent.h"
@@ -199,13 +200,13 @@ GAME_SECTION(GetBestMaster) s32 GetBestMaster(guberMoby_t *self, float &bestScor
 		s128 one, delta, acc;
 		float dist;
 		s128 lenSq[1];
-		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
-		VU0_OP("vsub.xyz %0, %1, %2" : "=j"(delta) : "j"(pHero->pos.v), "j"(pMoby->pos.v) : "memory");
-		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(delta));
-		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(delta));
-		VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(one), "j"(acc));
+		one = vecOneFree();
+		delta = vecDiff3(pHero->pos.v, pMoby->pos.v);
+		delta = vecSquareSelf(delta);
+		acc = accSum2Free(delta);
+		delta = accAddZSelf(delta, one, acc);
 		s128 bits;
-		VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(delta) : "memory");
+		bits = vecToGpr(delta);
 		dist = vecLowFloat(bits);
 		lenSq[0] = delta;
 		if (dist < reqDistSqr) {
@@ -411,7 +412,7 @@ GAME_SECTION(GetMoby___dupe3) MobyInstance *GetMoby(guberMoby_t *self)
 GAME_SECTION(FriendlyToTeam___dupe3) bool FriendlyToTeam(guberMoby_t *pMoby, s32 team)
 {
 	s32 ownTeam = pMoby->teamNum;
-	register bool result __asm__("$4") = false;
+	bool result = false;
 	if (ownTeam != 10) {
 		register s16 equal __asm__("$2") = ownTeam == team;
 		result = equal;

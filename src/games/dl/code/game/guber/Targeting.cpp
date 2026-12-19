@@ -29,4 +29,19 @@ GAME_SECTION(GB_SetGunpointMobyIfTarget) void GB_SetGunpointMobyIfTarget(Hero *h
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Targeting", func_0054AF48);
+// D21: Unreferenced register adjustments after the return at 0x0054af40.
+JUNK_ASM(func_0054AF48,
+	"\taddiu $29, $29, 0xc0\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $2, $2, 0xc\n\tnop\n"
+	"\taddiu $29, $29, 0xb0\n\tnop\n"
+	"\taddiu $29, $29, 0x20\n\tnop\n"
+	"\taddiu $29, $29, 0x90\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n"
+	"\taddiu $29, $29, 0x30\n\tnop\n"
+	"\taddiu $29, $29, 0x10\n\tnop\n");

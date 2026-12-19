@@ -8,9 +8,9 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
 > are reconstructed or an intrinsic form is found that compiles to the same bytes. When a function no longer
 > needs asm, move it to the "Plain C" table.
 >
-> `code/game/mathfunc_inline.h` is a first reconstruction of those helpers, with our own names. The root files
-> use it wherever the function still matches. On December 16 they went from 285 asm statements to 87, and from
-> 227 register pins to 120. Try these helpers before writing new asm.
+> `code/game/mathfunc_inline.h` is a first reconstruction of those helpers, with our own names. The root files and
+> guber use it wherever the function still matches. On December 16 the root files went from 285 asm statements
+> to 87, and guber to 510. About half of the register pins went too. Try these helpers before writing new asm.
 
 ## How these functions are written
 
@@ -247,7 +247,24 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnLavaAssParticles | guber/Hero | VU0/MMI | Build particle velocities and spawn the timed lava effects. |
 | ScaleRelativeXY | guber/Hero | VU0/MMI | Set the horizontal length in the gravity frame and transform back. |
 | MulScalarRelativeXY | guber/Hero | VU0 | Multiply both horizontal components in the gravity frame. |
+| GetHeroRelativePolarVector | guber/Hero | VU0/MMI | Rotate the polar offset by the hero matrix and optionally add the hero position. |
+| PredictLand | guber/Hero | VU0/MMI, lwc1, addiu, daddu | Project motion along gravity and solve the collision time. |
+| SpawnLavaDeathParts | guber/Hero | VU0/MMI, mov.s | Build particle offsets from a random angle and radius. |
+| GB_FindValidResurrectionSpot | guber/GameController | VU0/MMI | Test rotated spawn offsets around the selected cuboid. |
+| CheckGrindAtPos | guber/Hero | VU0/MMI, lwc1 | Filter grind paths by bounding sphere and confirm the nearest point with a collision ray. |
+| SpawnWaterBubbles | guber/Hero | VU0/MMI, li | Build the idle-underwater scale directly in the register transferred in the branch delay slot. |
+| ToggleFPSMode | guber/Hero | VU0, li | Load the first-person offset constant alongside the camera vector. |
+| Turn3D_XYZ | guber/Hero | VU0/MMI, swc1 | Store the Y angle increment and sine during matrix construction. |
+| ThrowWrench | guber/Hero | VU0/MMI, swc1 | Keep the three cosine stores in the second rotation. |
+| SwimSurfTransition | guber/HeroTransitions | VU0/MMI, lwc1, lw | Check both surface thresholds and load the collision ray and excluded moby. |
+| UnderwaterTransitions | guber/HeroTransitions | lwc1 | Read position Z before computing the surface threshold. |
+| SpawnWaterSplash | guber/Hero | VU0/MMI, swc1 | Store the first trigonometric component before scaling the spray velocity. |
+| DoBehavior_Swim | guber/HeroBehavior | VU0/MMI, lw | Read the previous state immediately after transferring the taper length. |
+| DoBehavior_Jump | guber/HeroBehavior | VU0/MMI, lwc1 | Read vertical velocity after the lava jump descent check. |
+| GB_CheckForCheaters | guber/GameController | sw, sb | Store the disconnect and help flags before resetting the local slot index. |
+| ForwardThrust | guber/Hero | VU0/MMI | Add yaw-relative thrust or rotate a local offset through the full orientation for nonstandard gravity. |
 | GetIdealThrustFromPad | guber/Hero | VU0/MMI | Compute desired thrust from controller input. |
+| GetJumpPeak | guber/Hero | mtc1 | Transfer the half-step from $1 with VEC_LOW_ORDERED. Troy approved this pinned float for GetJumpPeak only. |
 | KneeBumpMotion | guber/Hero | VU0/MMI | Test upper and lower collision rays and remove motion into the surface. |
 | DoBehavior_JumpAttack | guber/HeroBehavior | VU0 | Compute the attack direction and scale motion toward the target. |
 | ScaleMotion | guber/Hero | VU0 | Scale thrust and the five motion vectors. |
@@ -284,6 +301,11 @@ which encodes the same as the literal. They were identified from the reversed mi
 | GetBestMaster | guber/GuberMoby | VU0 | Squared distance from each hero to the moby before scoring. |
 | RotateAroundCG | guber/Hero | VU0 | Builds the rotation pivot at z = 0.6 before RotateAroundPoint. |
 | GB_CheckResurrectionSpot | guber/GameController | VU0 | Computes the two endpoints for the ground test along the local up vector. |
+| JumpTurnTrans | guber/Hero | VU0/MMI | Jump direction, collision probes and transition checks. |
+| UpdateLedge | guber/Hero | VU0/MMI | Ledge collision probes, wall-facing dot product and grab position. |
+| GetGroundInfo | guber/Hero | VU0/MMI | Ground traces, gravity and surface normals. Ordered subtraction and collision arguments for water and quicksand. |
+| Warp | guber/Hero | VU0/MMI | Transform and camera reset. Ordered scalar subtraction and addition. |
+| HandleEvent___dupe2 | guber/Vehicle | VU0/MMI | Vehicle events and particle vectors. Load the upper half of the fall constant before completing it in C++. |
 | InitBodyState | guber/HeroInitBodyState | VU0/MMI | Ordered lane transfers, packed movement, water and grind calculations. See GUBER_WORK.md for the approved empty barriers. |
 | `DoBehavior_IceCube` | guber/HeroBehavior | VU0 | XY length, square root interlocks and Q readback |
 | `MB_GetWorldSpaceVector` | mobyutil | VU0 | three `VU0_ASM` accumulator ops, then `VU0_OP` vmaddw/vadd; `v`/`r`/`pos` pinned to vf3/vf1/vf4 |

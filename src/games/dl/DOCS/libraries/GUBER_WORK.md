@@ -1,6 +1,543 @@
 # Guber recovery and coordination
 
-Updated: 2026-12-13. Owner: Codex Guber conversation.
+Updated 2026-12-19. Ready for Claude to resume.
+
+## Read first, December 19 checkpoint
+
+Deadlocked US SCUS-974.65, based on dd328be. This checkpoint includes
+Claude's inline assembly cleanup, the matched functions, their symbol
+and manifest updates, and seven disabled drafts. Follow D28 and
+GAME_VU0.md. Use the checked-in files over older scratch copies.
+
+387 of 399 functions are byte-exact C++ (96.99%). The default build
+uses 12 retail fallbacks. Five have no in-source draft yet. These are
+ResetHero, FUN_005185d0, func_00526518, DoBehavior and Transitions.
+Start with RelativeZAngle in Hero.cpp at 0x00523b40. Enable only its
+switch, rebuild build/code/game/guber/Hero.o and compare the seven
+words listed below. Keep the fallback until full linked verification.
+
+Final default verification ran make split and make -B -j8 elf in
+projectryno-svo75 at /tmp/game-review.Yhxu9M/dl (split.log and elf.log).
+The ELF is identical to the pre-draft build in /tmp/game-review.1hmAkD.
+All Guber module and table bytes match retail. Across the entire image
+726 loadable bytes still differ from retail outside Guber. No gameplay,
+emulator or ISO tests ran. Verification covered builds and bytes only.
+
+* Retail ELF SHA-256 `ffbdb083ed3682c20dede63219a5d228c3b0fd9c9d236f0864b2faee334f05c7`
+* Default ELF SHA-256 `329ba63eaca11315e84beeea108ba6c4f6b8aa70aada5e4d6222012a7f7418e0`
+
+Build directories, scripts under build/guber-work and backup archives
+are local only. The seven guarded drafts are tracked in the sources.
+
+## December 19, opt-in C++ drafts for Claude
+
+Seven drafts are now in the source files. Uncomment one of the
+GUBER_DRAFT_ defines near the top of its file, before any includes.
+Rebuild that object, then comment the define again to restore retail.
+Keep the matching #else comment beside each INCLUDE_ASM. The DL
+Makefile passes compiler output to tools/game_asm_parts.py so it
+omits only guarded fallback sections emitted by that compilation.
+
+* Hero.cpp has RELATIVE_Z_ANGLE and HANDLE_GADGET_SWITCHING.
+* HeroBehavior.cpp has DO_BEHAVIOR_SWING.
+* GameController.cpp has UPDATE_GAME_CONTROLLER, GAME_CONTROLLER_END_GAME
+  and GET_RESURRECTION_SPOT.
+* Vehicle.cpp has VEHICLE_HANDLE_DAMAGE.
+
+Each switch was compiled alone and all seven together at object level.
+Default full link matched the previous build in every loadable byte.
+All 12 fallbacks remain. No draft is promoted or registered. For
+experimental links check symbol ownership and rodata slots separately.
+See build/guber-work/trio20.py for the temporary controller and vehicle
+symbols and jump tables. Do not ship the drafts. Some retain grouped
+assembly, provisional types and pins that still need D28 cleanup.
+
+RelativeZAngle (ang21/seven.cpp) improved to 409/416 words. split21.py
+variant 177 split the Y cosine and sine transfers and used a C++ Z load.
+Isolated link found 25 changed bytes in seven words at +0x04, +0x08,
++0x0c, +0x140, +0x144, +0x45c and +0x46c. No additional scalar helper
+exceptions were granted. The other five slots have no draft here.
+
+## December 19, three drafts linked together
+
+Still 12 INCLUDE_ASM entries. Scratch files under build/guber-work are
+backed up in ProjectRYNO/Guber-Controller-Dec19.zip. trio20.py builds
+an isolated copy. compare3x20.py compares it to the fresh baseline and
+retail. Last isolated link was /tmp/guber-dec19-lr88zebh/dl. No new
+differences outside the three functions and controller jump table.
+
+* v20/v86.cpp, GB_VehicleHandleDamage, 86 differing words (was 94).
+  All 34 direct calls are in order after resolving MB_ProcessDamage_2___dupe2
+  at 0x00481298. The seven jump table entries match. Start at +0x38c
+  in the hero loop. See v20 notes for the last iteration constraint.
+* sw20/e529.cpp, DoBehavior_Swing, 529 differing words (was 544).
+  All 17 direct calls in order. First mismatch at +0x19c.
+* ang20/ctrl942.cpp, GB_UpdateGameController (FUN_00542168), new
+  draft with 44 direct calls in order and 0x80 frame. Linked comparison
+  gives 950 differing words and five changed table entries at 0x003d4cb0.
+  First call offset drift at call five. Check dropped player traversal.
+  Prototype GameController.cpp lines 174 and 1154-1160 support
+  sDroppedPlayerFrames at 0x00354e78 following the message array and
+  gNumLocalHeroesInLastGame at 0x0021ddac. Symbols only in isolated link.
+* RelativeZAngle remains at 10 differing words after z20.py and p20.py.
+
+## December 19, C++ drafts for four remaining INCLUDE_ASM entries
+
+The December 16 guidance above remains current. All 12 entries are still
+in production. The following experiments use the current tree and the
+retail DL_Retail_BootELF_974.65.elf. See build/guber-work and the
+Guber-Dec19-drafts.zip recovery archive beside the repository.
+
+* dec19/angle9ops.cpp at 0x00523b40 is RelativeZAngle. All 416 words
+  fit. Ten differ at +4, +8, +c, +c0, +cc, +d0, +140, +144, +45c and
+  +46c (hex). Each group is an instruction ordering issue. Compared
+  with ra10.cpp the new draft uses 21 more native transfers and 60
+  more mathfunc_inline.h calls, with 74 fewer register pins.
+  Review accumulator data flow and replace remaining scalar asm and
+  grouped instructions before integration. dec19/native.cpp tests
+  native scalar replacements but loses matching instructions.
+* dec19/swLoads.cpp is the new DoBehavior_Swing draft at 0x0052d598.
+  Size 0xbf0, frame 0x190. swproof19.py verifies all 17 direct call
+  symbols and their order. First difference at +0x19c is vf2 vs vf3.
+  Continue at the matrix construction at +0x1fc. Check row ordering,
+  preserved W lanes of the three xyz copies and cable correction.
+  The prototype lists the locals at HeroBehavior.cpp line 5124.
+  Move FastAddRots and AccelDeltAng declarations above this function
+  when testing it in the module. sw544.cpp is an earlier variant.
+* v19/v94clean.cpp improves GB_VehicleHandleDamage from 110 to 94
+  differing words of 907. end19/endState.cpp removes one pin from
+  GB_GameControllerEndGame (FUN_00544548), still 93 differences.
+  Both are standalone checks only. Their NOTES files cover the blockers.
+
+The isolated linked draft /tmp/guber-dec19-tox3u4d8 has 36 differing
+bytes in RelativeZAngle and 1861 in DoBehavior_Swing (544 words).
+compare19.py verified no other changes from /tmp/game-review.1hmAkD.
+The original 726 game/boot differences remain. No gameplay tests.
+Do not copy whole modules back from temporary builds.
+
+## December 16, register pins removed
+
+Guber went from 3007 register pins (register T x __asm__("$3")) to
+1463, from 571 VU0/MMI asm statements to 510, and from 329 transfer and
+HERO_ macro uses to 273. The root files went from 227 pins to 120 and
+from 93 statements to 87. The linked image is byte-identical.
+
+Draft without pins and add one only when the register choice is wrong.
+Each pin left was tried alone and in groups with its neighbours, and
+removing it changes the function. Converting whole functions at once
+gave one more exact function, UpdateReactionEffects.
+
+Tools in build/guber-work/_cl, run in the container with GD set to
+/code/game or /code/game/guber:
+
+* pins.py drops single pins and pins2.py drops groups.
+* DEEP=1 inl.py also unpins operands and moves the call a few lines.
+* whole.py converts whole functions and lists the near misses.
+* flt.py folds a float, its GPR temporary and the transfer into
+  vecFromFloat.
+* checks.sh runs the full build and every check.
+
+The sources before this round are in orig5.
+
+## December 16, inline helpers in mathfunc_inline.h
+
+The guber sources now have 571 VU0/MMI asm statements, down from 1779.
+About 1200 became calls to inline functions in the new
+code/game/mathfunc_inline.h, which holds 133 helpers of one to four
+instructions and is shared with the root files. The linked image is byte-identical to the previous build.
+
+The retail mathfunc_inline.h is lost. The names here follow the vec4
+methods in the prototype's dltypes.txt (Sum3, SetZ, AddZ, MinX, ...)
+and are not recovered names.
+
+* Plain helpers keep source order. Free helpers may be rescheduled.
+* New helpers never share the result register with an input. Use one
+  when retail has a separate register and the plain form reuses it.
+* Fence helpers also keep memory accesses on their side of the call.
+* The acc helpers work on the VU0 accumulator and the q helpers on Q.
+  Those with an extra acc argument order only the calls that share it.
+
+Use these in new drafts before writing asm. The asm statements left
+were tried with every matching helper form. They changed the function,
+mostly through register choice, or have no helper because they mix
+several instructions or appear once or twice.
+
+inl.py in build/guber-work/_cl does the replacement. MERGE=1 joins
+neighbouring calls into vecSum3. The sources before this round are in
+orig3. prune.py drops helpers that no source uses, so run it only when
+no draft needs them.
+
+## December 15, second asm reduction
+
+Another 141 VU0/MMI asm statements in Hero, HeroBehavior,
+HeroInitBodyState and Vehicle became plain C++. The count fell from
+1920 to 1779 across the guber sources. The linked image is
+byte-identical to the previous build.
+
+What worked:
+
+* vmove.xyzw between two vf registers is the plain assignment a = b.
+* qmtc2.ni from an s32 fails as an assignment because the compiler
+  sign extends it. Declare the source register s128 and assign it.
+* lqc2 with an offset is a field read such as mat->m_v1.v. Some need
+  a volatile read to keep the load in place.
+* A store of vf0 works through a local register s128 in vf0.
+
+What did not: a union of s32, float and s128 in place of the transfer
+helpers, and converting two to six neighbouring transfers together
+(one exact group, in Vehicle). The transfers left over were tried as
+assignments, with a retyped source, and moved up to five statements.
+
+auto2.py in build/guber-work/_cl runs these searches. PAIR=1 tries
+neighbouring groups. The sources before this round are in orig2.
+
+## December 15, inline asm reduced
+
+The guber sources have 94 fewer VU0/MMI asm statements. Warp,
+PredictLand, UpdateLedge, SpawnWaterWake, SpawnLavaAssParticles and
+ForwardThrust now set up their constants outside the asm. No function was added or lost, and every
+section still matches its previous object, including relocations.
+The full image keeps 726 changed bytes.
+
+Most of these were whole-register transfers that the compiler emits
+itself: vf = raw (qmtc2.ni), raw = vf (qmfc2.ni), and s128 or vec4
+assignments (lqc2 and sqc2). Try the plain assignment first in new
+drafts. Of the 432 single transfers tried this way, 93 stayed exact.
+The others change the function or do not compile as an assignment. The HeroMath.h
+helpers that remain also failed as plain C++ (HERO_FRAME_TO_WORD and
+HERO_WORD_TO_FRAME were not tried), except that only some
+HERO_READ_COSINE uses could be replaced.
+
+build/guber-work/_cl holds the tools. gcmp.py tests edits to a single
+function, auto.py converts transfers, and cmpall.py compares all
+files with the copies in orig.
+
+## December 14, JumpOrSnapJumpCheck compiled
+
+Hero.cpp now supplies JumpOrSnapJumpCheck at 0x00521720. All 62 words
+match after linking. Snapshot Qe2VbS was split from jIU6Vv with only
+this function and the manifest entry updated. The slot audit passed.
+All 238404 Guber bytes match retail and the loaded image matches the
+previous baseline. Keep the shared root-game build and reports separate.
+
+The earlier stack blocker below is resolved. The prototype records
+hitFrame at entry sp-0x30, or sp+0x20 after the 0x50 frame allocation.
+At +0xa4, .mdebug records 614363 through 614384 preserve an inlined
+vector math expression. Its nested mathfunc_inline.h and mathfunc.h
+line sequence through 0x420 also appears at GetIdealThrustFromPad
+0x51b790. That live sequence spills the dot product and length at
+sp+0 and sp+0x10. The two vec4 slots in lengthWork represent these
+inferred temporaries. The original names and input are unknown.
+The jump variant has no surviving math instructions or runtime reads.
+Run python build/guber-work/sfinal/line_records.py from dl to compare
+the prototype records. See sfinal/NOTES.txt for the line sequence.
+
+## December 14, JumpTurnTrans compiled
+
+Hero.cpp now supplies JumpTurnTrans at 0x0051e1b8, all 799 instructions
+(0xc7c bytes). This supersedes the earlier tied-register experiments.
+The qmtc2 input shares $16 with the preserved register image. Only x
+reads the 3.0f bits supplied by C++. The farDown assignment fills the
+delay slot. Keep the length assignment with its adjacent VU operation
+on one source line to avoid an extra nop at +0x94c.
+
+dlfuncs.txt near 67716 puts top at sp-0xb0 in the 0xe0 frame. The
+three scratch slots span up to that endpoint at sp+0x30. Only offsets
+0 and 0x10 show accesses. The last slot's purpose remains unknown.
+Private checkpoint jIU6Vv based on piw8dz matched baseline.elf, including
+all 238404 Guber bytes and 13 tables against retail. The 726 unrelated
+image differences remain. The shared credits section blocked a fresh link.
+
+### Open C++ drafts after JumpTurnTrans
+
+Guber-JumpTurnTrans-20261214.zip in ProjectRYNO preserves the drafts
+from build/guber-work. None of the following count as compiled.
+
+* RelativeZAngle ra10.cpp matches 406/416 words in game_test.py.
+  Scheduling remains at +0x04, +0xc0, +0x140 and +0x45c. ra11scan.py
+  variant 3 produced ra10.cpp. ra12.py did worse. Review the inherited
+  ACC dependencies and instruction helpers before considering integration.
+* FUN_00544548 (GB_GameControllerEndGame) endnew/endTyped.cpp has
+  93 differences. endnew/fix.py corrected ten relocation sites for
+  eight symbols and checked all fifteen calls. See endnew/NOTES.txt.
+* FUN_00516c30 (HandleGadgetSwitching in the prototype) switch3.cpp
+  and swopt2.py variant 70 give a first draft with a 0xb0 frame.
+  FUN_00516c30Best.cpp is 0xe20 versus 0xeb4 with 815 differences.
+  Check call targets and PadRingBitsOn target clearing against
+  switch-retail.txt before further tuning.
+* JumpOrSnapJumpCheck was subsequently resolved above.
+
+## December 14, UpdateLedge compiled
+
+UpdateLedge now uses C++ in Hero.cpp at 0x00514aa0. All 604 words
+match retail. Grouping qmfc2 and mtc1 in the wall-facing dot product
+exposes both outputs to SN GCC and eliminates the two comparison
+unions. All branches and the facing comparison remain in C++.
+The earlier one-byte mismatch notes are historical.
+
+PWGzBw failed to link on the unrelated .game__credits_update.rodata
+section. realledge.sh rebuilt production Hero.cpp in the isolated
+piw8dz split. The slot audit and baseline comparison passed, as did
+the Guber, layout and InitBodyState checks. No root-game edits.
+
+## December 14, JumpTurnTrans transfer and stack
+
+newjump/tied.cpp has 799 instructions. The first qmtc2 preserves its
+GPR source and ties the input to its full-width register view. Only
+the initialized x lane is consumed. This lets SN GCC place the native
+farDown assignment in the conditional delay slot. The remaining 36
+word differences all refer to a 0xd0 rather than 0xe0 frame.
+
+newjump/oneextra.cpp gives the expected 0xe0 frame, but adds a store at
++0x494 and shifts seven branches. newjump/align.py compares the words.
+Neither draft uses a lui helper. tj1 to tj3 also tested scalar casts,
+trigonometric temporaries and constant aggregate initialization.
+Do not promote either version until the frame and size agree together.
+
+## December 14, remaining INCLUDE_ASM call-site evidence
+
+Read-only queries on DL_Retail_BootELF_974.65.elf and the prototype
+game_dl/guber sources give these candidates. Keep existing assembly
+symbols until the corresponding replacements are verified.
+
+| Retail symbol | Prototype source | Supporting retail calls |
+| --- | --- | --- |
+| FUN_00516c30 | Hero.cpp line 7103, HandleGadgetSwitching(int) | GUI_SwapMainGadget, GUI_UnequipGadget, GUI_UpdateAvailableGadgets |
+| FUN_005185d0 | Hero.cpp line 8318, HandleDamage(int) | Transitions calls it. It calls ScaleGetHitMomentum, DecHitPoints and ResetWhoHitMe. |
+| FUN_00542168 | GameController.cpp line 995, GB_UpdateGameController() | GB_UpdateNodeLockDown, GB_UpdateMPHud, GB_CheckForCheaters |
+| FUN_00544548 | GameController.cpp line 2356, GB_GameControllerEndGame(int, int) | GB_GameControllerSessionMasterEndGame calls it. It calls GB_EndGameStatsAdjust. |
+
+Ghidra reports no references to 0x00526518 or 0x0052651c, and a data
+reference at 0x00512480 in ResetHero to 0x00526520. Neither address
+has a defined function in this Ghidra database. Do not infer an extra
+completed function from the eight bytes preceding the callback.
+Retail bytes at 0x005150e8 are b7 00 40 12 2d 10 00 00. The lz22
+bitfield comparison variant recovers beqz but spills the Boolean and
+increases the frame. Keep lzclean.cpp as the comparison baseline.
+
+For FUN_00544548 keep g95/eg39b.cpp (93 words off). egnew through
+egnew9 tried checked name pointers, split field addresses, explicit
+offset registers and a pinned result pointer. eg170.cpp restores size
+but the player-name base displaces the result base, causing 170 word
+differences. jfinal/q14 tested a shared conversion slot without removing
+the two extra memory operations. No new production registrations.
+
+## December 14, UpdateLedge native assignments
+
+Prefer lzclean.cpp and HeroLedgeClean.cpp over la1.cpp and HeroLedge.cpp.
+The C++ assignments v = ip, wallNormal.v = normal and raw = one replace
+three explicit vector transfers. lzlink.sh verified the piw8dz link again.
+Only 0x005150eb differs from baseline. No production replacement yet.
+
+lz6 to lz8 and lz12 are diagnostic reductions only. The branch at +0x648
+becomes beqz with a direct floating comparison in the following block,
+but retail also materializes the Boolean and masks it to a byte.
+lz9 and lz14 to lz16 tested the comparison and return forms. Preserve
+both parts of the facing test. jfinal/q7 to q12 and jq1 to jq4 test
+native transfers and predicted position lifetimes. q4eight.cpp remains
+the closest structural JumpTurnTrans draft. Guber-LedgeClean-20261214.zip
+in ProjectRYNO contains the drafts and experiments.
+
+## December 14, UpdateLedge 603/604 and jump checks
+
+Still 384 compiled functions. Keep UpdateLedge in assembly. Private
+piw8dz split and link using build/guber-work/ledrun.sh compared against
+baseline.elf with one differing byte at 0x005150eb, 0x12 vs 0x52.
+la1.cpp and the integrated HeroLedge.cpp have the right 0x970 size.
+At +0x648 SN GCC annuls the zero return assignment on fallthrough
+(beqzl rather than beqz). All other words and relocations match.
+la101 through la108 recovered the contact pointer, normal pointer,
+zero scale and vector order. la109 through la120 explored the branch,
+including return placement, loop shape and hard register lifetimes.
+la1.dbr shows jump 1279 borrowing insn 1889 from the return block.
+Keep the normal C++ condition. No branch assembly or emitted-byte edits.
+
+jfinal/q4eight.cpp matches JumpTurnTrans frame offsets and the native
+delay transfer, with an extra sw and lq from the lane conversion.
+Keep J10.cpp too. See jfinal/NOTES.txt. snapfinal found no evidence
+for the unidentified local space in JumpOrSnapJumpCheck.
+The recovery archive Guber-Ledge603-20261214.zip is in ProjectRYNO.
+Rebase the isolated integrated draft on current Hero.cpp before use.
+
+## December 14, three functions verified in HxwYAu
+
+GetGroundInfo, Warp and Vehicle HandleEvent___dupe2 now compile from
+source. This supersedes their scratch notes below. The user authorized
+the remaining scheduling fixes. GetGroundInfo keeps sub.s, addiu and
+daddu together for each surface trace. Warp orders one sub.s and add.s
+pair. Vehicle uses lui for the upper half of the fall constant and
+retains the lower half in C++. The 16-entry event table is registered at
+0x003d4790. No new empty barriers.
+
+The clean isolated split, link, slot audit and baseline comparison passed.
+All 238,404 Guber module bytes and 13 tables match retail. The 726
+existing differing bytes outside Guber remain. The layout checks and
+InitBodyState trace passed. Earlier draft counts below are historical.
+
+## December 14, callback boundary and scheduling checks
+
+In baseline.elf the preceding return at 0x00526510 has its own delay
+slot at 0x00526514 (move $2,$6). The stack adjustment at 0x00526518
+and nop at 0x0052651c therefore fall after that return. bounds90.py
+found no direct branch, jump or aligned pointer to those words in
+allocated PROGBITS sections. The only matching low immediate among
+addiu, daddiu and ori in executable sections is at 0x00512478, forming
+0x00526520 in ResetHero. This scan cannot rule out indirect entry.
+Keep the original bytes and lowercase symbol until the split is resolved.
+
+In build/guber-work, gs87.py and gs88.py tested inline call wrappers
+and zero register conversions without improving fmt0.cpp. ld90.py to
+ld93.py and ld95.py tested UpdateLedge returns, normal pointer types,
+scale arguments and loop loads. Retain l18.cpp at 586/604. Warp w90
+still has the two ordering differences.
+
+## December 14, GetGroundInfo 808/814
+
+fmt0.cpp replaces g8.cpp as the standalone comparison draft. The
+private kZnoCM link used HeroGround.cpp from the current Hero.cpp
+with only the GetGroundInfo assembly entry replaced by gbody.cpp.
+The separate TkJVhx link with other drafts agrees. Retail frame 0x160,
+body 0xcb8 and 25 calls all verified. The clean build differs from
+baseline.elf by 22 bytes in just six words. Still 381/399 in production.
+
+At +424/428/42c and +48c/490/494, both groups need sub.s before
+li $6,4 and move $8,$0. The compiler issues both arguments while the
+second collision height load waits for the FPU. gs75.py pins the first
+height to $f0, fixing two more words. fmt0.cpp also removes the mask
+and flag bitcasts and matches the existing s32 declaration for forceUpdate.
+Keep both argument setups in C++ under D25. The union transfer in
+gs83.py changed the function size. gs86.py tested 512 combinations
+of argument register bindings, order, placement and skip pointer pinning.
+None improved on six words.
+
+Run bash clsync.sh and python3 claudit.py in build/guber-work for
+the current clean snapshot. The standalone comparison needs GASM set to
+/tmp/guber-checkpoint.kZnoCM/dl and game_test.py fmt0.cpp --show GetGroundInfo.
+Guber-Ground6-20261214.zip contains this checkpoint. Never overwrite
+the live Hero.cpp or manifest from an archived overlay.
+
+## December 14, linked GetGroundInfo and Vehicle checkpoints
+
+Production remains at 381/399. Keep both assembly entries enabled.
+Guber-Ground8-Vehicle2-20261214.zip in the workspace root contains
+the drafts and comparison scripts. Recompile g8.cpp and early56/v2off.cpp
+with game_test.py from build/guber-work and a private GASM snapshot.
+HeroGD.cpp and Vehicle2.cpp are reference overlays only. They also
+contain unrelated drafts and must never replace production files.
+
+- GetGroundInfo g8.cpp is 806/814 in private TkJVhx with the retail
+  0xcb8 size and 0x160 frame. All 25 calls match at their addresses.
+  Run bash gsync.sh then python3 gaudit.py for this snapshot. Compared
+  with g24.cpp, early56/g20.cpp solved the counters and underwater test.
+  reset56/namespacefirst.cpp binds a namespace-scoped s128 variable to
+  the EE zero register. This lets SN GCC put qmtc2 in the reset branch
+  delay slot. tail56/g18.cpp solved all remaining foot-loop differences.
+  merge67.py combined those drafts. gs69.py variant 2 against sl0.cpp
+  uses ordinary C++ for the two pre-Slope copies and an MMI_OP or
+  MMI_ASM load for the argument after Slope (MMI_ASM in g8.cpp).
+- Only +418/41c/424/42c and +480/484/48c/494 remain (hex). Target
+  moves the flags zero to the end of each argument group. The draft
+  issues it alongside the height store, then both pointer moves issue
+  together and the height reload/subtraction move late. See gg56.sched2
+  locally. gs53 through gs72 cover many argument type, register and
+  volatile combinations. Review scratch formatting and remove obsolete
+  declarations before registration. Check all Hero slots after linking.
+- HandleEvent___dupe2 in early56/v2off.cpp is 563/565 in the DvGSVQ
+  private link, including correct dispatch table. bash vsync2.sh checks
+  Vehicle2.cpp. Only +220 and +224 are reversed. See early56/NOTES.txt.
+  The volatile ordered reads and integer-one bit reinterpretation worked
+  for both the Vehicle and Hero height tests without scalar load helpers.
+
+## December 14, GetGroundInfo at 790/814
+
+g24.cpp supersedes g44.cpp. Production still uses assembly, 381/399.
+The private TkJVhx link has 24 differing words at the correct 0xcb8
+size and 0x160 frame. All 25 jal sites and targets match. Run
+python3 gaudit.py after bash gsync.sh from build/guber-work in the
+same private snapshot. HeroGD.cpp is an overlay only. The archive
+Guber-GetGroundInfo-24-20261214.zip contains the standalone drafts,
+scans and a reference overlay. See the prior checkpoint for setup.
+
+- From g44 use gs39 variant 14 (FLOAT_BITS_REG and VU0_OP for
+  qmtc2/vaddx), gs42 variant 1 (VU0_OP for the distance result),
+  gs45 variant 128 (roll pointer), gs46 variant 4 (signed hotspot
+  via two shifts), gs48 deduplicated variant 6 (last angle call),
+  gs50 variant 12 (normal load/store), gs51 variant 0 (saved hero
+  address), gs53 variant 5 (mask/flags bits pinned to GPRs).
+- Linked differences in hex are 21c/220, 384/394, 418/41c/424/42c,
+  480/484/48c/494, 64c/650, 7cc/7d0/7d8/7dc, a70/a74/a8c/a9c/ab0/ab4.
+  The 418 group repeats at 480. flags is early and the height subtraction
+  is late. gs54 and gs55 varied placement and pointer pinning. g26.cpp
+  avoids the mask and flags bitcasts for two more differences. Review
+  those bitcasts and clean draft formatting before final integration.
+  No additional assembly permissions were used.
+
+## December 14, GetGroundInfo linked update
+
+g44.cpp supersedes the initial drafts. Private TkJVhx link verified
+770/814 instructions, size 0xcb8, frame 0x160 and all 25 jal offsets
+and targets. Still assembly in production, 381/399. The standalone
+draft uses the prototype bool. HeroGD.cpp uses s32 to agree with the
+existing Hero.cpp declaration. Do not copy the overlay into production.
+The other experiments in the overlay also remain incomplete.
+
+Run python3 /ProjectRYNO/tools/game_test.py g44.cpp --show GetGroundInfo
+in build/guber-work with GASM=/tmp/guber-checkpoint.TkJVhx/dl.
+For the existing private snapshot only, bash gsync.sh links HeroGD.cpp
+and python3 gaudit.py compares the function and calls. gdev.yml and
+the overlay are reference inputs. Fresh private builds need their own
+snapshot path in groot.txt. Guber-GetGroundInfo-44-20261214.zip is at
+the workspace root. Keep the earlier zip for historical scans.
+
+- gs11 through gs16 recovered the signed counters, stack work area,
+  collision probes and surface paths. gs18 corrected the offGood
+  update after collisions. Do not use earlier drafts for this counter.
+- gs19 and gs20 recovered the vector normal, slope and water checks.
+  gs21 through gs24 cover gravity and foot calculations. gs28 index 2
+  reuses the collision normal pointer to read pMoby via COLLOUTPUT,
+  with a volatile quicksand reset. Verify the alias when integrating.
+  gs29 index 0, gs31 index 18, gs32 index 12, gs33 index 8, gs34 index 1
+  and gs37 index 1 lead to g44. Each scan overwrites GetGroundInfoBest.cpp.
+- Biggest remaining pair is +0x410..42c and +0x478..494. Retail interleaves
+  the collision arguments with the height load/subtract, ours emits the
+  argument copies early. gs30, gs36 and gs38 failed to improve both.
+  Other offsets are +58/64, +21c/220, +364/368, +384/394, +3ac/3b0,
+  +5d8/5dc, +64c..654, +7cc/7d0/7d8/7dc, +a70/a74/a8c/a9c/ab0,
+  +bf8/c00/c6c/c78. All offsets hexadecimal.
+- Before promotion, reconcile prototype declarations and field types,
+  remove unused externs, clean scratch formatting, move vector helpers
+  to their owning headers and rerun the isolated full link and slot audit.
+  No additional assembly exceptions were used.
+
+## December 14, GetGroundInfo draft
+
+Production remains at 381/399. No manifest or slot changes. Scratch in
+build/guber-work. The separate Guber-GetGroundInfo-20261214.zip at
+the workspace root includes the drafts and scans. Run in the container
+from that folder with GASM set to /tmp/guber-checkpoint.XtpSkW/dl
+or another private split tree. Use python3 /ProjectRYNO/tools/game_test.py
+g600.cpp --show GetGroundInfo. Quick comparisons mask relocation fields.
+
+- g600.cpp covers both update gates, collision and surface handling,
+  gravity, and both foot probes. The frame matches 0x160. The body is
+  0xcf8 vs 0xcb8 with 600 differing words including extra length.
+  The 25 call sites need a linked target check. Verify all scratch
+  declarations and move helpers into the owner header before integration.
+- gs9.py variant 21 uses actual pitchSlopes, rollSlopes and feetHeights
+  indexing. Prefer this over g674.cpp and g645.cpp, which are historical
+  compiler experiments using out-of-array pointer arithmetic. The latter
+  two are inputs or references only. fHpzJV map has CollOutput at
+  0x239740 and CollOutputPush at 0x239770, so CollOutputPush[1]
+  aliases CollOutput.normal and the word 0x28 before it is pMoby.
+- gs10.py variant 64 (g675.cpp) has the shorter 0xcd0 body. Passing
+  the angle arrays in $6 then reading the union directly prevents
+  extra saved-register pressure. Keep both signed modulo expressions.
+  In g600.cpp the $2 short yields lhu plus shifts at +0x1ec where
+  retail uses lh. Look at the offGood conversion and underwater counter
+  next. Check GP vs absolute loads of worldUpdateTime, SphericalWorld
+  and g_gameType in the linked file. The scalar height adjustments in
+  the hotspot 13 and 3 paths still need the retail vector operations.
+  Review gravity sign and scratch ordering before treating as equivalent.
 
 ## Scope and coordination
 
@@ -24,12 +561,12 @@ resolves `/Ratchet 4/PS2/NTSC-U/Retail_scus_974.65.elf` to
 by the client; read-only HTTP endpoints from `/mcp/schema` were used. No database
 edits were made. Retail split assembly/ELF remains authoritative.
 
-## Verified checkpoint, 2026-12-13
+## Verified checkpoint, 2026-12-14
 
 **InitBodyState is complete and enabled in the default build.** Snapshot
-/tmp/guber-checkpoint.XtpSkW compiled 361/400 functions (90.25%) with
-121,532/236,292 body bytes (51.43%). All 238,404 module bytes and all 12
-compiled tables (2,040 bytes) match retail. The loaded image matches the
+/tmp/guber-checkpoint.Qe2VbS compiled 387/399 functions (96.99%) with
+156,644/236,184 body bytes (66.32%). All 238,404 module bytes and all 13
+compiled tables (2,104 bytes) match retail. The loaded image matches the
 previous baseline with 726 existing differing bytes outside Guber.
 The split, link and slot audit passed. No gameplay test was performed.
 
@@ -91,7 +628,7 @@ source names use overloads where necessary. Global names include `LocalHostId`,
 `sFreeEventList`, `sUsedEventList`, `pNetMobyClassEventHandler`, and
 `s_juggernautIndex`.
 
-39 split entries remain explicit assembly. They include additional suspected
+12 split entries remain explicit assembly. They include additional suspected
 remnants, so do not describe that number as a confirmed real-function count.
 No worker, probe, or build from this task remains active. No commits were made.
 The separate root-game progress CSV/summary was preserved; this report is scoped.
@@ -100,25 +637,281 @@ The separate root-game progress CSV/summary was preserved; this report is scoped
 
 | Module | Compiled | Retained assembly entries | Classified debris |
 | --- | ---: | ---: | ---: |
-| GadgetBox | 76 | 1 | 7 |
-| GameController | 26 | 5 | 2 |
+| GadgetBox | 77 | 0 | 7 |
+| GameController | 28 | 3 | 2 |
 | Guber | 11 | 0 | 0 |
 | GuberEvent | 7 | 0 | 4 |
 | GuberFunc | 14 | 0 | 5 |
 | GuberMoby | 18 | 0 | 4 |
-| Hero | 153 | 22 | 35 |
-| HeroBehavior | 6 | 4 | 0 |
+| Hero | 170 | 5 | 35 |
+| HeroBehavior | 8 | 2 | 0 |
 | HeroInitBodyState | 2 | 0 | 0 |
-| HeroTransitions | 2 | 4 | 1 |
+| HeroTransitions | 5 | 1 | 1 |
 | LevelBox | 17 | 0 | 3 |
 | LocalHero | 1 | 0 | 0 |
 | Master | 3 | 0 | 2 |
 | MessageHandlers | 1 | 0 | 0 |
-| Targeting | 1 | 1 | 0 |
+| Targeting | 1 | 0 | 1 |
 | Team | 2 | 0 | 0 |
-| Vehicle | 21 | 2 | 9 |
+| Vehicle | 22 | 1 | 9 |
 
-## Toward 95%
+## December 14, final 18 in progress
+
+The verified production checkpoint is still AQ5hLD. These trials are isolated
+in build/guber-work and do not change compiled totals. The local archive
+Guber-381-drafts-20261214.zip at the ProjectRYNO root preserves seven
+standalone comparison inputs. Run recheck.py there after extraction with
+GASM pointing to a private split. This only checks masked instructions.
+Use game_test.py --show to inspect the differences and link before promotion.
+
+- Warp reached 574/576 in W2.cpp. HeroDev.cpp linked in WbyIYm with
+  exactly six differing bytes from the baseline. Only sub.s at +0x40c
+  and add.s at +0x410 exchange places. Reversing the two float assignments
+  swaps mfc1 at +0x420 and +0x424 instead (xp16.cpp). See warp_end/NOTES.txt,
+  w564.sched2 and wa574.py. The approved 0.866 and 1.15 immediate loads
+  and matrix copy are used. The first-person mode constant 1 stays C++.
+  D23 uses the small bootSettings address view through float then pointer
+  in $2 to keep the addition operands in retail order. Before integration,
+  move inline helpers into HeroMath.h and keep the real reference ABI of
+  DeleteMotionBlur. devsync.sh is specific to the isolated WbyIYm snapshot.
+- JumpTurnTrans in jump_end/clean.cpp reached 789/799. HeroJD.cpp
+  linked both this and Warp in gRQnyW. Running python3 jdiff.py in
+  build/guber-work confirms the ten and two remaining mismatches.
+  s58/s59 split the D_220CA8 address around the grouped dot product.
+  Offsets +0x2ac, +0x458, +0x50c and +0x940 store 16 bytes too high.
+  The other six differences span +0x4cc to +0x4e8. See jump_end/NOTES.md.
+  dlfuncs.txt 67716-67727 puts predictedPos in vf3 and the two top/bot
+  pairs at 0x30/40 and 0x50/60. Do not invent a stack slot for predictedPos.
+  Keep the 3.0f immediate in C++ per Troy.
+- Vehicle HandleEvent___dupe2 reached 560/565. VehicleDev.cpp with
+  evdev.yml linked in DvGSVQ. Running python3 vdiff.py confirms all 16
+  jump table entries at 0x003d4790 and exactly five mismatched words.
+  Keep the initialized GAME_GP_DATA definitions for D_220DB0/D_220DB4
+  per game_section.h. Extern declarations add an instruction. Use the
+  same link placement in the manifest when promoting the function.
+  relative_end/v5off.cpp has vmaxw and move reversed at +0x220/224.
+  At +0x440..448 the compiler prioritizes the final use of the position
+  pointer over HeroDeathHeight. Both reads volatile give the right order
+  but change the delay slot. Keep both loads in C++ per Troy.
+- UpdateLedge in l18.cpp is 586/604 after linking in private snapshot
+  fHpzJV. Recheck with bash lsync.sh from build/guber-work, using the
+  HeroLD.cpp overlay and ldev.yml. No production changes. Remaining
+  linked offsets in hex are 210 214 298 29c 394 39c 3a4 3b4 3b8 3bc
+  3c0 508 50c 538 53c 540 544 648. From l23.cpp use ld649.py
+  variant 10 (s64 collision mask in $5), ld657.py variant 11
+  (group ground position store and transfer, then load and both
+  vector additions), ld659.py variant 0 (scratch zero before
+  wallNormal zero). Preserve escaped newline in l18.cpp. Start with
+  ledge_end/l49.cpp, then ld628.py variant 23, ld629.py, ld630.py,
+  ld633.py variant 2, then ld643.py variant 59 on l27.cpp. Pin testHigh
+  and testLow pointers to $20 and $18 between ordered vector stores
+  to match +0x78c..798. Branch-local wall constants and VU0_OP for
+  forward fixed +0x1b4..1f4. Load gravity in both normalization paths
+  before negating zOfsOnWall. Keep the ordered near load before ++step.
+- RelativeZAngle reached 351/416 in relative_end/RelativeZAngleBest.cpp.
+  Explicit accumulator dependencies and nonvolatile VU0_OPs let the
+  comparison at +0x9c issue early. See relative_end/NOTES.txt for the
+  remaining matrix and FUN_00544548 scheduling work.
+
+## December 14, PredictLand and remaining work
+
+AQ5hLD verified all 303 PredictLand instructions after linking. Hero.cpp
+passed 200/200. Troy approved two position argument copies in addition
+to the two frame copies and mask. HERO_LAND_ARGS keeps the pair
+together in each nonvertical path. Preserve the shared source line for
+vmove and vrsqrt in case 1. Splitting it inserts a nop at +0x1d8.
+The projection, scalar arithmetic, branches and root selection stay in C++.
+
+- Warp improved to 556/576 in warp_end/WarpBest.cpp. Keep the ordered
+  camera flags store, grouped network stores and first matrix stores.
+  wa536.py and wa537.py tested pointer types, mode loads and second
+  matrix products without further improvement. See warp_end/NOTES.txt.
+- JumpOrSnapJumpCheck still has 11 stack differences. Prototype line
+  17475 and dlfuncs.txt 68809 identify only hitFrame on the stack.
+  No speculative padding. jump_end/jt.cpp starts JumpTurnTrans with
+  two states. Continue at 0x0051e2e0 per jump_end/NOTES.md.
+- Investigate the split at func_00526518. ResetHero at 0x00512474
+  references 0x00526520 for fps.fVars.special_target_func. Prototype
+  mpFPSCam_NetTargeting(FpsCamVars &) matches the locals. The first
+  eight bytes appear to precede the callback. Keep one pending function
+  and leave lowercase symbols unchanged. See relative_end/NOTES.txt.
+- Prefer h87/RelativeZAngleBest.cpp over relative_end/r1.py despite
+  the lower difference count in the latter. Check the early compare
+  and register lifetime. For FUN_00544548 keep g95/eg39b.cpp. Reusing
+  the checked source name pointer in eg534.py changes register allocation
+  and shortens the code. None of these drafts were enabled.
+
+## 95% checkpoint (historical)
+
+December 14 snapshot e1oyN6 supersedes the earlier scratch notes below.
+Hero.cpp passed 199/199 and GameController.cpp passed 30/30.
+SpawnLavaDeathParts matched all 141 words with the approved f14/f12
+argument copies after loading &MU. The color uses C++.
+GB_FindValidResurrectionSpot matched all 168 words. Keep the ground
+query center load, axis store, radius transfer and approved radius copy
+together with the two VU inputs. Splitting that sequence moves the
+4.0f load. The second spot check uses the SN quadword calling convention
+for both vectors through a target-specific function pointer cast.
+
+Troy also approved two frame-bit copies in PredictLand. The isolated
+pl526.py trial still swaps the position argument copy with mul.s at
+0x234/0x238 and 0x3b8/0x3bc. Keep the retail assembly until resolved.
+The five approved copies apply only to these three functions.
+No additional barriers or arithmetic helpers were introduced.
+
+Targeting func_0054AF48 meets D21. The preceding jr at 0x0054af40
+returns after its delay slot. The next 112 bytes contain only register
+adjustments and nops, including the last four bytes of slot alignment.
+debris465.py checked the retail load segments for pointers, direct jumps
+and relative branches and scanned split assembly for references. Only
+the local labels matched. JUNK_ASM preserves the slot. This removes 108
+body bytes from the denominator without adding a compiled function.
+
+### December 14, CheckGrindAtPos
+
+JGClS9 passed all 192 words. Keep PlaySound immediately before
+CheckGrindAtPos with GRIND_PRECISION on both so the incoming stack
+arguments use the quadword save area. The volatile input position store
+belongs after work[2] in the stack layout. Passing the downward offset
+through a float then s64 in $3 keeps the transfer order.
+
+### December 14, VU immediate loads
+
+uKJO6s verified SpawnWaterBubbles and ToggleFPSMode. Troy allowed the
+two immediate VU transfer sources, the collision mask in PredictLand
+and the color in SpawnLavaDeathParts. Additional scalar load/store
+cases are CheckGrindAtPos, GB_FindValidResurrectionSpot and Warp.
+The VU transfers in the two new matches use native register assignment
+to keep qmtc2 in the branch delay slot.
+
+### December 14, three further matches
+
+TMpl4Q passed with Turn3D_XYZ, ThrowWrench and SwimSurfTransition.
+The second set of user-approved scalar load/store cases covers those
+three functions, PredictLand and SpawnLavaDeathParts. HERO_STORE_TRIG
+handles the rotation stores. SwimSurfTransition pairs the ray start
+with the hit height and uses a separate local for the adjusted height.
+The linked totals are 375/399, five functions from 95%.
+
+### December 14, six additional linked functions
+
+Five user-approved D25 load/store cases passed together in KxcuMQ.
+The exceptions are limited to these sites. UnderwaterTransitions loads
+position Z with lwc1. SpawnWaterSplash uses swc1 for the first trig
+component. DoBehavior_Swim reads previousState with lw after qmfc2.
+DoBehavior_Jump uses lwc1 for behavior.z. GB_CheckForCheaters stores
+the disconnect and help flags with sw and sb. All branches and scalar
+arithmetic remain C++. The jump loop retains the retail final preload
+of the adjacent ObjectList word, which is never used.
+
+QueueGadgetEvent___dupe2 (0x00548620, 1,004 bytes) passed in tRP9eH.
+Its source name is QueueGadgetEvent. SN calculates incoming stack
+offsets using the previous function's register precision. Keep
+GetGadgetSpeed immediately before the overload with both instances of
+GADGET_EVENT_PRECISION. The repeated first register is intentional.
+This checkpoint has 372/399 functions. Eight more reach 95%.
+
+### Historical trials before the six matches
+
+Scratch nine.py runs game_test.py for the nine candidates and saves
+nine-<symbol>.log. All nine have retail sizes. The December 14 check
+found 23 differing words before relocation checks.
+
+| Symbol | Differing byte offsets |
+| --- | --- |
+| UnderwaterTransitions | 0x20, 0x24 |
+| DoBehavior_Swim | 0x9c4, 0x9c8 |
+| SpawnWaterSplash | 0x190, 0x194 |
+| GB_CheckForCheaters | 0x10c, 0x110 |
+| SpawnWaterBubbles | 0x1a0, 0x1a8 |
+| ToggleFPSMode | 0x1a4, 0x1a8, 0x1ac |
+| FUN_0052cba8 | 0x96c, 0x970, 0x974 |
+| GB_FindValidResurrectionSpot | 0xf8, 0xfc, 0x100 |
+| Turn3D_XYZ | 0x1b8, 0x1bc, 0x1ec, 0x1f0 |
+
+For GB_FindValidResurrectionSpot prefer rs464.cpp. It uses the prototype
+GetGroundZ(vec4, int, float, moby *, float) by value. In rs461.sched2,
+cycle 9 issues the store and transfer group before the center load.
+rs458.cpp corrects that order but issues 4.0f too early at cycle 11.
+The separate th9, la9 and su9 NOTES.txt files cover ThrowWrench,
+SpawnLavaDeathParts and SwimSurfTransition. Keep their prior drafts.
+
+The linked count remains 366. Keep these trials under build/guber-work
+out of the manifest until the instruction and relocation checks pass.
+
+- Prefer j375/proto.cpp for FUN_0052cba8. WaterTile and collDamIn
+  pointers and the CollDamageMobyDirect___dupe2 call at +0x944 were
+  checked. The last three words at +0x96c through +0x974 still differ.
+- t375/NOTES.txt covers the two Turn3D_XYZ scheduling conflicts.
+  The latter store aliases the hero rotation load at insn 643.
+- r375/NOTES.txt covers GB_FindValidResurrectionSpot (165/168).
+  Grouping the loads with conversion allows a constant to issue early.
+- For GB_CheckForCheaters compare ck443.sched2 block 8 with
+  ck444.sched2 block 6. Only the latter groups the first timer reset
+  with setting the disconnect flag. That fixes the body but changes
+  the prologue. ck442 and ck446 through ck450 did not beat g85/ck.cpp.
+- u451.py tests scalar casts for UnderwaterTransitions, still 46/48.
+  bu454.py tests narrowing the scale before a native vector transfer.
+  Keep bu416.cpp. No new assembly exceptions used.
+
+HandleEvent passed at 0x350 bytes. Passing individual byte references
+through readByte preserves the three addiu stack addresses. spawnCritter
+keeps the common spawn, owner and hit point operations in each event arm.
+The return event uses update3709_t::death at 0x2b0. The typed version
+in Hero.cpp checks the prototype size (0x2e0) and death offset at compile
+time. The isolated link and baseline comparison passed again.
+
+December 14 follow-up under build/guber-work (no new matches):
+- snew/try1.py through try3.py tested state aliases and local layout in
+  DoBehavior_Swim. Keep the 770/772 candidates below.
+- wnew/NOTES.txt records SpawnWaterSplash at 166/168. The multiply
+  feeding MB_randRange still issues before the second trig store.
+- cnew/NOTES.txt records the failed pointer binding and threshold tests
+  for GB_CheckForCheaters. Keep g85/ck.cpp.
+- u433.py and u435.py tried pinning the 0.4f constant and volatile
+  registers. Keep u217.cpp. j434.py changed earlier code in the jump.
+- bu437.py tested union bitfields for the bubble scale. The compiler
+  rejects both s32 and s64 bindings to vf2 (bu438.py, bu439.py).
+  Keep bu416.cpp and fp416.cpp as scratch candidates only.
+
+ForwardThrust now matches at 0x240 bytes. For the initial and Y rotations
+combine prot3w with the sine mtc1, then extract cosine with vecLowFloat.
+Only the first trig scratch store in each pair needs volatile ordering.
+The W lane of vf1 survives the subsequent xyz move as it does in retail.
+
+GetJumpPeak passed the full link at 0xfc bytes. Troy approved using
+VEC_LOW_ORDERED on the float held in $1 for this function only. The transfer
+keeps the half-step constant ahead of both loads. Use unsigned address
+registers for velocity and outTicks to preserve their saved registers.
+
+The earlier December 14 links added 5,536 bytes across five functions.
+
+- GetHeroRelativePolarVector in Hero.cpp (184 bytes). Binding the radius
+  to $f12 and the scaled cosine to $10 as a float puts the stack adjustment
+  after both multiplies. HERO_READ_COSINE transfers the rotated low word
+  with mtc1 after the destination load. No empty barrier is needed.
+- GadgetTransitions in HeroTransitions.cpp (3,676 bytes). Read ground.dist
+  again in each second descent test to schedule the floating-point copy.
+  Passing the state timer through an unsigned register before its signed
+  comparison preserves the branch delay slots.
+
+Scratch under build/guber-work is excluded from the count. h95/w45.cpp
+matches 548/576 words of Warp at the retail size. h95/x11.cpp and
+h95/x21.cpp are both four words off for Turn3D_XYZ. See h95/NOTES.txt
+for the remaining offsets. For DoBehavior_Swim, b95/ds36.cpp matches
+770/772 with the store and immediate reversed at 0x9cc and 0x9d0.
+b95/ds54.cpp moves that discrepancy to the load and transfer at
+0x9c4 and 0x9c8. ds396.sched2 shows why the compiler chooses the load
+first. ds36proto.cpp and ds54proto.cpp correct SpawnPart_034 to the
+dlfuncs.txt signature (two vec4 references, two floats, packed color)
+without changing those scores. The prototype lists float len at sp-0x50.
+ds430.py combines the VU store and transfer, leaving the 0x9cc pair.
+Changing the comparison width in ds431.py did not improve it. Wider
+transfer outputs in ds432.py made the match worse. g95/eg39b.cpp reduces the end-game routine to 93
+word mismatches plus an incorrect relocation. Do not promote it yet.
+g95/NOTES.md tracks GB_CheckForCheaters (two differences) and
+GB_FindValidResurrectionSpot (three). b95/NOTES.txt covers the jump
+and swim transitions.
 
 PlayFootStep, ScaleMotion, ScaleRelativeZ and MulScalarRelativeZ passed
 the full link in Hero.cpp. Each uses an explicit binding to the EE's
@@ -138,8 +931,8 @@ Current candidates under build/guber-work (ignored, not counted):
 - u217.cpp, UnderwaterTransitions, 46/48. The two volatile loads at
   0x20/24 are reversed. Returning zero through a shared label fixed
   the branch delay slot. Reversing the loads in C++ schedules 0.4f
-  too early (u219.cpp). SwimSurfTransition in t87/swim12.cpp has two
-  similar pairs among its 12 differences.
+  too early (u219.cpp). SwimSurfTransition in b95/sw8.cpp has eight differences
+  including reversed loads at 0x78 and 0x1f4 and argument setup at 0x2e0.
 - t87/ca3.cpp, DoBehavior_Jump (FUN_0052cba8), 633/636. The first
   water cluster is solved with vmove/vmul/vaddy together. Behavior.z
   loads before the branch at 0x96c instead of after the delay slot.
