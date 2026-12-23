@@ -63,6 +63,14 @@ inline int vec4GetWi(vec4 &v)
 {
 	return *(volatile int *)&((navgWaypoint *)&v)->node;
 }
+/* The same full-word read, free to move: GCC narrows a plain read to lhu, and a volatile one
+   stays behind every store. */
+inline int vec4GetWiFree(vec4 &v)
+{
+	int res;
+	__asm__("lw %0, %1" : "=r"(res) : "m"(((navgWaypoint *)&v)->node));
+	return res;
+}
 void NAVG_WpSetPos(vec4 &wp, vec4 &iPos) __asm__("NAVG_WpSetPos");
 void NAVG_WpMovePos(vec4 &wp, vec4 &newPos) __asm__("NAVG_WpMovePos");
 unsigned short NAVG_FindClosestNode(vec4 &pos, float *dist) __asm__("NAVG_FindClosestNode");
@@ -1047,7 +1055,18 @@ GAME_SECTION(NAVG_WpSetPos) void NAVG_WpSetPos(vec4 &wp, vec4 &iPos)
 	wp = ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_WpMovePos);
+/* Like NAVG_WpSetPos, but the closest-node search starts from the waypoint's old node. */
+GAME_SECTION(NAVG_WpMovePos) void NAVG_WpMovePos(vec4 &wp, vec4 &newPos)
+{
+	vec4 ret;
+	unsigned short node;
+	int start = vec4GetWiFree(wp) & 0xffff;
+	wp = newPos;
+	node = NAVG_NodeFindClosestNode(start, newPos, 0);
+	ret = wp;
+	((navgWaypoint *)&ret)->node = node;
+	wp = ret;
+}
 
 JUNK_ASM(func_0048EC58,
 	"\tsq $2, 0x0($5)\n"

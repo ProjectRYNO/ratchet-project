@@ -331,6 +331,32 @@ struct Cylinder { // 0x80
 	/* 0x70 */ vec4 rot;
 };
 
+struct Area { // 0x30
+	/* 0x00 */ BSphere bSphere;
+	/* 0x10 */ short num_paths;
+	/* 0x12 */ short num_cuboids;
+	/* 0x14 */ short num_spheres;
+	/* 0x16 */ short num_cylinders;
+	/* 0x18 */ short num_neg_cuboids;
+	/* 0x1a */ short lastUpdateTime;
+	/* 0x1c */ int *paths;
+	/* 0x20 */ int *cuboids;
+	/* 0x24 */ int *spheres;
+	/* 0x28 */ int *cylinders;
+	/* 0x2c */ int *neg_cuboids;
+};
+
+struct AreaList { // 0x20
+	/* 0x00 */ int cnt;
+	/* 0x04 */ int *paths;
+	/* 0x08 */ int *cuboids;
+	/* 0x0c */ int *spheres;
+	/* 0x10 */ int *cylinders;
+	/* 0x14 */ int *neg_cuboids;
+	/* 0x18 */ int pad[2];
+	/* 0x20 */ Area areas[0];
+};
+
 extern Sphere *Spheres;
 extern Cylinder *Cylinders;
 

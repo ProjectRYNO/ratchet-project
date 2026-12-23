@@ -27,6 +27,14 @@ static inline float fastTrunc(float f)
 	return res;
 }
 
+// Retail max.s; SN GCC compiles a > b ? a : b to a compare and branch.
+static inline float fastMax(float a, float b)
+{
+	float res;
+	__asm__("max.s %0, %1, %2" : "=f"(res) : "f"(a), "f"(b));
+	return res;
+}
+
 // D25: a zero retail builds with addiu $x, $0, 0 (SN GCC emits daddu $x, $0, $0).
 static inline int fastZero(void)
 {

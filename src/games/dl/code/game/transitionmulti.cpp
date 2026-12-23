@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "gameglobals.h"
+#include "network/nw.h"
 
 void Moby2dReset() __asm__("Moby2dReset");
 void TransitionPost_MultiPlayer() __asm__("TransitionPost_MultiPlayer");
@@ -51,13 +52,16 @@ void DrawRectOverlay(int, int, int, int, unsigned long) __asm__("DrawRectOverlay
 void TransitionMP_DrawOverlay() __asm__("TransitionMP_DrawOverlay");
 
 
-extern int g_NW_GameSettings __asm__("g_NW_GameSettings");
-typedef struct localGameOptions {
-	/* 0x00 */ char unk00[0x3c];
-	/* 0x3c */ unsigned int weapons;
-	/* 0x40 */ char unk40[0x100];
-} localGameOptions_t;
-extern localGameOptions_t g_LocalGameOptions __asm__("g_LocalGameOptions");
+extern tNW_GameSettings *g_NW_GameSettings __asm__("g_NW_GameSettings");
+struct tNW_GameOptions { // 0x58
+	/* 0x00 */ signed char gameFlags[59];
+	/* 0x3b */ char pad3b;
+	/* 0x3c */ unsigned int weaponFlags;
+	/* 0x40 */ signed char pointValues[11];
+	/* 0x4b */ unsigned char upgradeTimerMultipliers[11];
+	/* 0x56 */ char pad56[2];
+};
+extern tNW_GameOptions g_LocalGameOptions __asm__("g_LocalGameOptions");
 int nFluxingAlpha __asm__("D_220F24") GAME_GP_DATA = 0;
 int nDir __asm__("D_220F28") GAME_GP_DATA = 0;
 float nFontYPosition __asm__("D_220F2C") GAME_GP_DATA = 0;
@@ -84,7 +88,9 @@ char *msg_string(int) __asm__("msg_string");
 char *GetMapName(int nLevel) __asm__("GetMapName");
 
 typedef struct mpTransitionText {
-	/* 0x000 */ char unk000[0x720];
+	/* 0x000 */ char unk000[0x6e0];
+	/* 0x6e0 */ char m_sWeaponsLbl[32];
+	/* 0x700 */ char m_sVehiclesLbl[32];
 	/* 0x720 */ char m_sGameLbls[7][32];
 	/* 0x800 */ char m_sGameValues[7][32];
 	/* 0x8e0 */ int m_numGameSettings;
@@ -352,7 +358,83 @@ GAME_SECTION(TransitionPost_MultiPlayer) void TransitionPost_MultiPlayer()
 	Moby2dReset();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", TransitionMP_SetupCommonRulesText);
+extern char s_fmtNumber[] __asm__("D_220F40");
+extern char s_fmtMinutes[] __asm__("D_220F48");
+char s_numPlayersStr[8] __asm__("TransitionMP_NumPlayersStr") GAME_GP_DATA = {0};
+char s_timeLimitStr[8] __asm__("TransitionMP_TimeLimitStr") GAME_GP_DATA = {0};
+extern "C" int sprintf(char *, const char *, ...);
+extern "C" char *strcpy(char *, const char *);
+void TransitionMP_SetupCommonRulesText() __asm__("TransitionMP_SetupCommonRulesText");
+GAME_SECTION(TransitionMP_SetupCommonRulesText) void TransitionMP_SetupCommonRulesText()
+{
+	int i;
+	char *pszOff;
+	char *pszOn;
+	char *pszGameType;
+	char *pszPickups;
+	i = 2;
+	strcpy(g_TransitionData_MultiplayerText.m_sWeaponsLbl, msg_string(0x116d));
+	strcpy(g_TransitionData_MultiplayerText.m_sVehiclesLbl, msg_string(0xf41));
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[0], msg_string(0x2ea3));
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[1], msg_string(0x1005));
+	if (*(unsigned char *)&g_NW_GameSettings->gameRules) {
+		strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[2], msg_string(0xf51));
+		i = 3;
+	}
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[i++], msg_string(0x2ec5));
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[i++], msg_string(0x3486));
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[i++], msg_string(0x341f));
+	strcpy(g_TransitionData_MultiplayerText.m_sGameLbls[i++], msg_string(0x3420));
+	g_TransitionData_MultiplayerText.m_numGameSettings = i;
+	pszOff = msg_string(0xf3f);
+	pszOn = msg_string(0xf3e);
+	i = 0;
+	switch (*(unsigned char *)&g_NW_GameSettings->gameRules) {
+	case 0:
+		pszGameType = msg_string(0x2ea1);
+		break;
+	case 1:
+		pszGameType = msg_string(0x23f3);
+		break;
+	case 2:
+		pszGameType = msg_string(0xf31);
+		break;
+	case 3:
+		pszGameType = msg_string(0x2ec7);
+		break;
+	case 4:
+		pszGameType = msg_string(0x2ec8);
+		break;
+	default:
+		pszGameType = pszOff;
+		break;
+	}
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[i], pszGameType);
+	i = 2;
+	sprintf(s_numPlayersStr, s_fmtNumber, (unsigned char)g_NW_GameSettings->numPlayers);
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[1], s_numPlayersStr);
+	if (*(unsigned char *)&g_NW_GameSettings->gameRules) {
+		if (g_LocalGameOptions.gameFlags[0x18]) {
+			sprintf(s_timeLimitStr, s_fmtMinutes, g_LocalGameOptions.gameFlags[0x18]);
+			i = 3;
+			strcpy(g_TransitionData_MultiplayerText.m_sGameValues[2], s_timeLimitStr);
+		} else {
+			i = 3;
+			strcpy(g_TransitionData_MultiplayerText.m_sGameValues[2], msg_string(0x1328));
+		}
+	}
+	if (g_LocalGameOptions.gameFlags[0x30]) pszPickups = msg_string(0x311a);
+	else pszPickups = (g_LocalGameOptions.gameFlags[0x2f] > 0) ? pszOn : pszOff;
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[i++], pszPickups);
+	char *pszWeapons;
+	if (g_LocalGameOptions.gameFlags[0x1f]) pszWeapons = msg_string(0x3487);
+	else if (mpIsWeaponEnabled(0x11)) pszWeapons = msg_string(0xf2c);
+	else pszWeapons = msg_string(0x3488);
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[i++], pszWeapons);
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[i++], (g_LocalGameOptions.gameFlags[0x21] > 0) ? pszOn : pszOff);
+	strcpy(g_TransitionData_MultiplayerText.m_sGameValues[i], (g_LocalGameOptions.gameFlags[0x20] > 0) ? pszOn : pszOff);
+}
+
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", TransitionMP_SetupGameRulesText);
 
@@ -529,7 +611,7 @@ GAME_SECTION(mpIsWeaponEnabled) int mpIsWeaponEnabled(unsigned int weapon)
 {
 	int enabled = 1;
 	if (g_NW_GameSettings) {
-		unsigned int weapons = g_LocalGameOptions.weapons;
+		unsigned int weapons = g_LocalGameOptions.weaponFlags;
 		if (weapon < 0x14) {
 			unsigned int bit = weapons & (1 << weapon);
 			enabled = bit != 0;

@@ -248,8 +248,16 @@ struct COLL_DAM_IN {
 	/* 0x2c */ int pad[1];
 };
 void SetCollDamIn(COLL_DAM_IN &cdi, MobyInstance *pDamager, int damageFlags, float damageHp, vec4 momentum) __asm__("SetCollDamIn");
+void CollDamageMobyDirect(MobyInstance *pMoby, COLL_DAM_IN &damIn) __asm__("CollDamageMobyDirect");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
 extern Path *Paths[] __asm__("Paths");
 int MB_IsPntInPath(vec4 pnt, int path, int error) __asm__("MB_IsPntInPath");
+extern AreaList *GameplayAreaList __asm__("GameplayAreaList");
+int FastPointInSphere(vec4 pnt, const BSphere &sphere) __asm__("FastPointInSphere");
+int MB_IsPntInCuboid(vec4 &pnt, int cuboid, vec4 *relative) __asm__("MB_IsPntInCuboid");
+int MB_IsPntInSphere(vec4 pnt, int sphere, vec4 *relative) __asm__("MB_IsPntInSphere");
+int MB_IsPntInCylinder(vec4 pnt, int cylinder, vec4 *relative) __asm__("MB_IsPntInCylinder");
+int MB_IsPntInArea(vec4 pnt, int area) __asm__("MB_IsPntInArea");
 extern MathUtilities MU __asm__("D_222010");
 s128 MB_SlerpVectors(vec4 vFrom, vec4 vTo, float fInterp, bool bNormalized) __asm__("MB_SlerpVectors");
 void MB_SpawnInit(moby *pMoby, moby *pParent) __asm__("MB_SpawnInit");
@@ -710,7 +718,37 @@ JUNK_ASM(func_00474478,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollDamageMobyDirect);
+/* Records a hit in the next CollDamage slot. A weaker hit on a moby that already has a slot
+   only adds its flags to that slot; a stronger one keeps the old flags in the new slot. */
+GAME_SECTION(CollDamageMobyDirect) void CollDamageMobyDirect(MobyInstance *pMoby, COLL_DAM_IN &damIn)
+{
+	int next = CollOutput.damage_next;
+	int prevFlags = 0;
+	if (pMoby->collDamage != 0xff) {
+		COLL_DAM_OUT *d = &CollDamage[pMoby->collDamage];
+		if (d->pMoby == pMoby) {
+			if (d->damageHp > damIn.damageHp) {
+				d->damageFlags |= damIn.damageFlags;
+				return;
+			}
+			prevFlags = d->damageFlags;
+		}
+	}
+	vecStoreZero(CollDamage[next].ip.v);
+	CollDamage[next].momentum = damIn.momentum;
+	CollDamage[next].damageFlags = damIn.damageFlags | prevFlags;
+	CollDamage[next].pDamager = damIn.pMoby;
+	CollDamage[next].damageClass = damIn.damageClass;
+	CollDamage[next].damageStrength = damIn.damageStrength;
+	CollDamage[next].damageIndex = damIn.damageIndex;
+	CollDamage[next].damageHp = damIn.damageHp;
+	CollDamage[next].damageHeroHp = damIn.damageHeroHp;
+	CollDamage[next].flags = damIn.flags;
+	CollDamage[next].pMoby = pMoby;
+	CollDamage[next].shotUID = damIn.shotUID;
+	pMoby->collDamage = next;
+	CollOutput.damage_next = (next + 1) & 0x3f;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollDamageMobyDirect___dupe2);
 
@@ -2050,7 +2088,29 @@ JUNK_ASM(func_0047BA28,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_IsPntInArea);
+/* An area is the union of its cuboids, spheres, cylinders and paths, behind a bounding sphere. */
+GAME_SECTION(MB_IsPntInArea) int MB_IsPntInArea(vec4 pnt, int area)
+{
+	Area *pArea;
+	int i;
+	if (area < 0 || area >= GameplayAreaList->cnt) return 0;
+	if (!FastPointInSphere(pnt, GameplayAreaList->areas[area].bSphere)) return 0;
+	pArea = &GameplayAreaList->areas[area];
+	for (i = 0; i < pArea->num_cuboids; i++) {
+		if (MB_IsPntInCuboid(pnt, pArea->cuboids[i], 0)) return 1;
+	}
+	for (i = 0; i < pArea->num_spheres; i++) {
+		if (MB_IsPntInSphere(pnt, pArea->spheres[i], 0)) return 1;
+	}
+	for (i = 0; i < pArea->num_cylinders; i++) {
+		if (MB_IsPntInCylinder(pnt, pArea->cylinders[i], 0)) return 1;
+	}
+	for (i = 0; i < pArea->num_paths; i++) {
+		Path *pPath = Paths[pArea->paths[i]];
+		if (PointInsideComplexPoly(*(vec4f *)&pnt, (vec4f *)(pPath + 1), pPath->nNodes)) return 1;
+	}
+	return 0;
+}
 
 GAME_SECTION(MB_GetBogeyVars) void *MB_GetBogeyVars(moby *pMoby)
 {

@@ -7,12 +7,12 @@
 #include "draw.h"
 #include "camera.h"
 #include "guber/RemoteHero.h"
-
-/* camera function table; its dltypes type is unknown */
+#include "path.h"
 
 /* camera function table; its dltypes type is unknown */
 struct CamClassDef {
-	/* 0x00 */ void *unk00[2];
+	/* 0x00 */ void *unk00;
+	/* 0x04 */ int (*activationCheck)(UpdateCam *pCam, UpdateCam *pCompare);
 	/* 0x08 */ void (*setup)(UpdateCam *);
 	/* 0x0c */ void (*update)(UpdateCam *);
 	/* 0x10 */ void (*exit)(UpdateCam *);
@@ -357,7 +357,62 @@ GAME_SECTION(Camera_runSetupToNewCam) void Camera_runSetupToNewCam(UpdateCam *pC
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_switchToNewCam);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_ActivationCheckPriority);
+extern GrindPath *GrindPaths __asm__("GrindPaths");
+int MB_IsPntInCuboid(vec4 &pnt, int cuboid, vec4 *relative) __asm__("MB_IsPntInCuboid");
+
+/* Decides whether pCam may take over from pCompare. Cases 0 and 4 share one result test, and the
+   grind camera (type 3) jumps to its "return 1". */
+GAME_SECTION(Camera_ActivationCheckPriority) int Camera_ActivationCheckPriority(int cameraIndex, UpdateCam *pCam, UpdateCam *pCompare)
+{
+	CameraControlActivation *pAct = &pCam->activation;
+	int (*pf)(UpdateCam *, UpdateCam *);
+	cameraShared *pShared;
+	GAMECAMERA *pGameCam;
+	ImportCamera *pImp;
+	camera3 *pVar;
+	Path *pPath;
+	int ret, res, type, eopTime;
+	if (pCam->activation.priority == 0) return 0;
+	pf = CamClassDefs[pCam->funcIdx].activationCheck;
+	if (pf) {
+		ret = pf(pCam, pCompare);
+		if (ret == -1) return 0;
+		if (ret == 1) return 1;
+	}
+	switch (pAct->activationType) {
+	case 1:
+	case 2:
+		if (!pAct->activate) return 0;
+	case 0:
+		if (pCompare == 0 || pCompare->activation.deactivate != 0) return 1;
+		res = pAct->priority > pCompare->activation.priority;
+		goto check;
+	case 4:
+		pShared = (cameraShared *)ImportCameras[pCam->importCameraIdx].pVar;
+		if (pCompare != 0 && pCompare->activation.deactivate == 0 && !(pAct->priority > pCompare->activation.priority)) return 0;
+		res = MB_IsPntInCuboid(GameCamera[cameraIndex].camHeroData.pos, pShared->cuboidVolume, 0);
+	check:
+		if (!res) break;
+	ret1:
+		return 1;
+	case 7:
+		pGameCam = &GameCamera[cameraIndex];
+		type = pCam->type;
+		if (type != pGameCam->camHeroData.desiredCam) return 0;
+		if (pCompare->activation.deactivate == 0 && !(pAct->priority > pCompare->activation.priority)) return 0;
+		if (type != 3) goto ret1;
+		pImp = &ImportCameras[pCam->importCameraIdx];
+		pVar = (camera3 *)pImp->pVar;
+		eopTime = pGameCam->camHeroData.EOPtime;
+		pPath = pGameCam->camHeroData.pPath;
+		if (pVar->indexPath >= 0) {
+			if (pPath != GrindPaths[pVar->indexPath].pPath) return 0;
+			if (eopTime != 0) return 0;
+		}
+		goto ret1;
+	}
+	return 0;
+}
 
 GAME_SECTION(Camera_Exit) void Camera_Exit(UpdateCam *pCam)
 {

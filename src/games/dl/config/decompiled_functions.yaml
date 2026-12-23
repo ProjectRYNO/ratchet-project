@@ -495,6 +495,16 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  TransitionMP_SetupCommonRulesText: 0x0054B5C8
+  Vendor_PurchaseItem: 0x004E7000
+  AcquireResources: 0x0048AA30
+  Camera_ActivationCheckPriority: 0x0043AD00
+  MB_IsPntInArea: 0x0047BA40
+  QueuePifLoad: 0x00464778
+  ParseParticleTexs: 0x00461570
+  CollDamageMobyDirect: 0x00474488
+  Contrail_Init: 0x00452CB8
+  NAVG_WpMovePos: 0x0048EC08
   MB_computeLobVelocity: 0x00474E20
   DistBetweenPoints: 0x00495778
   sound_CamOfs: 0x004DFFA0
@@ -11297,6 +11307,9 @@ rodata:
     slots:
       - {object: game/posteffects, function: PostEffects_GetFbTex, section: .game_PostEffects_GetFbTex.rodata, start: 0x003D3330, end: 0x003D3350}
       - {object: game/stream, function: GetLocs, section: .game_GetLocs.rodata, start: 0x003D0F80, end: 0x003D0F9C}
+      - {object: game/stream, function: AcquireResources, section: .game_AcquireResources.rodata, start: 0x003D0F60, end: 0x003D0F7C}
+      - {object: game/vendor, function: Vendor_PurchaseItem, section: .game_Vendor_PurchaseItem.rodata, start: 0x003D2F20, end: 0x003D2F50}
+      - {object: game/transitionmulti, function: TransitionMP_SetupCommonRulesText, section: .game_TransitionMP_SetupCommonRulesText.rodata, start: 0x003D4E00, end: 0x003D4E14}
       - {object: game/credits, function: _credits_update, section: .game__credits_update.rodata, start: 0x003CFFB0, end: 0x003CFFD0}
       - {object: game/fonts, function: FontGetUnicodeCharacter, section: .game_FontGetUnicodeCharacter.rodata, start: 0x003D0550, end: 0x003D0570}
       - {object: game/guber/GadgetBox, function: MPUpgradeGadget, section: .game_MPUpgradeGadget.rodata, start: 0x003d4d40, end: 0x003d4d7c}
@@ -11329,6 +11342,7 @@ rodata:
       - {object: game/missionload, function: UpdateMissionLoad, section: .game_UpdateMissionLoad.rodata, start: 0x003D34E0, end: 0x003D34FC}
       - {object: game/mode_level, function: MODELEVEL_HandleOcclusionExceptions, section: .game_MODELEVEL_HandleOcclusionExceptions.rodata, start: 0x003D0E30, end: 0x003D0E7C}
       - {object: game/actuator, function: actuator_CalcPower, section: .game_actuator_CalcPower.rodata, start: 0x003CFF50, end: 0x003CFF68}
+      - {object: game/camera, function: Camera_ActivationCheckPriority, section: .game_Camera_ActivationCheckPriority.rodata, start: 0x003CFF70, end: 0x003CFF90}
       - {object: game/pause, function: GetFormattedPlanetName, section: .game_GetFormattedPlanetName.rodata, start: 0x003D1160, end: 0x003D11C4}
   asm/build/core.data/091E80.rodata:
     slots:

@@ -99,6 +99,36 @@ struct ImportCamera { // 0x20
 	/* 0x1c */ void *pVar;
 };
 
+struct cameraShared { // 0x20
+	/* 0x00 */ float leadStrength;
+	/* 0x04 */ void *pCam;
+	/* 0x08 */ spherelink sphereVolume;
+	/* 0x0c */ int cuboidVolume;
+	/* 0x10 */ cylinderlink cylinderVolume;
+	/* 0x14 */ int pathLink;
+	/* 0x18 */ float focusHeight;
+	/* 0x1c */ unsigned char priority;
+	/* 0x1d */ unsigned char blendTypeIn;
+	/* 0x1e */ unsigned char blendTypeOut;
+	/* 0x1f */ unsigned char activationType;
+};
+
+typedef int grindlink;
+
+struct camera3 { // 0x40
+	/* 0x00 */ cameraShared s;
+	/* 0x20 */ int camPath;
+	/* 0x24 */ grindlink indexPath;
+	/* 0x28 */ int camRefPath;
+	/* 0x2c */ int indexRefPath;
+	/* 0x30 */ int followType;
+	/* 0x34 */ short inited;
+	/* 0x36 */ short dir;
+	/* 0x38 */ float closestOfs;
+	/* 0x3c */ char grindZip;
+	/* 0x3d */ char pad[3];
+};
+
 union CamCtrl { // 0x280
 	/* 0x000 */ unsigned char data[640];
 };

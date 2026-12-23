@@ -10,6 +10,7 @@
 #include "fs.h"
 #include "iopload.h"
 #include "skyfunc.h"
+#include "loaders.h"
 
 
 struct MobyClass;
@@ -239,7 +240,45 @@ GAME_SECTION(SwizzleTextureInPlace) void SwizzleTextureInPlace(char *tex_data, i
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseParticleTexs);
+struct PartTex { // 0x8
+	/* 0x00 */ int pal;
+	/* 0x04 */ int tex;
+};
+extern PartTex PartTexs[128] __asm__("PartTexs");
+/* Defined elsewhere: retail reaches it through $gp only in delay slots, where the assembler
+   cannot expand the load into a lui pair. */
+extern int PartTexCnt __asm__("PartTexCnt");
+extern char *PartClassTexs[150] __asm__("PartClassTexs");
+extern char PartClassData[256] __asm__("PartClassData");
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+void ParseParticleTexs(int *part_defs, char *tex_base, int *tex_defs, int tex_cnt) __asm__("ParseParticleTexs");
+
+/* Relocates the particle class texture offsets into PartClassData, copies the class data
+   there, and builds the PartTexs table from the GS locations of each palette and texture. */
+GAME_SECTION(ParseParticleTexs) void ParseParticleTexs(int *part_defs, char *tex_base, int *tex_defs, int tex_cnt)
+{
+	int class_cnt = part_defs[0];
+	int class_ofs = part_defs[2];
+	int class_size = part_defs[3];
+	int *ofs = part_defs + 4;
+	int i;
+	for (i = 0; i < class_cnt; i++, ofs++) {
+		if (*ofs == 0) {
+			PartClassTexs[i] = PartClassData;
+		} else {
+			PartClassTexs[i] = (char *)(*ofs - (class_ofs - (int)PartClassData));
+		}
+	}
+	FastMemCopy(PartClassData, (char *)part_defs + class_ofs, class_size);
+	for (PartTexCnt = 0; PartTexCnt < tex_cnt; PartTexCnt++) {
+		int pal_loc = *tex_defs++;
+		int pal_fmt = *tex_defs++;
+		int tex_loc = *tex_defs++;
+		int uv_size = *tex_defs++;
+		PartTexs[PartTexCnt].pal = (int)(tex_base + pal_loc) * 16 + pal_fmt;
+		PartTexs[PartTexCnt].tex = (int)(tex_base + tex_loc) * 16 + skyLog2(uv_size);
+	}
+}
 
 void ParseEffectTexs(int *, int) __asm__("ParseEffectTexs");
 GAME_SECTION(ParseEffectTexs) void ParseEffectTexs(int *, int)
@@ -816,7 +855,59 @@ GAME_SECTION(PopMobyStack) void PopMobyStack()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", QueuePifLoad);
+extern int GSloc __asm__("GSloc");
+extern int GifLoadCnt __asm__("GifLoadCnt");
+extern GifLoad GifLoads[64] __asm__("GifLoads");
+extern unsigned long g_emergency_texture __asm__("g_emergency_texture");
+
+/* Reserves GS memory for a PIF2 texture, queues its upload and returns its TEX0. The GSloc
+   store before the TEX0 math makes retail reload uLog and vLog from pp. */
+GAME_SECTION(QueuePifLoad) unsigned long QueuePifLoad(PifHeader *pPif)
+{
+	PifParser pp;
+	unsigned long tex0;
+	int Format, gsPal, gsTex, tex_size, tbw, err;
+	Format = pPif->texFormat & 0x7f;
+	int cSize = 0x400;
+	if (Format == 0x14) cSize = 0x40;
+	int uLog = skyLog2(pPif->uSize);
+	int vLog = skyLog2(pPif->vSize);
+	pp.pClut = (char *)pPif + 0x20;
+	pp.pTex[0] = (char *)pPif + 0x20 + cSize;
+	pp.cSize = cSize;
+	pp.uLog = uLog;
+	pp.vLog = vLog;
+	err = 0;
+	if (pPif->pifID != 0x50494632 || (unsigned)(Format - 0x13) > 1 || (unsigned)(uLog - 3) > 6 || (unsigned)(vLog - 3) > 6) err = 1;
+	if (err) return g_emergency_texture;
+	gsPal = GSloc >> 8;
+	if (Format == 0x14) GSloc += 0x100;
+	else GSloc += 0x400;
+	gsTex = GSloc >> 8;
+	if (pp.uLog == pp.vLog) {
+		tex_size = 1 << (pp.vLog * 2);
+	} else {
+		tex_size = 1 << (((pp.uLog > 5) ? pp.uLog : 6) + ((pp.vLog > 5) ? pp.vLog : 6));
+	}
+	if (Format == 0x14) tex_size >>= 1;
+	GSloc += tex_size;
+	tbw = pp.uLog - 6;
+	if (tbw < 0) tbw = 0;
+	tbw = 1 << tbw;
+	tex0 = (long)gsTex | (long)tbw << 14 | (long)Format << 20 | (long)pp.uLog << 26 | (long)pp.vLog << 30 | (long)1 << 34 | (long)gsPal << 37 | (long)4 << 61;
+	if (GifLoadCnt < 0x40) {
+		GifLoads[GifLoadCnt].pal = pp.pClut;
+		GifLoads[GifLoadCnt].palFmt = 0;
+		GifLoads[GifLoadCnt].texFmt = pPif->texFormat;
+		GifLoads[GifLoadCnt].ploc = gsPal;
+		GifLoads[GifLoadCnt].tex = pp.pTex[0];
+		GifLoads[GifLoadCnt].uLog = pp.uLog;
+		GifLoads[GifLoadCnt].vLog = pp.vLog;
+		GifLoads[GifLoadCnt].tloc = gsTex;
+		GifLoadCnt++;
+	}
+	return tex0;
+}
 
 GAME_SECTION(ResetLevelData) void ResetLevelData()
 {

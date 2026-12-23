@@ -4,6 +4,8 @@
 #include "wad.h"
 #include "sound.h"
 #include "stream.h"
+#include "mobyutil.h"
+#include "mathfunc_inline.h"
 
 
 struct MobyInstance;
@@ -61,6 +63,10 @@ struct SoundChannelHandle {
 	/* 0x00 */ unsigned int handle;
 };
 SoundChannelHandle *sound_GetChannelFromHandle(short) __asm__("sound_GetChannelFromHandle");
+extern SoundGlobals Sound __asm__("Sound");
+int sound_GetFreeChannel(MobyInstance *) __asm__("sound_GetFreeChannel");
+short sound_CreateHandle(int) __asm__("sound_CreateHandle");
+extern "C" void snd_PlayVAGStreamByLocEx_CB(int, int, int, int, int, int, int, int, int, int, void (*)(unsigned int, unsigned long), unsigned long);
 
 extern "C" void *memset(void *, int, unsigned int);
 extern "C" int sceGsSyncV(int);
@@ -401,7 +407,75 @@ GAME_SECTION(Initialize___dupe3) void StreamInterface::Initialize(Stream *stream
 	stream->m_owner = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", AcquireResources);
+GAME_SECTION(AcquireResources) unsigned int StreamInterface::AcquireResources(Stream *stream)
+{
+	unsigned int ret;
+	int left;
+	int right;
+	char sz_filename[64];
+	int vol_group;
+	unsigned char channel;
+	int s_flags;
+	long pvs_flags;
+	ret = 0;
+	GetLocs(stream->m_track_id, stream->m_type, &left, &right, sz_filename);
+	switch (stream->m_type) {
+	case 0:
+	case 1:
+	case 2:
+		if (stream->m_owner) vol_group = 8;
+		else if (stream->m_flags & 1) vol_group = 6;
+		else vol_group = 7;
+		break;
+	case 6:
+		vol_group = (stream->m_flags >> 2) & 1;
+		break;
+	case 4:
+		vol_group = 0;
+		break;
+	case 3:
+	case 5:
+	default:
+		vol_group = 2;
+		break;
+	}
+	if (left) {
+		channel = sound_GetFreeChannel(stream->m_owner);
+		if (channel != 0xff) {
+			s_flags = 0;
+			stream->m_sound_handle = sound_CreateHandle(channel);
+			Sound.channels[channel].def = (SoundDef *)stream->m_sd;
+			Sound.channels[channel].index = ((short *)stream->m_sd)[0xd];
+			Sound.channels[channel].def_index = -1;
+			Sound.channels[channel].volumeMod = 0x400;
+			MobyInstance *owner = stream->m_owner;
+			Sound.channels[channel].pitchMod = 0;
+			Sound.channels[channel].pAmbient = 0;
+			Sound.channels[channel].pMoby = owner;
+			Sound.channels[channel].offset.v = 0;
+			if (stream->m_owner) {
+				vec4 &v_ = Sound.channels[channel].pos;
+				v_ = stream->m_owner->pos;
+				((float *)&v_)[2] += 1.0f;
+			} else {
+				s_flags = 0x11;
+				vecStoreZero(Sound.channels[channel].pos.v);
+			}
+			Sound.channels[channel].handle = -1;
+			Sound.channels[channel].flags = s_flags;
+			Sound.channels[channel].status = 8;
+			Sound.channels[channel].pitch = 0;
+			Sound.channels[channel].occlpos = 0;
+			ret = 1;
+			pvs_flags = 1;
+			if (stream->m_flags & 2) pvs_flags = 5;
+			snd_PlayVAGStreamByLocEx_CB(left, right, 0, 0, 0x400, 0, vol_group, 0, 0, pvs_flags, StreamInterface3::Callback_PlayVAGStreamByLoc, stream->m_stream_handle);
+			stream->m_state = 3;
+		}
+	}
+	return ret;
+}
+
 
 GAME_SECTION(Start___dupe2) void StreamInterface::Start(Stream *stream)
 {

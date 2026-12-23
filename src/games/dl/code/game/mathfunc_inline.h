@@ -606,6 +606,19 @@ static inline void vecStore(s128 &dst, s128 v)
 	VU0_ASM("sqc2 %1, %0" : "=m"(dst) : "j"(v));
 }
 
+/* dst = 0 with one sq $0; a C zero goes through por first. */
+static inline void vecStoreZero(s128 &dst)
+{
+	register s128 zero __asm__("$0");
+	dst = zero;
+}
+
+/* The same store as an asm statement, which the scheduler places differently. */
+static inline void vecStoreZeroAsm(s128 &dst)
+{
+	__asm__("sq $0, %0" : "=m"(dst));
+}
+
 /* Load to a GPR. */
 static inline s128 vecLoadGpr(const s128 &src)
 {

@@ -4,6 +4,7 @@
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
+#include "FXUtil.h"
 
 
 
@@ -852,7 +853,30 @@ GAME_SECTION(CubicLineSet_InitAsLightning) void CubicLineSet_InitAsLightning(voi
 	CubicLineSet_Init(self, lineSet, iNumLineEndPoints, 0, 1, false);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", Contrail_Init);
+GAME_SECTION(Contrail_Init) void Contrail_Init(void *self, vec4 vInitPos, FXU_ContrailInstance_t *pTrail, FXU_ContrailStyle_t *pStyle, FXU_ContrailDataPoint_t *pDataPoints, int iNumDataPoints, unsigned char *pcDataPointFades)
+{
+	pTrail->pStyle = pStyle;
+	pTrail->pDataPoints = pDataPoints;
+	pTrail->pcDataPointFades = pcDataPointFades;
+	pTrail->iNumDataPoints = iNumDataPoints;
+	pTrail->iNumContrailPoints = 1;
+	pTrail->iLastAddedPoint = 0;
+	pDataPoints[0].vPos.x = vecLowFloat(vInitPos.v);
+	pDataPoints[0].vPos.y = vecYFloat(vInitPos.v);
+	pDataPoints[0].vPos.z = vecZFloat(vInitPos.v);
+	pTrail->pDataPoints[0].fDistToPrevPos = 0.0f;
+	if (pTrail->pcDataPointFades) {
+		int frames = pStyle->iOptionalDataPointFadeFrames;
+		if (frames > 255) frames = 255;
+		pStyle->iOptionalDataPointFadeFrames = (frames >= 2) ? frames : 2;
+		pTrail->pcDataPointFades[0] = 0;
+	}
+	pTrail->vLastUpdatePos = vInitPos;
+	vecStoreZeroAsm(pTrail->vCenterLineDir.v);
+	pTrail->fHeadTextureOfs = 0.0f;
+	pStyle->fAddPointSideDistThresholdSquared = pStyle->fAddPointSideDistThreshold * pStyle->fAddPointSideDistThreshold;
+	pStyle->fDataPointFadeFramesFactor = 1.0f / (float)pStyle->iOptionalDataPointFadeFrames;
+}
 
 JUNK_ASM(func_00452D70,
 	"\taddiu $29, $29, 0x20\n"
