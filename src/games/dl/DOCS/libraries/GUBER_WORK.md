@@ -1,6 +1,26 @@
 # Guber recovery and coordination
 
-Updated 2026-12-19. Ready for Claude to resume.
+Updated 2026-12-23. Claude owns the game root.
+
+## December 23 verification against 3af5778
+
+Still 387/399. RelativeZAngle uses an unpinned yPair and wordsYzxFree
+for the ground normal. The old and cleaned drafts linked to identical
+ELFs. Both differ from retail by the same seven words (25 bytes).
+The default full link retains the 726-byte baseline outside Guber.
+No gameplay test ran.
+
+Local verification used build/guber-work/verify23.py in projectryno-svo75
+and /tmp/guber-dec23-077lyop4. Line breaks (lin23.py), incoming pointer
+and zero transfers (pro23.py), and arithmetic scheduling (mid23.py and
+late23.py) did not reduce the count. Next inspect scheduler dependencies
+for the incoming pointer copy and the two arithmetic pairs.
+
+Ghidra DL_Retail_BootELF_974.65.elf confirmed the ResetHero reference
+from 0x00512480 to 0x00526520. No references were recorded to 0x00526518
+or 0x0052651c. Prototype game_dl/guber/Hero.cpp line 22635 identifies
+mpFPSCam_NetTargeting. Keep the two preceding words in the slot until
+their ownership is clear.
 
 ## Read first, December 19 checkpoint
 
