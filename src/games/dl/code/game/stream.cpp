@@ -119,6 +119,9 @@ extern int g_sceneSpeechRight[] __asm__("D_001CFB04");
 /* &g_wadLevelScene.scenes[0].speech_r: retail loads this address on its own */
 extern unsigned char SettingsLanguage[] __asm__("D_171DF5");
 
+/* array view: retail rereads ms_unique_id after the handle store */
+extern unsigned short ms_unique_idV[1] __asm__("D_21F35C");
+
 GAME_SECTION(InitSoundDef) void InitSoundDef(SoundDef *p_def)
 {
 	p_def->minRange = 0.0f;
@@ -372,7 +375,19 @@ GAME_SECTION(GetStreamFromHandle) Stream *StreamInterface::GetStreamFromHandle(u
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", CreateHandle);
+GAME_SECTION(CreateHandle) unsigned int StreamInterface::CreateHandle(Stream *stream)
+{
+	unsigned int stream_handle;
+	unsigned short id = ms_unique_id;
+
+	stream->m_unique_id = id;
+	stream_handle = (id << 16) | ((unsigned int)stream - (unsigned int)m_streams) / sizeof(Stream);
+	stream->m_stream_handle = stream_handle;
+	register int inc __asm__("$3") = ms_unique_idV[0] + 1;
+	register unsigned int next __asm__("$4") = (unsigned short)inc;
+	ms_unique_id = next % 0xfffe;
+	return stream_handle;
+}
 
 GAME_SECTION(Initialize___dupe3) void StreamInterface::Initialize(Stream *stream)
 {

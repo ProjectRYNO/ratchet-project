@@ -752,6 +752,24 @@ static inline s128 wordsYzxFree(s128 v)
 	return res;
 }
 
+/* v.y as a float: prot3w then mtc1 of the low word. */
+static inline float vecYFloat(s128 v)
+{
+	float res;
+	s128 t;
+	MMI_OP("prot3w %1, %2\n\tmtc1 %1, %0" : "=f"(res), "=&r"(t) : "r"(v));
+	return res;
+}
+
+/* v.z as a float: pextuw then mtc1 of the low word. */
+static inline float vecZFloat(s128 v)
+{
+	float res;
+	s128 t;
+	MMI_OP("pextuw %1, $0, %2\n\tmtc1 %1, %0" : "=f"(res), "=&r"(t) : "r"(v));
+	return res;
+}
+
 /* Sine in x and cosine in y of angle.x. */
 static inline s128 vecSinCos(s128 angle)
 {

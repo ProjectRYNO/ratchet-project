@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
+#include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "move.h"
 
@@ -131,6 +132,9 @@ typedef GroupSpawnData *(*getSpawnData_t)(moby *);
 
 
 
+int MB_Move_2(moby *pMoby, s128 targetPos, float speed) __asm__("MB_Move_2___dupe2");
+float FastArcTan(float, float) __asm__("FastArcTan");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_Move_2);
 
 JUNK_ASM(func_00480EB8,
@@ -139,7 +143,15 @@ JUNK_ASM(func_00480EB8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_Move_2___dupe2);
+GAME_SECTION(MB_Move_2___dupe2) int MB_Move_2(moby *pMoby, s128 targetPos, float speed)
+{
+	s128 pos = pMoby->pos.v;
+	float tx = vecLowFloat(targetPos);
+	float px = vecLowFloat(pos);
+	float py = vecYFloat(pos);
+	float ty = vecYFloat(targetPos);
+	return MB_Move_2(pMoby, targetPos, speed, FastArcTan(tx - px, ty - py), 0);
+}
 
 GAME_SECTION(MB_Stand_2) int MB_Stand_2(moby *pMoby)
 {

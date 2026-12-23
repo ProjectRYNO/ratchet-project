@@ -205,6 +205,8 @@ static inline int skyLog2(int value)
 /* one-element array: retail reloads the end pointer after every store in the loop, as for an aggregate */
 extern MobyInstance *MobyInstanceEndView[1] __asm__("MobyInstanceEnd");
 
+extern s128 MobyTexLookup[] __asm__("MobyTexLookup");
+
 GAME_SECTION(IsSceneLevel) bool IsSceneLevel()
 {
 	return false;
@@ -545,7 +547,85 @@ GAME_SECTION(ParseMobyGifs) void ParseMobyGifs(void *packets, short *tex_defs, c
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseMobyClass);
+GAME_SECTION(ParseMobyClass) void ParseMobyClass(MobyClass *pClass, short *tex_defs, char *tex_refs, int oClass)
+{
+	int total_packet_cnt;
+	int i;
+	int *pi;
+	int iseq;
+	total_packet_cnt = pClass->packet_cnt_0 + pClass->packet_cnt_1 + pClass->metal_cnt + pClass->packet_cnt_2;
+	if (pClass->bangles) {
+		char *pbangles = (char *)pClass + pClass->bangles * 0x10;
+		total_packet_cnt += ((unsigned char *)pbangles)[1];
+	}
+	if (pClass->packets) {
+		pClass->packets = (char *)pClass + (int)pClass->packets;
+		pi = (int *)pClass->packets;
+		for (i = 0; i < total_packet_cnt; i++) {
+			pi[0] = pi[0] + (int)pClass;
+			pi[2] = pi[2] + (int)pClass;
+			pi += 4;
+		}
+	}
+	if (pClass->collision) pClass->collision = (short *)((char *)pClass + (int)pClass->collision);
+	if (pClass->skeleton) pClass->skeleton = (char *)pClass + (int)pClass->skeleton;
+	if (pClass->common_trans) pClass->common_trans = (char *)pClass + (int)pClass->common_trans;
+	if (pClass->anim_joints) {
+		int jointCnt;
+		pClass->anim_joints = (char *)pClass + (int)pClass->anim_joints;
+		jointCnt = *(int *)pClass->anim_joints;
+		for (i = 0; i < jointCnt; i++) ((int *)pClass->anim_joints)[i + 1] = ((int *)pClass->anim_joints)[i + 1] + (int)pClass;
+	}
+	if (pClass->gif_usage) {
+		unsigned char *pgif;
+		pClass->gif_usage = (char *)pClass + (int)pClass->gif_usage;
+		pgif = (unsigned char *)pClass->gif_usage;
+		for (;; pgif += 0x10) {
+			unsigned char *ptex = pgif;
+			*(int *)(pgif + 0xc) = *(int *)(pgif + 0xc) + (int)pClass;
+			while (*ptex != 0xff) {
+				*ptex = tex_refs[*ptex];
+				ptex++;
+			}
+			if (*(int *)(pgif + 0xc) < 0) break;
+		}
+	}
+	if (pClass->team_texs) {
+		int tex_cnt = pClass->team_texs >> 4;
+		int pal_cnt = pClass->team_texs & 0xf;
+		unsigned short *pal_refs = (unsigned short *)((char *)pClass->gif_usage - pal_cnt * tex_cnt * 0x400 - 0x10);
+		int it;
+		for (it = 0; it < tex_cnt; it++) {
+			if (tex_defs) {
+				int pal_loc = tex_defs[(unsigned char)tex_refs[it] * 8 + 5] + (GSmem.perm_bank >> 8);
+				pal_refs[it] = pal_loc;
+			} else {
+				pal_refs[it] = (ViewerGsRegs[(unsigned char)tex_refs[it] * 3] >> 37) & 0x3fff;
+			}
+		}
+	}
+	if (pClass->sound_defs) pClass->sound_defs = (SoundDef *)((char *)pClass + (int)pClass->sound_defs);
+	for (iseq = 0; iseq < pClass->seq_cnt; iseq++) {
+		int *pseq = (int *)&pClass->seqs[iseq];
+		if (*pseq) {
+			char *seq = (char *)pClass + *pseq;
+			*pseq = (int)seq;
+			if (((unsigned char *)seq)[0x13]) return;
+			if (!pClass->joint_cnt && 1 < ((unsigned char *)seq)[0x10]) seq[0x10] = 1;
+			if (*(int *)(seq + 0x18)) {
+				int *ptrig = (int *)(seq + *(int *)(seq + 0x18));
+				*(int **)(seq + 0x18) = ptrig;
+				if (ptrig[0]) ptrig[0] = (int)seq + ptrig[0];
+				if ((*(int **)(seq + 0x18))[1]) (*(int **)(seq + 0x18))[1] = (int)seq + (*(int **)(seq + 0x18))[1];
+			}
+			if (*(int *)(seq + 0x14)) *(int *)(seq + 0x14) = (int)seq + *(int *)(seq + 0x14);
+			if (*(int *)(seq + 0x1c)) *(int *)(seq + 0x1c) = (int)seq + *(int *)(seq + 0x1c);
+		}
+	}
+	if (oClass >= 0) MobyTexLookup[((unsigned char *)MobyClassLookup)[oClass]] = *(s128 *)tex_refs;
+	if (pClass->packets) ParseMobyGifs(pClass->packets, tex_defs, tex_refs, total_packet_cnt);
+	if (pClass->mode_bits2 == 0xff) pClass->mode_bits2 = 0;
+}
 
 GAME_SECTION(ParseMoby) void ParseMoby(char *data, short *tex_defs, char *tex_refs, int oClass)
 {

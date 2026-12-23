@@ -17,6 +17,16 @@ static inline float fastAbs(float f)
 	return res;
 }
 
+// Retail truncates inside the FPU (cvt.w.s, then cvt.s.w); SN GCC's (float)(int)f goes
+// through a GPR (mfc1/mtc1). The assembler encodes cvt.w.s as the R5900 trunc.w.s.
+static inline float fastTrunc(float f)
+{
+	float res;
+	__asm__("cvt.w.s %0, %1" : "=f"(res) : "f"(f));
+	__asm__("cvt.s.w %0, %0" : "+f"(res));
+	return res;
+}
+
 // D25: a zero retail builds with addiu $x, $0, 0 (SN GCC emits daddu $x, $0, $0).
 static inline int fastZero(void)
 {

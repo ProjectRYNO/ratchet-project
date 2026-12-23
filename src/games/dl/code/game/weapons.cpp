@@ -190,6 +190,22 @@ int WPN_pwrend __asm__("WPN_pwrend") GAME_GP_DATA = 0;
 int WPN_scrollTimer __asm__("WPN_scrollTimer") GAME_GP_DATA = 0;
 void WPN_FontScroll() __asm__("WPN_FontScroll");
 
+/* Retail rebuilds the (5, 5, 5, 0) vector on every pass in $4-$7, so the constants
+   are volatile single-instruction loads that the loop optimizer cannot hoist. */
+static inline int luiBits(int hi)
+{
+	int r;
+	__asm__ __volatile__("lui %0, %1" : "=r"(r) : "i"(hi));
+	return r;
+}
+static inline int zeroBits()
+{
+	int r;
+	__asm__ __volatile__("addiu %0, $0, 0" : "=r"(r));
+	return r;
+}
+void WPN_DeleteMoby(moby *altMoby) __asm__("WPN_DeleteMoby");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DrawReticule);
 
 JUNK_ASM(func_004E9490,
@@ -588,7 +604,40 @@ GAME_SECTION(WPN_SetOClass) void WPN_SetOClass(moby *pMoby, int oClass)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CreateMoby);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_DeleteMoby);
+GAME_SECTION(WPN_DeleteMoby) void WPN_DeleteMoby(moby *altMoby)
+{
+	int iNumReserve = 4;
+	if (altMoby) iNumReserve = 1;
+	if (iNumReserve) {
+		int i = iNumReserve;
+		WPN_UpgradeModeVars *umv = &_WPN_umv;
+		moby **pp = umv->pReserveMoby;
+		do {
+			moby *pMoby = altMoby;
+			if (!pMoby) pMoby = *pp;
+			WPN_SetOClass(pMoby, 0x3ef);
+			pp++;
+			{
+				register s128 _xy __asm__("$3");
+				register s128 _zw __asm__("$2");
+				s128 five;
+				register int _tmp2 __asm__("$5") = luiBits(0x40a0);
+				register int _tmp1 __asm__("$4") = luiBits(0x40a0);
+				MMI_OP("pextlw %0, %1, %2" : "=r"(_xy) : "r"(_tmp2), "r"(_tmp1));
+				register int _tmp4 __asm__("$7") = zeroBits();
+				register int _tmp3 __asm__("$6") = luiBits(0x40a0);
+				MMI_ASM("pextlw %0, %1, %2" : "=r"(_zw) : "r"(_tmp4), "r"(_tmp3));
+				MMI_OP("pcpyld %0, %1, %2" : "=r"(five) : "r"(_zw), "r"(_xy));
+				i--;
+				register unsigned short mb __asm__("$8") = pMoby->modeBits;
+				pMoby->modeBits = mb | 0x43;
+				pMoby->pos.v = vecCopyXyzFree(pMoby->pos.v, five);
+			}
+			pMoby->collData = 0;
+			pMoby->updateDist = 0xff;
+		} while (i);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpgradeModeUpdate);
 

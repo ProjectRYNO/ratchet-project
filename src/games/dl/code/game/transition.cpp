@@ -569,7 +569,20 @@ GAME_SECTION(Transition_PostDraw) void Transition_PostDraw()
 	DrawScreenOverlay(0, 0, 0, (int)(g_TransitionFade * 128.0f));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_Update);
+GAME_SECTION(Transition_Update) bool Transition_Update(bool bLevelLoadAlmostDone_)
+{
+	gameMode = 6;
+	Space.timer++;
+	register bool bDone __asm__("$17") = g_fnTransitionUpdate();
+	if (g_TransitionFlags & 0x10) {
+		UpdateParts();
+	}
+	if (g_fnTransitionPostUpdate) {
+		g_fnTransitionPostUpdate(bLevelLoadAlmostDone_);
+	}
+	worldUpdateTime++;
+	return bDone;
+}
 
 GAME_SECTION(Transition_DefaultDraw) void Transition_DefaultDraw(bool bLevelLoadAlmostDone_)
 {

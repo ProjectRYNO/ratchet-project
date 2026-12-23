@@ -1,6 +1,9 @@
 #include "common.h"
 #include "game_section.h"
 #include "path.h"
+#include "mathfunc_inline.h"
+#include "fastfunc.h"
+#include "game_vu0.h"
 
 
 int StepPathNode(Path *, int, int, int) __asm__("StepPathNode");
@@ -27,7 +30,54 @@ GAME_SECTION(StepPathNode) int StepPathNode(Path *path, int node, int step, int 
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", GetPathPoint);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", DistBetweenPoints);
+/* Nonzero when a and b are within thresh of each other in z. Retail returns int and
+   narrows it into a u8 (andi 0xff); a bool here compiles to sltu or no mask at all. */
+static inline int zWithin(s128 a, s128 b, float thresh)
+{
+	return fastAbs(vecZFloat(a) - vecZFloat(b)) < thresh;
+}
+
+GAME_SECTION(DistBetweenPoints) float DistBetweenPoints(vec4 a, vec4 b, float use2Dthresh)
+{
+	s128 lenSq[1];
+	s128 res[1];
+	float dist;
+	s128 pa = a.v;
+	s128 pb = b.v;
+	if (use2Dthresh > 0.0f) {
+		u8 flat = zWithin(a.v, b.v, use2Dthresh);
+		if (flat) {
+			/* Nearly level: measure in the xy plane only. */
+			s128 d;
+			s128 s;
+			d = vecSub3(pa, pb);
+			s = vecSquare(d);
+			s = vecSum2(s);
+			qSqrt(s);
+			lenSq[0] = s;
+			qWait();
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(s));
+			dist = vecLowFloat(s);
+			res[0] = s;
+			return dist;
+		}
+	}
+	{
+		s128 d;
+		s128 one;
+		d = vecSub3(pa, pb);
+		d = vecSquareSelf(d);
+		one = vecOne();
+		one = vecSum3(one, d);
+		qSqrt(one);
+		lenSq[0] = one;
+		qWait();
+		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(one));
+		res[0] = one;
+		dist = vecLowFloat(vecToGprFree(one));
+	}
+	return dist;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", ClosestPointOnSegment2D);
 

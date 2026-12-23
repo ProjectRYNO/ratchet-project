@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "draw.h"
 #include "gameglobals.h"
 #include "hud.h"
 #include "globals.h"
@@ -60,6 +61,13 @@ void Hud_SendResidentBank(int bank, char *ram, int immediate) __asm__("Hud_SendR
 
 
 
+
+extern int GSloc __asm__("GSloc");
+extern int GifLoadCnt __asm__("GifLoadCnt");
+extern GifLoad GifLoads[64] __asm__("GifLoads");
+extern int GSlocV[1] __asm__("GSloc");
+/* array view: retail reloads GSloc after the gsram store */
+extern int GifLoadCntV[1] __asm__("GifLoadCnt");
 
 GAME_SECTION(Hud_HeapAlloc) void *Hud_HeapAlloc(int size)
 {
@@ -141,7 +149,61 @@ GAME_SECTION(GetIconFrame) int GetIconFrame(int icon, int frame)
 	return frame_index;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", GetFrameTex);
+/* array view: retail rereads GifLoadCnt after the gsram store */
+unsigned long GetFrameTex(int index) __asm__("GetFrameTex");
+GAME_SECTION(GetFrameTex) unsigned long GetFrameTex(int index)
+{
+	framePal_t *pPal;
+	frameTex_t *pTex;
+	int load;
+	int tbw;
+	int tformat;
+	int tex_size;
+	load = 0;
+	pPal = &Hud.pals[Hud.frames[index].hPal];
+	pTex = &Hud.texs[Hud.frames[index].hTex];
+	if (pPal->gsram == 0 || pTex->gsram == 0) {
+		int i = GifLoadCnt;
+		GifLoads[i].pal = pPal->ram;
+		GifLoads[i].texFmt = 0x13;
+		GifLoads[i].palFmt = 0;
+		GifLoads[i].ploc = 0x3ff0;
+		GifLoads[i].tex = pPal->ram;
+		GifLoads[i].uLog = 5;
+		GifLoads[i].vLog = 5;
+		GifLoads[i].tloc = 0x3ff0;
+	}
+	if (pPal->gsram == 0) {
+		pPal->gsram = GSloc >> 8;
+		GSloc = GSlocV[0] + 0x400;
+		if (GifLoadCntV[0] < 0x40) {
+			load = 1;
+			GifLoads[GifLoadCntV[0]].pal = pPal->ram;
+			GifLoads[GifLoadCntV[0]].texFmt = 0x13;
+			GifLoads[GifLoadCntV[0]].palFmt = 0;
+			GifLoads[GifLoadCntV[0]].ploc = pPal->gsram;
+		}
+	}
+	if (pTex->gsram == 0) {
+		pTex->gsram = GSloc >> 8;
+		tex_size = (pTex->uLog < pTex->vLog) ? pTex->vLog : pTex->uLog;
+		GSlocV[0] += 1 << (tex_size * 2);
+		if (GifLoadCntV[0] < 0x40) {
+			load = 1;
+			GifLoads[GifLoadCntV[0]].tex = pTex->ram;
+			GifLoads[GifLoadCntV[0]].uLog = pTex->uLog;
+			GifLoads[GifLoadCntV[0]].vLog = pTex->vLog;
+			GifLoads[GifLoadCntV[0]].tloc = pTex->gsram;
+		}
+	}
+	if (load) GifLoadCnt++;
+	tbw = pTex->uLog - 6;
+	tbw = (-1 < tbw) ? tbw : 0;
+	tbw = 1 << tbw;
+	tformat = 0x13;
+	if (pTex->gsram < GSmem.draw >> 8) tformat = 0x1b;
+	return (unsigned long)pTex->gsram | (unsigned long)tbw << 14 | (unsigned long)tformat << 20 | (unsigned long)pTex->uLog << 26 | (unsigned long)pTex->vLog << 30 | (unsigned long)1 << 34 | (unsigned long)pPal->gsram << 37 | (unsigned long)4 << 61;
+}
 
 JUNK_ASM(func_0045EE68,
 	"\taddiu $29, $29, 0x60\n"

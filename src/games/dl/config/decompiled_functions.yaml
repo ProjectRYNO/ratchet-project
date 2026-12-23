@@ -495,6 +495,23 @@ functions:
   sbrk: 0x00127298
   sceGsExecStoreImage: 0x001392B0
   sceGsSyncPath: 0x00131A08
+  MB_computeLobVelocity: 0x00474E20
+  DistBetweenPoints: 0x00495778
+  sound_CamOfs: 0x004DFFA0
+  WPN_DeleteMoby: 0x004EB2B8
+  UploadGSMemLinear: 0x004E7E58
+  InitMobyInstance: 0x0046BA60
+  MB_WrapRot: 0x00477680
+  MB_Move_2___dupe2: 0x00480EC8
+  SpawnPart_022: 0x00492248
+  MB_scaleRelativeXY: 0x0047AB30
+  Transition_Update: 0x004F3800
+  SetupMobyVars: 0x0046BEC8
+  Cam_InterpAngles: 0x0043A820
+  CreateHandle: 0x0048A9A8
+  sound_Init: 0x004E0638
+  ParseMobyClass: 0x00462E80
+  GetFrameTex: 0x0045EC28
   TransitionDraw_E3: 0x004F5700
   GetScreenFrustumIndex: 0x00448A68
   WaterTile_PutDrop: 0x004E8458

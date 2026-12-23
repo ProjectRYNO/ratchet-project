@@ -86,6 +86,27 @@ part *SpawnPart_035(vec4 &pos, vec4 &vel, int type, int lifespan) __asm__("Spawn
 
 
 
+/* mathfunc_inline.h-style vec4::SetW, taking the bits of w: the word is moved into a VU register and merged with vmove.w */
+static inline void partVecSetWBits(s128 &v, int wBits)
+{
+	register s128 t __asm__("$3");
+	register int bits __asm__("$6");
+	MMI_OP("lui %0, %1\n\tori %0, %0, %2" : "=r"(bits) : "i"((wBits >> 16) & 0xffff), "i"(wBits & 0xffff));
+	MMI_OP("dsll32 %0, %1, 0\n\tpcpyld %0, %0, $0" : "=r"(t) : "r"(bits));
+	s128 vv = v;
+	VU0_OP("vmove.w %0, %1" : "+j"(vv) : "j"(t));
+	v = vv;
+}
+struct Part022Vars {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ int beginRGBA;
+	/* 0x14 */ int endRGBA;
+	/* 0x18 */ short numFrames;
+	/* 0x1a */ short pad1a;
+	/* 0x1c */ float scaleStep;
+};
+void SpawnPart_022(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxScale, int numFrames) __asm__("SpawnPart_022");
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002_Main);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002);
@@ -195,7 +216,30 @@ JUNK_ASM(func_00492240,
 	"\taddiu $29, $29, 0x80\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_022);
+GAME_SECTION(SpawnPart_022) void SpawnPart_022(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxScale, int numFrames)
+{
+	Part *pPart = (Part *)CreatePart(0x16);
+	if (pPart) {
+		pPart->rgba = beginRGBA;
+		pPart->type = 0;
+		pPart->draw_dist = 0x74;
+		pPart->gs_alpha = 0x44;
+		pPart->scale = maxScale * 0.2f;
+		pPart->rot = rand();
+		Part022Vars *pVar = (Part022Vars *)pPart->update;
+		unsigned char tex = *PartClassTexs[0x16];
+		pPart->timer = numFrames;
+		pPart->tex = tex;
+		pVar->numFrames = numFrames;
+		pVar->scaleStep = (maxScale - pPart->scale) / (float)numFrames;
+		pVar->beginRGBA = beginRGBA;
+		pVar->endRGBA = endRGBA;
+		pVar->vel = vel.v;
+		s128 p = pos.v;
+		partVecSetWBits(pVar->vel, 0x39b4968d); /* 0.000344444f */
+		pPart->pos = p;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_023);
 

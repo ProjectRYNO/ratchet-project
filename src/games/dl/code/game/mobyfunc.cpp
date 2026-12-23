@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "mobyanim_c.h"
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
@@ -175,6 +176,13 @@ extern char *ShadowScratchPad __asm__("ShadowScratchPad");
 extern int ShadowScratchPadSize __asm__("ShadowScratchPadSize");
 void DrawShadow(void *, int, int, int, int) __asm__("DrawShadow");
 
+extern unsigned char MobyClassLookup[] __asm__("MobyClassLookup");
+extern short MobyClassRef[] __asm__("MobyClassRef");
+extern void *MobyClassUpdate[] __asm__("MobyClassUpdate");
+extern void *MobyClassNullUpdate[] __asm__("MobyClassNullUpdate");
+mtx4 *AllocJointCache(MobyInstance *) __asm__("AllocJointCache");
+void AnimEvaluateResolve(MobyInstance *) __asm__("AnimEvaluateResolve");
+
 GAME_SECTION(CreateMoby) MobyInstance *CreateMoby(int mClass, int var_size)
 {
 	moby *pMoby = MobyInstancePermEnd;
@@ -201,7 +209,96 @@ GAME_SECTION(CreateMoby) MobyInstance *CreateMoby(int mClass, int var_size)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", InitMobyInstance);
+GAME_SECTION(InitMobyInstance) void InitMobyInstance(MobyInstance *pMoby, int oClass, int full_reset)
+{
+	if (!full_reset && pMoby->jointCache) {
+		JointCacheMarkDeleted(pMoby);
+		CleanupAnimLayers(pMoby);
+	}
+	if (pMoby->state == 0xff) pMoby->deathCnt = 0;
+	unsigned char deathCnt = pMoby->deathCnt;
+	FastMemSet(pMoby, 0, 0x100);
+	pMoby->deathCnt = deathCnt;
+	unsigned char mClass = MobyClassLookup[oClass];
+	pMoby->oClass = oClass;
+	pMoby->collDamage = 0xff;
+	pMoby->group = 0xff;
+	pMoby->lSeq = 0xff;
+	pMoby->lod_trans = 0xff;
+	pMoby->lod_trans2 = 0xff;
+	pMoby->soundDesired = 0xff;
+	pMoby->updateID = 0;
+	pMoby->soundTrigger = 0;
+	pMoby->mClass = mClass;
+	pMoby->occlIndex = 0x7f80;
+	pMoby->soundChannel = -1;
+	pMoby->alpha = 0x80;
+	pMoby->grid_max_x = 0x80;
+	pMoby->grid_max_y = 0x80;
+	pMoby->grid_min_x = 0x7f;
+	pMoby->grid_min_y = 0x7f;
+	SetMobyLightDefault(pMoby);
+	if (MobyClassRef[pMoby->mClass] != oClass) {
+		pMoby->pClass = 0;
+		pMoby->modeBits |= 0x45;
+		pMoby->collData = 0;
+		pMoby->pUpdate = MobyClassNullUpdate[pMoby->mClass];
+		if (!pMoby->pUpdate) pMoby->modeBits |= 2;
+		return;
+	}
+	pMoby->pUpdate = MobyClassUpdate[pMoby->mClass];
+	if (!pMoby->pUpdate) pMoby->modeBits |= 2;
+	pMoby->pClass = (MobyClass *)MobyClasses[pMoby->mClass];
+	unsigned char lod = pMoby->pClass->lod_trans;
+	pMoby->lod_trans = lod;
+	pMoby->modeBits |= pMoby->pClass->mode_bits;
+	pMoby->collData = (int *)pMoby->pClass->collision;
+	pMoby->scale = pMoby->pClass->gScale;
+	if (pMoby->pClass->packet_cnt_2 && (signed char)lod >= 0) pMoby->lod_trans2 = lod << 1;
+	pMoby->animIScale = 1;
+	pMoby->animSpeed = 1.0f;
+	unsigned char jc;
+	MobyClass *pC;
+	jc = pMoby->jointCnt = pMoby->pClass->joint_cnt;
+	if (jc) {
+		AllocJointCache(pMoby);
+		pC = pMoby->pClass;
+		if ((!pC->anim_joints || !*(int *)pC->anim_joints) && (!pMoby->collData || !((short *)pMoby->collData)[1])) {
+			pMoby->animFlags |= 0x40;
+		}
+	} else {
+		pMoby->animSpeed = 0.0f;
+		pMoby->modeBits |= 0x40;
+	}
+	pC = pMoby->pClass;
+	if (pC->glow_rgba) {
+		pMoby->modeBits |= 0x10;
+		pMoby->glow_rgba = pC->glow_rgba;
+	}
+	if (pMoby->pClass->shadow) {
+		pMoby->shadow = 0x18;
+		pMoby->shadow_plane = 0.0f;
+		pMoby->modeBits |= 0x400;
+		pMoby->shadow_range = 0.0f;
+		pMoby->shadow_index = 0;
+	}
+	if (pMoby->pClass->metal_cnt) pMoby->metal = 0x18;
+	MobySeq *pSeq = pMoby->pClass->seqs[0];
+	if (pSeq) {
+		pMoby->animSeq = pSeq;
+		pMoby->animSeqId = 0;
+		pMoby->soundTrigger = pSeq->trigsCnt;
+		pMoby->soundDesired = pSeq->sound;
+		if (pSeq->frameCnt >= 2) pMoby->modeBits &= ~2;
+		MobyClass *pClass = pMoby->pClass;
+		if (pClass->seq_cnt == 1 && pClass->seqs[0]->frameCnt < 2) {
+			pMoby->animSpeed = 0.0f;
+			if (pClass->seqs[0]->sound < 0) pMoby->modeBits |= 0x40;
+		}
+	}
+	if (pMoby->jointCache) AnimEvaluateResolve(pMoby);
+	pMoby->modeBits2 |= pMoby->pClass->mode_bits2;
+}
 
 GAME_SECTION(DeleteMoby) void DeleteMoby(MobyInstance *pMoby)
 {
@@ -225,7 +322,18 @@ GAME_SECTION(DeleteMoby) void DeleteMoby(MobyInstance *pMoby)
 	CleanupAnimLayers(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", SetupMobyVars);
+GAME_SECTION(SetupMobyVars) void *SetupMobyVars(int spawn_cnt, void *heap)
+{
+	register int *top __asm__("$2") = (int *)heap + spawn_cnt;
+
+	MobyVarListTop = top;
+	MobyVarListHead = 0;
+	MobyVarListTail = 0;
+	MobyVarList = (int *)heap;
+	MobyVarListNext = (int *)heap;
+	FastMemSet(heap, 0, spawn_cnt * 4);
+	return (void *)((unsigned int)MobyVarListTop + 0x3f & 0xffffffc0);
+}
 
 GAME_SECTION(MobyPlayDesiredSound) void MobyPlayDesiredSound(MobyInstance *pMoby)
 {

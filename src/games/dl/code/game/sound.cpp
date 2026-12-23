@@ -6,6 +6,7 @@
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "gameglobals.h"
+#include "globals.h"
 #include "wad.h"
 #include "sound.h"
 
@@ -121,6 +122,21 @@ int sound_GetFreeChannel(MobyInstance *) __asm__("sound_GetFreeChannel");
 
 
 
+typedef struct duckerDef {
+	/* 0x00 */ int source_group;
+	/* 0x04 */ int target_groups;
+	/* 0x08 */ int full_duck_mult;
+	/* 0x0c */ int attack_time;
+	/* 0x10 */ int release_time;
+} duckerDef_t;
+extern "C" void snd_StartSoundSystemEx(int);
+extern "C" void snd_SetPlaybackMode(int);
+extern "C" void snd_SetReverbMode(int);
+extern "C" void snd_SetGroupVoiceRange(int, int, int);
+extern "C" void snd_SetMasterVolume(int, int);
+extern "C" void snd_SetMasterVolumeDucker(int, duckerDef_t *);
+void sound_Init() __asm__("sound_Init");
+
 GAME_SECTION(sound_CreateHandle) short sound_CreateHandle(int channel)
 {
 	unsigned short id;
@@ -140,7 +156,41 @@ GAME_SECTION(SOUND_PLAY_LOOP) void SOUND_PLAY_LOOP(int &handle, moby *pMoby, int
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_CamOfs);
+void MB_randSphere(vec4 &, float, float) __asm__("MB_randSphere");
+int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+void sound_CamOfs(vec4 &cam_ofs_pos, vec4 *pos) __asm__("sound_CamOfs");
+GAME_SECTION(sound_CamOfs) void sound_CamOfs(vec4 &cam_ofs_pos, vec4 *pos)
+{
+	if (!pos) pos = &Camera.pos;
+	MB_randSphere(cam_ofs_pos, 0.5f, 6.0f);
+	/* Code-free extra use of cam_ofs_pos. GCC 2.95 ranks global allocnos by
+	   log2(refs) * refs / live length; with 8 refs instead of 7, cam_ofs_pos
+	   outranks pos and takes $16, as in retail. */
+	__asm__("" : : "r"(&cam_ofs_pos));
+	{
+		register s128 p __asm__("vf1") = pos->v;
+		register s128 c __asm__("vf2") = cam_ofs_pos.v;
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(c) : "j"(p));
+		cam_ofs_pos.v = c;
+	}
+	if (CollLine_Fix(pos, &cam_ofs_pos, 0x82, Sound.occl_ignore, 0)) {
+		/* Pull the offset back to 3/4 of the way to the hit point. */
+		register s128 p __asm__("vf3") = pos->v;
+		register s128 ip __asm__("vf1");
+		VU0_OP("lqc2 %0, 0(%1)" : "=j"(ip) : "r"(&CollOutput.ip));
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(ip) : "j"(p));
+		register s128 d __asm__("vf2");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(d) : "j"(ip));
+		register s128 s __asm__("vf3");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(s) : "r"(0x3f400000));
+		d = vecScale3Free(d, s);
+		cam_ofs_pos.v = d;
+		register s128 p2 __asm__("vf1") = pos->v;
+		d = vecAdd3Free(d, p2);
+		cam_ofs_pos.v = d;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Occl);
 
@@ -227,7 +277,52 @@ GAME_SECTION(sound_setVolumes) void sound_setVolumes()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Init);
+GAME_SECTION(sound_Init) void sound_Init()
+{
+	int i;
+	duckerDef_t ducker;
+	vec4 *pv;
+	i = 3;
+	pv = Sound.cam_history + i;
+	for (i = 0; i < 4; i++) (pv--)->v = 0;
+	Sound.cam_history_pos = 0;
+	Sound.load_busy = 0;
+	for (i = 0x33; i >= 0; i--) {
+		Sound.channels[0x33 - i].handle = 0;
+		Sound.channels[0x33 - i].status = 0;
+	}
+	snd_StartSoundSystemEx(2);
+	snd_SetPlaybackMode(bootSettings.Stereo == 0);
+	snd_SetReverbMode(1);
+	snd_SetGroupVoiceRange(1, 0x18, 0x2f);
+	snd_SetGroupVoiceRange(2, 0x18, 0x2f);
+	snd_SetGroupVoiceRange(4, 0x18, 0x2f);
+	snd_SetGroupVoiceRange(5, 0x18, 0x2f);
+	snd_SetGroupVoiceRange(6, 0x18, 0x2f);
+	snd_SetGroupVoiceRange(7, 0x18, 0x2f);
+	sound_setVolumes();
+	snd_SetMasterVolume(0, Sound.sfxVol);
+	snd_SetMasterVolume(1, Sound.musicVol);
+	snd_SetMasterVolume(2, Sound.dialogVol);
+	snd_SetMasterVolume(3, Sound.ambientVol);
+	snd_SetMasterVolume(4, Sound.shellVol);
+	snd_SetMasterVolume(5, Sound.mpegVol);
+	snd_SetMasterVolume(6, Sound.dialogVol);
+	snd_SetMasterVolume(7, Sound.dialogVol);
+	ducker.source_group = 6;
+	ducker.full_duck_mult = 0x6666;
+	ducker.target_groups = 0x3b;
+	ducker.attack_time = 0x8000;
+	ducker.release_time = 0x8000;
+	snd_SetMasterVolumeDucker(0, &ducker);
+	ducker.target_groups = 0x3b;
+	ducker.attack_time = 0x8000;
+	ducker.release_time = 0x8000;
+	ducker.source_group = 7;
+	ducker.full_duck_mult = 0x8ccc;
+	snd_SetMasterVolumeDucker(1, &ducker);
+	sound_initLineEmitters();
+}
 
 GAME_SECTION(sound_LevelInit) void sound_LevelInit()
 {

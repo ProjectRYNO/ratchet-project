@@ -317,6 +317,7 @@ static inline moby *RootParentL0(moby *p)
 s128 Lerp___dupe3(s128 v0, s128 v1, float alpha) __asm__("Lerp___dupe3");
 s128 MB_GetLocalSpaceVector(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB_GetLocalSpaceVector");
 float MB_relativeXYComponent(moby *pMoby, vec4 vector, mtx4 *pInvMtx) __asm__("MB_relativeXYComponent");
+float MB_computeLobVelocity(vec4 start, vec4 target, float xySpeed, float gravity, float *pNumSteps) __asm__("MB_computeLobVelocity");
 
 extern int SphericalWorld;
 extern int SphericalCageMatch;
@@ -339,6 +340,8 @@ float MB_ComputeTargetScore(vec4 &firePos, moby *pMoby, float aimingAngZ, float 
 moby *MB_getTarget(vec4 firePos, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int rc3AgentTargetMode) __asm__("MB_getTarget");
 void MB_IssueCommand(vec4 target, int commandType, int playerNum) __asm__("MB_IssueCommand");
 void MB_IssueCommand___dupe2(moby *pTarget, int playerNum) __asm__("MB_IssueCommand___dupe2");
+
+s128 MB_scaleRelativeXY(moby *pMoby, vec4 vector, float scale, mtx4 *pInvMtx) __asm__("MB_scaleRelativeXY");
 
 GAME_SECTION(MB_QueueUpgradeScene) bool MB_QueueUpgradeScene(int rootID)
 {
@@ -744,7 +747,39 @@ JUNK_ASM(func_00474E18,
 	"\taddiu $29, $29, 0xc0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_computeLobVelocity);
+/* Vertical launch speed that lands a lob on target when it covers the xy distance
+   at xySpeed per step under gravity; the step count goes to pNumSteps. */
+GAME_SECTION(MB_computeLobVelocity) float MB_computeLobVelocity(vec4 start, vec4 target, float xySpeed, float gravity, float *pNumSteps)
+{
+	float numSteps;
+	float n2;
+	float half;
+	float dist;
+	float startZ, targetZ;
+	s128 lenSq[1];
+	s128 res[1];
+	{
+		s128 d;
+		s128 sq;
+		d = vecSub3Free(target.v, start.v);
+		sq = vecSquareSelfFree(d);
+		sq = vecSum2Free(sq);
+		qSqrt(sq);
+		lenSq[0] = sq;
+		qWait();
+		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(sq));
+		dist = vecLowFloat(sq);
+		res[0] = sq;
+	}
+	numSteps = dist / xySpeed;
+	if (pNumSteps) *pNumSteps = numSteps;
+	if (numSteps == 0.0f) return 0.0f;
+	n2 = numSteps * numSteps;
+	half = 0.5f;
+	startZ = vecZFloat(start.v);
+	targetZ = vecZFloat(target.v);
+	return -((startZ - targetZ) + gravity * n2 * half) / numSteps;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_randPrimPoints);
 
@@ -1157,7 +1192,16 @@ JUNK_ASM(func_00477678,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_WrapRot);
+GAME_SECTION(MB_WrapRot) float MB_WrapRot(float ang)
+{
+	float pi = 3.1415927f;
+	float tp = 6.2831855f;
+	float a = ang + pi;
+	float x = a / tp;
+	register float frac __asm__("$f1") = x - fastTrunc(x);
+	register float r __asm__("$f12") = frac * tp;
+	return r - pi;
+}
 
 JUNK_ASM(func_004776C0,
 	"\taddiu $29, $29, 0x10\n"
@@ -1648,7 +1692,49 @@ JUNK_ASM(func_0047AB20,
 	"\tqmfc2.ni $2, $vf1\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_scaleRelativeXY);
+GAME_SECTION(MB_scaleRelativeXY) s128 MB_scaleRelativeXY(moby *pMoby, vec4 vector, float scale, mtx4 *pInvMtx)
+{
+	register s128 result __asm__("vf3") = MB_GetLocalSpaceVector(pMoby, vector, pInvMtx);
+	register s128 vA_ __asm__("vf4");
+	register s128 ret __asm__("vf1");
+	register s128 tmp __asm__("vf2");
+	register s128 tmp1 __asm__("vf1");
+	s128 lenSq[1];
+	/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
+	vec4 lenRet[1];
+	int itmp;
+	register int sb __asm__("$2") = floatBits(scale);
+	VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(tmp1) : "j"(result));
+	VU0_OP("vaddy.x %0, %0, %0y" : "+j"(tmp1));
+	/* keep on one line: with -g the line notes change the schedule */
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(sb)); vA_ = result; VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
+	VU0_ASM("qmfc2.ni %0, %1" : "=r"(itmp) : "j"(tmp1));
+	lenSq[0] = tmp1;
+	if (itmp) {
+		VU0_ASM("vwaitq");
+		ret = vA_;
+		VU0_ASM("vmulq.xy %0, %0, Q" : "+j"(ret));
+		result = ret;
+	} else {
+		ret = result;
+		VU0_ASM("vsub.xy %0, vf0, vf0" : "+j"(ret));
+		result = ret;
+	}
+	{
+		s128 *m = (s128 *)&pMoby->rMtx;
+		register s128 r __asm__("vf1");
+		s128 acc;
+		register s128 m0 __asm__("vf2") = m[0];
+		register s128 m1 __asm__("vf1") = m[1];
+		register s128 m2 __asm__("vf2");
+		VU0_ASM("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(result));
+		VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(m1), "j"(result));
+		m2 = m[2];
+		VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(m2), "j"(result));
+		VU0_OP("vmaddw.xyzw %0, vf0, %1w" : "=j"(r) : "j"(result), "j"(acc));
+		return r;
+	}
+}
 
 GAME_SECTION(MB_relativeXYComponent) float MB_relativeXYComponent(moby *pMoby, vec4 vector, mtx4 *pInvMtx)
 {

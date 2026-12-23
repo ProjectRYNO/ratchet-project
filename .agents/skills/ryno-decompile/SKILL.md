@@ -50,6 +50,28 @@ then the helpers in `code/game/mathfunc_inline.h`, and only then a single-operat
 macro. Add register pins (`register T x __asm__("$3")`) only where matching fails without
 them. Read [GAME_VU0.md](../../../src/games/dl/DOCS/libraries/GAME_VU0.md) before writing either.
 
+Line breaks can change the schedule. The game build uses `-g`, and its line notes can
+move instructions, so putting statements on one line, or splitting them, can change
+the output. If a matched function has several statements on one line, keep them there
+and add a comment saying why (see `MB_scaleRelativeXY` in `code/game/mobyutil.cpp`).
+
+Callee-saved registers can come out swapped (`$16`/`$17`, `$f20`-`$f23`). GCC 2.95's
+global allocator gives the first free register to the pseudo with the highest priority,
+`floor_log2(refs) * refs / live_length`. Add `-dg -dl` to a test file (a
+`// GAME_EXTRA_FLAGS: -dg -dl` first line) to see each pseudo's refs and live length in
+the `.lreg` dump that is written to `src/games/dl`. One extra reference that emits no
+code, `__asm__("" : : "r"(&var));`, can flip the order without moving any instruction.
+`sound_CamOfs` in `code/game/sound.cpp` matched this way after a `$17` pin left a
+`%hi` load in the wrong register. Pinning a plain copy of a parameter rarely holds,
+because CSE substitutes the parameter's pseudo back into the uses.
+
+A flag that retail tests with `andi $2, $2, 0xff` after a `bc1fl`/`daddu $2, $0, $0`
+pair comes from an `int` result stored in a `u8`. A `bool` variable gives no mask, and an
+`int` assigned to a `bool` gives `sltu`. See `zWithin` and `DistBetweenPoints` in
+`code/game/path.cpp`. When two `pextuw` reads of incoming vector arguments should both use
+the argument registers (`$4`, `$5`), `vecZFloat` (`pextuw` + `mtc1` in one statement)
+keeps reload from copying the second one back out of a VU register.
+
 Inspect `config/decompiled_functions.yaml`, `tools/split_dl.py`, and
 `tools/gen_matching_symbols.py` (tools are under `src/games/tools`). Register the
 function's real entry address and its placement within the owning object's bounds.

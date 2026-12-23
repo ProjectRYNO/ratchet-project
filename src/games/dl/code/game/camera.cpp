@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "fastfunc.h"
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
@@ -299,7 +300,21 @@ JUNK_ASM(func_0043A818,
 	"\tqmfc2.ni $2, $vf5\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Cam_InterpAngles);
+GAME_SECTION(Cam_InterpAngles) float Cam_InterpAngles(float current, float target, float *speed, float gain, float damp, float limit)
+{
+	float diff = FastSubRots(target, current);
+	{
+		float f = *speed + (gain * diff - damp * *speed);
+		*speed = f;
+		if (limit != 0.0f) *speed = (f <? limit) >? -limit;
+	}
+	{
+		float a = fastAbs(diff);
+		float s = *speed;
+		*speed = (s <? a) >? -a;
+	}
+	return FastAddRots(current, *speed);
+}
 
 GAME_SECTION(Camera_DeactivateCurrent) void Camera_DeactivateCurrent(int cameraIndex)
 {

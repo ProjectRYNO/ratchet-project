@@ -1,5 +1,6 @@
 #include "common.h"
 #include "game_section.h"
+#include "game_vu0.h"
 #include "vector.h"
 #include "gameglobals.h"
 #include "globals.h"
@@ -56,6 +57,7 @@ struct sceGsStoreImage {
 };
 extern "C" {
 	void sceGsSetDefStoreImage(sceGsStoreImage *, short, short, short, short, short, short, short);
+	int sceGsSetDefLoadImage(void *, short, short, short, short, short, short, short);
 	int sceGsExecStoreImage(sceGsStoreImage *, void *);
 	int sceGsSyncPath(int, unsigned short);
 	void FlushCache(int);
@@ -317,7 +319,48 @@ JUNK_ASM(func_004E7E50,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", UploadGSMemLinear);
+unsigned long UploadGSMemLinear(void *ram, int gs_loc, int width, int height) __asm__("UploadGSMemLinear");
+GAME_SECTION(UploadGSMemLinear) unsigned long UploadGSMemLinear(void *ram, int gs_loc, int width, int height)
+{
+	int lx;
+	int ly;
+	int trans;
+	int size;
+	int off;
+	int res;
+	int rw;
+	int rh;
+	MMI_OP("plzcw %0, %1" : "=r"(rw) : "r"(width));
+	MMI_OP("plzcw %0, %1" : "=r"(rh) : "r"(height));
+	lx = 0x1e - rw;
+	ly = 0x1e - rh;
+	if (width & (width - 1)) lx++;
+	if (height & (height - 1)) ly++;
+	trans = width * 0x80;
+	size = width * (height << 2);
+	size = (size + (trans - 1)) & -trans;
+	off = 0;
+	while (size > 0) {
+		(*vu1_bufPtr)[0] = 0x10000006;
+		(*vu1_bufPtr)[1] = 0;
+		size -= trans;
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = 0x50000006;
+		vu1_bufPtr++;
+		sceGsSetDefLoadImage(vu1_bufPtr, (gs_loc + off) >> 8, width >> 6, 0, 0, 0, width, 0x20);
+		{
+			int src = (int)ram + off;
+			off += trans;
+			vu1_bufPtr += 6;
+			(*vu1_bufPtr)[0] = trans >> 4 | 0x30000000;
+			(*vu1_bufPtr)[1] = src;
+			(*vu1_bufPtr)[2] = 0;
+			(*vu1_bufPtr)[3] = trans >> 4 | 0x50000000;
+			vu1_bufPtr++;
+		}
+	}
+	return (unsigned long)(gs_loc >> 8) | (unsigned long)(width >> 6) << 14 | (unsigned long)lx << 26 | (unsigned long)ly << 30 | 0x400000000UL;
+}
 
 GAME_SECTION(DMAC_VIF1_Enable) void DMAC_VIF1_Enable()
 {
