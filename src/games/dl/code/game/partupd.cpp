@@ -6,11 +6,11 @@
 
 struct part;
 part *CreatePart(int) __asm__("CreatePart");
-void SpawnPart_097_Main(part *, vec4f &, vec4f &, int, int, int, int, int, float, float, float, int) __asm__("SpawnPart_097_Main");
-part *SpawnPart_097(vec4f &pos, vec4f &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID) __asm__("SpawnPart_097");
+part *SpawnPart_097_Main(part *, vec4 &, vec4 &, int, int, int, int, int, float, float, float, int) __asm__("SpawnPart_097_Main") GAME_SAVE_GPR128;
+part *SpawnPart_097(vec4 &pos, vec4 &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID) __asm__("SpawnPart_097");
 
 void SpawnPart_002_Main(part *, vec4 &, vec4 &, vec4 &, int, int, int, int, int, int) __asm__("SpawnPart_002_Main");
-part *SpawnPart_002(vec4 &pos, vec4 &initVel, vec4 &finalVel, int initRGBA, int finalRGBA, int shootTimer, int slowTimer, int fadeTimer, int textureType) __asm__("SpawnPart_002");
+part *SpawnPart_002(vec4 &pos, vec4 &initVel, vec4 &finalVel, int initRGBA, int finalRGBA, int shootTimer, int slowTimer, int fadeTimer, int textureType) __asm__("SpawnPart_002") GAME_SAVE_GPR128;
 struct Part {
 	/* 0x00 */ char unk00;
 	/* 0x01 */ unsigned char type;
@@ -109,7 +109,16 @@ void SpawnPart_022(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxSc
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002_Main);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_002);
+GAME_SAVE_GPR128_PRIMER(partupd_SaveGpr128Primer);
+
+GAME_SECTION(SpawnPart_002) part *SpawnPart_002(vec4 &pos, vec4 &initVel, vec4 &finalVel, int initRGBA, int finalRGBA, int shootTimer, int slowTimer, int fadeTimer, int textureType)
+{
+	part *pPart = CreatePart(2);
+	if (pPart) {
+		SpawnPart_002_Main(pPart, pos, initVel, finalVel, initRGBA, finalRGBA, shootTimer, slowTimer, fadeTimer, textureType);
+	}
+	return pPart;
+}
 
 JUNK_ASM(func_00491B80,
 	"\taddiu $29, $29, 0x60\n"
@@ -737,9 +746,51 @@ JUNK_ASM(func_00494440,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_097_Main);
+struct Part097 { // 0x20
+	/* 0x00 */ vec3 vel;
+	/* 0x0c */ float gravity;
+	/* 0x10 */ float scaleDelt;
+	/* 0x14 */ char alphaDelt;
+	/* 0x15 */ char rotSp;
+	/* 0x16 */ short padS;
+	/* 0x18 */ int pad;
+	/* 0x1c */ void *pFunc;
+};
+void UpdatePart_097(part *pPart) __asm__("UpdatePart_097");
 
-GAME_SECTION(SpawnPart_097) part *SpawnPart_097(vec4f &pos, vec4f &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID)
+GAME_SAVE_GPR128_PRIMER(partupd_SaveGpr128Primer2);
+
+GAME_SECTION(SpawnPart_097_Main) part *SpawnPart_097_Main(part *pPart_, vec4 &pos, vec4 &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID)
+{
+	Part *pPart = (Part *)pPart_;
+	Part097 *pVar;
+	s128 v;
+
+	if (pPart) {
+		pPart->pos = pos.v;
+		pPart->rgba = (initAlpha << 24) | (rgb & 0xffffff);
+		pPart->draw_dist = 0x44;
+		pPart->gs_alpha = 0x48;
+		pPart->type = 0;
+		pPart->scale = initScale;
+		pPart->rot = MB_rand(0xff);
+		pVar = (Part097 *)pPart->update;
+		pPart->tex = PartClassTexs[0x61][texID];
+		pPart->timer = frames;
+		v = vel.v;
+		pVar->vel.x = vecXFloat(v);
+		pVar->pFunc = (void *)UpdatePart_097;
+		pVar->vel.y = vecYFloat(v);
+		pVar->vel.z = vecZFloat(v);
+		pVar->gravity = gravity;
+		pVar->rotSp = rotSp;
+		pVar->scaleDelt = (endScale - initScale) / (float)frames;
+		pVar->alphaDelt = (endAlpha - initAlpha) / frames;
+	}
+	return pPart_;
+}
+
+GAME_SECTION(SpawnPart_097) part *SpawnPart_097(vec4 &pos, vec4 &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID)
 {
 	part *pPart = CreatePart(0x61);
 	if (pPart) SpawnPart_097_Main(pPart, pos, vel, frames, rgb, rotSp, initAlpha, endAlpha, initScale, endScale, gravity, texID);

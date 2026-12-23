@@ -765,6 +765,14 @@ static inline s128 wordsYzxFree(s128 v)
 	return res;
 }
 
+/* v.x as a float: mtc1 of the low word (no C form moves an s128 word to an FPR). */
+static inline float vecXFloat(s128 v)
+{
+	float res;
+	MMI_OP("mtc1 %1, %0" : "=f"(res) : "r"(v));
+	return res;
+}
+
 /* v.y as a float: prot3w then mtc1 of the low word. */
 static inline float vecYFloat(s128 v)
 {

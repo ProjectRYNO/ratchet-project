@@ -52,21 +52,24 @@ int FastDecTimer(int &) __asm__("FastDecTimer");
 int Credit_SequenceTrigger() __asm__("Credit_SequenceTrigger");
 void setArrayContents(int *theArray, int n1, int n2, int n3, int n4, int n5, int n6, int n7, int n8, int n9, int n10) __asm__("setArrayContents");
 void Credit_InitializeMessagePool() __asm__("Credit_InitializeMessagePool");
-struct CreditPage {
-	/* 0x00 */ int unk00;
-	/* 0x04 */ int first;
-	/* 0x08 */ int last;
-	/* 0x0c */ int unk0c[3];
+struct CreditSequence { // 0x4c
+	/* 0x00 */ int title;
+	/* 0x04 */ int startSequence;
+	/* 0x08 */ int endSequence;
+	/* 0x0c */ int pictureID;
+	/* 0x10 */ int titleYCenter;
+	/* 0x14 */ int nonTitleTop;
 	/* 0x18 */ int textScrollMode;
 	/* 0x1c */ int numLinesOnScreen;
-	/* 0x20 */ int unk20[10];
+	/* 0x20 */ int lineYIncrement[10];
 	/* 0x48 */ int timeOnScreen;
 };
-struct CreditPages {
-	/* 0x0000 */ CreditPage pages[0x40];
-	/* 0x1300 */ int count;
+struct CreditSequenceContainer { // 0x1310
+	/* 0x0000 */ CreditSequence sequences[64];
+	/* 0x1300 */ int numSequences;
+	/* 0x1304 */ int padding[3];
 };
-extern CreditPages g_CreditPages __asm__("g_CreditPages");
+extern CreditSequenceContainer g_CreditPages __asm__("g_CreditPages");
 bool Credit_PageForLine(int line, int *pPage, int *pLine) __asm__("Credit_PageForLine");
 
 
@@ -143,7 +146,7 @@ extern wadinfo g_wad __asm__("D_001C2040");
 /* D23 view: bootSettings.Language as an unsized array, so it is not small data (retail loads it with a separate %hi register) */
 extern unsigned char SettingsLanguage[] __asm__("D_171DF5");
 int PlayNextQueuedMovie(MovieQueue *) __asm__("PlayNextQueuedMovie");
-void Credit_AddSequence(int title, int cStart, int cEnd, int pictureID, int titleY, int yTop, int tsMode, int numLines, int *lYInc, int time, int index) __asm__("Credit_AddSequence");
+void Credit_AddSequence(int title, int cStart, int cEnd, int pictureID, int titleY, int yTop, int tsMode, int numLines, int *lYInc, int time, int index) __asm__("Credit_AddSequence") GAME_SAVE_GPR128;
 float Delt(float &, float, float) __asm__("Delt");
 int mode_pop(int, int) __asm__("mode_pop");
 extern "C" {
@@ -242,7 +245,7 @@ GAME_SECTION(_credits_update) void _credits_update()
 			setArrayContents(yIncrements, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 			Credit_AddSequence(0, 0x38aa, 0x38aa, 36, 0, 110, 0, 1, yIncrements, 6, cs++);
 			Credit.ts1_InitialVel = (float)Scrn.size_x;
-			g_CreditPages.count = cs;
+			g_CreditPages.numSequences = cs;
 			Credit.ts1_SlideTimeFrac = 0.108695649f;
 			Credit.page = -1;
 			Credit.line = -1;
@@ -301,7 +304,30 @@ GAME_SECTION(_credits_update) void _credits_update()
 	sound_Update();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/credits", Credit_AddSequence);
+GAME_SAVE_GPR128_PRIMER(credits_SaveGpr128Primer);
+
+GAME_SECTION(Credit_AddSequence) void Credit_AddSequence(int title, int cStart, int cEnd, int pictureID, int titleY, int yTop, int tsMode, int numLines, int *lYInc, int time, int index)
+{
+	int i;
+
+	if (index >= 0 && index < 0x40) {
+		g_CreditPages.sequences[index].title = title;
+		g_CreditPages.sequences[index].startSequence = cStart;
+		g_CreditPages.sequences[index].endSequence = cEnd;
+		g_CreditPages.sequences[index].pictureID = pictureID;
+		g_CreditPages.sequences[index].titleYCenter = titleY;
+		g_CreditPages.sequences[index].nonTitleTop = yTop;
+		g_CreditPages.sequences[index].textScrollMode = tsMode;
+		g_CreditPages.sequences[index].numLinesOnScreen = numLines;
+		for (i = 0; i < 10; i++) {
+			g_CreditPages.sequences[index].lineYIncrement[i] = lYInc[i];
+		}
+		g_CreditPages.sequences[index].timeOnScreen = time * 45 + 0xf0;
+		if (cStart == 0 && cEnd == 0) {
+			g_CreditPages.sequences[index].timeOnScreen = time * 45 + 1;
+		}
+	}
+}
 
 JUNK_ASM(func_00446968,
 	"\taddiu $29, $29, 0x80\n"
@@ -327,8 +353,8 @@ GAME_SECTION(Credit_PageForLine) bool Credit_PageForLine(int line, int *pPage, i
 {
 	*pPage = Credit.page;
 	*pLine = Credit.line + line;
-	if (*pPage >= 0 && *pPage < g_CreditPages.count) {
-		return g_CreditPages.pages[*pPage].first + *pLine <= g_CreditPages.pages[*pPage].last;
+	if (*pPage >= 0 && *pPage < g_CreditPages.numSequences) {
+		return g_CreditPages.sequences[*pPage].startSequence + *pLine <= g_CreditPages.sequences[*pPage].endSequence;
 	}
 	return false;
 }
@@ -343,17 +369,17 @@ GAME_SECTION(Credit_AdvancePage) void Credit_AdvancePage()
 	int seq;
 	if (Credit_SeekNextLines()) {
 		seq = Credit.page;
-		switch (g_CreditPages.pages[seq].textScrollMode) {
+		switch (g_CreditPages.sequences[seq].textScrollMode) {
 		case 0:
-			Credit.timer = g_CreditPages.pages[seq].timeOnScreen;
+			Credit.timer = g_CreditPages.sequences[seq].timeOnScreen;
 			break;
 		case 1:
 		case 2:
-			Credit.timer = Credit.ts1_OneLineTime + Credit.ts1_LineTimeGap * (g_CreditPages.pages[seq].numLinesOnScreen - 1);
+			Credit.timer = Credit.ts1_OneLineTime + Credit.ts1_LineTimeGap * (g_CreditPages.sequences[seq].numLinesOnScreen - 1);
 			break;
 		}
 		Credit.timerMax = Credit.timer;
-		if (Credit.page >= g_CreditPages.count - 1) {
+		if (Credit.page >= g_CreditPages.numSequences - 1) {
 			StreamSys.Stop(g_credits_stream_handle, 8.5f);
 		}
 	} else {
@@ -372,13 +398,13 @@ GAME_SECTION(Credit_SeekNextLines) bool Credit_SeekNextLines()
 		Credit.line = 0;
 		return true;
 	}
-	if (Credit_PageForLine(g_CreditPages.pages[Credit.page].numLinesOnScreen, &newCurrentSequence, &newCurrentTopLine) &&
-		g_CreditPages.pages[Credit.page].numLinesOnScreen != 0) {
+	if (Credit_PageForLine(g_CreditPages.sequences[Credit.page].numLinesOnScreen, &newCurrentSequence, &newCurrentTopLine) &&
+		g_CreditPages.sequences[Credit.page].numLinesOnScreen != 0) {
 		Credit.page = newCurrentSequence;
 		Credit.line = newCurrentTopLine;
 		return true;
 	}
 	Credit.page = Credit.page + 1;
 	Credit.line = 0;
-	return Credit.page < g_CreditPages.count;
+	return Credit.page < g_CreditPages.numSequences;
 }

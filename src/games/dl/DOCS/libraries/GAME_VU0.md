@@ -170,23 +170,29 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
   instructions.
 - **Comparing:** `game_test.py` reads the VU0 instructions that splat left as `.byte` lines, so the compare
   stays aligned.
-- **Open question: `sq`/`lq` callee saves.** SN GCC saves a callee-saved register with `sq`/`lq` (instead of
-  `sd`/`ld`) only when a 128-bit (TImode) value lives in it across a call: an `s128`/`u128` local, a `vec4`
-  parameter, or a `u128` call result. Only that register gets `sq`; the others stay `sd`. Retail functions
-  whose prologue saves `$16`-`$19` with `sq` therefore kept a 128-bit value there, probably from the original
-  inline DMA/GS/vector helpers, and plain-C versions miss the save width (PostEffects_AddRemapAlpha_imm is
-  9 words off only in its prologue/epilogue). The tiny tests are in `build/game-work/sqp/`. Still-unmatched
-  root functions with such a prologue: posteffects 10, partupd 7, mobyutil 6, move 4, FXSpawn 3, weapons 3,
-  FXUtil 2, transition 2, bmain 1, camera 1 (the library modules `lib` and `lib_after_mpeg`, which are not
-  counted in the root, have 165 more).
-- **Open question: the low word of an `s128` register as a float.** Retail moves it with a single
-  `mtc1 $x, $fN` straight from the 128-bit register. No C form found:
-  - `(int)v` adds `dsll32`/`dsra32`;
-  - `*(float *)&v` (on an `s128`, a `long` or a vec4 member) crashes the compiler (ICE at `expr.c:639`);
-  - a union goes through the stack.
-
-  A one-instruction `mtc1` asm is pending a decision. Blocks `Contrail_Init`, `Camera_resetToFollow` and
-  the sin/cos helpers that store into a struct (`MB_randVector`, `GetVectorSphere`).
+- **Solved: `sq`/`lq` callee saves.** Retail SN builds save every used callee-saved GPR (`$16`-`$23`, `$30`)
+  with `sq`/`lq` in any function that reads arguments from the stack. The v1.36 compiler only does it for
+  a register that holds a 128-bit value or is clobbered by an asm. In cc1plus the per-register save modes
+  live in an array that the prologue resets to DImode (`sd`) and then marks TImode (`sq`) from the insns.
+  The SN attribute `register_precision($reg, 128)` forces a register to TImode. When several are given,
+  the first is ignored, so the first entry is repeated. Only the identifier form works (`"$16"` fails).
+  - `GAME_SAVE_GPR128` (in `code/include/game_section.h`) puts that attribute on all nine registers. Put it
+    on the declaration, after its `__asm__` name.
+  - Compiler quirk: reload sizes the frame from the save modes left by the previously compiled function.
+    The prologue then fixes the modes, but incoming stack-argument offsets stay 16 bytes off unless the
+    previous compiled function also had `GAME_SAVE_GPR128` and made a call. Leaf functions that save
+    nothing, and `INCLUDE_ASM` functions, do not count.
+  - When no real function can come first, write `GAME_SAVE_GPR128_PRIMER(uniqueName);` right before the
+    function. It defines a self-calling function in an unplaced `.discard_primer_<name>` section, which the
+    linker discards. Do not name it `.discard_game_*`: `sound_loop_compat.py` would rewrite its stabs.
+  - Matched this way: posteffects (AddFilterCopy, RegisterEngine_AddFilterCopy, RegisterEngine_Clear,
+    RegisterEngine_AddStrips___dupe2, AddRemapAlpha, RegisterEngine_AddRemapAlpha, AddRemapAlpha_imm),
+    partupd (SpawnPart_002, SpawnPart_097_Main), credits (Credit_AddSequence) and FXSpawn
+    (Lightning_SimpleTwoPoint). Probe tests are in `build/game-work/sqp2/`.
+- **The low word of an `s128` register as a float:** retail moves it with a single `mtc1 $x, $fN` straight
+  from the 128-bit register. No C form does this (`(int)v` adds `dsll32`/`dsra32`, `*(float *)&v` crashes
+  the compiler, a union goes through the stack), so `vecXFloat` in `mathfunc_inline.h` uses a one-op asm,
+  next to `vecYFloat`/`vecZFloat` (used by SpawnPart_097_Main).
 - **Open question: loop-header copy.** Retail search loops enter at the test and continue with `bnel`
   (`CreatePointLight`). GCC copies the first test ahead of the loop for every `for`/`while` form tried;
   `do { if (i >= n) break; ... } while (1);` comes closest.

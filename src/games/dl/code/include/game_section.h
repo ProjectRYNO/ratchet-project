@@ -16,6 +16,33 @@
  */
 #define GAME_GP_DATA __attribute__((section(".sdata")))
 
+/*
+ * Saves every callee-saved GPR the function uses with sq/lq instead of sd/ld. Retail's SN build did
+ * this for every function that reads arguments from the stack; the v1.36 compiler only does it for
+ * registers that hold a 128-bit value. Put it on the declaration: `void f(...) __asm__("f") GAME_SAVE_GPR128;`.
+ * (The first register_precision entry is ignored when there are several, so $16 is listed twice.)
+ *
+ * The compiler sizes the frame during reload from the save modes left by the previously compiled
+ * function, and fixes them only in the prologue. A function with stack arguments therefore reads
+ * them at the wrong offset unless the function compiled just before it also has GAME_SAVE_GPR128
+ * and makes a call. Leaf functions that save nothing, and INCLUDE_ASM functions, don't count. On a
+ * function that saves no callee-saved GPRs the macro changes nothing, so it can be put on such a
+ * function to prepare the next one. See DOCS/libraries/GAME_VU0.md.
+ */
+#define GAME_SAVE_GPR128 __attribute__((register_precision($16, 128), register_precision($16, 128), \
+	register_precision($17, 128), register_precision($18, 128), register_precision($19, 128), \
+	register_precision($20, 128), register_precision($21, 128), register_precision($22, 128), \
+	register_precision($23, 128), register_precision($30, 128)))
+
+/*
+ * A GAME_SAVE_GPR128 function that only prepares the next one's frame, for when no real function can
+ * come before it. Write GAME_SAVE_GPR128_PRIMER(name); right before the function. Its section is
+ * never placed, so the linker discards it; the call makes the compiler run its save-mode analysis.
+ */
+#define GAME_SAVE_GPR128_PRIMER(NAME) \
+	void NAME() __asm__(#NAME) __attribute__((section(".discard_primer_" #NAME))) GAME_SAVE_GPR128; \
+	void NAME() { NAME(); }
+
 #undef INCLUDE_ASM
 #define INCLUDE_ASM(FOLDER, NAME)
 /*

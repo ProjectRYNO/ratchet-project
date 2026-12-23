@@ -144,7 +144,8 @@ extern SCRN Scrn __asm__("Scrn");
 unsigned char bTemp_ShowDestAlpha_2866 __asm__("bTemp_ShowDestAlpha_2866") GAME_GP_DATA = 0;
 void PostEffects_DofCreateA_new() __asm__("PostEffects_DofCreateA_new");
 void PostEffects_CreateFrameBufferAlphaFromDepth_imm() __asm__("PostEffects_CreateFrameBufferAlphaFromDepth_imm");
-void PostEffects_AddRemapAlpha_imm(int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddRemapAlpha_imm");
+void PostEffects_AddRemapAlpha(unsigned long *&, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddRemapAlpha") GAME_SAVE_GPR128;
+void PostEffects_AddRemapAlpha_imm(int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddRemapAlpha_imm") GAME_SAVE_GPR128;
 void VU1_addGSregister(unsigned int, unsigned long, bool) __asm__("VU1_addGSregister");
 void PostEffects_DofCreate_new() __asm__("PostEffects_DofCreate_new");
 
@@ -211,7 +212,7 @@ void PostEffects_FbCopyInit() __asm__("PostEffects_FbCopyInit");
 void PostEffects_AddStrips(unsigned long *&, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddStrips");
 void PostEffects_BlurOnce(unsigned long *&, int, int, int, int) __asm__("PostEffects_BlurOnce");
 void PostEffects_Blur(unsigned long *&, int, int, int, int) __asm__("PostEffects_Blur");
-void PostEffects_AddFilterCopy(unsigned long *&, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddFilterCopy");
+void PostEffects_AddFilterCopy(unsigned long *&, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddFilterCopy") GAME_SAVE_GPR128;
 int g_BloomCopyTintR __asm__("g_BloomCopyTintR") GAME_GP_DATA = 0;
 int g_BloomCopyTintG __asm__("D_2209C4") GAME_GP_DATA = 0;
 int g_BloomCopyTintB __asm__("D_2209C8") GAME_GP_DATA = 0;
@@ -219,11 +220,11 @@ int g_BloomCopyTintA __asm__("D_2209CC") GAME_GP_DATA = 0;
 extern int regeng_strips_addr __asm__("D_3E90");
 void PostEffects_RegisterEngine_AddStrips(unsigned long *&, int &, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddStrips");
 void PostEffects_RegisterEngine_AddStrips(unsigned long *&, int &, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddStrips___dupe2");
-void PostEffects_RegisterEngine_AddRemapAlpha(unsigned long *&, int &, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddRemapAlpha");
+void PostEffects_RegisterEngine_AddRemapAlpha(unsigned long *&, int &, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddRemapAlpha") GAME_SAVE_GPR128;
 void PostEffects_RegisterEngine_AddMulByAlpha(unsigned long *&, int &, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddMulByAlpha");
 void PostEffects_RegisterEngine_Blur128(unsigned long *&, int &, int, int) __asm__("PostEffects_RegisterEngine_Blur128");
 void PostEffects_RegisterEngine_Blur64(unsigned long *&, int &, int, int) __asm__("PostEffects_RegisterEngine_Blur64");
-void PostEffects_RegisterEngine_Clear(unsigned long *&, int &, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_Clear");
+void PostEffects_RegisterEngine_Clear(unsigned long *&, int &, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_Clear") GAME_SAVE_GPR128;
 void PostEffects_RegisterEngine_AddBloomAccum(unsigned long *&, int &, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddBloomAccum");
 /* GS ALPHA_1 value */
 static inline unsigned long gsSetAlpha(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned long fix)
@@ -245,7 +246,7 @@ static inline int peLog2(int value)
 	return fastLog2(value);
 }
 
-void PostEffects_RegisterEngine_AddFilterCopy(unsigned long *&, int &, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddFilterCopy");
+void PostEffects_RegisterEngine_AddFilterCopy(unsigned long *&, int &, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_RegisterEngine_AddFilterCopy") GAME_SAVE_GPR128;
 
 GAME_SECTION(PostEffects_LocalAlloc) int PostEffects_LocalAlloc(int &loc, int size)
 {
@@ -285,7 +286,40 @@ GAME_SECTION(PostEffects_RegisterEngine_AddStrips) void PostEffects_RegisterEngi
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_AddStrips);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_RegisterEngine_AddStrips___dupe2);
+void PostEffects_RegisterEngine_AddStrips(unsigned int *&p_word, int &RegEngBase, int x0, int y0, int u0, int v0, int x1, int y1, int u1, int v1, int z) __asm__("PostEffects_RegisterEngine_AddStrips___dupe2") GAME_SAVE_GPR128;
+
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer3);
+
+GAME_SECTION(PostEffects_RegisterEngine_AddStrips___dupe2) void PostEffects_RegisterEngine_AddStrips(unsigned int *&p_word, int &RegEngBase, int x0, int y0, int u0, int v0, int x1, int y1, int u1, int v1, int z)
+{
+	int w = x1 - x0;
+	int wu = u1 - u0;
+	int nStrips = w >> 9;
+	wu /= nStrips;
+	w /= nStrips;
+	*p_word++ = RegEngBase | 0x6c038000;
+	*p_word++ = 0x8002;
+	*p_word++ = v1 | 0x20000000;
+	*p_word++ = 0x53;
+	*p_word++ = nStrips;
+	*p_word++ = u0;
+	*p_word++ = v0;
+	*p_word++ = y1;
+	*p_word++ = wu;
+	*p_word++ = x0;
+	*p_word++ = y0;
+	*p_word++ = z;
+	*p_word++ = w;
+	*p_word++ = ((int)&regeng_strips_flat_addr >> 3) | 0x14000000;
+	RegEngBase += 10;
+	*p_word++ = RegEngBase | 0x64018000;
+	*p_word++ = 0x8001;
+	*p_word++ = 0x10000000;
+	*p_word++ = RegEngBase | 0x72028000;
+	*p_word++ = 0x3f0e;
+	*p_word++ = ((int)&regeng_strips_addr >> 3) | 0x14000000;
+	RegEngBase += 2;
+}
 
 JUNK_ASM(func_004F6940,
 	"\taddiu $29, $29, 0xb0\n"
@@ -297,7 +331,21 @@ JUNK_ASM(func_004F6940,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_RegisterEngine_Clear);
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer);
+
+GAME_SECTION(PostEffects_RegisterEngine_Clear) void PostEffects_RegisterEngine_Clear(unsigned long *&pCurrent, int &RegEngBase, int pDst, int DstW, int DstH, int DstW_d64, int x1, int y1, int x2, int y2, int r, int g, int b, int a)
+{
+	*pCurrent++ = (unsigned long)(RegEngBase | 0x64048000) << 32;
+	*pCurrent++ = 0x1183400000008003;
+	*pCurrent++ = ((long)(DstW - 1) << 16) | ((long)(DstH - 1) << 48);
+	*pCurrent++ = (pDst >> 13) | ((long)DstW_d64 << 16);
+	*pCurrent++ = r | ((long)g << 8) | ((long)b << 16) | ((long)a << 24);
+	*pCurrent++ = (unsigned long)(unsigned int)(RegEngBase | 0x72048000) | 0x014d410e00000000;
+	*pCurrent++ = (unsigned long)(unsigned int)(((int)&regeng_strips_addr >> 3) | 0x14000000);
+	*pCurrent++ = 0;
+	RegEngBase += 4;
+	PostEffects_RegisterEngine_AddStrips(pCurrent, RegEngBase, x1, y1, x2, y2, 0);
+}
 
 JUNK_ASM(func_004F6AE0,
 	"\taddiu $29, $29, 0x30\n"
@@ -305,9 +353,48 @@ JUNK_ASM(func_004F6AE0,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_AddFilterCopy);
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer5);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_RegisterEngine_AddFilterCopy);
+GAME_SECTION(PostEffects_AddFilterCopy) void PostEffects_AddFilterCopy(unsigned long *&pCurrent_, int pSrc_, int SrcW_, int SrcH_, int SrcTexW_d64_, int SrcTexW_log2_, int SrcTexH_log2_, int pDst_, int DstW_, int DstH_, int DstW_d64_, int x1, int y1, int x2, int y2, int u1, int v1, int u2, int v2)
+{
+	*pCurrent_++ = 0x1000000000000004;
+	*pCurrent_++ = 0xe;
+	*pCurrent_++ = ((long)(DstW_ - 1) << 16) | ((long)(DstH_ - 1) << 48);
+	*pCurrent_++ = 0x41;
+	*pCurrent_++ = (pSrc_ >> 8) | ((long)SrcTexW_d64_ << 14) | ((long)SrcTexW_log2_ << 26) | ((long)SrcTexH_log2_ << 30) | 0x400000000;
+	*pCurrent_++ = 7;
+	*pCurrent_++ = (pDst_ >> 13) | ((long)DstW_d64_ << 16);
+	*pCurrent_++ = 0x4d;
+	*pCurrent_++ = 0x30802;
+	*pCurrent_++ = 0x48;
+	*pCurrent_++ = 0x2400000000000001;
+	*pCurrent_++ = 1;
+	*pCurrent_++ = 0x80808080;
+	*pCurrent_++ = 0x316;
+	PostEffects_AddStrips(pCurrent_, x1, y1, u1, v1, x2, y2, u2, v2, 0);
+	*pCurrent_++ = 0x1000000000008001;
+	*pCurrent_++ = 0xe;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x3f;
+}
+
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer4);
+
+GAME_SECTION(PostEffects_RegisterEngine_AddFilterCopy) void PostEffects_RegisterEngine_AddFilterCopy(unsigned long *&pCurrent, int &RegEngBase, int pSrc, int SrcW, int SrcH, int SrcTexW_d64, int SrcTexW_log2, int SrcTexH_log2, int pDst, int DstW, int DstH, int DstW_d64, int x1, int y1, int x2, int y2, int u1, int v1, int u2, int v2)
+{
+	*pCurrent++ = (unsigned long)(RegEngBase | 0x64068000) << 32;
+	*pCurrent++ = 0x118b400000008005;
+	*pCurrent++ = ((long)(DstW - 1) << 16) | ((long)(DstH - 1) << 48);
+	*pCurrent++ = (pSrc >> 8) | ((long)SrcTexW_d64 << 14) | ((long)SrcTexW_log2 << 26) | ((long)SrcTexH_log2 << 30) | 0x400000000;
+	*pCurrent++ = (pDst >> 13) | ((long)DstW_d64 << 16);
+	*pCurrent++ = 0x30802;
+	*pCurrent++ = 0x80808080;
+	*pCurrent++ = (unsigned long)(unsigned int)(RegEngBase | 0x72068000) | 0x4d07410e00000000;
+	*pCurrent++ = ((unsigned long)(((int)&regeng_strips_addr >> 3) | 0x14000000) << 32) | 0x148;
+	*pCurrent++ = 0;
+	RegEngBase += 6;
+	PostEffects_RegisterEngine_AddStrips(pCurrent, RegEngBase, x1, y1, u1, v1, x2, y2, u2, v2, 0);
+}
 
 GAME_SECTION(PostEffects_RegisterEngine_AddFilterCopy___dupe2) void PostEffects_RegisterEngine_AddFilterCopy(unsigned long *&pCurrent, int &RegEngBase, int pSrc, int SrcW, int SrcH, int pDst, int DstW, int DstH)
 {
@@ -718,11 +805,102 @@ GAME_SECTION(PostEffects_SetDofRamp) void PostEffects_SetDofRamp(unsigned char *
 	FlushCache(0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_AddRemapAlpha);
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer7);
+GAME_SECTION(PostEffects_AddRemapAlpha) void PostEffects_AddRemapAlpha(unsigned long *&pCurrent_, int pSrc_, int SrcW_, int SrcH_, int x1_, int y1_, int x2_, int y2_, int z_, int pPal_)
+{
+	int u1 = x1_ + 8;
+	int v1 = y1_ + 8;
+	int u2 = x2_ + 8;
+	int v2 = y2_ + 8;
+	int SrcW_log2;
+	int SrcH_log2;
+	*pCurrent_++ = 0x1000000000000009;
+	*pCurrent_++ = 0xe;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x3f;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x19;
+	SrcW_log2 = peLog2(SrcW_);
+	SrcH_log2 = peLog2(SrcH_);
+	*pCurrent_++ = (long)(pSrc_ >> 8) | ((long)(SrcW_ >> 6) << 14) | 0x1b00000 | ((long)SrcW_log2 << 26) | ((long)SrcH_log2 << 30) | 0xc00000000 | ((long)(pPal_ >> 8) << 37) | 0x2000000000000000;
+	*pCurrent_++ = 7;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x15;
+	*pCurrent_++ = ((long)(SrcW_ - 1) << 16) | ((long)(SrcH_ - 1) << 48);
+	*pCurrent_++ = 0x41;
+	*pCurrent_++ = (pSrc_ >> 13) | ((long)(SrcW_ >> 6) << 16) | 0xffffff00000000;
+	*pCurrent_++ = 0x4d;
+	*pCurrent_++ = 0x50802;
+	*pCurrent_++ = 0x48;
+	*pCurrent_++ = (GSmem.zbuf >> 13) | 0x31000000 | 0x100000000;
+	*pCurrent_++ = 0x4f;
+	*pCurrent_++ = 5;
+	*pCurrent_++ = 9;
+	*pCurrent_++ = 0x2400000000000001;
+	*pCurrent_++ = 1;
+	*pCurrent_++ = 0x80808080;
+	*pCurrent_++ = 0x316;
+	PostEffects_AddStrips(pCurrent_, x1_, y1_, u1, v1, x2_, y2_, u2, v2, z_);
+	*pCurrent_++ = 0x1000000000000003;
+	*pCurrent_++ = 0xe;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x3f;
+	*pCurrent_++ = (GSmem.zbuf >> 13) | 0x31000000;
+	*pCurrent_++ = 0x4f;
+	*pCurrent_++ = 0;
+	*pCurrent_++ = 0x3f;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_RegisterEngine_AddRemapAlpha);
+GAME_SECTION(PostEffects_RegisterEngine_AddRemapAlpha) void PostEffects_RegisterEngine_AddRemapAlpha(unsigned long *&pCurrent, int &RegEngBase, int pSrc, int SrcW, int SrcH, int x1, int y1, int x2, int y2, int z, int pPal)
+{
+	int SrcW_log2;
+	int SrcH_log2;
+	*pCurrent++ = (unsigned long)(RegEngBase | 0x640a8000) << 32;
+	*pCurrent++ = 0x118b40000000800a;
+	*pCurrent++ = 0;
+	SrcW_log2 = peLog2(SrcW);
+	SrcH_log2 = peLog2(SrcH);
+	*pCurrent++ = (long)(pSrc >> 8) | ((long)(SrcW >> 6) << 14) | 0x1b00000 | ((long)SrcW_log2 << 26) | ((long)SrcH_log2 << 30) | 0xc00000000 | ((long)(pPal >> 8) << 37) | 0x2000000000000000;
+	*pCurrent++ = 0;
+	*pCurrent++ = ((long)(SrcW - 1) << 16) | ((long)(SrcH - 1) << 48);
+	*pCurrent++ = (pSrc >> 13) | ((long)(SrcW >> 6) << 16) | 0xffffff00000000;
+	*pCurrent++ = 0x50802;
+	*pCurrent++ = (GSmem.zbuf >> 13) | 0x31000000 | 0x100000000;
+	*pCurrent++ = 5;
+	*pCurrent++ = 0x80808080;
+	*pCurrent++ = (unsigned long)(unsigned int)(RegEngBase | 0x720b8000) | 0x1507190e00000000;
+	*pCurrent++ = 0x3f01094f484d41;
+	*pCurrent++ = (unsigned long)(unsigned int)(((int)&regeng_strips_addr >> 3) | 0x14000000);
+	RegEngBase += 0xb;
+	PostEffects_RegisterEngine_AddStrips(pCurrent, RegEngBase, x1, y1, x1 + 8, y1 + 8, x2, y2, x2 + 8, y2 + 8, z);
+	*pCurrent++ = (unsigned long)(RegEngBase | 0x64028000) << 32;
+	*pCurrent++ = 0x1000000000008001;
+	*pCurrent++ = (GSmem.zbuf >> 13) | 0x31000000;
+	*pCurrent++ = (unsigned long)(unsigned int)(RegEngBase | 0x72028000) | 0x4f0e00000000;
+	*pCurrent++ = (unsigned long)(unsigned int)(((int)&regeng_strips_addr >> 3) | 0x14000000);
+	*pCurrent++ = 0;
+	RegEngBase += 2;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_AddRemapAlpha_imm);
+
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128Primer2);
+
+GAME_SECTION(PostEffects_AddRemapAlpha_imm) void PostEffects_AddRemapAlpha_imm(int pSrc_, int SrcW_, int SrcH_, int x1_, int y1_, int x2_, int y2_, int z_, int pPal_)
+{
+	unsigned long *pInitial;
+	unsigned long *pCurrent;
+	unsigned int Size;
+
+	pInitial = (unsigned long *)(vu1_bufPtr + 4);
+	pCurrent = pInitial;
+	PostEffects_AddRemapAlpha(pCurrent, pSrc_, SrcW_, SrcH_, x1_, y1_, x2_, y2_, z_, pPal_);
+	Size = (unsigned int)((char *)pCurrent - (char *)pInitial) >> 4;
+	vu1_bufPtr[0] = Size | 0x10000000;
+	vu1_bufPtr[1] = 0;
+	vu1_bufPtr[2] = 0;
+	vu1_bufPtr[3] = Size | 0x50000000;
+	vu1_bufPtr += Size * 4 + 4;
+}
 
 JUNK_ASM(func_004F9768,
 	"\taddiu $29, $29, 0x60\n"
