@@ -9448,7 +9448,7 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	sc = ryBits;
 	s32 padZero;
 	FLOAT_BITS_REG(padZero, zero);
-	register s128 yPair __asm__("$3");
+	s128 yPair;
 	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yPair), "+j"(sc) : "i"(VU0_SIN_COS));
 	register s128 input __asm__("vf4");
 	VU0_OP("vmove.xyz %0, %1" : "=j"(input) : "j"(baseVec));
@@ -9526,7 +9526,7 @@ VU0_OP("qmtc2.ni %3,%0\n\tmfc1 %1,%4\n\tvmulax.xyzw ACC,%0,%5x" : "=j"(col),"=r"
 	work.orientation = last;
 	dir = last;
 	register s128 output __asm__("vf4") = dir;
-	if (nx != zero || ({s128 y; MMI_ASM("prot3w %0, %1" : "=r"(y) : "r"(normal)); vecLowFloatOrdered(y);}) != zero) tilted = 1;
+	if (nx != zero || vecLowFloatOrdered(wordsYzxFree(normal)) != zero) tilted = 1;
 	s128 result = output;
 	register s32 test __asm__("$2") = (u8)tilted; if (test) {
 	s128 ground = hero->ground.normal.v;
