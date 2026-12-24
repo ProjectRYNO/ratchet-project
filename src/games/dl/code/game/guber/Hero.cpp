@@ -9478,7 +9478,7 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	register float cz __asm__("$f0");
 	VU0_OP("qmtc2.ni %3, %0\n\tmfc1 %1, %4\n\tvcallms %5\n\tqmfc2.i %2, %0" : "=j"(sc), "=r"(z0), "=r"(zPair) : "r"(rzBits), "f"(sy), "i"(VU0_SIN_COS));
 	MMI_OP("pextlw %0, %4, %5\n\tmtc1 %6, %1\n\tprot3w %2, %6\n\tmfc1 %3, %7" : "=r"(high0), "=f"(sz), "=r"(zCos), "=r"(z1) : "r"(padZero), "r"(z0), "r"(zPair), "f"(pz1));
-	__asm__("mtc1 %1, %0" : "=f"(cz) : "r"(zCos));
+	cz = vecLowFloat(zCos);
 	float m11 = sxsy * sz;
 	float m10 = cx * sz;
 	work.angles[1] = cz;
@@ -9515,7 +9515,7 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	register s128 low2 __asm__("$2");
 	register s128 row2 __asm__("$4");
 VU0_OP("qmtc2.ni %3,%0\n\tmfc1 %1,%4\n\tvmulax.xyzw ACC,%0,%5x" : "=j"(col),"=r"(x1),"=j"(acc) : "r"(row0),"f"(sxsy),"j"(input));
-	__asm__("mfc1 %0,%1" : "=r"(y1) : "f"(cx));
+	FLOAT_BITS_REG(y1, cx);
 	MMI_OP("add.s %0,%0,%2\n\tpextlw %1,%3,%4":"+f"(cxsy),"=r"(low1):"f"(sx),"r"(y1),"r"(x1));neg = neg + m21;VU0_OP("pcpyld %0,%2,%3\n\tqmtc2.ni %0,%1" : "=r"(row1),"=j"(col) : "r"(high1),"r"(low1));
 	work.rows[0] = row0;
 	VU0_OP("mfc1 %0,%3\n\tvmadday.xyzw ACC,%4,%5y\n\tmfc1 %2,%6" : "=r"(x2),"+j"(acc),"=r"(y2) : "f"(cxsy),"j"(col),"j"(input),"f"(neg));

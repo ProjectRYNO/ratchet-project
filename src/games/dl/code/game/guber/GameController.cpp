@@ -1179,8 +1179,11 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason,s32 g
 			strcpy(mpGameOverData.playerNames[i],g_nwInfo.deletedPlayerName[i]);
 			s32 mpTeam=(u8)g_nwInfo.deletedPlayerTeam[i];
 			mpGameOverData.playerTeams[i]=mpTeam;
-			register s32 idx __asm__("$2")=mpGameOverData.teamStats[mpTeam].numPlayers;mpGameOverData.teamStats[mpTeam].index[idx]=i;mpGameOverData.teamStats[mpTeam].numPlayers++;
-			mpGameOverData.playerDropped[i]=1;
+			s32 idx = mpGameOverData.teamStats[mpTeam].numPlayers;
+			mpGameOverData.teamStats[mpTeam].index[idx] = i;
+			mpGameOverData.teamStats[mpTeam].numPlayers++;
+			register s32 dropped __asm__("$6") = 1;
+			mpGameOverData.playerDropped[i] = dropped;
 		}
 		Hero *hero=g_Hero[i];
 		mpGameOverData.playerLocal[i]=0;
@@ -1195,8 +1198,14 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason,s32 g
 				}
 				actuator_dbgstopwave(hero->pPad);
 			}
-			mpGameOverData.playerTeams[i]=GetJuggSafeTeam(g_Hero[i]);
-			s32 idx=mpGameOverData.teamStats[g_Hero[i]->mpTeam].numPlayers;mpGameOverData.teamStats[g_Hero[i]->mpTeam].index[idx]=i;mpGameOverData.teamStats[g_Hero[i]->mpTeam].numPlayers++;
+			s32 team = GetJuggSafeTeam(g_Hero[i]);
+			register s32 *teams __asm__("$6") = mpGameOverData.playerTeams;
+			teams[i] = team;
+			s32 *count = &mpGameOverData.teamStats[g_Hero[i]->mpTeam].numPlayers;
+			s32 idx = *count;
+			mpGameOverData.teamStats[g_Hero[i]->mpTeam].index[idx] = i;
+			gameOverTeamStats_t *stats = &mpGameOverData.teamStats[g_Hero[i]->mpTeam];
+			++stats->numPlayers;
 		}else if(((u8 *)g_NW_GameOptions->gameFlags)[0x32])mpGameOverData.playerTeams[i]=i;
 		for(s32 j=0;j<9;j++){
 			mpGameOverData.weaponKills[i][j]=g_GameControllerData.playerStats.weaponKills[i][j];

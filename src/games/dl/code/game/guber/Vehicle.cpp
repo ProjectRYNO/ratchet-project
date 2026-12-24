@@ -1,6 +1,3 @@
-// Uncomment a draft to test its C++ implementation in this object.
-// #define GUBER_DRAFT_VEHICLE_HANDLE_DAMAGE
-
 #include "common.h"
 #include "game_section.h"
 #include "Vehicle.h"
@@ -636,8 +633,6 @@ GAME_SECTION(GB_VehicleCheckBadHotSpot) bool GB_VehicleCheckBadHotSpot(s32 iHots
 
 JUNK_ASM(func_0053E158, "\taddiu $29, $29, 0x100\n\tnop\n");
 
-#ifdef GUBER_DRAFT_VEHICLE_HANDLE_DAMAGE
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
 #include "../gameglobals.h"
 #include "../mobyutil.h"
 #include "../fastfunc.h"
@@ -713,7 +708,7 @@ moby* SpawnMoby_8076(initStruct8076*,s32) __asm__("SpawnMoby_8076");
 s128 MB_FindGravity(s128,s32) __asm__("MB_FindGravity");
 float MB_randRange(float,float) __asm__("MB_randRange");
 s32 CollMobysSphere_Fix(vec4*,float,s32,moby*,COLL_DAM_IN*) __asm__("CollMobysSphere_Fix");
-void CollDamageMobyDirect(moby*,COLL_DAM_IN*) __asm__("CollDamageMobyDirect");
+void CollDamageMobyDirect(moby*, COLL_DAM_IN&) __asm__("CollDamageMobyDirect");
 extern initStruct8076 defaultInit8076;
 typedef float (*specialDamage)(moby*,COLL_DAM_OUT*,float);
 typedef bool (*friendlyTeam)(Guber*,s32);
@@ -724,12 +719,16 @@ typedef void (*changeState)(Hero*,s32,s32,s32,s32);
 #define CHANGE(h,state,b) ((changeState)((void**)(h)->__vtable)[15])(h,state,b,0,b)
 GAME_SECTION(GB_VehicleHandleDamage) void GB_VehicleHandleDamage(VehicleBase *v)
 {
-	register vehicleInterface_t *iface __asm__("$22") = v->pInterface;
+	vehicleInterface_t *iface = v->pInterface;
 	register COLL_DAM_OUT *cdo __asm__("$19");
-	struct damageWork {
+	struct damagePrefix {
 		/* 0x00 */ char knockback;
 		/* 0x10 */ volatile s128 len2;
 		/* 0x20 */ volatile s128 len;
+	};
+	typedef char checkDamagePrefixSize[sizeof(damagePrefix) == 0x30 ? 1 : -1];
+	struct damageWork {
+		/* 0x00 */ damagePrefix prefix;
 		/* 0x30 */ COLL_DAM_IN dam;
 		/* 0x60 */ initStruct8076 usest;
 		/* 0xe0 */ float hpDamage;
@@ -755,7 +754,7 @@ GAME_SECTION(GB_VehicleHandleDamage) void GB_VehicleHandleDamage(VehicleBase *v)
 		v->pMoby->collDamage=0xff;
 		return;
 	}
-	MB_ProcessDamage_2___dupe2(v->pMoby,&work.hpDamage,&work.friendDamage,&work.momentum,&work.knockback,cdo);
+	MB_ProcessDamage_2___dupe2(v->pMoby,&work.hpDamage,&work.friendDamage,&work.momentum,&work.prefix.knockback,cdo);
 	if (work.hpDamage!=0.0f && ((!v->pDriver && !v->pPassenger && g_nwInfo.SessionMaster) ||
 			(v->pDriver && v->pDriver->isLocal) || (v->pPassenger && v->pPassenger->isLocal))) {
 		if (cdo->damageStrength>=3 && (!cdo->pDamager || cdo->pDamager->oClass!=0x15a5)) work.hpDamage*=2.5f;
@@ -782,50 +781,67 @@ GAME_SECTION(GB_VehicleHandleDamage) void GB_VehicleHandleDamage(VehicleBase *v)
 			if ((v->pDriver || v->pPassenger) && g_gameType==0 && IsGameInChallengeMode()) {
 				HeroSave.boltMultLevel=0;
 				HeroSave.boltMultSubLevel=0;
-				register Hero **it __asm__("$18")=g_Hero;
-				int count=9;
+				u32 cursor = (u32)g_Hero;
+				s32 count = 9;
+				Hero *h = g_Hero[0];
 				do {
-					Hero *h=*it++;
-					if(h) GUI_SetBoltMultiplier(((getSlot)((void**)h->__vtable)[19])(h),HeroSave.boltMultLevel+1);
-				} while(--count>=0);
+					cursor += sizeof(Hero *);
+					if (h) GUI_SetBoltMultiplier(((getSlot)((void **)h->__vtable)[19])(h), HeroSave.boltMultLevel + 1);
+					// The retail delay slot also reads the first word of ObjectList
+					// after the last hero. That word is discarded on loop exit.
+					__builtin_memcpy(&h, (const u32 *)cursor, sizeof(h));
+				} while (--count >= 0);
 			}
 			MB_getTargetVars(v->pMoby)->invincTimer=47;
 			v->iLastDamageTime=g_nwInfo.NetFrameTime;
 			GB_VehicleSendMessage(v,fptoui(newHP),14,-1);
 			if(cdo->pDamager && v->pMoby->oClass==0x2054 && v->pDriver) {
 				register s128 one __asm__("vf2");
-				VU0_OP("vmaxw.xyzw %0,vf0,vf0w":"=j"(one));
-				register float dt __asm__("$f5")=1.0f/60.0f;float slow=((1.0f-work.hpDamage*D_220DC4) <? D_220DC8) >? D_220DCC;
-				register s128 vel __asm__("vf1")=v->vel.v;
-				register s128 scale __asm__("vf3");
+				one = vecOneFree();
+				float loss = work.hpDamage * D_220DC4;
+				float factor = 1.0f - loss;
+				float slow = (factor <? D_220DC8) >? D_220DCC;
+				s128 vel = v->vel.v;
+				float dt = 1.0f / 60.0f;
+				s128 scale;
 				register s32 bits __asm__("$3");
 				FLOAT_BITS_REG(bits,slow);register s32 slowCopy __asm__("$2")=bits;
 				VU0_ASM("qmtc2.ni %1,%0":"=j"(scale):"r"(slowCopy));
-				VU0_ASM("vmulx.xyz %0,%0,%1x":"+j"(vel):"j"(scale));
+				vel = vecScale3(vel, scale);
 				VU0_ASM("sqc2 %1,%0":"=m"(v->vel.v):"j"(vel));
-				float push=((work.hpDamage*D_220DB8*dt) <? D_220DC0) >? D_220DBC;
-				register s128 dir __asm__("vf4")=v->pMoby->pos.v;
+				float rawPush = work.hpDamage * D_220DB8;
+				float maxPush = D_220DC0;
+				register float minPush __asm__("$f0") = D_220DBC;
+				float change = rawPush * dt;
+				s128 dir = v->pMoby->pos.v;
 				vel=cdo->pDamager->pos.v;
 				dir=vecSub3Free(dir,vel);
 				VU0_OP("vmove.xyzw %0,%1":"=j"(scale):"j"(dir));
-				vel=vecSquareFree(scale);
+				vel = vecSquare(scale);
+				float capped = change <? maxPush;
 				VU0_ASM("vadday.x ACC,%0,%0y": :"j"(vel));
+				float push = capped >? minPush;
 				VU0_ASM("vmaddz.x %0,%0,%1z":"+j"(one):"j"(vel));
-				register s32 value __asm__("$2");FLOAT_BITS_REG(value,push);
-				register s64 len __asm__("$3");
+				s32 value;
+				FLOAT_BITS_REG(value, push);
+				s64 len;
 				VU0_ASM("qmfc2.ni %0,%1":"=r"(len):"j"(one));
-				VU0_ASM("qmtc2.ni %1,%0":"=j"(vel):"r"(value));
-				work.len2=one;
-				VU0_ASM("vrsqrt Q,%0x,%1x": :"j"(vel),"j"(one));
+				vel = vecFromBits(value);
+				work.prefix.len2=one;
+				qRsqrt(vel, one);
 				if ((s64)len) {
-					VU0_ASM("vwaitq\n\tvmove.xyzw %0,%1\n\tvmulq.xyz %0,%0,Q":"=j"(scale):"j"(dir));
-				} else VU0_ASM("vsub.xyz %0,vf0,vf0":"=j"(scale));
-				register s32 lower __asm__("$2")=0xbe2aaaab;register s32 upper __asm__("$3")=0x3c888889;VU0_ASM("qmtc2.ni %1,%0":"=j"(vel):"r"(lower));
+					scale = qWaitScale3(dir);
+				} else {
+					scale = vecZero3();
+				}
+				register float lower __asm__("$2") = -10.0f / 60.0f;
+				register float upper __asm__("$3") = 1.0f / 60.0f;
+				VU0_ASM("qmtc2.ni %1,%0":"=j"(vel):"r"(lower));
 				VU0_ASM("vmaxx.z %0,%0,%1x":"+j"(scale):"j"(vel));
 				VU0_ASM("qmtc2.ni %1,%0":"=j"(one):"r"(upper));
 				vel=v->vel.v;
 				VU0_ASM("vminix.z %0,%0,%1x":"+j"(scale):"j"(one));
-				VU0_ASM("vadd.xyz %0,%0,%1":"+j"(vel):"j"(scale));
+				vel = vecAdd3(vel, scale);
 				v->vel.v=vel;
 			}
 		}
@@ -837,7 +853,7 @@ GAME_SECTION(GB_VehicleHandleDamage) void GB_VehicleHandleDamage(VehicleBase *v)
 		register u8 fallen __asm__("$4")=0;if (v->hitPoints>0.0f) {
 register moby *p __asm__("$3")=v->pMoby;
 register float death __asm__("$f0")=HeroDeathHeight;
-register float height __asm__("$f1")=((vec4f*)&p->pos)->z;
+			float height = ((vec4f *)&p->pos)->z;
 if(height<death) {
 s32 state=p->subState;
 if(state!=7) if(state!=8) if(state!=9) if(state!=10) {register s32 valid __asm__("$2")=state!=11;fallen=valid;}}}
@@ -898,7 +914,7 @@ register s32 test __asm__("$2")=(u8)fallen; if(test) {
 			v->pPassenger->timers.lastVehicleTimer=60;
 		}
 		MB_EndColorFlash(v->pMoby,0);
-		register s128 external __asm__("$20")=VecLimitLen3(v->vel.v,5.0f/60.0f);
+		s128 external = VecLimitLen3(v->vel.v, 5.0f / 60.0f);
 		if(v->pMoby->subState==11)
 			MB_BlowCorn(v->pMoby,0x3ff,external,1,1.5f,0.5f,0.75f,-1,1,-1,180,false,0,35,1,0,3,1,0,0);
 		else {
@@ -909,54 +925,84 @@ register s32 test __asm__("$2")=(u8)fallen; if(test) {
 			case 2: case 6: scale=0.75f; break;
 			case 0: case 3: case 4: default: scale=1.0f;
 			}
-			SpawnMoby_5025(v->pMoby->pos.v,scale,1,25,20,20,20,45,2,0,0,0,0,1,0,10,0,0,0,0,0x388ef7,0x63f7,0x407fff,0x20ff,0x8fff,0x3064ff,0x7f60a0ff,0x280000ff,0x3064ff,0,0,0,ZeroVec.v);
+			s32 colorCenterCore2 = 0x63f7;
+			s32 colorMoonRockGlow = 0x20ff;
+			register vec4 *zeroVector __asm__("$5") = &ZeroVec;
+			MobyInstance *vehicleMoby = v->pMoby;
+			s128 position = vehicleMoby->pos.v;
+			s32 colorMoonRock = 0x407fff;
+			s32 colorCenterCore1 = 0x388ef7;
+			float lightRadius = 10.0f;
+			s32 colorMoltenRock = 0x3064ff;
+			s128 externalVel = zeroVector->v;
+			register s32 colorCloud __asm__("$2") = 0x7f60a0ff;
+			register s32 numMoltenRock __asm__("$8") = 20;
+			SpawnMoby_5025(position, scale, 1, 25, 20, numMoltenRock, 20, 45, 2, 0, 0, 0, 0, 1, 0, lightRadius, 0, 0, 0, 0,
+				colorCenterCore1, colorCenterCore2, colorMoonRock, colorMoonRockGlow, 0x8fff, colorMoltenRock, colorCloud,
+				0x280000ff, colorMoltenRock, 0, 0, 0, externalVel);
 			register initStruct8076 *usest __asm__("$19")=&work.usest;
 			if(g_gameType==1) {
-				float radius=(scale*4.0f+D_220DA8) >? (iface->fPlayerExitRadius+D_220DA8);
+				register float scaled __asm__("$f0") = scale * 4.0f;
+				float exitRadius = iface->fPlayerExitRadius;
+				float extra = D_220DA8;
+				float minRadius = exitRadius + extra;
+				float damageRadius = scaled + extra;
+				register float radius __asm__("$f20") = damageRadius >? minRadius;
 				work.dam.flags=1;
 				work.dam.damageClass=2;
 				work.dam.damageStrength=3;
-				register int flags __asm__("$2")=0x81801;work.dam.damageFlags=flags;
+				s32 flags = 0x81801;
+				work.dam.damageFlags = flags;
 				work.dam.pMoby=v->pMoby;
 				work.dam.damageIndex=v->pMoby->oClass;
-				int hits=CollMobysSphere_Fix(&v->pMoby->pos,radius,9,v->pMoby,0);
-				{
+				register int hits __asm__("$5") = CollMobysSphere_Fix(&v->pMoby->pos, radius, 9, v->pMoby, 0);
+				if (hits > 0) {
 					register s128 unit __asm__("vf3");
-					VU0_OP("vmaxw.xyzw %0,vf0,vf0w":"=j"(unit));
+					unit = vecOneFree();
 					work.unit=unit;
-					for(int i=0;i<hits;i++) {
-					register s128 one __asm__("vf2")=v->pMoby->pos.v;
-					register s128 diff __asm__("vf3")=CollMobyList[i]->pos.v;
-					register s128 sq __asm__("vf1");
-					VU0_ASM("vsub.xyz %0,%0,%1":"+j"(diff):"j"(one));
-					VU0_ASM("vmul.xyzw %0,%1,%1":"=j"(sq):"j"(diff));
-					one=work.unit;
-					VU0_ASM("vadday.x ACC,%0,%0y": :"j"(sq));
-					VU0_ASM("vmaddz.x %0,%1,%0z":"+j"(sq):"j"(one));
-					qSqrt(sq);
-					work.len2=sq;
-					VU0_ASM("vwaitq\n\tvaddq.x %0,vf0,Q":"=j"(sq));
-					work.len=sq;
-					s128 raw;
-					raw=vecToGpr(sq);
-					float dist=vecLowFloatOrdered(raw);
-					float start=iface->fPlayerExitRadius;
-					if(dist<=start) work.dam.damageHp=D_220DA4;
-					else work.dam.damageHp=((((dist-start)/(radius-start))*D_220DA4) <? D_220DA4) >? 1.0f;
-					float factor=1.5f/dist;
-					register s128 w __asm__("$3");
-					VU0_ASM("vmove.xyzw %0,%1":"=j"(sq):"j"(diff));
-					MMI_ASM("lui $4,0x45af\n\tori $4,$4,0xdf66\n\tdsll32 %0,$4,0\n\tpcpyld %0,%0,$0":"=r"(w): :"$4");
-					diff=vecFromBits(w);
-					register s32 f __asm__("$4");
-					FLOAT_BITS_REG(f,factor);register s32 factorBits __asm__("$2")=f;
-					VU0_ASM("qmtc2.ni %1,%0":"=j"(one):"r"(factorBits));
-					sq=vecScale3(sq,one);
-					(volatile s128&)work.dam.momentum.v=sq;
-					VU0_ASM("vmove.w %0,%1":"+j"(sq):"j"(diff));
-					work.dam.momentum.v=sq;
-					CollDamageMobyDirect(CollMobyList[i],&work.dam);
-					}
+					MobyInstance **hit = CollMobyList;
+					int remaining = hits;
+					do {
+						s128 one = v->pMoby->pos.v;
+						s128 diff = (*hit)->pos.v;
+						s128 sq;
+						VU0_ASM("vsub.xyz %0,%0,%1":"+j"(diff):"j"(one));
+						sq = vecSquare(diff);
+						one=work.unit;
+						VU0_ASM("vadday.x ACC,%0,%0y": :"j"(sq));
+						VU0_ASM("vmaddz.x %0,%1,%0z":"+j"(sq):"j"(one));
+						qSqrt(sq);
+						work.prefix.len2=sq;
+						sq = qWaitRead();
+						work.prefix.len=sq;
+						s128 raw;
+						raw=vecToGpr(sq);
+						float dist=vecLowFloatOrdered(raw);
+						float start=iface->fPlayerExitRadius;
+						if(dist<=start) work.dam.damageHp=D_220DA4;
+						else work.dam.damageHp=((((dist-start)/(radius-start))*D_220DA4) <? D_220DA4) >? 1.0f;
+						float factor=1.5f/dist;
+						register s128 w __asm__("$3");
+						MMI_ASM("lui $4,0x45af\n\tori $4,$4,0xdf66\n\tdsll32 %0,$4,0":"=r"(w): :"$4");
+						sq = diff;
+						MMI_ASM("pcpyld %0,%1,$0" : "=r"(w) : "r"(w));
+						diff = vecFromBits(w);
+						// Keep the damage address in the call argument register inside the loop.
+						register damagePrefix *prefix __asm__("$5") = &work.prefix;
+						++prefix;
+						--remaining;
+						register s32 f __asm__("$4");
+						FLOAT_BITS_ORDERED(f, factor);
+						register s32 factorBits __asm__("$2") = f;
+						VU0_OP("qmtc2.ni %1,%0" : "=j"(one) : "r"(factorBits));
+						MobyInstance *target = *hit;
+						sq = vecScale3Free(sq, one);
+						(volatile s128 &)work.dam.momentum.v = sq;
+						VU0_OP("vmove.w %0,%1" : "+j"(sq) : "j"(diff));
+						work.dam.momentum.v = sq;
+						CollDamageMobyDirect(target, *(COLL_DAM_IN *)prefix);
+						++hit;
+					} while (remaining);
 				}
 			}
 			s128 up=MB_FindGravity(v->pMoby->pos.v,1);
@@ -987,10 +1033,6 @@ register s32 test __asm__("$2")=(u8)fallen; if(test) {
 }
 #undef ALLOW
 #undef CHANGE
-#else // GUBER_DRAFT_VEHICLE_HANDLE_DAMAGE
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Vehicle", GB_VehicleHandleDamage);
-#endif
-
 extern nwGameOptions_t *g_NW_GameOptions;
 extern tNW_Info g_nwInfo;
 bool GB_VehicleCheckAllowDriver(VehicleBase *, Hero *) __asm__("GB_VehicleCheckAllowDriver");

@@ -104,6 +104,7 @@ functions:
   GB_SetGunpointMobyIfTarget: 0x0054aea0
   KillLoopingSounds: 0x00512f70
   GB_VehicleCheckBadHotSpot: 0x0053e120
+  GB_VehicleHandleDamage: 0x0053e160
   Init___dupe38: 0x0054a8b0
   GB_DisplayFragMess: 0x00541060
   ActivateMod: 0x0054a290
@@ -11330,6 +11331,7 @@ rodata:
       - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowDriver, section: .game_GB_VehicleCheckAllowDriver.rodata, start: 0x003d4830, end: 0x003d4990}
       - {object: game/guber/Vehicle, function: HandleEvent___dupe2, section: .game_HandleEvent___dupe2.rodata, start: 0x003d4790, end: 0x003d47d0}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckBadHotSpot, section: .game_GB_VehicleCheckBadHotSpot.rodata, start: 0x003d47d0, end: 0x003d4804}
+      - {object: game/guber/Vehicle, function: GB_VehicleHandleDamage, section: .game_GB_VehicleHandleDamage.rodata, start: 0x003d4810, end: 0x003d482c}
       - {object: game/guber/GuberMoby, function: HandleClassEvent, section: .game_HandleClassEvent.rodata, start: 0x003d4b50, end: 0x003d4b64}
       - {object: game/guber/Hero, function: FeetSounds, section: .game_FeetSounds.rodata, start: 0x003d3c10, end: 0x003d3d84}
       - {object: game/guber/Hero, function: GetStartWeaponGadgetId, section: .game_GetStartWeaponGadgetId.rodata, start: 0x003d3dc8, end: 0x003d3de8}

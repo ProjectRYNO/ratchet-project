@@ -2,6 +2,185 @@
 
 Updated 2026-12-23. Claude owns the game root.
 
+## December 23 end-game draft after Vehicle
+
+Latest pass supersedes the 92-word result below. The guarded
+GB_GameControllerEndGame draft matches 860/949 instructions. Letting
+GCC allocate the deleted player's roster index and putting the dropped
+flag in $6 corrected three words. clean72.py variant 0 and flags73.py
+checked this without increasing the pin count. link74.py confirmed
+89 differing words with all 15 direct calls still matching. save74.py
+restored the identical default ELF (726 differing bytes from retail).
+The private candidate is end67's successor end74/clean.cpp.
+
+player70.py variant 128 and account75.py variant 0 reused settings
+for the name copy. They put strcpy at the right address but exchanged
+$16 and $18, with no net improvement. Next compare the source and
+destination address lifetimes across both strcpy calls. No fallback
+removed. The 11 remaining entries are still active.
+
+GB_GameControllerEndGame (FUN_00544548) in GameController.cpp now
+matches 857/949 words, up from 856. The isolated link preserved all
+15 JAL targets in order. Keep the fallback. The live team update
+separates GetJuggSafeTeam from the roster append. local68.py variant
+32 removes the stats pin. The playerTeams pointer still needs $6
+for this result. clean68.py verified 92 word differences and save68.py
+restored the identical default ELF with the 726-byte retail delta.
+
+Prototype game_dl/guber/GameController.cpp lines 2356 and 2916-2939
+confirm the signature and final hero loop. names61.py reusing the
+checked name changed saved registers. deleted62.py and deaths65.py
+did not improve the match. Next check why the deleted account ID store
+at +0x22c folds the 0x810 offset into sw instead of forming the base
+address. The other alignment issue is the join at +0xe08. No new
+instruction helpers. Guber still has 11 INCLUDE_ASM entries.
+
+## December 23 RelativeZAngle after Vehicle
+
+Hero.cpp still uses the RelativeZAngle fallback. The guarded draft
+matches 409/416 words. helpers56.py found two shared replacements,
+vecLowFloat(zCos) and FLOAT_BITS_REG(y1, cx). verify58.py compared
+the old and cleaned drafts in the private Vehicle build. Both ELFs
+were identical. Rebuilding with the fallback restored the default
+ELF exactly. The seven mismatches are at +0x04/08/0c (entry),
++0x140/144 (cy and z2) and +0x45c/46c (sxsy and m20).
+
+clean53.py replacing eight standalone scalar asm statements at once
+gave 62 differences. arg59.py did not improve the entry. late60.py
+got nine differences with native m20. No new assembly or exceptions.
+Before promotion also split the grouped asm in the first matrix
+calculation. Scratch is in build/guber-work/angle53 through angle60.
+
+## December 23 vehicle promotion
+
+GB_VehicleHandleDamage is active C++ at 0x0053e160. Advancing hit
+after CollDamageMobyDirect fixed the final instruction swap. Keep
+that increment separate from the target load. No D25 exception used.
+The prefix pointer relies on dam following the 0x30-byte prefix on EE.
+Vehicle.cpp has zero INCLUDE_ASM entries. Guber has 11 left.
+
+pass52/prod.cpp and prod52.py verified the unguarded source with
+the original symbols file. Only the function and its jump table
+needed registration in decompiled_functions.yaml. Do not replay
+link25.py's tentative symbol additions. The isolated link on 00a01a8
+matched all 907 words, all 34 calls, the entire 0xe30-byte slot,
+and all seven table entries at 0x003d4810. compare_elf.py reported
+identical runtime headers and zero changed bytes in both loads versus
+the fallback build. Retail delta remains 726 bytes. No gameplay test.
+game_test.py reported 31/32 for Vehicle.cpp because it compared the
+8-byte func_0053E118 with 0x40 bytes. Its declared 8-byte slot matches
+retail directly. See verify52.py. Claude's root edits were not included
+in this isolated comparison.
+
+## Earlier December 23 vehicle draft on 00a01a8
+
+GB_VehicleHandleDamage at 0x0053e160 improved from 86 through 70,
+58, 33, 21, 19, 18, 13 and 4 to 2 differing words (905/907 match).
+Keep the draft disabled. All 34 direct calls
+match in order, and the seven jump table entries match. The draft
+changes 8 bytes in the function and none elsewhere. Restoring the
+fallback produced an identical ELF to the isolated default baseline
+(726 bytes different from retail). No gameplay test. Still 12 fallbacks.
+
+Latest pass (pass47/Vehicle.cpp, vehicle2.elf) uses a countdown and
+groups knockback, len2 and len into a checked 0x30-byte prefix.
+Advancing the prefix pointer keeps the address calculation in the loop
+on SN GCC. This relies on dam immediately following the prefix on EE.
+Pinning cdo to $19 frees the list cursor and fixes +0xb8c and +0xb94.
+Only +0xc50 and +0xc54 differ. Retail computes $5 = sp + 0xe0 before
+decrementing $16. SN GCC reverses them. order48.py tested moving the
+two statements around the MMI and vector operations. No new asm helper.
+
+Earlier pass (pass30/new.cpp, vehicle13.elf) removed 14 register pins
+and replaced ten direct VU statements with shared helpers. The cleanup
+alone reproduced vehicle18.elf exactly. Keep the vf3 pin on unit. Its
+removal changes two register numbers even though the count stays the
+same. Declaring dt after vel and separating loss and factor fixed the
+five words at +0x460. See fmt30.py, pressure30.py and newlink30.py.
+The remaining differences are all in the collision block. The sweep
+in more30.py and argument variants in mask30.py did not improve them.
+
+Follow-up for the 900-word target. pass31/count.cpp gets the hit
+count in $5, the counter in $16 and the list address in $18 via $2.
+The compiler hoists &work.dam into $20 at +0xbac and grows the frame
+to 0x240. Keep this test isolated. gate31.py, first31.py, arm31.py,
+pass31.py and store31.py did not beat 894. Disabling global common
+subexpression elimination in a diagnostic changed the size to 0xe20
+and left 887 differences. Keep the standard flags.
+
+pass36/Vehicle.cpp (vehicle13ref.elf) corrects CollDamageMobyDirect's
+second parameter to COLL_DAM_IN & per game/mobyutil.cpp and the
+prototype. The private link still matches 894/907 with all 34 calls
+and the jump table intact. idx34.py, copy35.py, go36.py and entry38.py
+tested index comparisons, separate result variables and explicit loop
+edges. None reduced the 13 differences. No scalar helper added.
+
+The prior pass (pass29/Vehicle.cpp, vehicle18.elf) advances the loop
+index before preparing the damage pointer. Both counter29.py and
+link29.py verified the improvement. The countdown experiment in
+dump29.py shows why it regresses. In the -dG dump GCC PRE hoists
+the address of work.dam (expression 165 in that experiment) before
+loop optimization. This consumes another saved register. Neither
+splitting the stack aggregate nor a reference parameter fixed it.
+
+The previous pass (pass28/Vehicle.cpp, vehicle19.elf) uses float Z bounds
+of -10.0f / 60.0f and 1.0f / 60.0f. That fixed +0x50c and +0x510.
+Tested with z28.py, helper28.py, link28.py and save28.py. Both pins
+and direct transfers were required in the tested variants. Splitting
+the damage record out of the work struct and trying alternate loop
+conditions still left a 0x240 frame or an extra count test.
+
+The prior pass (pass27/final.cpp, vehicle21.elf) matches the ten-hero
+loop. The final branch delay slot reads 0x003367e0 (ObjectList) after
+g_Hero at 0x003367b8. Use a target-width address and a word copy for
+that discarded read. Do not index g_Hero[10]. Separate scalar terms
+and vecSquare also match the velocity clamp and the radius additions.
+See copy27.py, radius27.py, push27.py, minpush27.py and final27.py.
+
+Remaining byte offsets within GB_VehicleHandleDamage, all hex:
+0xb54/5c/64 (collision arguments), 0xb7c-94 and 0xba0 (loop entry),
+0xc50-54 (counter decrement and damage pointer). The isolated link used the manifest and
+symbol additions in link25.py. Avoid replaying earlier source edits
+from those scripts on the new draft.
+
+Prototype game_dl/update/moby5025.cpp identifies the effect arguments.
+Prototype game_dl/guber/Vehicle.cpp lines 2014 and 2032-2036 show the
+spawn call and positive-count test before walking CollMobyList. The
+draft uses those names and a pointer for the hit loop. Register pins
+were tested separately. No new instruction helpers or barriers.
+
+The second pass loads the collision target before scaling momentum,
+copies the vector in C++ and separates the W lane packing from the
+constant load. The only remaining differences in the +0xc00 range
+are +0xc54, +0xc58 and +0xc5c. A direct countdown loop hoists the
+damage pointer into a saved register and grows the frame from 0x230
+to 0x240. Preserve the smaller frame. Native high-lane shifts in
+native25.py did not match. See wh25.py, pack25.py, w25.py, clean25.py
+and link25.py. The isolated tree retains vehicle58.elf for comparison.
+
+The third pass matches the explosion call setup. Keep the declaration
+order before SpawnMoby_5025. Naming the color inputs, light radius and
+molten rock count lets GCC allocate the position and vehicle pointer
+without pins. The remaining 33 words are in the hero loop (6), velocity
+response (11), collision radius and loop setup (13), and momentum
+packing (3). Tests in exp26.py, arg26.py, min26.py and swap26.py gave
+pass26/v33.cpp. The isolated link is vehicle33.elf. Use check24.py
+with that image for the comparison. The older link scripts expect the
+previous source revision. Mask, limit and velocity variants in mask26.py,
+lim26.py and vel26.py did not improve this result.
+
+Local scripts under build/guber-work include v24c.py, v24min.py,
+loop24.py, link24.py, relink24.py and check24.py. The isolated tree
+/tmp/guber-check24-r9y8kdxh in projectryno-svo75 is back on the
+default configuration. Use link24.py's scratch symbol and table setup
+with the checked-in switch for future runs. Do not copy the shared
+manifest from that tree. Next inspect +0xb7c through +0xba0, where
+GCC emits a redundant count test, and +0xc38 through +0xc7c, where
+the packed momentum W component and collision call are scheduled.
+The native shift variants in pack24c.py did not improve the count.
+RelativeZAngle still has seven differences after checking SN GCC's
+second scheduling pass (-dR) and testing alternative argument types.
+
 ## December 23 verification against 3af5778
 
 Still 387/399. RelativeZAngle uses an unpinned yPair and wordsYzxFree
