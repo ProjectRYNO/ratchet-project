@@ -360,4 +360,46 @@ struct AreaList { // 0x20
 extern Sphere *Spheres;
 extern Cylinder *Cylinders;
 
+struct M639_paramInit { // 0x50
+	/* 0x00 */ vec4 offset;
+	/* 0x10 */ u8 backlight;
+	/* 0x11 */ u8 r_start;
+	/* 0x12 */ u8 r_peak;
+	/* 0x13 */ u8 r_min;
+	/* 0x14 */ u8 r_inc;
+	/* 0x15 */ u8 r_dec;
+	/* 0x16 */ u8 g_start;
+	/* 0x17 */ u8 g_peak;
+	/* 0x18 */ u8 g_min;
+	/* 0x19 */ u8 g_inc;
+	/* 0x1a */ u8 g_dec;
+	/* 0x1b */ u8 b_start;
+	/* 0x1c */ u8 b_peak;
+	/* 0x1d */ u8 b_min;
+	/* 0x1e */ u8 b_inc;
+	/* 0x1f */ u8 b_dec;
+	/* 0x20 */ float radius_start;
+	/* 0x24 */ float radius_peak;
+	/* 0x28 */ float radius_min;
+	/* 0x2c */ float radius_inc;
+	/* 0x30 */ float radius_dec;
+	/* 0x34 */ int lifetime;
+	/* 0x38 */ u32 flags;
+	/* 0x3c */ u8 drawDist;
+	/* 0x3d */ u8 r_sustain;
+	/* 0x3e */ u8 g_sustain;
+	/* 0x3f */ u8 b_sustain;
+	/* 0x40 */ short r_duty_cycle;
+	/* 0x42 */ short g_duty_cycle;
+	/* 0x44 */ short b_duty_cycle;
+	/* 0x46 */ short radius_duty_cycle;
+	/* 0x48 */ u8 radius_sustain;
+	/* 0x49 */ u8 delay;
+	/* 0x4a */ u8 pad2[2];
+	/* 0x4c */ int pad3;
+};
+
+extern M639_paramInit SmallerExplodeFlash __asm__("SmallerExplodeFlash");
+void MB_genericExplosion(moby *pMoby, vec4 pos, float scale, int sound, float pointlight_radius) __asm__("MB_genericExplosion");
+
 #endif

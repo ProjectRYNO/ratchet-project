@@ -3,7 +3,7 @@
 #include "globals.h"
 #include "gameglobals.h"
 #include "sound.h"
-struct binblock;
+#include "wad.h"
 struct UberSound;
 
 typedef struct restartData {

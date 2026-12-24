@@ -463,13 +463,58 @@ GAME_SECTION(DetachManipulator) void DetachManipulator(MobyInstance *pMoby, Mani
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyJointMatrix);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyJointWorld);
+void GetMobyJointWorld(MobyInstance *pMoby, int index, vec4 &jpos) __asm__("GetMobyJointWorld");
+GAME_SECTION(GetMobyJointWorld) void GetMobyJointWorld(MobyInstance *pMoby, int index, vec4 &jpos)
+{
+	float scale = pMoby->scale * 0.0009765625f;
+	s128 *off = GetMobyAnimJointOffset(pMoby, index);
+	register s128 o __asm__("vf2") = *off;
+	register int bits __asm__("$3");
+	FLOAT_BITS_ORDERED(bits, scale);
+	register s128 s __asm__("vf1") = vecFromBitsV0Free(bits);
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(o) : "j"(s));
+	jpos.v = o;
+	s128 *m = (s128 *)&pMoby->rMtx;
+	s128 acc = accMulXTokenFree(m[0], o);
+	acc = accMaddYFree(acc, m[1], o);
+	acc = accMaddZFree(acc, m[2], o);
+	register s128 r __asm__("vf1") = accAddWFree(o, acc);
+	jpos.v = r;
+	register s128 p __asm__("vf2") = pMoby->pos.v;
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(r) : "j"(p));
+	jpos.v = r;
+}
 
 JUNK_ASM(func_0046CA08,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyfunc", GetMobyJointLocs);
+void GetMobyJointLocs(MobyInstance *pMoby, int num_joints, int *joint_list, vec4 *vec_list) __asm__("GetMobyJointLocs");
+GAME_SECTION(GetMobyJointLocs) void GetMobyJointLocs(MobyInstance *pMoby, int num_joints, int *joint_list, vec4 *vec_list)
+{
+	float scale = pMoby->scale * 0.0009765625f;
+	int bits = *(int *)&scale;
+	for (int i = 0; i < num_joints; i++) {
+		s128 *off = GetMobyAnimJointOffset(pMoby, joint_list[i]);
+		register s128 o __asm__("vf3") = *off;
+		register s128 s __asm__("vf1") = vecFromBitsV0Free(bits);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(o) : "j"(s));
+		vec_list[i].v = o;
+		s128 *m = (s128 *)&pMoby->rMtx;
+		register s128 a __asm__("vf1") = m[0];
+		register s128 c __asm__("vf2") = m[1];
+		s128 acc;
+		VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(a), "j"(o));
+		register s128 d __asm__("vf1") = m[2];
+		VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(c), "j"(o));
+		VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(d), "j"(o));
+		register s128 r __asm__("vf2") = accAddWFree(o, acc);
+		vec_list[i].v = r;
+		register s128 p __asm__("vf1") = pMoby->pos.v;
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(r) : "j"(p));
+		vec_list[i].v = r;
+	}
+}
 
 JUNK_ASM(func_0046CAE0,
 	"\taddiu $29, $29, 0x70\n"

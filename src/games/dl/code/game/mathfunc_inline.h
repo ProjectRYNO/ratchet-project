@@ -555,6 +555,15 @@ template <class T> static inline s128 vecFromBitsFree(T bits)
 	return v;
 }
 
+/* x = bits, copied into $2 for the qmtc2 (retail's move $2, $3). */
+static inline s128 vecFromBitsV0Free(int bits)
+{
+	register int pinned __asm__("$2") = bits;
+	s128 v;
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(v) : "r"(pinned));
+	return v;
+}
+
 /* The low word of a VU0 register. */
 static inline int vecBits(s128 v)
 {

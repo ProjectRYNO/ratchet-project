@@ -3,7 +3,7 @@
 
 #include "vector.h"
 
-typedef struct { // 0x20
+struct PifHeader { // 0x20
 	/* 0x00 */ int pifID;
 	/* 0x04 */ int fileSize;
 	/* 0x08 */ int uSize;
@@ -12,7 +12,7 @@ typedef struct { // 0x20
 	/* 0x14 */ int clutFormat;
 	/* 0x18 */ int clutOrder;
 	/* 0x1c */ int mipLevels;
-} PifHeader;
+};
 
 struct PifParser { // 0x54
 	/* 0x00 */ void *pClut;

@@ -44,6 +44,7 @@ void music_PreseekTrackCB(unsigned int, unsigned long) __asm__("music_PreseekTra
 void music_TimeRemainingCB(unsigned int, unsigned long) __asm__("music_TimeRemainingCB");
 
 
+void music_StartTrack(int, int, int) __asm__("music_StartTrack");
 void music_StartTrackBody(int, int, int) __asm__("music_StartTrackBody");
 
 extern StreamInterface StreamSys __asm__("StreamSys");
@@ -139,7 +140,28 @@ GAME_SECTION(music_PreseekTrack) void music_PreseekTrack(int track, int flags, i
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_StartTrack);
+GAME_SECTION(music_StartTrack) void music_StartTrack(int track, int flags, int vol)
+{
+	unsigned long sector_l;
+	unsigned long sector_r;
+	int offset;
+	if (track >= 0 && Music.play.handle == 0) {
+		offset = g_wad.levelaudio.bindata[track].offset;
+		if (offset) {
+			Music.play.handle = 0xffffffff;
+			Music.play.status = 1;
+			Music.play.queuelen = 10;
+			Music.play.remain = 48000;
+			Music.play.flags = flags;
+			Music.play.track = track;
+			Music.play.volume = vol;
+			Music.play.transition = 0;
+			sector_l = offset + g_wad.levelaudio.sector;
+			sector_r = g_wad.levelaudio.bindata[track + 1].offset + g_wad.levelaudio.sector;
+			snd_PlayVAGStreamByLocEx_CB(sector_l, sector_r, 0, 0, Music.play.volume, 0, 1, 0, 0, 0, music_StartHeadCB, (unsigned long)(unsigned int)&Music.play.handle);
+		}
+	}
+}
 
 GAME_SECTION(music_StartTrackBody) void music_StartTrackBody(int track, int flags, int vol)
 {

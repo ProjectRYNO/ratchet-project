@@ -27,6 +27,12 @@ void Camera_CopyLastPolarToQuat(int) __asm__("Camera_CopyLastPolarToQuat");
 UpdateCam *Camera_FindCameraOfType(int, int) __asm__("Camera_FindCameraOfType");
 void Camera_Exit(UpdateCam *) __asm__("Camera_Exit");
 void Camera_runSetupToNewCam(UpdateCam *) __asm__("Camera_runSetupToNewCam");
+Hero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
+void UpdateCameraData(Hero *) __asm__("UpdateCameraData");
+void Camera_UpdateHeroInfo(int, bool) __asm__("Camera_UpdateHeroInfo");
+void Camera_resetToFollow(int, bool) __asm__("Camera_resetToFollow");
+extern MobyInstance *MobyInstances __asm__("MobyInstances");
+extern PAD *pPad0 __asm__("pPad0");
 
 extern ViewContext VC __asm__("VC");
 float FastSin(float) __asm__("FastSin");
@@ -355,7 +361,97 @@ GAME_SECTION(Camera_runSetupToNewCam) void Camera_runSetupToNewCam(UpdateCam *pC
 	if (func) func(pCam);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_switchToNewCam);
+void PE_UpdateEnvEffectsForCameraWarp(int iCameraIndex) __asm__("PE_UpdateEnvEffectsForCameraWarp");
+/* blender setup inlined in the prototype (its debug data lists three copies of a float bs) */
+static inline void camSetPosBlendSpeed(int cameraIndex, float bs)
+{
+	if (bs > 0.0f) {
+		GameCamera[cameraIndex].blender.blendData.posData.reqPosInterpAdd = bs;
+		GameCamera[cameraIndex].blender.blendData.posData.reqQuatInterpAdd = bs;
+	} else {
+		GameCamera[cameraIndex].blender.blendData.posData.reqPosInterpAdd = 0.018f;
+		GameCamera[cameraIndex].blender.blendData.posData.reqQuatInterpAdd = 0.018f;
+	}
+}
+static inline void camSetPolarBlendFrames(int cameraIndex, float bs)
+{
+	if (bs > 0.0f) GameCamera[cameraIndex].blender.blendData.polarData.reqInterpFrames = (int)bs;
+	else GameCamera[cameraIndex].blender.blendData.polarData.reqInterpFrames = 0x28;
+}
+static inline void camSetPosBlendSpeedT(GAMECAMERA *gameCam, int cameraIndex, float bs, int type)
+{
+	gameCam->blender.reqType = type;
+	camSetPosBlendSpeed(cameraIndex, bs);
+}
+static inline void camSetPolarBlendFramesT(GAMECAMERA *gameCam, int cameraIndex, float bs, int type)
+{
+	gameCam->blender.reqType = type;
+	camSetPolarBlendFrames(cameraIndex, bs);
+}
+
+GAME_SECTION(Camera_switchToNewCam) void Camera_switchToNewCam(UpdateCam *pNewCam, bool forceCameraCut)
+{
+	GAMECAMERA *gameCam;
+	UpdateCam *pCurrentUpdCam;
+	int cameraIndex;
+	int deactFlags;
+	cameraShared *pVar;
+	int actFlags;
+	/* a second copy of the index; retail recomputes &GameCamera[i] from it in the blend branches */
+	int blendCamIdx;
+
+	cameraIndex = pNewCam->gameCamIdx;
+	blendCamIdx = cameraIndex;
+	gameCam = &GameCamera[cameraIndex];
+	pCurrentUpdCam = gameCam->pCurrentUpdCam;
+	deactFlags = pCurrentUpdCam->activation.deactivate;
+	if (forceCameraCut || gameCam->disableBlendTimer > 0) deactFlags = 4;
+	actFlags = 0;
+	pVar = (cameraShared *)ImportCameras[pNewCam->importCameraIdx].pVar;
+	if (pVar) actFlags = pVar->blendTypeIn;
+	if (deactFlags == 4) {
+		gameCam->blender.state = 0;
+		pNewCam->active = 1;
+	} else if (deactFlags == 2 || actFlags == 1 || actFlags == 5) {
+		if (actFlags == 1) {
+			camSetPosBlendSpeedT(gameCam, blendCamIdx, pNewCam->activation.blendSpeed, 0);
+		} else if (actFlags == 5) {
+			camSetPolarBlendFramesT(gameCam, blendCamIdx, pNewCam->activation.blendSpeed, 2);
+		}
+		if (gameCam->blender.state == 0) gameCam->blender.state = 1;
+		else gameCam->blender.state = 2;
+	} else if (pCurrentUpdCam->activation.deactivate == 3 || pCurrentUpdCam->activation.deactivate == 5 || actFlags == 3 || actFlags == 6) {
+		pNewCam->pos = pCurrentUpdCam->pos;
+		pNewCam->mtx = pCurrentUpdCam->mtx;
+		pNewCam->activation.activate = 2;
+		if (pCurrentUpdCam->activation.deactivate == 5 || actFlags == 6) {
+			camSetPosBlendSpeedT(gameCam, blendCamIdx, pNewCam->activation.blendSpeed, 0);
+		}
+	} else {
+		pNewCam->active = 1;
+	}
+	pCurrentUpdCam->activation.deactivate = 0;
+	pCurrentUpdCam->activation.activate = 0;
+	pCurrentUpdCam->active = 0;
+	gameCam->pLastUpdCam = pCurrentUpdCam;
+	FastMemCopy16(&CamControls[blendCamIdx][1], &CamControls[blendCamIdx][0], sizeof(CamCtrl));
+	gameCam->pLastUpdCam->control = &CamControls[blendCamIdx][1];
+	gameCam->pCurrentUpdCam = pNewCam;
+	pNewCam->control = &CamControls[blendCamIdx][0];
+	gameCam->camTimer = 0;
+	pCurrentUpdCam = pNewCam;
+	Camera_runSetupToNewCam(pCurrentUpdCam);
+	BackupCurrentCam(cameraIndex);
+	gameCam->pos = pCurrentUpdCam->pos;
+	{
+		s128 p = pCurrentUpdCam->pos.v;
+		vec3 *v = &pCurrentUpdCam->lPos;
+		v->x = vecXFloat(p);
+		v->y = vecYFloat(p);
+		v->z = vecZFloat(p);
+	}
+	PE_UpdateEnvEffectsForCameraWarp(cameraIndex);
+}
 
 extern GrindPath *GrindPaths __asm__("GrindPaths");
 int MB_IsPntInCuboid(vec4 &pnt, int cuboid, vec4 *relative) __asm__("MB_IsPntInCuboid");
@@ -754,7 +850,50 @@ GAME_SECTION(Camera_CopyGameCameraToRenderCamera) void Camera_CopyGameCameraToRe
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", UpdateCamera);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_resetToFollow);
+GAME_SECTION(Camera_resetToFollow) void Camera_resetToFollow(int cameraIndex, bool resetTimer)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	Hero *pLocalHero = GB_GetLocalHeroFromSlot(cameraIndex);
+	if (pLocalHero->camera) {
+		UpdateCameraData(pLocalHero);
+	} else {
+		gameCam->camHeroData.pMoby = MobyInstances;
+		gameCam->camHeroData.pPad = pPad0;
+	}
+	if (gameCam->pCurrentUpdCam) {
+		gameCam->pCurrentUpdCam->active = 0;
+		gameCam->pCurrentUpdCam->activation.activate = 0;
+		gameCam->pCurrentUpdCam->activation.deactivate = 0;
+	}
+	gameCam->pCurrentUpdCam = Camera_FindCameraOfType(cameraIndex, 0);
+	gameCam->pCurrentUpdCam->gameCamIdx = cameraIndex;
+	gameCam->pCurrentUpdCam->active = 1;
+	gameCam->pCurrentUpdCam->control = CamControls[cameraIndex];
+	gameCam->pCurrentUpdCam->activation.activate = 0;
+	gameCam->blender.state = 0;
+	Camera_UpdateHeroInfo(cameraIndex, true);
+	if (resetTimer)
+		gameCam->camTimer = 0;
+	Camera_runSetupToNewCam(gameCam->pCurrentUpdCam);
+	BackupCurrentCam(cameraIndex);
+	{
+		UpdateCam *pCam = gameCam->pCurrentUpdCam;
+		s128 p = pCam->pos.v;
+		vec3 *v = &pCam->lPos;
+		gameCam->pos.v = p;
+		v->x = vecXFloat(p);
+		v->y = vecYFloat(p);
+		v->z = vecZFloat(p);
+	}
+	{
+		s128 p = gameCam->camHeroData.pos.v;
+		vec3 *v = &gameCam->camStatics.heroNoJump;
+		v->x = vecXFloat(p);
+		v->y = vecYFloat(p);
+		v->z = vecZFloat(p);
+	}
+	Camera_InitFovSystem(cameraIndex);
+}
 
 JUNK_ASM(func_0043D8E8,
 	"\taddiu $29, $29, 0x50\n"

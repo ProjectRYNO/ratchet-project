@@ -97,6 +97,19 @@ static inline void partVecSetWBits(s128 &v, int wBits)
 	VU0_OP("vmove.w %0, %1" : "+j"(vv) : "j"(t));
 	v = vv;
 }
+
+/* mathfunc_inline.h-style vec4::SetW, taking w as a float: the bits are shifted into the w word, moved into a VU register and merged with vmove.w */
+static inline void partVecSetW(s128 &v, float w_)
+{
+	int _tmp1 = *(int *)&w_;
+	long _tmp2 = (long)_tmp1 << 32;
+	s128 tmp;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+	register s128 cur __asm__("vf1") = v;
+	register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+	cur = vecCopyWFree(cur, t);
+	v = cur;
+}
 struct Part022Vars {
 	/* 0x00 */ s128 vel;
 	/* 0x10 */ int beginRGBA;
@@ -256,7 +269,58 @@ JUNK_ASM(func_00492530,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_025);
+struct Part025 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float r;
+	/* 0x14 */ float g;
+	/* 0x18 */ float b;
+	/* 0x1c */ float alpha;
+};
+u32 Float_To_RGBA(float, float, float, float) __asm__("Float_To_RGBA");
+void SpawnPart_025(vec4 &pos, vec4 &vel, int color, float scale, float grav) __asm__("SpawnPart_025");
+GAME_SECTION(SpawnPart_025) void SpawnPart_025(vec4 &pos, vec4 &vel, int color, float scale, float grav)
+{
+	Part *pPart = (Part *)CreatePart(0x19);
+	if (pPart) {
+		Part025 *pVar;
+		pPart->pos = pos.v;
+		pVar = (Part025 *)pPart->update;
+		if (color == 0) {
+			pPart->rgba = Float_To_RGBA(1.0f, 1.0f, 1.0f, 0.6f);
+			pVar->r = 1.0f;
+			pVar->g = 1.0f;
+			pVar->b = 1.0f;
+		} else {
+			pPart->rgba = Float_To_RGBA(1.0f, 1.0f, 1.0f, 0.6f);
+			pVar->r = -1.0f;
+			pVar->g = -1.0f;
+			pVar->b = -1.0f;
+		}
+		pPart->draw_dist = 0x44;
+		pPart->gs_alpha = 0x48;
+		pPart->type = 0;
+		if (scale < 0.0f)
+			pPart->scale = MB_randRange(5000.0f, 30000.0f);
+		else
+			pPart->scale = scale;
+		pPart->rot = 0;
+		{
+			int _tmp1 = *(int *)&grav;
+			s128 _tmp2;
+			s128 tmp;
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(_tmp1));
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+			register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+			pPart->tex = *PartClassTexs[0x19];
+			pVar->alpha = 0.6f;
+			pPart->timer = 0x50;
+			register s128 cur __asm__("vf1") = vel.v;
+			pVar->vel = cur;
+			cur = vecCopyWFree(cur, t);
+			pVar->vel = cur;
+		}
+	}
+}
 
 JUNK_ASM(func_004926C8,
 	"\taddiu $29, $29, 0x70\n"
@@ -523,7 +587,35 @@ JUNK_ASM(func_004934A8,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_064);
+struct Part064 { // 0x20
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float height;
+	/* 0x14 */ float gravity;
+	/* 0x18 */ int endRGBA;
+};
+part *SpawnPart_064(vec4 &pos, vec4 &vel, int noFallTime, float scale, float height, int startRGBA, int endRGBA, int additive, float gravity) __asm__("SpawnPart_064");
+GAME_SECTION(SpawnPart_064) part *SpawnPart_064(vec4 &pos, vec4 &vel, int noFallTime, float scale, float height, int startRGBA, int endRGBA, int additive, float gravity)
+{
+	Part *pPart = (Part *)CreatePart(0x40);
+	if (pPart) {
+		s128 p = pos.v;
+		pPart->draw_dist = 0x21;
+		pPart->pos = p;
+		Part064 *pVar = (Part064 *)pPart->update;
+		pPart->gs_alpha = additive ? 0x48 : 0x44;
+		pPart->type = 0;
+		pPart->tex = PartClassTexs[0x40][1];
+		pPart->rgba = startRGBA;
+		pPart->scale = scale * 210000.0f;
+		pPart->rot = (int)MB_randRange(0.0f, 255.0f);
+		pPart->timer = noFallTime;
+		pVar->vel = vel.v;
+		pVar->height = height;
+		pVar->gravity = gravity;
+		pVar->endRGBA = endRGBA;
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00493618,
 	"\taddiu $29, $29, 0x40\n"
@@ -726,7 +818,72 @@ JUNK_ASM(func_00493BD0,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", UpdatePart_089);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_091);
+struct Part091 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ int beginRGBA;
+	/* 0x14 */ int endRGBA;
+	/* 0x18 */ short lifeSpan;
+	/* 0x1a */ short master;
+	/* 0x1c */ float maxScale;
+};
+part *SpawnPart_091(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxScale, int numFrames, int master, float accel, int useTex, int useGsAlpha, int heroAddExt) __asm__("SpawnPart_091") GAME_SAVE_GPR128;
+GAME_SAVE_GPR128_PRIMER(partupd_SaveGpr128Primer4);
+GAME_SECTION(SpawnPart_091) part *SpawnPart_091(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxScale, int numFrames, int master, float accel, int useTex, int useGsAlpha, int heroAddExt)
+{
+	Part *pPart;
+	if (numFrames == 0)
+		return 0;
+	pPart = (Part *)CreatePart(0x5b);
+	if (pPart) {
+		Part091 *pVar;
+		{
+			register s128 cur __asm__("vf1") = pos.v;
+			pPart->rgba = beginRGBA;
+			float w = (float)heroAddExt;
+			s128 _tmp2;
+			s128 tmp;
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(w));
+			pPart->pos = cur;
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+			register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+			pPart->draw_dist = 0xa4;
+			cur = vecCopyWFree(cur, t);
+			pPart->pos = cur;
+		}
+		if (useGsAlpha != -1)
+			pPart->gs_alpha = useGsAlpha;
+		else
+			pPart->gs_alpha = 0x48;
+		pPart->type = 0;
+		pPart->scale = maxScale;
+		pPart->rot = rand();
+		if (useTex == -1)
+			pPart->tex = *PartClassTexs[0x5b];
+		else
+			pPart->tex = PartClassTexs[0x5b][useTex];
+		pPart->timer = numFrames;
+		pVar = (Part091 *)pPart->update;
+		pVar->lifeSpan = numFrames;
+		pVar->maxScale = maxScale;
+		pVar->beginRGBA = beginRGBA;
+		pVar->endRGBA = endRGBA;
+		pVar->master = master;
+		{
+			register float w __asm__("$4") = accel * 0.00027777778f;
+			s128 _tmp2;
+			s128 tmp;
+			register s128 cur __asm__("vf1") = vel.v;
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(w));
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+			register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+			pVar->vel = cur;
+			cur = vecCopyWFree(cur, t);
+			pVar->vel = cur;
+			__asm__ volatile("" : : "f"(accel));
+		}
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00494208,
 	"\taddiu $29, $29, 0x80\n"
@@ -805,7 +962,37 @@ JUNK_ASM(func_00494820,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_099);
+struct Part099 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ moby *pMoby;
+	/* 0x14 */ short fadeTime;
+	/* 0x16 */ short rotSpeed;
+	/* 0x18 */ float endSize;
+	/* 0x1c */ float driftOsc;
+};
+part *SpawnPart_099(vec4 &pos, vec4 &vel, int lifespan) __asm__("SpawnPart_099");
+GAME_SECTION(SpawnPart_099) part *SpawnPart_099(vec4 &pos, vec4 &vel, int lifespan)
+{
+	Part *pPart = (Part *)CreatePart(99);
+	if (pPart) {
+		Part099 *pVar = (Part099 *)pPart->update;
+		pPart->draw_dist = 0x42;
+		pPart->gs_alpha = 0x44;
+		pPart->type = 0;
+		pPart->tex = *PartClassTexs[99];
+		pPart->scale = MB_randRange(0.05f, 0.2f) * 210000.0f;
+		pPart->rot = MB_rand(0xff);
+		pPart->timer = lifespan;
+		pPart->pos = pos.v;
+		pVar->vel = vel.v;
+		partVecSetW(pVar->vel, MB_randRange(0.6f, 2.6f) * 0.00027777778f);
+		pVar->endSize = pPart->scale + pPart->scale;
+		pVar->rotSpeed = MB_randRangeInt(0, 3);
+		pVar->fadeTime = lifespan / 2;
+		pVar->driftOsc = MB_randRot();
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00494980,
 	"\taddiu $29, $29, 0x40\n"
@@ -813,7 +1000,39 @@ JUNK_ASM(func_00494980,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_102);
+float GetGroundZ(s128, int, float, moby *, float) __asm__("GetGroundZ");
+struct Part102 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float estimatedGroundZ;
+	/* 0x14 */ short fadeTime;
+	/* 0x16 */ short rotSpeed;
+	/* 0x18 */ float endSize;
+	/* 0x1c */ float driftOsc;
+};
+part *SpawnPart_102(vec4 &pos, vec4 &vel, int lifespan) __asm__("SpawnPart_102");
+GAME_SECTION(SpawnPart_102) part *SpawnPart_102(vec4 &pos, vec4 &vel, int lifespan)
+{
+	Part *pPart = (Part *)CreatePart(0x66);
+	if (pPart) {
+		Part102 *pVar = (Part102 *)pPart->update;
+		pPart->draw_dist = 0x42;
+		pPart->gs_alpha = 0x44;
+		pPart->type = 0;
+		pPart->tex = *PartClassTexs[0x66];
+		pPart->scale = MB_randRange(0.03f, 0.175f) * 210000.0f;
+		pPart->rot = MB_rand(0xff);
+		pPart->timer = lifespan;
+		pPart->pos = pos.v;
+		pVar->vel = vel.v;
+		partVecSetW(pVar->vel, MB_randRange(4.6f, 8.6f) * 0.00027777778f);
+		pVar->endSize = pPart->scale + pPart->scale;
+		pVar->rotSpeed = MB_randRangeInt(0, 3);
+		pVar->fadeTime = lifespan / 2;
+		pVar->driftOsc = MB_randRot();
+		pVar->estimatedGroundZ = GetGroundZ(pPart->pos, 0, 0.5f, 0, 32.0f);
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00494B08,
 	"\taddiu $29, $29, 0x30\n"
@@ -851,7 +1070,38 @@ JUNK_ASM(func_00494C68,
 	"\taddiu $29, $29, 0x80\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_121);
+struct Part121 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ moby *pMoby;
+	/* 0x14 */ short fadeTime;
+	/* 0x16 */ short rotSpeed;
+	/* 0x18 */ float endSize;
+	/* 0x1c */ float driftOsc;
+};
+part *SpawnPart_121(vec4 &pos, vec4 &vel, int lifespan) __asm__("SpawnPart_121");
+GAME_SECTION(SpawnPart_121) part *SpawnPart_121(vec4 &pos, vec4 &vel, int lifespan)
+{
+	Part *pPart = (Part *)CreatePart(0x79);
+	if (pPart) {
+		Part121 *pVar = (Part121 *)pPart->update;
+		pPart->draw_dist = 0x42;
+		pPart->gs_alpha = 0x44;
+		pPart->type = 0;
+		pPart->tex = *PartClassTexs[0x79];
+		pPart->scale = MB_randRange(0.05f, 0.15f) * 210000.0f;
+		pPart->rot = MB_rand(0xff);
+		pPart->timer = lifespan;
+		pPart->rgba = 0x7f204040;
+		pPart->pos = pos.v;
+		pVar->vel = vel.v;
+		partVecSetW(pVar->vel, MB_randRange(0.6f, 2.6f) * 0.00027777778f);
+		pVar->endSize = pPart->scale + pPart->scale;
+		pVar->rotSpeed = MB_randRangeInt(0, 3);
+		pVar->fadeTime = lifespan / 2;
+		pVar->driftOsc = MB_randRot();
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00494E08,
 	"\taddiu $29, $29, 0x130\n"
@@ -865,10 +1115,88 @@ JUNK_ASM(func_00494E08,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_126);
+struct Part126 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float invTime;
+	/* 0x14 */ float zHeight;
+	/* 0x18 */ float fpad;
+	/* 0x1c */ char stage;
+	/* 0x1d */ char emitDust;
+	/* 0x1e */ char cpad[2];
+};
+part *SpawnPart_126(vec4 &pos, vec4 &vel, int lifespan, float sz, float zHeight, u8 bEmitDust) __asm__("SpawnPart_126");
+GAME_SECTION(SpawnPart_126) part *SpawnPart_126(vec4 &pos, vec4 &vel, int lifespan, float sz, float zHeight, u8 bEmitDust)
+{
+	Part *pPart = (Part *)CreatePart(0x7e);
+	Part126 *pVar;
+	int randTex;
+	if (pPart) {
+		pPart->type = 0;
+		pPart->draw_dist = 0x42;
+		pPart->gs_alpha = 0x44;
+		pVar = (Part126 *)pPart->update;
+		randTex = MB_randRangeInt(0, 2);
+		if (randTex == 0)
+			pPart->tex = *PartClassTexs[0x66];
+		else if (randTex == 1)
+			pPart->tex = *PartClassTexs[0x17];
+		else if (randTex == 2)
+			pPart->tex = PartClassTexs[0x61][10];
+		pPart->scale = sz * 210000.0f;
+		pPart->rot = MB_rand(0xff);
+		pPart->timer = MB_randRangeInt(100, 0x78);
+		pVar->stage = 0;
+		pVar->invTime = 1.0f / pPart->timer;
+		pVar->zHeight = zHeight;
+		pVar->emitDust = bEmitDust;
+		pPart->pos = pos.v;
+		pVar->vel = vel.v;
+		partVecSetW(pVar->vel, MB_randRange(1.6f, 6.0f) * 0.00027777778f);
+	}
+	return (part *)pPart;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_127);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", UpdatePart_127);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_128);
+struct Part128 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float invTime;
+	/* 0x14 */ float zHeight;
+	/* 0x18 */ float fpad;
+	/* 0x1c */ char stage;
+	/* 0x1d */ char emitDust;
+	/* 0x1e */ char cpad[2];
+};
+part *SpawnPart_128(vec4 &pos, vec4 &vel, int lifespan, float sz, float zHeight, u8 bEmitDust) __asm__("SpawnPart_128");
+GAME_SECTION(SpawnPart_128) part *SpawnPart_128(vec4 &pos, vec4 &vel, int lifespan, float sz, float zHeight, u8 bEmitDust)
+{
+	Part *pPart = (Part *)CreatePart(0x80);
+	Part128 *pVar;
+	int randTex;
+	if (pPart) {
+		pPart->type = 0;
+		pPart->draw_dist = 0x42;
+		pPart->gs_alpha = 0x48;
+		pVar = (Part128 *)pPart->update;
+		randTex = MB_randRangeInt(0, 3);
+		if (randTex == 0)
+			pPart->tex = PartClassTexs[0x80][0];
+		else if (randTex == 1)
+			pPart->tex = PartClassTexs[0x80][1];
+		else if (randTex >= 2)
+			pPart->tex = PartClassTexs[0x80][2];
+		pPart->scale = sz * 210000.0f;
+		pPart->rot = MB_rand(0xff);
+		pPart->timer = MB_randRangeInt(100, 0x78);
+		pVar->stage = 0;
+		pVar->invTime = 1.0f / pPart->timer;
+		pVar->zHeight = zHeight;
+		pVar->emitDust = bEmitDust;
+		pPart->pos = pos.v;
+		pVar->vel = vel.v;
+		partVecSetW(pVar->vel, MB_randRange(1.6f, 6.0f) * 0.00027777778f);
+	}
+	return (part *)pPart;
+}

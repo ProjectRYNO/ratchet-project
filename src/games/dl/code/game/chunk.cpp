@@ -9,19 +9,37 @@
 
 int CS_RodType_Move(moby *pMoby) __asm__("CS_RodType_Move");
 int CS_BallsType_Move(moby *pMoby) __asm__("CS_BallsType_Move");
+s128 MB_GetWorldSpaceVector(moby *pMoby) __asm__("MB_GetWorldSpaceVector");
+void GetMobyCornVerts(moby *pMoby, vec4 &bSphere, vec4 *pVerts, int bangle) __asm__("GetMobyCornVerts");
+int CS_BlockType_Move(moby *pMoby) __asm__("CS_BlockType_Move");
+int CS_SphereType_Move(moby *pMoby) __asm__("CS_SphereType_Move");
+int CS_UpdateChunk(moby *pMoby) __asm__("CS_UpdateChunk");
+int FastDecTimer(short &) __asm__("FastDecTimer___dupe2");
+extern int Level __asm__("Level");
 
-struct ChunkVars {
+struct ChunkVars { // 0x70
 	/* 0x00 */ s128 vel;
-	/* 0x10 */ s128 rotVel;
-	/* 0x20 */ s128 cg;
-	/* 0x30 */ s128 *verts;
-	/* 0x34 */ char unk34[0x48 - 0x34];
+	/* 0x10 */ s128 rotQuat;
+	/* 0x20 */ s128 CM;
+	/* 0x30 */ s128 *vertList;
+	/* 0x34 */ short timer;
+	/* 0x36 */ short bangle_num;
+	/* 0x38 */ float bounceDamp;
+	/* 0x3c */ float bounceDrag;
+	/* 0x40 */ float spinDamp;
+	/* 0x44 */ float spinDrag;
 	/* 0x48 */ float gravity;
-	/* 0x4c */ char unk4c[0x54 - 0x4c];
-	/* 0x54 */ int collFlags;
-	/* 0x58 */ char unk58;
+	/* 0x4c */ float rotGravity;
+	/* 0x50 */ int rgb;
+	/* 0x54 */ moby *pIgnore;
+	/* 0x58 */ char numVerts;
 	/* 0x59 */ unsigned char pivots[3];
 	/* 0x5c */ unsigned char numPivots;
+	/* 0x5d */ unsigned char chunkType;
+	/* 0x5e */ char sound;
+	/* 0x5f */ char numJoints;
+	/* 0x60 */ int flags;
+	/* 0x64 */ int ipad[3];
 };
 extern COLLOUTPUT CollOutput __asm__("CollOutput");
 /* CollOutput.push, addressed directly (lui/addiu of CollOutput + 0x30). */
@@ -57,7 +75,66 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_SpawnChunk);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_InitChunk);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_UpdateChunk);
+GAME_SECTION(CS_UpdateChunk) int CS_UpdateChunk(moby *pMoby)
+{
+	ChunkVars *pVar = (ChunkVars *)pMoby->pVar;
+	int ret = 0;
+	vec4 vertData[32];
+	vec4 crapSphere;
+	MB_GetWorldSpaceVector(pMoby);
+	switch (pVar->chunkType) {
+	case 0:
+	case 2:
+		/* 32 x 4 nops; the asm reads i so the decrement stays at the top of the loop, as in retail */
+		{
+			int i = 0x1f;
+			do {
+				i--;
+				__asm__ volatile("nop\n\tnop\n\tnop\n\tnop" : : "r"(i));
+			} while (i != -1);
+		}
+		if (pVar->chunkType == 0)
+			pVar->numVerts = CS_UnPackCollData(pMoby, vertData, 0x20);
+		else
+			GetMobyCornVerts(pMoby, crapSphere, vertData, pVar->bangle_num);
+		pVar->vertList = (s128 *)vertData;
+		ret = CS_BlockType_Move(pMoby);
+		if ((unsigned int)(Level - 0x256b) > 1) {
+			if (pVar->numPivots || FastDecTimer(pVar->timer)) ret = 1;
+		}
+		pVar->vertList = 0;
+		break;
+	case 4:
+		ret = CS_RodType_Move(pMoby);
+		break;
+	case 5:
+		ret = CS_BallsType_Move(pMoby);
+		break;
+	case 1:
+	case 3:
+		ret = CS_SphereType_Move(pMoby);
+		if (FastDecTimer(pVar->timer)) ret = 1;
+		break;
+	}
+	{
+		s128 p = pMoby->pos.v;
+		int out = 0;
+		float x = vecXFloat(p);
+		float y;
+		float z;
+		if (x < 2.0f || x > 1021.0f) out = 1;
+		else {
+			y = vecYFloat(p);
+			if (y < 2.0f || y > 1021.0f) out = 1;
+			else {
+				z = vecZFloat(p);
+				if (z < 2.0f || z > 1021.0f) out = 1;
+			}
+		}
+		if (out) ret = 1;
+	}
+	return ret;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_BlockType_Move);
 
@@ -89,7 +166,7 @@ GAME_SECTION(CS_MoveFree) void CS_MoveFree(moby *pMoby)
 		pos = vecAdd3Free(pos, vel);
 		pMoby->pos.v = pos;
 		{
-			register s128 cm __asm__("vf2") = pVar->cg;
+			register s128 cm __asm__("vf2") = pVar->CM;
 			s128 m1 = m[1];
 			register s128 q __asm__("vf15");
 			VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(cm) : "memory");
@@ -97,7 +174,7 @@ GAME_SECTION(CS_MoveFree) void CS_MoveFree(moby *pMoby)
 				register s128 m2 __asm__("vf1") = m[2];
 				VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(m1), "j"(cm) : "memory");
 				{
-					register s128 rq __asm__("vf3") = pVar->rotVel;
+					register s128 rq __asm__("vf3") = pVar->rotQuat;
 					VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(m2), "j"(cm) : "memory");
 					oldCM = accAddWFree(cm, acc);
 					VU0_OP("vmove.xyzw %0, %1" : "=j"(q) : "j"(rq), "j"(oldCM));
@@ -132,7 +209,7 @@ GAME_SECTION(CS_MoveFree) void CS_MoveFree(moby *pMoby)
 		}
 	}
 	{
-		s128 cm = pVar->cg;
+		s128 cm = pVar->CM;
 		s128 m0 = pMoby->rMtx.m_v0.v;
 		s128 pos = pMoby->pos.v;
 		register s128 newCM __asm__("vf1");
@@ -168,7 +245,7 @@ GAME_SECTION(CS_MoveFree_Sphere) void CS_MoveFree_Sphere(moby *pMoby)
 		pos = vecAdd3Free(pos, vel);
 		pMoby->pos.v = pos;
 		{
-			register s128 cm __asm__("vf2") = pVar->cg;
+			register s128 cm __asm__("vf2") = pVar->CM;
 			s128 m1 = m[1];
 			register s128 q __asm__("vf15");
 			VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(cm) : "memory");
@@ -176,7 +253,7 @@ GAME_SECTION(CS_MoveFree_Sphere) void CS_MoveFree_Sphere(moby *pMoby)
 				register s128 m2 __asm__("vf1") = m[2];
 				VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(m1), "j"(cm) : "memory");
 				{
-					register s128 rq __asm__("vf3") = pVar->rotVel;
+					register s128 rq __asm__("vf3") = pVar->rotQuat;
 					VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(m2), "j"(cm) : "memory");
 					oldCM = accAddWFree(cm, acc);
 					VU0_OP("vmove.xyzw %0, %1" : "=j"(q) : "j"(rq), "j"(oldCM));
@@ -211,7 +288,7 @@ GAME_SECTION(CS_MoveFree_Sphere) void CS_MoveFree_Sphere(moby *pMoby)
 		}
 	}
 	{
-		s128 cm = pVar->cg;
+		s128 cm = pVar->CM;
 		s128 m0 = pMoby->rMtx.m_v0.v;
 		s128 pos = pMoby->pos.v;
 		register s128 newCM __asm__("vf1");
@@ -236,7 +313,7 @@ GAME_SECTION(CS_DoCollision_Sphere) int CS_DoCollision_Sphere(moby *pMoby)
 	s128 acc;
 	s128 *m = (s128 *)&pMoby->rMtx;
 	register s128 a0 __asm__("vf3") = m[0];
-	register s128 c __asm__("vf2") = pVar->cg;
+	register s128 c __asm__("vf2") = pVar->CM;
 	register s128 a1 __asm__("vf1") = m[1];
 	register s128 r __asm__("vf1");
 	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(a0), "j"(c));
@@ -274,8 +351,8 @@ GAME_SECTION(CS_AttachPivot) int CS_AttachPivot(moby *pMoby, int pivot, s128 &gr
 		s128 pivotAxis;
 		s128 *m = (s128 *)&pMoby->rMtx;
 		register s128 m0 __asm__("vf3") = m[0];
-		s128 b = pVar->verts[pVar->pivots[1]];
-		register s128 d __asm__("vf1") = pVar->verts[pVar->pivots[0]];
+		s128 b = pVar->vertList[pVar->pivots[1]];
+		register s128 d __asm__("vf1") = pVar->vertList[pVar->pivots[0]];
 		s128 acc;
 		register s128 r __asm__("vf2");
 		d = vecSub3Free(d, b);
@@ -289,7 +366,7 @@ GAME_SECTION(CS_AttachPivot) int CS_AttachPivot(moby *pMoby, int pivot, s128 &gr
 		}
 		r = accAddWFree(d, acc);
 		pivotAxis = r;
-		CS_RemoveRotationAroundAxis(pMoby, &pVar->rotVel, &pivotAxis);
+		CS_RemoveRotationAroundAxis(pMoby, &pVar->rotQuat, &pivotAxis);
 	}
 	return pVar->numPivots;
 }

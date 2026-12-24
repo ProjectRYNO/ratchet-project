@@ -69,7 +69,50 @@ GAME_SECTION(PadRingAng) float PadRingAng(int frames, PAD *pIn)
 	return pPad->analogAngRing[(pPad->ringIndex - frames + 30) % 30];
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/pad", pad_Init);
+extern PAD *pPad0 __asm__("pPad0");
+extern PAD *pPad1 __asm__("pPad1");
+extern PAD *pDebugPad __asm__("D_21DDD4");
+extern "C" {
+	int sceMtapInit();
+	int scePadInit(int mode);
+	int sceMtapPortOpen(int port);
+	int sceMtapGetConnection(int port);
+	int scePadPortOpen(int port, int slot, void *addr);
+}
+int GB_IsCoopLevel() __asm__("GB_IsCoopLevel");
+void pad_Init() __asm__("pad_Init");
+GAME_SECTION(pad_Init) void pad_Init()
+{
+	int i;
+	int mtapconnected[2];
+	sceMtapInit();
+	scePadInit(0);
+	sceMtapPortOpen(0);
+	mtapconnected[0] = sceMtapGetConnection(0);
+	sceMtapPortOpen(1);
+	mtapconnected[1] = sceMtapGetConnection(1);
+	for (i = 0; i < 8; i++) {
+		PAD *pad = &Pad[i];
+		int port = i >= 4;
+		int slot = i % 4;
+		ClearPadInput(*pad);
+		scePadPortOpen(port, slot, pad);
+		pad->slot = slot;
+		pad->port = port;
+		pad->phase = 0;
+		pad->multi_tap_connected = mtapconnected[port];
+		pad->RawPadInputCallback = 0;
+		pad->pCallbackData = 0;
+	}
+	pPad0 = Pad;
+	if (GB_IsCoopLevel()) {
+		pPad1 = &Pad[1];
+		pDebugPad = &Pad[1];
+	} else {
+		pPad1 = &Pad[4];
+		pDebugPad = &Pad[4];
+	}
+}
 
 GAME_SECTION(ClearPadInput) void ClearPadInput(PAD &pad)
 {

@@ -10,6 +10,7 @@
 #include "fastfunc.h"
 #include "path.h"
 #include "gameglobals.h"
+#include "partfunc.h"
 #include "guber/LocalHero.h"
 #include "guber/GameController.h"
 
@@ -20,6 +21,8 @@ extern BotAbility Bot_AbilityDefinitions[] __asm__("D_3D8B60");
 extern Bot_Communication Bot_Comm_Instance __asm__("Bot_Comm_Instance");
 extern unsigned char CheatsActivated[] __asm__("CheatsActivated");
 TargetVars *MB_getTargetVars(MobyInstance *) __asm__("MB_getTargetVars");
+void MB_BlowCorn(MobyInstance *, int, vec4, float, float, float, float, unsigned char, float, float, int, bool, int, int, float, int, int, float, MobyInstance *, int) __asm__("MB_BlowCorn");
+void MB_BlowFlamingCorn(MobyInstance *, int, vec4, int, int, float, float, float, float, float, unsigned char, float, float, int, bool, MobyInstance *) __asm__("MB_BlowFlamingCorn") GAME_SAVE_GPR128;
 void MB_StartColorFlash(moby *, int, int, FlashVars *) __asm__("MB_StartColorFlash");
 void SetMobyAmbientLights(moby *, int, int, int) __asm__("SetMobyAmbientLights");
 float GetGroundZ(s128, int, float, moby *, float) __asm__("GetGroundZ");
@@ -142,6 +145,16 @@ void FastMemSet(void *, int, int) __asm__("FastMemSet");
 int NumModActive(void *, int, int) __asm__("NumModActive");
 bool AddGadgetXP(void *, int, int) __asm__("AddGadgetXP");
 float MB_randRange(float, float) __asm__("MB_randRange");
+int MB_rand(int) __asm__("MB_rand");
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+struct ExplodeColors {
+	/* 0x00 */ int c[6];
+};
+extern ExplodeColors g_explodeBeginColors __asm__("D_3D0DC0");
+extern ExplodeColors g_explodeEndColors __asm__("D_3D0DD8");
+PartInstance *SpawnPart_011(vec4 &pos, vec4 &vel, int beginRGBA, int endRGBA, float maxScale, int numFrames, int totalTime, float randomVelSpeed, int generationCount, int state) __asm__("SpawnPart_011");
+moby *Spawn_Moby112(MobyInstance *, vec4 &, vec4 &, float, int, char, char, char, char) __asm__("Spawn_Moby112");
+moby *SpawnMoby_639(M639_paramInit *, vec4 &, MobyInstance *, vec4 *) __asm__("SpawnMoby_639");
 static inline int agIAbs(int x) { return x < 0 ? -x : x; }
 int SlideDelt___dupe2(int &, int, float, int) __asm__("SlideDelt___dupe2");
 bool MB_AddHoloshieldGadgetXP() __asm__("MB_AddHoloshieldGadgetXP");
@@ -971,7 +984,39 @@ GAME_SECTION(AccelDelt) float AccelDelt(float &val, float target, float &speed, 
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", AccelDelt___dupe2);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", OrganicDelt);
+float OrganicDelt(float &val, float target, float &speed, float accel, float deccel, float limit) __asm__("OrganicDelt");
+GAME_SECTION(OrganicDelt) float OrganicDelt(float &val, float target, float &speed, float accel, float deccel, float limit)
+{
+	float delta = target - val;
+	register float s __asm__("$f13");
+	if (speed == 0.0f && delta == 0.0f) return 0.0f;
+	s = speed;
+	if (s * delta >= 0.0f) {
+		register float stopDist __asm__("$f2") = s * s / deccel * 0.5f;
+		if (fastAbs(delta) < stopDist) {
+			register float as __asm__("$f0") = fastAbs(s);
+			if (stopDist < fastAbs(delta) + as) Delt(speed, 0.0f, deccel);
+			else Delt(speed, 0.0f, deccel * 1.1f);
+		} else {
+			float termSpeed = fastSqrt((deccel + deccel) * delta) <? limit;
+			if (delta < 0.0f) Delt(speed, -termSpeed, accel);
+			else Delt(speed, termSpeed, accel);
+		}
+		if (fastAbs(speed) < fastAbs(delta)) {
+			val = val + speed;
+		} else {
+			val = target;
+			speed = delta;
+			return delta;
+		}
+	} else {
+		if (s < 0.0f) s += deccel;
+		else s -= deccel;
+		speed = s;
+		val = val + s;
+	}
+	return speed;
+}
 
 GAME_SECTION(SubRots) float SubRots(float a, float b, int turnDir)
 {
@@ -1016,7 +1061,47 @@ JUNK_ASM(func_00475EF8,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", OrganicDeltAng);
+float OrganicDeltAng(float &val, float target, float &speed, float accel, float deccel, float limit, int turnDir) __asm__("OrganicDeltAng");
+GAME_SECTION(OrganicDeltAng) float OrganicDeltAng(float &val, float target, float &speed, float accel, float deccel, float limit, int turnDir)
+{
+	float delta;
+	float stopDist;
+	float s;
+	if (turnDir == 2) {
+		if ((target > 0.0f && val < 0.0f) || (target < 0.0f && val > 0.0f)) {
+			turnDir = 1;
+			if (target < 0.0f) turnDir = -1;
+		} else {
+			turnDir = 0;
+		}
+	}
+	delta = SubRots(target, val, turnDir);
+	if (speed == 0.0f && delta == 0.0f) return 0.0f;
+	s = speed;
+	if (s * delta >= 0.0f) {
+		stopDist = s * s / deccel * 0.5f;
+		if (fastAbs(delta) < stopDist) {
+			if (stopDist < fastAbs(delta) + fastAbs(s)) Delt(speed, 0.0f, deccel);
+			else Delt(speed, 0.0f, deccel * 1.1f);
+		} else {
+			float termSpeed = fastSqrt((deccel + deccel) * delta) <? limit;
+			if (delta < 0.0f) DeltAng(speed, -termSpeed, accel, 0);
+			else DeltAng(speed, termSpeed, accel, 0);
+		}
+		s = speed;
+		if (!(fastAbs(s) < fastAbs(delta))) {
+			val = target;
+			goto done;
+		}
+	} else {
+		if (s < 0.0f) s += deccel;
+		else s -= deccel;
+		speed = s;
+	}
+	val = FastAddRots(s, val);
+done:
+	return SubRots(target, val, turnDir);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", OrganicDeltSpeed);
 
@@ -1280,7 +1365,41 @@ JUNK_ASM(func_004777C0,
 	"\taddiu $29, $29, 0x230\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_genericExplosion);
+GAME_SECTION(MB_genericExplosion) void MB_genericExplosion(moby *pMoby, vec4 pos, float scale, int sound, float pointlight_radius)
+{
+	vec4 zeroVector;
+	register s128 zero __asm__("$0");
+	int i;
+	float explosion_speed;
+	ExplodeColors beginColor;
+	ExplodeColors endColor;
+	zeroVector.v = zero;
+	for (i = 0; i < 3; i++) {
+		explosion_speed = MB_randRange(8.0f, 10.0f) * 0.016666668f;
+		beginColor = g_explodeBeginColors;
+		endColor = g_explodeEndColors;
+		SpawnPart_011(pos, zeroVector, beginColor.c[MB_rand(6)], endColor.c[MB_rand(6)], scale * 400000.0f, MB_randRangeInt(0xf, 0x14), MB_randRangeInt(0x19, 0x1e), explosion_speed * scale, 0, 0);
+	}
+	if (pMoby) {
+		Spawn_Moby112(pMoby, pos, zeroVector, scale * 4.0f, 0x14, 0x7f, 0x40, 0, 0x30);
+		Spawn_Moby112(pMoby, pos, zeroVector, scale * 3.0f, 0x1d, 0x60, 0x20, 0, 0x20);
+		if (pMoby->state != 0xfe) {
+			if (pMoby->state != 0xfd && sound != -1) sound_MobyPlay(sound, 0, pMoby);
+		}
+	}
+	if (pointlight_radius != 0.0f) {
+		if (pointlight_radius > 0.0f) {
+			SmallerExplodeFlash.radius_peak = pointlight_radius;
+			SmallerExplodeFlash.radius_min = pointlight_radius;
+			SmallerExplodeFlash.radius_start = pointlight_radius;
+		} else {
+			SmallerExplodeFlash.radius_peak = 13.0f;
+			SmallerExplodeFlash.radius_min = 13.0f;
+			SmallerExplodeFlash.radius_start = 13.0f;
+		}
+		SpawnMoby_639(&SmallerExplodeFlash, pos, 0, 0);
+	}
+}
 
 JUNK_ASM(func_00477A90,
 	"\taddiu $29, $29, 0xe0\n"
@@ -2004,7 +2123,13 @@ JUNK_ASM(func_0047B2D0,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_BlowCorn);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_BlowFlamingCorn);
+GAME_SAVE_GPR128_PRIMER(mobyutil_SaveGpr128Primer);
+GAME_SECTION(MB_BlowFlamingCorn) void MB_BlowFlamingCorn(MobyInstance *pMoby, int cornMask, vec4 momentum, int flameMode, int flamePercent, float flameScale, float minXY_mps, float maxXY_mps, float minZ_mps, float maxZ_mps, unsigned char sound, float gravity, float rotSpeed, int chunkTimer, bool ignoreCPU, MobyInstance *pParent)
+{
+	TargetVars *tVars = MB_getTargetVars(pMoby);
+	if (!tVars || tVars->morphoraySpecial != 2)
+		MB_BlowCorn(pMoby, cornMask, momentum, minXY_mps, maxXY_mps, minZ_mps, maxZ_mps, sound, gravity, rotSpeed, chunkTimer, ignoreCPU, flameMode, flamePercent, flameScale, 0, 0, 1.0f, pParent, 0);
+}
 
 JUNK_ASM(func_0047B7E8,
 	"\taddiu $29, $29, 0xb0\n"

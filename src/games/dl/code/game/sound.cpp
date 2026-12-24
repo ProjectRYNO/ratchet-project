@@ -192,7 +192,41 @@ GAME_SECTION(sound_CamOfs) void sound_CamOfs(vec4 &cam_ofs_pos, vec4 *pos)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Occl);
+s128 VecLimitLen3(s128 v, float len) __asm__("VecLimitLen3");
+int sound_Occl(SoundData *channel, vec4 &camofspos, vec4 *pos) __asm__("sound_Occl");
+GAME_SECTION(sound_Occl) int sound_Occl(SoundData *channel, vec4 &camofspos, vec4 *pos)
+{
+	/* One frame object: delta's address escapes to CollLine_Fix, which keeps
+	   retail's otherwise dead store of the squared distance at 0($sp). */
+	struct {
+		/* 0x00 */ vec4 tmp;
+		/* 0x10 */ vec4 delta;
+	} v;
+	if (!pos) pos = &Camera.pos;
+	register s128 p __asm__("vf2") = pos->v;
+	register s128 c __asm__("vf1") = channel->pos.v;
+	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(c) : "j"(p));
+	register s128 s __asm__("vf3");
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(s) : "r"(0x3f400000));
+	v.delta.v = c;
+	register s128 d __asm__("vf2") = v.delta.v;
+	d = vecScale3Free(d, s);
+	v.delta.v = d;
+	register s128 r __asm__("vf3") = VecLimitLen3(d, 64.0f);
+	register s128 cam __asm__("vf1") = camofspos.v;
+	register s128 one __asm__("vf4") = vecOneFree();
+	v.delta.v = r;
+	register s128 p2 __asm__("vf2") = pos->v;
+	r = vecAdd3Free(r, p2);
+	cam = vecSub3Free(cam, r);
+	v.delta.v = r;
+	cam = vecSquareSelfFree(cam);
+	one = vecSum3Free(one, cam);
+	v.tmp.v = one;
+	float dist = vecXFloat(one);
+	if (dist > 900.0f) return 0;
+	return CollLine_Fix(&camofspos, &v.delta, 0x82, channel->pMoby, 0);
+}
 
 GAME_SECTION(sound_GetFade) int sound_GetFade(SoundDef *sd, float dist, float minRange, float maxRange, bool bForceExp)
 {

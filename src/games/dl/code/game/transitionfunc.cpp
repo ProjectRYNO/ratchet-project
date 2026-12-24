@@ -3,6 +3,7 @@
 #include "mobyutil.h"
 #include "gameglobals.h"
 #include "fonts.h"
+#include "partfunc.h"
 
 struct TransitionData_Undefined {
 	/* 0x00 */ int m_Timer;
@@ -109,13 +110,6 @@ struct SpaceShip {
 	/* 0x70 */ float scale;
 };
 bool TransitionUpdate_Space(bool) __asm__("TransitionUpdate_Space");
-struct PartInstance {
-	/* 0x00 */ unsigned char unk00;
-	/* 0x01 */ unsigned char type;
-	/* 0x02 */ unsigned char unk02[5];
-	/* 0x07 */ unsigned char alpha;
-	/* 0x08 */ char unk08[0x38];
-};
 extern PartInstance *PartInstances __asm__("PartInstances");
 extern int PartIndexTop __asm__("PartIndexTop");
 extern int TransitionSpace_MovieIds[] __asm__("TransitionSpace_MovieIds");
@@ -310,7 +304,7 @@ GAME_SECTION(TransitionPostUpdate_Space) void TransitionPostUpdate_Space(bool bL
 		pTerm = PartInstances + PartIndexTop + 1;
 		for (pPart = PartInstances; pPart < pTerm; pPart++) {
 			if (!(pPart->type & 0x80)) {
-				pPart->alpha = (pPart->alpha * max_alpha) >> 7;
+				((u8 *)&pPart->rgba)[3] = (((u8 *)&pPart->rgba)[3] * max_alpha) >> 7;
 			}
 		}
 	}

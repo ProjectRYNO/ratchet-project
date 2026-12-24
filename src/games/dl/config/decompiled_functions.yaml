@@ -507,6 +507,31 @@ functions:
   PostEffects_AddRemapAlpha_imm: 0x004F9680
   PostEffects_RegisterEngine_AddRemapAlpha: 0x004F92F0
   PostEffects_AddRemapAlpha: 0x004F8F30
+  PostEffects_RegisterEngine_AddMulByAlpha: 0x004F9770
+  PostEffects_RegisterEngine_AddBloomAccum: 0x004F7B40
+  MB_BlowFlamingCorn: 0x0047B6A8
+  CS_UpdateChunk: 0x0043E130
+  Camera_resetToFollow: 0x0043D780
+  SpawnPart_099: 0x00494830
+  SpawnPart_121: 0x00494CA8
+  SpawnPart_102: 0x00494990
+  SpawnPart_126: 0x00494E30
+  SpawnPart_128: 0x004952F8
+  SpawnPart_025: 0x00492538
+  DrawScreenOverlay: 0x00449BF8
+  ShadowVolume_Ice: 0x0044E588
+  Camera_switchToNewCam: 0x0043A9D0
+  MB_genericExplosion: 0x004777C8
+  LoadPifAsPSMT8H: 0x00439DE0
+  OrganicDeltAng: 0x00475F00
+  OrganicDelt: 0x00475AD0
+  SpawnPart_091: 0x00494078
+  SpawnPart_064: 0x004934F8
+  GetMobyJointWorld: 0x0046C978
+  GetMobyJointLocs: 0x0046CA10
+  sound_Occl: 0x004E0058
+  pad_Init: 0x0048F960
+  music_StartTrack: 0x00489030
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11317,6 +11342,7 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/chunk, function: CS_UpdateChunk, section: .game_CS_UpdateChunk.rodata, start: 0x003CFF90, end: 0x003CFFA8}
       - {object: game/posteffects, function: PostEffects_GetFbTex, section: .game_PostEffects_GetFbTex.rodata, start: 0x003D3330, end: 0x003D3350}
       - {object: game/stream, function: GetLocs, section: .game_GetLocs.rodata, start: 0x003D0F80, end: 0x003D0F9C}
       - {object: game/stream, function: AcquireResources, section: .game_AcquireResources.rodata, start: 0x003D0F60, end: 0x003D0F7C}

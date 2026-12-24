@@ -73,6 +73,8 @@ extern int GSloc __asm__("GSloc");
 extern char FastPalTrns_4[] __asm__("FastPalTrns_4");
 extern char FastPalTrns_8[] __asm__("FastPalTrns_8");
 void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+void ZAddGSRegister(void *, unsigned int, unsigned long, int) __asm__("ZAddGSRegister");
+extern char gif_clear_screen[] __asm__("gif_clear_screen");
 void VU1_texFlush() __asm__("VU1_texFlush");
 char *ParseOcclGrid(int, int, int) __asm__("ParseOcclGrid");
 char *GetOcclGridFromPair(int, int, int, int, int, int, float) __asm__("GetOcclGridFromPair");
@@ -618,7 +620,56 @@ JUNK_ASM(func_00449BE8,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawScreenOverlay);
+void DrawScreenOverlay(int r, int g, int b, int a) __asm__("DrawScreenOverlay");
+
+GAME_SECTION(DrawScreenOverlay) void DrawScreenOverlay(int r, int g, int b, int a)
+{
+	unsigned long *p;
+	unsigned long *d;
+	int nstrips;
+	int left;
+	int top;
+	int bottom;
+	int nqwords;
+	int i;
+	int x;
+	int y;
+
+	ZAddGSRegister(&FXRegDraw, 0x4e, ((GSmem.zbuf >> 13) | 0x31000000) | 0x100000000L, 0);
+	ZAddGSRegister(&FXRegDraw, 1, (long)r | (long)g << 8 | (long)b << 16 | (long)a << 24, 0);
+	if (Scrn.size_x == aaBuff.drawW && Scrn.size_y == aaBuff.drawH) {
+		(*vu1_bufPtr)[0] = 0x30000014;
+		(*vu1_bufPtr)[1] = (unsigned int)gif_clear_screen;
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = 0x50000014;
+		vu1_bufPtr++;
+	} else {
+		d = (unsigned long *)vu1_bufPtr;
+		d[2] = 0x10a3400000000001;
+		d[3] = 0xe;
+		d[4] = 0x30000;
+		d[5] = 0x47;
+		nstrips = Scrn.size_x >> 5;
+		d[6] = (long)(nstrips | 0x8000) | 0x2400000000000000;
+		d[7] = 0x55;
+		x = Scrn.center_x * 16 + 0x8000;
+		y = Scrn.center_y * 16 + 0x8000;
+		left = x - aaBuff.drawW * 8 - Scrn.size_x * 8;
+		top = y - aaBuff.drawH * 8 - Scrn.size_y * 8;
+		bottom = y - aaBuff.drawH * 8 + Scrn.size_y * 8;
+		p = d + 8;
+		for (i = 0; i < nstrips; i++) {
+			*p++ = (long)(left + i * 0x200) | (long)top << 16;
+			*p++ = (long)(left + (i + 1) * 0x200) | (long)bottom << 16;
+		}
+		nqwords = (alQword *)p - vu1_bufPtr - 1;
+		(*vu1_bufPtr)[0] = nqwords | 0x10000000;
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = nqwords | 0x50000000;
+		vu1_bufPtr = (alQword *)p;
+	}
+	ZAddGSRegister(&FXRegDraw, 0x4e, (GSmem.zbuf >> 13) | 0x31000000, 0);
+}
 
 GAME_SECTION(DrawRectOverlay) void DrawRectOverlay(int top, int bot, int left, int right, unsigned long color)
 {
