@@ -4,6 +4,7 @@
 #include "gameglobals.h"
 #include "hud.h"
 #include "globals.h"
+#include "mathfunc_inline.h"
 
 
 extern MemSlotsUpper MemSlotsUpperView __asm__("D_0023AB10");
@@ -119,7 +120,29 @@ JUNK_ASM(func_0045E9C0,
 	"\tsw $0, 0x74($2)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", Hud_SendResidentBank);
+/* Not byte-exact yet: 27 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(Hud_SendResidentBank) void Hud_SendResidentBank(int bank, char *ram, int immediate)
+{
+	int gsloc;
+	int low;
+	int high;
+	int i;
+	int size;
+	if (Hud.header->bank_load[bank] == 0) LinkHudBank(0, ram);
+	gsloc = GSmem.stash_hud;
+	if (bank == 0) low = 0;
+	else low = Hud.header->tex_count[bank - 1];
+	high = Hud.header->tex_count[bank];
+	for (i = low; i < high; i++) {
+		int uLog = Hud.texs[i].uLog;
+		int vLog = Hud.texs[i].vLog;
+		size = 1 << (uLog + vLog);
+		Hud_sendTexture(Hud.texs[i].ram, gsloc >> 8, 0x1b, uLog, vLog, immediate);
+		Hud.texs[i].gsram = gsloc >> 8;
+		gsloc += size * 4;
+		Hud_GS_Max_Location = gsloc;
+	}
+}
 
 GAME_SECTION(Hud_GetIconIndex) int Hud_GetIconIndex(int iconId)
 {
@@ -217,7 +240,82 @@ JUNK_ASM(func_0045EE68,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/hud", Hud_DrawRotatedSprite16);
+extern SCRN Scrn __asm__("Scrn");
+void Hud_DrawRotatedSprite16(float cx, float cy, float width, float height, float theta, int texW, int texH, unsigned long tex0) __asm__("Hud_DrawRotatedSprite16");
+float FastSin(float) __asm__("FastSin");
+float FastCos(float) __asm__("FastCos");
+
+/* v with x and y replaced by (x, y), as the inlined vec4 setter does. */
+static inline s128 hudSetXY(s128 v, float x, float y, s128 zw)
+{
+	int bx;
+	int by;
+	s128 t;
+	FLOAT_BITS_REG(bx, x);
+	FLOAT_BITS_REG(by, y);
+	t = vecFromBitsFree(wordsJoinLowFree(zw, wordsMergeLowFree(by, bx)));
+	VU0_OP("vmove.xy %0, %1" : "+j"(v) : "j"(t));
+	return v;
+}
+
+/* GS XYZ2 word for screen point p (x, y in pixels). */
+static inline unsigned long hudXYZ(s128 p)
+{
+	int x = (int)vecXFloat(p);
+	int y = (int)vecXFloat(wordsYzxFree(p));
+	return (long)(x + Scrn.ofs_x - 8) | (long)(y + Scrn.ofs_y - 8) << 16 | (long)Hud.zDraw << 32;
+}
+
+/* Not byte-exact yet: 210 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Hud_DrawRotatedSprite16) void Hud_DrawRotatedSprite16(float cx, float cy, float width, float height, float theta, int texW, int texH, unsigned long tex0)
+{
+	vec4 tmp;
+	vec4 w;
+	vec4 center;
+	vec4 h;
+	s128 zw = wordsMergeLowFree(0, 0);
+	unsigned long *pkt;
+	int u;
+	int v;
+	center.v = hudSetXY(center.v, cx, cy, zw);
+	{
+		float s = height * FastSin(theta);
+		float c = height * FastCos(theta);
+		h.v = hudSetXY(tmp.v, s, c, zw);
+	}
+	{
+		float c = -width * FastCos(theta);
+		float s = width * FastSin(theta);
+		vu1_bufPtr[0] = 0x10000007;
+		vu1_bufPtr[1] = 0;
+		vu1_bufPtr[2] = 0;
+		vu1_bufPtr[3] = 0x50000007;
+		w.v = hudSetXY(w.v, c, s, zw);
+	}
+	pkt = (unsigned long *)(vu1_bufPtr + 4);
+	vu1_bufPtr += 4;
+	u = texW << 4;
+	v = texH << 20;
+	{
+		s128 ch = vecAdd3(center.v, h.v);
+		s128 cl = vecSub3(center.v, h.v);
+		pkt[0] = 0xb400000000008001;
+		pkt[1] = 0x53535353106;
+		pkt[2] = tex0;
+		pkt[3] = 0x154;
+		pkt[4] = 0x807f7f7f;
+		pkt[5] = u;
+		pkt[6] = hudXYZ(vecToGpr(vecSub3(vecFromBits(vecToGpr(ch)), w.v)));
+		pkt[7] = v + u;
+		pkt[8] = hudXYZ(vecToGpr(vecAdd3(ch, w.v)));
+		pkt[9] = 0;
+		pkt[10] = hudXYZ(vecToGpr(vecSub3(vecFromBits(vecToGpr(cl)), w.v)));
+		pkt[11] = v;
+		pkt[12] = hudXYZ(vecToGpr(vecAdd3(cl, w.v)));
+		pkt[13] = 0;
+	}
+	vu1_bufPtr += 0x1c;
+}
 
 JUNK_ASM(func_0045F1E8,
 	"\taddiu $29, $29, 0xb0\n"

@@ -6,6 +6,8 @@
 #include "hud.h"
 #include "guber/RemoteHero.h"
 #include "fonts.h"
+#include "mathfunc_inline.h"
+#include "camera.h"
 
 
 struct RegisteredDrawRoutine_t {
@@ -264,7 +266,94 @@ GAME_SECTION(GetOcclGridFromPair) char *GetOcclGridFromPair(int x0, int y0, int 
 	return ParseOcclGrid(x, y, z);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", BuildOcclVisibility);
+extern int OcclInvalidGrid __asm__("OcclInvalidGrid");
+/* OcclPreviousGrid follows OcclInvalidGrid; retail reaches it as OcclInvalidGrid + 4 */
+extern char *OcclGridState[5] __asm__("OcclInvalidGrid");
+#define OcclPreviousGrid (&OcclGridState[1])
+/* OcclVisibilityMerged follows OcclVisibility; retail reaches it as OcclVisibility + 0x80 */
+extern char OcclVisibilityAll[5][0x80] __asm__("OcclVisibility");
+#define OcclVisibilityMerged (&OcclVisibilityAll[1])
+/* OcclOct lives at SkinVertexCache + 8 (no symbol of its own) */
+extern float *SkinVertexCacheWord __asm__("SkinVertexCache");
+#define OcclOct ((&SkinVertexCacheWord)[2])
+extern int gCurrentCameraIndex __asm__("gCurrentCameraIndex");
+void FastMemCopy16(void *, void *, int) __asm__("FastMemCopy16");
+void FastMemZero16(void *, int) __asm__("FastMemZero16");
+void FastMemOr16(void *, void *, void *, int) __asm__("FastMemOr16");
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(BuildOcclVisibility) void BuildOcclVisibility()
+{
+	vec4f fCamPos;
+	int x;
+	int y;
+	int z;
+	char *pgrid;
+	char *grid_x;
+	char *grid_y;
+	char *grid_z;
+	int index;
+	*(s128 *)&fCamPos = Camera.pos.v;
+	x = (int)(fCamPos.x * 0.25f);
+	y = (int)(fCamPos.y * 0.25f);
+	z = (int)(fCamPos.z * 0.25f);
+	pgrid = ParseOcclGrid(x, y, z);
+	if (pgrid) {
+		OcclInvalidGrid = 0;
+		FastMemCopy16(OcclVisibility, pgrid, 0x80);
+		index = gCurrentCameraIndex;
+		OcclPreviousGrid[index] = pgrid;
+		goto done;
+	}
+	OcclInvalidGrid = 1;
+	if (OcclMode == 0) {
+		grid_x = GetOcclGridFromPair(x - 1, y, z, x + 1, y, z, fCamPos.x * 0.25f - (float)x);
+		grid_y = GetOcclGridFromPair(x, y - 1, z, x, y + 1, z, fCamPos.y * 0.25f - (float)y);
+		grid_z = GetOcclGridFromPair(x, y, z - 1, x, y, z + 1, fCamPos.z * 0.25f - (float)z);
+		if (grid_x || grid_y || grid_z) {
+			FastMemZero16(OcclVisibilityMerged[gCurrentCameraIndex], 0x80);
+			if (grid_x) FastMemOr16(OcclVisibilityMerged[gCurrentCameraIndex], OcclVisibilityMerged[gCurrentCameraIndex], grid_x, 0x80);
+			if (grid_y) FastMemOr16(OcclVisibilityMerged[gCurrentCameraIndex], OcclVisibilityMerged[gCurrentCameraIndex], grid_y, 0x80);
+			if (grid_z) FastMemOr16(OcclVisibilityMerged[gCurrentCameraIndex], OcclVisibilityMerged[gCurrentCameraIndex], grid_z, 0x80);
+			pgrid = OcclVisibilityMerged[gCurrentCameraIndex];
+			index = gCurrentCameraIndex;
+			OcclPreviousGrid[index] = pgrid;
+			FastMemCopy16(OcclVisibility, pgrid, 0x80);
+		}
+	}
+	if (!pgrid) {
+		switch (OcclMode) {
+		case 2:
+			if (OcclOct) {
+				float *oct = OcclOct;
+				int ix = fCamPos.x - oct[0] > 0.0f;
+				int iy = fCamPos.y - oct[1] > 0.0f;
+				int iz = fCamPos.z - oct[2] > 0.0f;
+				FastMemCopy16(OcclVisibility, (char *)oct + ((iz + iy * 2 + ix * 4) * 0x80 + 0x10), 0x80);
+				break;
+			}
+		case 0:
+			index = gCurrentCameraIndex;
+			if (OcclPreviousGrid[index]) {
+				FastMemCopy16(OcclVisibility, OcclPreviousGrid[index], 0x80);
+				break;
+			}
+		case 1:
+			FastMemSet(OcclVisibility, -1, 0x80);
+			break;
+		case 3:
+		case 4:
+			index = gCurrentCameraIndex;
+			if (OcclPreviousGrid[index]) {
+				FastMemCopy16(OcclVisibility, OcclPreviousGrid[index], 0x80);
+			} else {
+				FastMemSet(OcclVisibility, -1, 0x80);
+			}
+			break;
+		}
+	}
+done:
+	OcclVisibility[0x7f] |= 0x80;
+}
 
 GAME_SECTION(UpdateOcclusion) void UpdateOcclusion()
 {
@@ -275,9 +364,70 @@ GAME_SECTION(UpdateOcclusion) void UpdateOcclusion()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", CalcAdditionalScrnInfo);
+void CalcAdditionalScrnInfo() __asm__("CalcAdditionalScrnInfo");
+/* Not byte-exact yet: 24 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CalcAdditionalScrnInfo) void CalcAdditionalScrnInfo()
+{
+	int z1, z2;
+	MMI_OP("li %0, 0" : "=r"(z1));
+	MMI_OP("li %0, 0" : "=r"(z2));
+	s128 _zw = wordsMergeLowFree(z1, z2);
+	Scrn.oneOverSize_x = 1.0f / (float)Scrn.size_x;
+	Scrn.oneOverSize_y = 1.0f / (float)Scrn.size_y;
+	Scrn.vOneOverSize.v = wordsJoinLowFree(_zw, wordsMergeLowFree(Scrn.oneOverSize_y, Scrn.oneOverSize_x));
+	Scrn.vHalfSize.v = wordsJoinLowFree(_zw, wordsMergeLowFree((float)Scrn.size_y * 0.5f, (float)Scrn.size_x * 0.5f));
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", InitViewContext);
+struct ivcVec {
+	s128 v;
+	inline ivcVec(float x, float y, float z, float w)
+	{
+		int _tmp1 = *(int *)&x;
+		int _tmp2 = *(int *)&y;
+		int _tmp3 = *(int *)&z;
+		int _tmp4 = *(int *)&w;
+		s128 _xy = wordsMergeLowNew(_tmp2, _tmp1);
+		s128 _zw = wordsMergeLowNew(_tmp4, _tmp3);
+		v = wordsJoinLowFree(_zw, _xy);
+	}
+};
+static inline s128 ivcCopyXy(s128 v, s128 other)
+{
+	VU0_OP("vmove.xy %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+void InitViewContext() __asm__("InitViewContext");
+/* Not byte-exact yet: 73 instruction words differ from retail (retail rematerializes the hvdf float constants in GPRs without CSE, scheduled among the view-context stores). */
+GAME_SECTION(InitViewContext) void InitViewContext()
+{
+	Scrn.center_y = aaBuff.drawH >> 1;
+	Scrn.center_x = aaBuff.drawW >> 1;
+	Scrn.size_x = aaBuff.drawW;
+	Scrn.ofs_y = (0x800 - Scrn.center_y) * 16;
+	Scrn.ofs_x = (0x800 - Scrn.center_x) * 16;
+	Scrn.lim_x = (Scrn.center_x + 0x800) * 16;
+	Scrn.lim_y = (Scrn.center_y + 0x800) * 16;
+	Scrn.size_y = aaBuff.drawH;
+	CalcAdditionalScrnInfo();
+	ivcVec hv(2048.0f, 2048.0f, 0.0f, 0.0f);
+	VC.hvdf.v = ivcCopyXy(VC.hvdf.v, vecFromBitsFree(hv.v));
+	VC.D = 32.0f;
+	VC.F = 1048576.0f;
+	VC.xratio = 0.62f;
+	VC.xclip = aaBuff.drawW * 0.5f * 4.0f;
+	VC.yclip = aaBuff.drawH * 0.5f * 4.0f;
+	VC.fogFarDist = 524288.0f;
+	VC.fogNearIntensity = 255.0f;
+	VC.scis_r = Scrn.size_x - 1;
+	VC.scis_b = Scrn.size_y - 1;
+	VC.splitScreenMode = 0;
+	VC.xpix = aaBuff.drawW * 0.5f;
+	VC.ypix = aaBuff.drawH * 0.5f;
+	VC.fogNearDist = 0.0f;
+	VC.fogFarIntensity = 0.0f;
+	VC.scis_l = 0;
+	VC.scis_t = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", UpdateViewContext);
 
@@ -472,13 +622,94 @@ JUNK_ASM(func_00448EA0,
 	"\tswc1 $f1, 0x0($6)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", CalcWorldSpaceUV);
+struct st_t { float s; float t; };
+void CalcWorldSpaceUV(vec4 vec, st_t &st) __asm__("CalcWorldSpaceUV");
+/* Not byte-exact yet: 40 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CalcWorldSpaceUV) void CalcWorldSpaceUV(vec4 vec, st_t &st)
+{
+	vec4 res;
+	register s128 v __asm__("vf1") = vecFromBitsFree(vec.v);
+	register s128 cp __asm__("vf2") = Camera.pos.v;
+	v = vecSub3Free(v, cp);
+	register s128 s __asm__("vf2") = vecFromBitsFree(0x44800000);
+	v = vecScale3Free(v, s);
+	int _tmp1 = 0x3f800000;
+	long _tmp2;
+	MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(_tmp1));
+	s128 tmp;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+	register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+	VU0_OP("vmove.w %0, %1" : "+j"(v) : "j"(t));
+	s128 *m = (s128 *)((char *)&Camera - 0x100);
+	s128 acc = accMulXTokenFree(m[0], v);
+	acc = accMaddYFree(acc, m[1], v);
+	acc = accMaddZFree(acc, m[2], v);
+	register s128 r __asm__("vf2");
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r) : "j"(v));
+	register s128 m3 __asm__("vf4") = m[3];
+	VU0_OP("vmaddw.xyzw %0, %2, %0w" : "+j"(r) : "j"(acc), "j"(m3));
+	res.v = v;
+	s128 q = vecToGprFree(r);
+	s128 zw;
+	MMI_OP("pcpyud %0, %1, %1" : "=r"(zw) : "r"(q));
+	float w = vecXFloat(wordsYzxFree(zw));
+	res.v = r;
+	register s128 r2 __asm__("vf4");
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r2) : "j"(r));
+	register s128 half __asm__("vf3") = Scrn.vHalfSize.v;
+	float f = VC.fog0 / w;
+	register s128 fs __asm__("vf1") = vecFromBitsV0Free(*(int *)&f);
+	r2 = vecScale3Free(r2, fs);
+	res.v = r2;
+	register s128 o __asm__("vf1");
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(o) : "j"(r2));
+	o = vecAdd3Free(o, half);
+	register s128 inv __asm__("vf2") = Scrn.vOneOverSize.v;
+	res.v = o;
+	VU0_OP("vmul.xyz %0, %0, %1" : "+j"(o) : "j"(inv));
+	res.v = o;
+	FastMemCopy(&st, &res, 8);
+}
 
 JUNK_ASM(func_00448F90,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", GetEffectTex);
+/* EffectTexBase seen as an incomplete array, so its load is lui/lw like retail instead of $gp-relative. */
+extern char *EffectTexBaseFar[] __asm__("EffectTexBase");
+/* Not byte-exact yet: 60 instruction words differ from retail (retail reloads uLog for the GSloc step; ours reuses the first load, so it is 1 word shorter). */
+GAME_SECTION(GetEffectTex) unsigned long GetEffectTex(int index, int bUseAlphaChannel)
+{
+	if (index < 0)
+		return PostEffects_GetFbTex(index);
+	if (EffectTexs[index].tex0 == 0) {
+		int tbw = EffectTexs[index].uLog - 6;
+		int cbp = GSloc >> 8;
+		if (tbw < 0)
+			tbw = 0;
+		int tloc = GSloc + 0x400;
+		GSloc = tloc + (1 << (EffectTexs[index].uLog + EffectTexs[index].vLog));
+		unsigned long tex0 = (long)(tloc >> 8) | (long)(1 << tbw) << 14 | (long)EffectTexs[index].format << 20 | (unsigned long)EffectTexs[index].uLog << 26 | (unsigned long)EffectTexs[index].vLog << 30 | (unsigned long)1 << 34 | (long)cbp << 37 | (unsigned long)0 << 51 | (unsigned long)0 << 55 | (unsigned long)0 << 56 | (unsigned long)4 << 61;
+		int full = 0x400000 - g_BloomTexOffset < GSloc;
+		EffectTexs[index].tex0 = tex0;
+		if (full)
+			return tex0;
+		int cnt = GifLoadCnt;
+		if (cnt < 0x40) {
+			char *base = EffectTexBaseFar[0];
+			GifLoads[cnt].ploc = cbp;
+			GifLoads[cnt].texFmt = 0x93;
+			GifLoads[cnt].pal = base + EffectTexs[index].ppal * 0x40;
+			GifLoads[cnt].palFmt = 0;
+			GifLoads[cnt].tex = base + EffectTexs[index].ptex * 0x40;
+			GifLoads[cnt].tloc = tloc >> 8;
+			GifLoads[cnt].uLog = EffectTexs[index].uLog;
+			GifLoads[cnt].vLog = EffectTexs[index].vLog;
+			GifLoadCnt = cnt + 1;
+		}
+	}
+	return EffectTexs[index].tex0;
+}
 
 GAME_SECTION(LoadTexToGs) int LoadTexToGs(void *ram_addr, int u_log, int v_log, int format)
 {
@@ -597,7 +828,63 @@ GAME_SECTION(ExecuteDrawFunctions) void ExecuteDrawFunctions(void *&pVoidHeader)
 	EffectDrawInProgress = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", FadeToBlack);
+extern int gsFrame __asm__("gsFrame");
+extern int gFadeVolumes[6] __asm__("gFadeVolumes");
+extern char gif_clear_frame_buf[] __asm__("gif_clear_frame_buf");
+extern "C" int sceGsSyncV(int);
+void VU1_syncChain(int) __asm__("VU1_syncChain");
+void VU1_initChain() __asm__("VU1_initChain");
+void VU1_sendChain() __asm__("VU1_sendChain");
+void VU1_swapChain() __asm__("VU1_swapChain");
+void sound_Update() __asm__("sound_Update");
+void PutDrawBufferLarge() __asm__("PutDrawBufferLarge");
+void ClearDrawBufferLarge(int) __asm__("ClearDrawBufferLarge");
+void PutDrawBufferSmall() __asm__("PutDrawBufferSmall");
+
+void FadeToBlack(int frames, unsigned int b_sound) __asm__("FadeToBlack");
+/* Not byte-exact yet: 26 instruction words differ from retail (register allocation: retail hoists the gif_clear_frame_buf address out of the loop instead of 0x50000014). */
+GAME_SECTION(FadeToBlack) void FadeToBlack(int frames, unsigned int b_sound)
+{
+	int i;
+	int j;
+	int v;
+	VU1_syncChain(1);
+	sceGsSyncV(0);
+	gsFrame++;
+	VU1_initChain();
+	v = 0x400 / frames;
+	for (i = frames - 1; i >= 0; i--) {
+		if (b_sound) {
+			for (j = 0; j < 6; j++) {
+				int vol = gFadeVolumes[j] - v;
+				if (vol < 0) vol = 0;
+				gFadeVolumes[j] = vol;
+			}
+			sound_Update();
+		}
+		PutDrawBufferLarge();
+		ClearDrawBufferLarge(1);
+		PutDrawBufferSmall();
+		VU1_addGSregister(0x42, 0x8000000044, false);
+		VU1_addGSregister(1, (long)(0x80 - (i << 7) / (i + 1)) << 24, false);
+		(*vu1_bufPtr)[0] = 0x30000014;
+		(*vu1_bufPtr)[1] = (unsigned int)gif_clear_frame_buf;
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = 0x50000014;
+		vu1_bufPtr++;
+		VU1_syncChain(1);
+		sceGsSyncV(0);
+		gsFrame++;
+		VU1_sendChain();
+		VU1_swapChain();
+	}
+	VU1_syncChain(1);
+	sceGsSyncV(0);
+	gsFrame++;
+	VU1_initChain();
+	PutDrawBufferLarge();
+	ClearDrawBufferLarge(1);
+}
 
 GAME_SECTION(DrawLogoAndStart) void DrawLogoAndStart()
 {
@@ -782,7 +1069,52 @@ JUNK_ASM(func_0044A070,
 	"\taddiu $29, $29, 0xc0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSprite);
+void DrawSprite(int, int, int, int, int, int, int, int, unsigned long, unsigned long) __asm__("DrawSprite") GAME_SAVE_GPR128;
+GAME_SAVE_GPR128_PRIMER(draw_SaveGpr128Primer);
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(DrawSprite) void DrawSprite(int sc_x, int sc_y, int sc_w, int sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long tex0)
+{
+	int ofs_x;
+	int ofs_y;
+	int tx_left;
+	int tx_right;
+	unsigned long *pd;
+	unsigned long x0;
+	unsigned long x1;
+	unsigned long y0;
+	unsigned long y1;
+
+	ofs_x = Scrn.ofs_x;
+	ofs_y = Scrn.ofs_y;
+	x0 = (long)(sc_x * 16 + ofs_x - 8);
+	y0 = (long)(sc_y * 16 + ofs_y - 8) << 16;
+	y1 = (long)((sc_y + sc_h) * 16 + ofs_y - 8) << 16;
+	x1 = (long)((sc_x + sc_w) * 16 + ofs_x - 8);
+	(*vu1_bufPtr)[0] = 0x10000007;
+	(*vu1_bufPtr)[1] = 0;
+	tx_right = (tx_u + tx_w) * 16;
+	tx_left = (tx_v + tx_h) << 20;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = 0x50000007;
+	vu1_bufPtr++;
+	*(s128 *)vu1_bufPtr = GIFtag_PrimSprite;
+	vu1_bufPtr++;
+	pd = (unsigned long *)vu1_bufPtr;
+	pd[0] = tex0;
+	pd[1] = 0x154;
+	pd[2] = rgba;
+	pd[3] = (tx_v << 20) + tx_u * 16;
+	pd[4] = x0 | y0 | 0xfffff000000000;
+	pd[5] = (tx_v << 20) + tx_right;
+	pd[6] = x1 | y0 | 0xfffff000000000;
+	pd[7] = tx_left + tx_u * 16;
+	pd[8] = x0 | y1 | 0xfffff000000000;
+	pd[9] = tx_left + tx_right;
+	pd[10] = x1 | y1 | 0xfffff000000000;
+	pd[11] = 0;
+	vu1_bufPtr += 6;
+	FXRegDraw.ZUpdateRegisterValue(6, tex0);
+}
 
 GAME_SECTION(DrawSprite___dupe2) void DrawSprite(float sc_x, float sc_y, float sc_w, float sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long tex0)
 {
@@ -1043,7 +1375,139 @@ JUNK_ASM(func_0044AD00,
 	"\tnop\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", FastDrawStripInit);
+void VU1_addDataRef(void *, int) __asm__("VU1_addDataRef");
+extern unsigned short strip_mpg_qwc __asm__("D_10F690");
+extern char strip_mpg[] __asm__("D_10F6A0");
+float zOffset __asm__("zOffset") GAME_GP_DATA = 0.0f;
+extern int active_vu1_mpg __asm__("active_vu1_mpg");
+void VU1_resetDrawContexts() __asm__("VU1_resetDrawContexts");
+void FastDrawStripInit() __asm__("FastDrawStripInit");
+
+/* out[i] = M * m[i] for the four rows of m. */
+static inline void fdsMulRows(alQword *out, s128 *M, s128 *m)
+{
+	register s128 m0 __asm__("vf7") = M[0];
+	s128 c0 = m[0];
+	register s128 m1 __asm__("vf8") = M[1];
+	s128 c1;
+	s128 c2;
+	s128 c3;
+	register s128 m2 __asm__("vf6");
+	register s128 m3 __asm__("vf5");
+	s128 acc;
+	acc = accMulXToken(m0, c0);
+	m2 = M[2];
+	acc = accMaddY(acc, m1, c0);
+	m3 = M[3];
+	acc = accMaddZ(acc, m2, c0);
+	c1 = m[1];
+	VU0_ASM("vmaddw.xyzw %0, %1, %0w" : "+j"(c0) : "j"(m3), "j"(acc));
+	acc = accMulXToken(m0, c1);
+	c2 = m[2];
+	acc = accMaddY(acc, m1, c1);
+	c3 = m[3];
+	acc = accMaddZ(acc, m2, c1);
+	*(s128 *)out[0] = c0;
+	VU0_ASM("vmaddw.xyzw %0, %1, %0w" : "+j"(c1) : "j"(m3), "j"(acc));
+	acc = accMulXToken(m0, c2);
+	*(s128 *)out[1] = c1;
+	acc = accMaddY(acc, m1, c2);
+	acc = accMaddZ(acc, m2, c2);
+	VU0_ASM("vmaddw.xyzw %0, %1, %0w" : "+j"(c2) : "j"(m3), "j"(acc));
+	acc = accMulXToken(m0, c3);
+	*(s128 *)out[2] = c2;
+	acc = accMaddY(acc, m1, c3);
+	acc = accMaddZ(acc, m2, c3);
+	VU0_ASM("vmaddw.xyzw %0, %1, %0w" : "+j"(m3) : "j"(m3), "j"(acc), "j"(c3));
+	*(s128 *)out[3] = m3;
+}
+
+/* Not byte-exact yet: 169 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(FastDrawStripInit) void FastDrawStripInit()
+{
+	s128 m[4];
+	s128 tmp[1];
+	s128 *cam = (s128 *)&Camera;
+	alQword *buf;
+	alQword *end;
+	{
+		register s128 r __asm__("vf1");
+		register s128 s __asm__("vf2");
+		register s128 r1 __asm__("vf4");
+		register s128 r0 __asm__("vf3");
+		register s128 p __asm__("vf2");
+		register s128 w __asm__("vf5");
+		register s128 k __asm__("vf3");
+		r = vecZero3();
+		tmp[0] = r;
+		{
+			register int ob __asm__("$3") = 0x44800000;
+			long wbits;
+			s128 q;
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(wbits) : "r"(ob));
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(wbits));
+			s = vecFromBitsFree(q);
+		}
+		r = vecCopyW(r, s);
+		{
+			register int ob __asm__("$4") = 0x3f800000;
+			long wbits;
+			s128 q;
+			p = cam[0];
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(wbits) : "r"(ob));
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(wbits));
+			VU0_OP("vmr32.xyzw %0, %0" : "+j"(r));
+			k = vecFromBitsFree(0xc4800000);
+			VU0_OP("vmr32.xyzw %0, %1" : "=j"(r1) : "j"(r));
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(p) : "j"(k));
+			w = vecFromBitsFree(q);
+			VU0_OP("vmr32.xyzw %0, %1" : "=j"(r0) : "j"(r1));
+			p = vecCopyWFree(p, w);
+		}
+		__asm__ volatile("sqc2 $vf0, %0" : "=m"(m[3]));
+		m[0] = r0;
+		m[3] = p;
+		m[2] = r;
+		m[1] = r1;
+	}
+	if (active_vu1_mpg != 8) {
+		VU1_addDataRef(strip_mpg, strip_mpg_qwc);
+		active_vu1_mpg = 8;
+	}
+	(*vu1_bufPtr)[0] = 0x10000000;
+	(*vu1_bufPtr)[1] = 0;
+	(*vu1_bufPtr)[2] = 0x11000000;
+	(*vu1_bufPtr)[3] = 0x01000404;
+	buf = vu1_bufPtr;
+	buf[1][3] = 0x6c0c43a4;
+	buf[1][0] = 0;
+	buf[1][1] = 0;
+	buf[1][2] = 0;
+	fdsMulRows(&buf[2], (s128 *)((char *)&Camera - 0x100), m);
+	*(float *)&buf[5][2] += zOffset;
+	fdsMulRows(&buf[6], (s128 *)((char *)&Camera - 0x80), m);
+	*(float *)&buf[9][2] += zOffset;
+	buf[10][0] = 0x8000;
+	buf[10][1] = 0x303ec000;
+	buf[10][2] = 0x412;
+	*(float *)&buf[10][3] = VC.fog0;
+	*(s128 *)&buf[11] = *(s128 *)&VC.ihmgScale;
+	*(vec4 *)&buf[12] = VC.hvdf;
+	*(float *)&buf[13][0] = VC.fogFarIntensity;
+	*(float *)&buf[13][1] = VC.fogNearIntensity;
+	buf[14][0] = 0x03000000;
+	buf[14][1] = 0x020001d2;
+	buf[14][2] = 0x15000000;
+	buf[13][2] = 0;
+	buf[13][3] = 0;
+	buf[14][3] = 0;
+	end = buf + 15;
+	(*vu1_bufPtr)[0] |= end - vu1_bufPtr - 1;
+	vu1_bufPtr = end;
+	reset_gs_regs_scis[2] = (long)VC.scis_l | (long)VC.scis_r << 16 | (long)VC.scis_t << 32 | (long)VC.scis_b << 48;
+	reset_gs_regs_scis[4] = (long)VC.scis_l | (long)VC.scis_r << 16 | (long)VC.scis_t << 32 | (long)VC.scis_b << 48;
+	VU1_resetDrawContexts();
+}
 
 JUNK_ASM(func_0044B058,
 	"\taddiu $29, $29, 0x30\n"
@@ -1057,4 +1521,21 @@ JUNK_ASM(func_0044B058,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", Screen_FadeOut);
+/* Not byte-exact yet: 7 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Screen_FadeOut) bool Screen_FadeOut(float speed)
+{
+	bool done = true;
+	int i;
+
+	for (i = 0; i < *gNumLocalHeroes; i++) {
+		CameraStatics *pCs = &GameCamera[i].camStatics;
+		pCs->fadeSpeed = 0.0f;
+		ScreenFade[i] += speed;
+		if (ScreenFade[i] >= speed + 1.0f) {
+			ScreenFade[i] = speed + 1.0f;
+		} else {
+			done = false;
+		}
+	}
+	return done;
+}

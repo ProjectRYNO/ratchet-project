@@ -137,7 +137,36 @@ GAME_SECTION(mpeg_malloc) void *mpeg_malloc(unsigned int size, unsigned int alig
 	return p;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update_core", mode_movieInit);
+extern unsigned int MoviesPlayedRecord[] __asm__("MoviesPlayedRecord");
+extern wadinfo g_wad __asm__("D_001C2040");
+extern unsigned char SettingsLanguage __asm__("D_171DF5");
+int GetMovieOffset(int id) __asm__("GetMovieOffset");
+void TagMoviesAsPlayed(MovieQueue *) __asm__("TagMoviesAsPlayed");
+void mode_movieInit(int absolute_idx) __asm__("mode_movieInit");
+/* Not byte-exact yet: 16 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(mode_movieInit) void mode_movieInit(int absolute_idx)
+{
+	int idx;
+	int language;
+	int lsn;
+	int size;
+	binblock *subs;
+	int full;
+	if (absolute_idx < 0) {
+		g_movie_size = 0;
+		return;
+	}
+	idx = GetMovieOffset(absolute_idx);
+	MoviesPlayedRecord[(unsigned int)absolute_idx >> 5] |= 1 << (absolute_idx & 0x1f);
+	TagMoviesAsPlayed(&gMovieQueue);
+	language = SettingsLanguage;
+	size = g_wad.mpeg.story[idx * 2 + 1].length;
+	lsn = g_wad.mpeg.story[idx * 2 + 1].offset + g_wad.mpeg.sector;
+	full = idx == 0x18;
+	subs = &g_wad.mpeg.story[idx * 2];
+	if (gMovieQueue.intro) language = 0;
+	mode_movieInit(lsn, size, subs, language, full);
+}
 
 GAME_SECTION(mode_movieInit___dupe2) void mode_movieInit(int lsn, int size, binblock *subtitles, int language, bool fullscreen)
 {

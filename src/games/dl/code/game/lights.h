@@ -21,4 +21,13 @@ struct PL_Data { // 0x30
 	/* 0x20 */ vec4 update_pos;
 };
 
+struct DirLight { // 0x40
+	/* 0x00 */ vec4 color_a;
+	/* 0x10 */ vec4 dir_a;
+	/* 0x20 */ vec4 color_b;
+	/* 0x30 */ vec4 dir_b;
+};
+
+extern DirLight DirLights[16] __asm__("DirLights");
+
 #endif

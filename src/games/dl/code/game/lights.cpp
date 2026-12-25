@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"
+#include "mathfunc_inline.h"
 #include "mobyupd.h"
 #include "lights.h"
 #include "tiefunc.h"
@@ -11,6 +12,7 @@
 /* lights */
 extern PointLight PointLights[] __asm__("PointLights");
 extern PL_Data PointLightData[] __asm__("PointLightData");
+extern short PointLightLists[8][0x200] __asm__("PointLightLists");
 void FastMemZero16(void *, int) __asm__("FastMemZero16");
 void DetachPointLight(int index) __asm__("DetachPointLight");
 void DeletePointLight(int index) __asm__("DeletePointLight");
@@ -60,7 +62,47 @@ int BuildTfragTextureDma(int) __asm__("BuildTfragTextureDma");
 void VU1_texFlush() __asm__("VU1_texFlush");
 void DmaTfragTextures() __asm__("DmaTfragTextures");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/lights", CreatePointLight);
+static inline s128 cplVec4Set(float x_, float y_, float z_, float w_)
+{
+	int _tmp1 = floatBits(x_);
+	int _tmp2 = floatBits(y_);
+	int _tmp3 = floatBits(z_);
+	int _tmp4 = floatBits(w_);
+	s128 _xy = wordsMergeLowNewFree(_tmp2, _tmp1);
+	s128 _zw = wordsMergeLowNewFree(_tmp4, _tmp3);
+	return wordsJoinLowFree(_zw, _xy);
+}
+static inline s128 cplVecW(float w_)
+{
+	int _tmp1 = floatBits(w_);
+	long _tmp2 = (long)_tmp1 << 32;
+	s128 v;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(v) : "r"(_tmp2));
+	return v;
+}
+int CreatePointLight(vec4 &pos, float radius, float backlight, float r, float g, float b) __asm__("CreatePointLight");
+/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CreatePointLight) int CreatePointLight(vec4 &pos, float radius, float backlight, float r, float g, float b)
+{
+	int index;
+	if (*gNumLocalHeroes < 2) {
+		index = 0;
+		while (index < 8 && PointLightData[index].state)
+			index++;
+		if (index != 8) {
+			PointLight *plight = &PointLights[index];
+			PL_Data *pdata = &PointLightData[index];
+			s128 p = vecCopyWFree(pos.v, vecFromBitsFree(cplVecW(radius)));
+			plight->color.v = cplVec4Set(r, g, b, backlight);
+			plight->pos.v = p;
+			FastMemZero16(pdata, 0x30);
+			pdata->state = 1;
+			pdata->list = PointLightLists[index];
+			return index;
+		}
+	}
+	return -1;
+}
 
 GAME_SECTION(DeletePointLight) void DeletePointLight(int index)
 {

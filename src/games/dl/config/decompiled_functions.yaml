@@ -1,6 +1,14 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  FUN_00542168: 0x00542168
+  FUN_00516c30: 0x00516c30
+  RelativeZAngle: 0x00523b40
+  mpFPSCam_NetTargeting: 0x00526520
+  DoBehavior: 0x005274a0
+  DoBehavior_Swing: 0x0052d598
+  FUN_00544548: 0x00544548
+  GB_GetResurrectionSpot: 0x005459b8
   GB_GetDistSquaredToClosestPlayer3D: 0x00510d50
   PlayGetHitSound: 0x00525910
   func_00525BF8: 0x00525bf8
@@ -147,6 +155,8 @@ functions:
   SpawnWaterDrops: 0x00513d98
   SpawnWaterWake: 0x00513b88
   CancelGravity: 0x00524838
+  Transitions: 0x00534d70
+  ResetHero: 0x00511608
   IsTired: 0x00512610
   GetGroundCollTestVecs: 0x0051c758
   CheckForSquattingYourAss: 0x00534a18
@@ -167,6 +177,7 @@ functions:
   CreditKill: 0x0051a998
   Resurrect: 0x0051a110
   KneeBumpMotion: 0x0051c258
+  FUN_005185d0: 0x005185d0
   SendGetHitMessage: 0x005198b8
   Death: 0x00519958
   DoBehavior_ComboAttack: 0x0052e808
@@ -545,6 +556,146 @@ functions:
   UpdatePart_127: 0x00495148
   Transition_DrawBootLoadTexture: 0x0054C3C8
   OrganicDeltSpeed: 0x00476158
+  LoadArmor: 0x00461990
+  Transition_MovieRobotEyeGlow: 0x004F48F8
+  DrawSprite: 0x0044A080
+  UpdateCamera: 0x0043D4C0
+  Gui_DrawDecoratedWindow: 0x00469618
+  DrawTfrag: 0x004E2ED0
+  Moby2dDraw: 0x0046D860
+  SpawnPart_053: 0x004932F0
+  DrawLayeredRing: 0x00450FC8
+  FXU_SetupRingStripVerts: 0x00450EB0
+  MB_AttachMobyToJoint: 0x00479820
+  MB_RandomizeVector: 0x00477B90
+  MB_MayaFrameTrigger: 0x00478FF8
+  MB_SpawnBolts: 0x00473650
+  MB_GetShadowSurface: 0x0047D6D8
+  BuildOcclVisibility: 0x00447550
+  WPN_AddGravity: 0x004EA168
+  sound_MobyPlay___dupe2: 0x004E2038
+  ParseNpcChunk: 0x00463E08
+  SpawnPart_015: 0x00491FC8
+  MB_FindGravity_CageMatch: 0x0047AC28
+  WPN_ShowcaseGadgets: 0x004EDC48
+  MB_BobMotion___dupe2: 0x004795E0
+  CollLineValidate: 0x00476C80
+  SegmentIntersect2D: 0x00474198
+  GetMobyJointMatrix: 0x0046C880
+  Screen_FadeOut: 0x0044B080
+  music_Transition: 0x00489278
+  MB_RandomizeVector___dupe2: 0x00477C18
+  MB_RandomizeVectorRange: 0x00477C98
+  MB_IncomingMayaFrameTrigger: 0x004845B8
+  mode_movieInit: 0x004E4DF0
+  mode_pop: 0x0047F768
+  SpawnPart_111: 0x00494B40
+  GetGroundZ: 0x00473FE8
+  FontSet: 0x00454350
+  navg_CollideLineSegmentSphereLocal: 0x0048B0A0
+  SpawnPart_023: 0x00492368
+  AttachPaintJobTextures: 0x00461EA0
+  CalcAdditionalScrnInfo: 0x00447988
+  GetMobyCornVerts: 0x0046C448
+  GetVectorSphere: 0x004FE850
+  Stash_SendData: 0x004E2990
+  UpdatePart_097: 0x004946A8
+  MB_RegisterLameShadow: 0x00474C48
+  MB_GetLocalSpaceVector: 0x0047AA40
+  PostEffects_AddStrips: 0x004F6648
+  MB_IsPntInSphere: 0x00477E10
+  VU1_setScissor: 0x004E7A70
+  STScale: 0x0044DDA0
+  MB_CubicInterpVec: 0x00473B48
+  CalcWorldSpaceUV: 0x00448EA8
+  Freeze_SphereMap_Strafe: 0x0045C4C8
+  navg_TestInside: 0x0048B688
+  CS_UnPackCollData: 0x0043FB38
+  DrawMobysSetup: 0x0046D198
+  Hud_SendResidentBank: 0x0045E9C8
+  MB_IsPntInCylinder: 0x00477D18
+  SetMobyCollPill: 0x0046C0D8
+  UpdatePart_085: 0x00493A78
+  SpawnPart_002_Main: 0x00491920
+  WPN_Showcase_Side: 0x004EDA48
+  UpdateMotionBlur: 0x00479280
+  Camera_StartShake: 0x0043D940
+  NewPostUpdateMobyBsphere: 0x0046F530
+  SpawnPart_029: 0x004929D8
+  QuadResetQuad: 0x004FB980
+  GetMobyShadowVolumes: 0x0046C590
+  SpawnPart_127: 0x00494FC8
+  CreatePointLight: 0x00461130
+  MB_decompressVector: 0x00478F50
+  MB_compressVector: 0x00478E28
+  Freeze_SphereMap_Spin: 0x0045C3A0
+  CollDamageMobyDirect___dupe2: 0x00474580
+  CollWaterHeight: 0x004746C8
+  GetEffectTex: 0x00448F98
+  Bot_ResetGlobalComm: 0x0047D520
+  Camera_BlendCamsPosQuat: 0x0043B9C0
+  MB_AlignWithNormal: 0x0047AF98
+  TransitionDraw_Space: 0x004F60B8
+  DamageSphereAtPos: 0x004742D8
+  ProcessManipulators: 0x0046EE30
+  SpawnPart_074: 0x00493668
+  MB_DrawGlowFX: 0x0047B110
+  FPSCam_Reset: 0x00457D08
+  CubicLineSet_Update: 0x00452790
+  CalcMapUvs: 0x0044B6B0
+  GetMobyBangleVolume: 0x0046C220
+  CS_BlockType_Move: 0x0043E328
+  MB_ComputeTargetScore: 0x00479960
+  SetMovieDrawSmallVIFChain: 0x004586F8
+  LoadIOPModuleQueue: 0x00460700
+  sound_GetPan: 0x004E02C0
+  FadeToBlack: 0x004494E8
+  MB_MoveSystemUpdateAttach: 0x004861E8
+  DecomposeMtx4ToAng: 0x00476D60
+  Cam_InterpVecs: 0x0043A558
+  ClearDrawBufferLarge: 0x004594C8
+  Cam_HandleHotspots: 0x0043CF48
+  TransitionPre_Space: 0x004F5890
+  InitViewContext: 0x00447A10
+  Transition_UpdateMovieMobys: 0x004F4B88
+  ProcessMobyTeamTexs: 0x0046CEA0
+  PostEffects_CreateFrameBufferAlphaFromDepth_imm: 0x004F8B60
+  AccelDelt___dupe2: 0x00475988
+  MB_MoveSystemInit: 0x00484098
+  ParsePermGsRam: 0x00462A78
+  memcard_RestoreData: 0x00468E58
+  ST_CalculateExterminatorCardVisibility: 0x004FCE78
+  InitMemSlots: 0x0045F700
+  CS_InitChunk: 0x0043DF10
+  ParseTfrag: 0x004632E0
+  SkyInitNightSprites: 0x004DE880
+  SpawnPart_092: 0x00494210
+  FPSCam_Init: 0x00457A58
+  SpawnPart_011: 0x00491CC0
+  SpawnPart_028: 0x004926D8
+  MVE_DrawImpactEffect: 0x00483418
+  SetUpVisGif: 0x00462608
+  LoadLevelData: 0x004636C8
+  TransitionMP_SetupGameRulesText: 0x0054B938
+  NAVG_NodeFindClosestNode: 0x0048E670
+  NAVL_GetEffectorsOfType: 0x0048EC70
+  MB_DrawDestroyIcon: 0x0047C0F0
+  WPN_VelOrientExternal: 0x004EA8D0
+  WPN_CreateMoby: 0x004EAFB8
+  FastDrawStripInit: 0x0044AD28
+  TransitionDraw_Multiplayer: 0x0054C8C0
+  Hud_DrawRotatedSprite16: 0x0045EE90
+  sound_Play: 0x004E1C00
+  DrawShadow: 0x004DD150
+  WaterTile_GetHeight: 0x004E8A00
+  MB_BlowCorn: 0x0047B320
+  MB_UpdateColorFlash: 0x004771B0
+  PushMobyStack: 0x004640A0
+  DrawQuadMap: 0x0044B800
+  UpdatePad: 0x00490400
+  MB_GetBestAnimFast: 0x00487FA0
+  InitOnce: 0x0045FA18
+  UpdateBoot: 0x00438688
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -7814,6 +7965,14 @@ objects:
       - {object: game/shadow, section: .game_ShadowClearStencil, start: 0x004DCCB8, end: 0x004DCE90}
       - {object: game/shadow, section: .game_ShadowDrawStencil, start: 0x004DCE90, end: 0x004DD150}
       - {object: game/shadow, section: .game_DrawShadow, start: 0x004DD150, end: 0x004DD544}
+  game/fpsmode:
+    text_start: 0x00457A58
+    text_end: 0x00458654
+    slots:
+      - {object: game/fpsmode, section: .game_FPSCam_Init, start: 0x00457A58, end: 0x00457D08}
+      - {object: game/fpsmode, section: .game_FPSCam_Reset, start: 0x00457D08, end: 0x00457ED8}
+      - {object: game/fpsmode, section: .game_func_00457ED8, start: 0x00457ED8, end: 0x00457EF0}
+      - {object: game/fpsmode, section: .game_FPSCam_HandleExtension, start: 0x00457EF0, end: 0x00458654}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
@@ -11355,6 +11514,8 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/bmain, function: UpdateBoot, section: .game_UpdateBoot.rodata, start: 0x003CFAD0, end: 0x003CFAF4}
+      - {object: game/draw, function: BuildOcclVisibility, section: .game_BuildOcclVisibility.rodata, start: 0x003CFFD0, end: 0x003CFFE4}
       - {object: game/music, function: music_Update, section: .game_music_Update.rodata, start: 0x003D0F40, end: 0x003D0F54}
       - {object: game/missionfunc, function: MF_CheckSpawnPoint, section: .game_MF_CheckSpawnPoint.rodata, start: 0x003D0D60, end: 0x003D0D98}
       - {object: game/chunk, function: CS_UpdateChunk, section: .game_CS_UpdateChunk.rodata, start: 0x003CFF90, end: 0x003CFFA8}
@@ -11398,6 +11559,11 @@ rodata:
       - {object: game/actuator, function: actuator_CalcPower, section: .game_actuator_CalcPower.rodata, start: 0x003CFF50, end: 0x003CFF68}
       - {object: game/camera, function: Camera_ActivationCheckPriority, section: .game_Camera_ActivationCheckPriority.rodata, start: 0x003CFF70, end: 0x003CFF90}
       - {object: game/pause, function: GetFormattedPlanetName, section: .game_GetFormattedPlanetName.rodata, start: 0x003D1160, end: 0x003D11C4}
+      - {object: game/loaders, function: LoadLevelData, section: .game_LoadLevelData.rodata, start: 0x003D08D0, end: 0x003D08FC}
+      - {object: game/transitionmulti, function: TransitionMP_SetupGameRulesText, section: .game_TransitionMP_SetupGameRulesText.rodata, start: 0x003D4E20, end: 0x003D4E34}
+      - {object: game/stats, function: ST_CalculateExterminatorCardVisibility, section: .game_ST_CalculateExterminatorCardVisibility.rodata, start: 0x003D3350, end: 0x003D33C4}
+      - {object: game/mobyutil, function: MB_UpdateColorFlash, section: .game_MB_UpdateColorFlash.rodata, start: 0x003D0DA0, end: 0x003D0DBC}
+      - {object: game/pad, function: UpdatePad, section: .game_UpdatePad.rodata, start: 0x003D1000, end: 0x003D113C}
   asm/build/core.data/091E80.rodata:
     slots:
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}

@@ -183,7 +183,57 @@ GAME_SECTION(navg_CollideLineSegmentBoxLocalZeroVec) float navg_CollideLineSegme
 	return fst;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_CollideLineSegmentSphereLocal);
+static inline s128 navgSum2After(s128 v, s128 prev)
+{
+	s128 acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(v), "j"(prev));
+	return acc;
+}
+/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(navg_CollideLineSegmentSphereLocal) float navg_CollideLineSegmentSphereLocal(vec4 &start, vec4 &end)
+{
+	float a;
+	float b;
+	float c;
+	float det;
+	float fst;
+	float fet;
+	float oo2a;
+	vec4 tmp;
+	register s128 s __asm__("vf2") = start.v;
+	register s128 one __asm__("vf3") = vecOneFree();
+	register s128 d __asm__("vf1") = end.v;
+	register s128 ss __asm__("vf5");
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(ss) : "j"(s));
+	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(s));
+	register s128 dd __asm__("vf4") = vecSquareFree(d);
+	s = vecProductFree(s, d);
+	s128 acc = accSum2Free(dd);
+	dd = accAddZSelfFree(dd, one, acc);
+	VU0_OP("sqc2 %1, %0" : "=m"(tmp.v) : "j"(dd));
+	a = vecXFloat(dd);
+	acc = navgSum2After(s, dd);
+	s = accAddZSelfFree(s, one, acc);
+	VU0_OP("sqc2 %1, %0" : "=m"(tmp.v) : "j"(s));
+	b = vecXFloat(s);
+	b = b + b;
+	acc = navgSum2After(ss, s);
+	one = accAddZFree(one, ss, acc);
+	VU0_OP("sqc2 %1, %0" : "=m"(tmp.v) : "j"(one));
+	c = vecXFloat(one) - 1.0f;
+	det = b * b - a * 4.0f * c;
+	if (a <= 0.0f || det < 0.0f) return -1.0f;
+	float sq = fastSqrt(det);
+	oo2a = 0.5f / a;
+	fst = (-b - sq) * oo2a;
+	fet = (-b + sq) * oo2a;
+	if (fst > 1.0f) return -1.0f;
+	if (fst < 0.0f) {
+		if (fet < 0.0f || fet > 1.0f) return -1.0f;
+		return fet;
+	}
+	return fst;
+}
 
 JUNK_ASM(func_0048B1C0,
 	"\taddiu $29, $29, 0x50\n"
@@ -317,7 +367,21 @@ GAME_SECTION(navg_NodeGetDistSqr) float navg_NodeGetDistSqr(navg_node *node, vec
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", navg_TestInside);
+extern Cuboid *Cuboids __asm__("Cuboids");
+int FastPointInCuboid(Cuboid *pCuboid, vec4 &pos, vec4 *lpoint) __asm__("FastPointInCuboid");
+int MB_IsPntInPath(vec4 pnt, int path, int error) __asm__("MB_IsPntInPath");
+
+/* Not byte-exact yet: 42 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(navg_TestInside) int navg_TestInside(navg_node *node, vec4 &pos, vec4 &lpoint)
+{
+	Cuboid *CuboidLists[4] = { 0, Cuboids, (Cuboid *)Spheres, (Cuboid *)Cylinders };
+	int inside;
+	if (node->type < 4) {
+		inside = FastPointInCuboid(CuboidLists[node->type] + node->infolink, pos, &lpoint);
+		if (node->type == 1) return inside; { s128 lp = lpoint.v; if (node->type == 2) { s128 lenSq[1]; s128 one = vecOneFree(); lp = vecSquareSelfFree(lp); VU0_OP("vadday.x ACC, %0, %0y" : : "j"(lp)); inside = 1; VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(lp)); lenSq[0] = one; if (!(vecLowFloat(one) < 1.0f)) inside = 0; return inside; } else { inside = 0; if (fabsf(vecZFloat(lp)) < 1.0f) { s128 lenSq[1]; lp = vecSquareSelfFree(lp); lp = vecSum2Free(lp); lenSq[0] = lp; if (vecLowFloat(lp) < 1.0f) inside = 1; } return inside; } }
+	}
+	return MB_IsPntInPath(pos, node->infolink, 0);
+}
 
 JUNK_ASM(func_0048B800,
 	"\tsw $0, 0x3054($3)\n"
@@ -989,7 +1053,120 @@ JUNK_ASM(func_0048E650,
 	"\tori $2, $0, 0xffff\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_NodeFindClosestNode);
+/* Not byte-exact yet: 175 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(NAVG_NodeFindClosestNode) unsigned short NAVG_NodeFindClosestNode(unsigned short node, vec4 &pos, float *dist)
+{
+	navg_node *n;
+	navg_node *n0;
+	unsigned short nearestNode;
+	float nearestSubDist2;
+	float nearestDist2;
+	navg_neighbor *nbor;
+	navg_neighbor *end;
+	navg_hedge edge;
+	unsigned short nodeIndex;
+	vec4 lpoint;
+	navg_system *sys = g_navSys;
+	if (!sys || node == 0xffff) return 0xffff;
+	n0 = &sys->nodeArray[node];
+	nbor = &sys->neighborArray[n0->firstNeighbor];
+	end = nbor + n0->numNeighbors;
+	nbor--;
+	nearestDist2 = 1000000.0f;
+	nearestSubDist2 = nearestDist2;
+	nearestNode = 0xffff;
+	nodeIndex = node;
+	n = n0;
+	edge = 0;
+	while (nbor < end) {
+		navg_neighbor *next = nbor + 1;
+		if (!(*(unsigned char *)&n->flags & 1)) goto next;
+		if (edge && !(*(unsigned char *)&sys->edgeArray[edge].flags & 1)) goto next;
+		if (n->type == 5) {
+			navg_neighbor *nbor2;
+			navg_neighbor *end2;
+			if (n == n0) goto next;
+			nbor2 = &sys->neighborArray[n->firstNeighbor];
+			end2 = nbor2 + n->numNeighbors;
+			for (; nbor2 < end2; nbor2++, sys = g_navSys) {
+				navg_node *n3;
+				if (nbor2->edge && !(*(unsigned char *)&sys->edgeArray[nbor2->edge].flags & 1)) continue;
+				n3 = &g_navSys->nodeArray[nbor->node];
+				if (n3->type == 5) continue;
+				if (navg_TestInside(n3, pos, lpoint)) {
+					s128 res[1];
+					s128 c = n->centroid.v;
+					register s128 one __asm__("vf3");
+					register s128 d __asm__("vf1");
+					register s128 sq __asm__("vf2");
+					s128 acc;
+					one = vecOne();
+					d = pos.v;
+					d = vecSub3Free(d, c);
+					sq = vecSquareNew(d);
+					acc = accSum2Free(sq);
+					VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(d) : "j"(one), "j"(sq), "j"(acc));
+					res[0] = d;
+					if (vecLowFloat(d) < nearestSubDist2) {
+						nearestNode = nbor2->node;
+						{
+							s128 t;
+							t = vecToGpr(d);
+							nearestSubDist2 = vecLowFloat(t);
+						}
+						nearestDist2 = 0.0f;
+					}
+				} else if (0.0f < nearestDist2) {
+					float dist2 = navg_NodeGetDistSqr(n3, pos, lpoint);
+					if (dist2 < nearestDist2) {
+						nearestNode = nbor2->node;
+						nearestDist2 = dist2;
+					}
+				}
+			}
+		} else if (navg_TestInside(n, pos, lpoint)) {
+			s128 res[1];
+			s128 c = n->centroid.v;
+			register s128 one __asm__("vf3");
+			register s128 d __asm__("vf1");
+			register s128 sq __asm__("vf2");
+			s128 acc;
+			one = vecOne();
+			d = pos.v;
+			d = vecSub3Free(d, c);
+			sq = vecSquareNew(d);
+			acc = accSum2Free(sq);
+			VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(d) : "j"(one), "j"(sq), "j"(acc));
+			res[0] = d;
+			if (vecLowFloat(d) < nearestSubDist2) {
+				nearestNode = nodeIndex;
+				nearestDist2 = 0.0f;
+				{
+					s128 t;
+					t = vecToGpr(d);
+					nearestSubDist2 = vecLowFloat(t);
+				}
+			}
+		} else if (0.0f < nearestDist2) {
+			float dist2 = navg_NodeGetDistSqr(n, pos, lpoint);
+			if (dist2 < nearestDist2) {
+				nearestNode = nodeIndex;
+				nearestDist2 = dist2;
+			}
+		}
+	next:
+		nbor = next;
+		sys = g_navSys;
+		nodeIndex = nbor->node;
+		edge = nbor->edge;
+		n = &sys->nodeArray[nodeIndex];
+	}
+	if (dist) {
+		if (0.0f < nearestDist2) *dist = fastSqrt(nearestDist2);
+		else *dist = 0.0f;
+	}
+	return nearestNode;
+}
 
 GAME_SECTION(NAVG_NodeGetType) int NAVG_NodeGetType(unsigned short node)
 {

@@ -271,7 +271,57 @@ GAME_SECTION(memcard_RestoreInfo) void memcard_RestoreInfo(char *addr, int slot,
 	g_memcard.memcards[slot].info[index].savedDifficultyLevel = *(int *)(addr + 0x1c);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/memcard", memcard_RestoreData);
+/* Not byte-exact yet: 118 instruction words differ from retail (register allocation: retail keeps end and index in stack slots and the running size in $23). */
+GAME_SECTION(memcard_RestoreData) int memcard_RestoreData(char *addr, char *end, int index, mc_data *mcd)
+{
+	int errors;
+	int i;
+	int size;
+	int blocksize;
+	char *dest;
+	int *p;
+
+	if (!memcard_TestChecksum((int *)addr)) return 1;
+	p = (int *)(addr + 8);
+	errors = 0;
+	size = 8;
+	for (i = 0; mcd[i].addr; i++) mcd[i].mark = 0;
+	while (p < (int *)end && p[0] != -1) {
+		for (i = 0; mcd[i].addr && mcd[i].iff != p[0]; i++);
+		if (!mcd[i].addr) {
+			errors++;
+		} else {
+			blocksize = mcd[i].size;
+			dest = (char *)mcd[i].addr + index * blocksize;
+			if (p[1] == blocksize) {
+				mcd[i].mark = 1;
+			} else {
+				int mark = -1;
+				int len = p[1];
+				if (blocksize <= len) {
+					mark = -2;
+					len = blocksize;
+				}
+				blocksize = len;
+				mcd[i].mark = mark;
+			}
+			if (memcmp(dest, p + 2, blocksize) != 0) g_loaderr++;
+			if (mcd[i].iff == 6000) {
+				blocksize = p[1];
+			} else {
+				FastMemCopy(dest, p + 2, blocksize);
+			}
+			size += 8 + ((blocksize + 3) & ~3);
+		}
+		p = (int *)((char *)p + ((p[1] + 3) & ~3) + 8);
+	}
+	if (size + 8 != memcard_GetDataSize(mcd)) errors++;
+	for (i = 0; mcd[i].addr && mcd[i].iff != p[2]; i++) {
+		if (mcd[i].mark < 1) errors++;
+	}
+	g_memcard.memcards[g_memcard.slot].oldsave = errors;
+	return errors;
+}
 
 GAME_SECTION(memcard_LoadNet) bool memcard_LoadNet()
 {

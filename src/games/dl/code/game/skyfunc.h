@@ -3,7 +3,16 @@
 
 #include "vector.h"
 
-struct skySprite;
+typedef struct skySprite { // 0x20
+	/* 0x00 */ unsigned char type;
+	/* 0x01 */ char drawn;
+	/* 0x02 */ char tex;
+	/* 0x03 */ char gs_alpha;
+	/* 0x04 */ int rgba;
+	/* 0x08 */ float rot;
+	/* 0x0c */ int user;
+	/* 0x10 */ vec4 pos;
+} skySprite_t;
 
 typedef struct skyClusterDef { // 0x20
 	/* 0x00 */ vec4 bsphere;

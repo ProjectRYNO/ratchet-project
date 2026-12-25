@@ -4,6 +4,8 @@
 #include "mobyfunc.h"
 #include "mobyanim_c.h"
 #include "globals.h"
+#include "game_vu0.h"
+#include "mathfunc_inline.h"
 
 
 
@@ -203,7 +205,95 @@ GAME_SECTION(AnimEvaluateResolve) void AnimEvaluateResolve(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", ProcessManipulators);
+s128 QuatLerpQ(float, s128, s128) __asm__("QuatLerp");
+void FastMulQuatsV(vec4 &, vec4 &, vec4 &) __asm__("FastMulQuats");
+
+/* the joint's quaternion, scale and translation rows, stored as fixed-point-scaled floats */
+static inline float *manipJoint(Manipulator *pManip)
+{
+	return (float *)pManip->jointId;
+}
+
+/* Not byte-exact yet: 98 instruction words differ from retail (register allocation, scheduling and caller-save spill slots only). */
+GAME_SECTION(ProcessManipulators) void ProcessManipulators(void *pv)
+{
+	Manipulator *pManip = (Manipulator *)pv;
+	vec4 qA;
+	vec4 qB;
+	vec4 ret;
+	if (!pManip) return;
+next:
+	{
+		s128 *pJoint = (s128 *)pManip->jointId;
+		s128 q;
+		s128 sc;
+		s128 tr;
+		s128 k;
+		vec4 mScale;
+		vec4 mTrans;
+		s128 mq;
+		k = vecFromBitsFree((int)0x37800000);
+		tr = pJoint[2];
+		VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(tr) : "j"(tr), "j"(k));
+		k = vecFromBitsFree((int)0x30000000);
+		q = pJoint[0];
+		sc = pJoint[1];
+		VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(q) : "j"(q), "j"(k));
+		k = vecFromBitsFree((int)0x31800000);
+		VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(sc) : "j"(sc), "j"(k));
+		mScale = pManip->scale;
+		mq = pManip->q.q;
+		mTrans = pManip->trans;
+		s128 sc2;
+		s128 tr2;
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(sc2) : "j"(sc));
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(tr2) : "j"(tr));
+		if (pManip->absolute) {
+			s128 t;
+			s128 acc;
+			q = QuatLerpQ(pManip->interp, vecToGprFree(q), mq);
+			t = vecFromBitsFree(floatBits(pManip->interp));
+			VU0_OP("vaddax.xyz ACC, %1, $vf0x\n\tvmsubax.xyz ACC, %1, %2x" : "=j"(acc) : "j"(sc2), "j"(t));
+			VU0_OP("vmaddx.xyz %0, %2, %3x" : "=j"(sc) : "0"(sc2), "j"(mScale.v), "j"(t), "j"(acc));
+			VU0_OP("vaddax.xyz ACC, %1, $vf0x\n\tvmsubax.xyz ACC, %1, %2x" : "=j"(acc) : "j"(tr2), "j"(t));
+			VU0_OP("vmaddx.xyz %0, %2, %3x" : "=j"(tr) : "0"(tr2), "j"(mTrans.v), "j"(t), "j"(acc));
+		} else {
+			qA.v = mq;
+			qB.v = q;
+			FastMulQuatsV(ret, qA, qB);
+			VU0_OP("vmul.xyzw %0, %1, %2" : "=j"(sc) : "j"(mScale.v), "j"(sc));
+			q = ret.v;
+			VU0_OP("vadd.xyzw %0, %1, %2" : "=j"(tr) : "j"(mTrans.v), "j"(tr));
+		}
+		k = vecFromBitsFree((int)0x4f000000);
+		VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(q) : "j"(q), "j"(k));
+		*(s128 *)pManip->jointId = q;
+		k = vecFromBitsFree((int)0x4d800000);
+		VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(sc) : "j"(sc), "j"(k));
+		{
+			float x = vecLowFloat(vecToGprFree(sc));
+			s128 g = vecToGprFree(sc);
+			float y = vecLowFloat(wordsYzxFree(g));
+			float z = vecLowFloat(wordsZFirst(g));
+			manipJoint(pManip)[4] = x;
+			k = vecFromBitsFree((int)0x47800000);
+			VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(tr) : "j"(tr), "j"(k));
+			{
+				float tx = vecLowFloat(vecToGprFree(tr));
+				s128 h = vecToGprFree(tr);
+				float ty = vecLowFloat(wordsYzxFree(h));
+				float tz = vecLowFloat(wordsZFirst(vecToGprFree(tr)));
+				manipJoint(pManip)[5] = y;
+				manipJoint(pManip)[6] = z;
+				manipJoint(pManip)[8] = tx;
+				manipJoint(pManip)[9] = ty;
+				manipJoint(pManip)[10] = tz;
+			}
+		}
+	}
+	pManip = pManip->pChain;
+	if (pManip) goto next;
+}
 
 GAME_SECTION(MobyAllocAnimLayer) MobyAnimLayer *MobyAllocAnimLayer(moby *pMoby)
 {
@@ -355,7 +445,78 @@ GAME_SECTION(GetMobyAnimJointMat) void *GetMobyAnimJointMat(moby *pMoby, int joi
 	return pMoby->jointCache + *AnimGetSubskeleton((char)joint_index, pMoby->pClass);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyanim_c", NewPostUpdateMobyBsphere);
+void UpdateMobyGrids(MobyInstance *pMoby) __asm__("UpdateMobyGrids");
+void NewPostUpdateMobyBsphere(MobyInstance *pMoby) __asm__("NewPostUpdateMobyBsphere");
+/* Not byte-exact yet: 48 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(NewPostUpdateMobyBsphere) void NewPostUpdateMobyBsphere(MobyInstance *pMoby)
+{
+	/* retail keeps the inlined mtx4 copy (rows plus vf0) on the stack */
+	s128 stk[4];
+	MobyAnimLayer *pLayer;
+	int *coll;
+	if (pMoby->state & 0x80)
+		return;
+	register s128 sphere __asm__("vf3");
+	if (pMoby->animSeqId == pMoby->lSeq) {
+		sphere = *(s128 *)&pMoby->lSphere;
+	} else {
+		sphere = *(s128 *)&pMoby->animSeq->bSphere;
+		pMoby->lSeq = pMoby->animSeqId;
+		*(s128 *)&pMoby->lSphere = sphere;
+	}
+	pLayer = pMoby->animLayers;
+	mtx3 *m = &pMoby->rMtx;
+	register s128 r0 __asm__("vf5");
+	VU0_OP("lqc2 %0, 0xc0(%1)" : "=j"(r0) : "r"(pMoby));
+	int kb = 0x44800000;
+	while (pLayer) {
+		MobySeq *pSeq = pLayer->animSeq;
+		register s128 w __asm__("vf2") = vecFromBitsFree(*(int *)&pLayer->blendWeight);
+		pLayer = pLayer->nextLayer;
+		register s128 d __asm__("vf1") = *(s128 *)&pSeq->bSphere;
+		VU0_ASM("vsub.xyzw %0, %0, %1" : "+j"(d) : "j"(sphere));
+		VU0_ASM("vmulx.xyzw %0, %0, %1x" : "+j"(d) : "j"(w));
+		VU0_ASM("vadd.xyzw %0, %0, %1" : "+j"(sphere) : "j"(d));
+	}
+	__asm__ volatile("" : : : "memory");
+	register s128 r1 __asm__("vf4") = m->m_v1.v;
+	register s128 sc __asm__("vf2") = vecFromBitsFree(*(int *)&pMoby->scale);
+	coll = pMoby->collData;
+	register s128 v __asm__("vf2");
+	VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(v) : "j"(sphere), "j"(sc));
+	s128 acc = accMulXTokenFree(r0, v);
+	register s128 r2 __asm__("vf3") = m->m_v2.v;
+	acc = accMaddYFree(acc, r1, v);
+	register s128 p __asm__("vf1") = pMoby->pos.v;
+	VU0_OP("vmaddz.xyz %0, %1, %0z" : "+j"(v) : "j"(r2), "j"(acc));
+	s128 g = vecToGprFree(v);
+	pMoby->updateID++;
+	register s128 k __asm__("vf2");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(k) : "r"(kb));
+	p = vecScale3Free(p, k);
+	stk[0] = r0;
+	register s128 b __asm__("vf2");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(b) : "r"(g));
+	b = vecAdd3Free(b, p);
+	stk[1] = r1;
+	s128 out = vecToGprFree(b);
+	stk[2] = r2;
+	register s128 vz __asm__("vf0");
+	VU0_OP("" : "=j"(vz));
+	stk[3] = vz;
+	*(s128 *)&pMoby->bSphere = out;
+	if (coll) {
+		float fr = vecXFloat(wordsYzxFree(wordsJoinHighFree(out, out)));
+		float fx = vecXFloat(out);
+		float fy = vecYFloat(out);
+		int ir = (int)fr;
+		int ix = (int)fx;
+		int iy = (int)fy;
+		u32 grid = ((iy + ir) >> 14) << 24 | ((ix + ir) >> 14 & 0xff) << 16 | ((iy - ir) >> 6 & 0xff00) | ((ix - ir) >> 14 & 0xff);
+		if (grid != pMoby->grid_min_x && !(grid & 0xc0c0))
+			UpdateMobyGrids(pMoby);
+	}
+}
 
 GAME_SECTION(ResetMobyJointCache) void ResetMobyJointCache()
 {

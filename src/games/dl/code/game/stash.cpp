@@ -34,7 +34,23 @@ GAME_SECTION(Stash_InitOnce) void Stash_InitOnce()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stash", Stash_SendData);
+/* Not byte-exact yet: 25 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(Stash_SendData) int Stash_SendData(void *src, int data_qwc, int alloc_qwc, const char *comment)
+{
+	int handle;
+	if (Stash.size - (Stash.free - Stash.base) < alloc_qwc * 0x10)
+		return -1;
+	if (Stash.block == 0x40)
+		return -2;
+	FastMemCopy(Stash.free, src, data_qwc << 4);
+	handle = Stash.block;
+	Blocks[handle].ram = Stash.free;
+	Blocks[handle].qwc = alloc_qwc;
+	Blocks[handle].comment = comment;
+	Stash.free = Stash.free + alloc_qwc * 0x10;
+	Stash.block = Stash.block + 1;
+	return handle;
+}
 
 JUNK_ASM(func_004E2A68,
 	"\taddiu $29, $29, 0x10\n"

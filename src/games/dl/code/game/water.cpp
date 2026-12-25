@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "fastfunc.h"
 #include "water.h"
+#include "mathfunc_inline.h"
 
 
 int WaterTile_LookupTile(float x, float y, float z) __asm__("WaterTile_LookupTile");
@@ -111,7 +112,94 @@ GAME_SECTION(WaterTile_PutDrop) void WaterTile_PutDrop(WaterTile *tile, int tile
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/water", WaterTile_GetHeight);
+int WaterTile_GetHeight(float x, float y, float z, float *height, vec4 *normal) __asm__("WaterTile_GetHeight");
+/* 0.0f, read as word bits for the normal's zero component */
+extern int WaterZeroBits __asm__("D_2207DC");
+
+/* Not byte-exact yet: 190 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WaterTile_GetHeight) int WaterTile_GetHeight(float x, float y, float z, float *height, vec4 *normal)
+{
+	int id;
+	WaterTile *tile;
+	WaterTileBuf *b;
+	float dx;
+	float dy;
+	int tx;
+	int ty;
+	float rx;
+	float ry;
+	float h00;
+	float h01;
+	float h10;
+	float h11;
+	id = WaterTile_LookupTile(x, y, z);
+	if (id < 0) return 0;
+	tile = &WaterTiles[id];
+	dx = x - (tile->TilePosX + WaterTileConsts.TileOffsetX);
+	dy = y - (tile->TilePosY + WaterTileConsts.TileOffsetY);
+	tx = (int)(dx / WaterTileConsts.TileGridSizeX);
+	ty = (int)(dy / WaterTileConsts.TileGridSizeY);
+	rx = (dx - (float)tx * WaterTileConsts.TileGridSizeX) / WaterTileConsts.TileGridSizeX;
+	ry = (dy - (float)ty * WaterTileConsts.TileGridSizeY) / WaterTileConsts.TileGridSizeY;
+	b = &tile->buf[Water_DP[0]];
+	h00 = b->Height[ty][tx];
+	if (tx == 15) h01 = b->HeightRight[ty];
+	else h01 = b->Height[ty][tx + 1];
+	if (ty == 15) h10 = b->HeightBottom[tx];
+	else h10 = b->Height[ty + 1][tx];
+	if (tx == 15) {
+		if (ty == 15) h11 = b->HeightCorner[3];
+		else h11 = b->HeightRight[ty + 1];
+	} else if (ty == 15) {
+		h11 = b->HeightBottom[tx + 1];
+	} else {
+		h11 = b->Height[ty + 1][tx + 1];
+	}
+	if (height) {
+		float hx1 = h00 + (h01 - h00) * rx;
+		float hx2 = h10 + (h11 - h10) * rx;
+		*height = hx1 + (hx2 - hx1) * ry + tile->TilePosZ;
+	}
+	if (normal) {
+		vec4 n;
+		s128 tmp[2];
+		register s128 one __asm__("vf2") = vecOne();
+		register s128 a __asm__("vf4");
+		register s128 c __asm__("vf1");
+		s128 acc;
+		s128 prod;
+		register s64 len __asm__("$2");
+		int dh;
+		s128 hi;
+		float d = h01 - h00;
+		FLOAT_BITS_REG(dh, d);
+		hi = wordsMergeLowFree(0x3f800000, dh);
+		a = vecFromBitsFree(wordsJoinLowFree(hi, wordsMergeLowFree(*(int *)&WaterTileConsts.TileGridSizeY, WaterZeroBits)));
+		c = vecFromBitsFree(wordsJoinLowFree(hi, wordsMergeLowFree(WaterZeroBits, *(int *)&WaterTileConsts.TileGridSizeX)));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(a), "j"(c));
+		VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(c) : "j"(a), "j"(acc));
+		VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(c));
+		normal->v = c;
+		accSum2(prod);
+		n.v = c;
+		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(prod));
+		len = vecBits(one);
+		tmp[0] = one;
+		qInvSqrt(one);
+		if (len) {
+			qWait();
+			c = n.v;
+			c = qScale3Free(c);
+			n.v = c;
+		} else {
+			c = vecZero3Free();
+			n.v = c;
+			tmp[1] = c;
+		}
+		*normal = n;
+	}
+	return 1;
+}
 
 JUNK_ASM(func_004E8D38,
 	"\taddiu $29, $29, 0x120\n"

@@ -202,7 +202,31 @@ GAME_SECTION(music_StartTrackBody) void music_StartTrackBody(int track, int flag
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Transition);
+int music_Transition(int track, int transition, int flags, int vol) __asm__("music_Transition");
+/* Not byte-exact yet: 6 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(music_Transition) int music_Transition(int track, int transition, int flags, int vol)
+{
+	unsigned long sector_l;
+	int offset;
+	if (Music.trans.handle == 0) {
+		offset = g_wad.levelaudio.bindata[transition].offset;
+		if (offset) {
+			Music.trans.track = track;
+			Music.trans.flags = flags;
+			Music.trans.status = 1;
+			Music.trans.handle = 0xffffffff;
+			Music.trans.queuelen = 10;
+			Music.trans.volume = vol;
+			Music.trans.remain = 48000;
+			Music.trans.transition = 1;
+			sector_l = offset + g_wad.levelaudio.sector;
+			unsigned long user = (unsigned int)&Music.trans.handle;
+			snd_PlayVAGStreamByLocEx_CB(sector_l, 0, 0, 0, Music.trans.volume, 0, 1, 0, 0, 0x20, (void (*)(unsigned int, unsigned long))music_StartCB, user);
+			return 1;
+		}
+	}
+	return 0;
+}
 
 extern int g_delay_time __asm__("D_21F350");
 int FastSitAndSpin(int) __asm__("FastSitAndSpin");

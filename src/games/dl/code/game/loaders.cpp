@@ -11,6 +11,11 @@
 #include "iopload.h"
 #include "skyfunc.h"
 #include "loaders.h"
+#include "mobyanim_c.h"
+#include "guber/Hero.h"
+#include "snow_c.h"
+#include "tfragfunc.h"
+#include "sound.h"
 
 
 struct MobyClass;
@@ -374,7 +379,72 @@ GAME_SECTION(ParseSky) void ParseSky(char *data)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadArmor);
+char dummy_tex_refs[16] __asm__("dummy_tex_refs") GAME_GP_DATA = {0};
+
+GAME_SECTION(LoadArmor) void LoadArmor(int armor_index, int armor_slot)
+{
+	void *data;
+	int *tex_cnt;
+	unsigned long *tex0;
+	int tex_loc;
+	int pal_loc;
+	int *pi;
+	int i;
+	PifHeader *pif;
+	sceGsLoadImageBuf image;
+	int *pal;
+	int tbw;
+	int value;
+	int res;
+
+	if (armor_slot == 0) {
+		data = ArmorLoad.armor_ram_base;
+		tex0 = ArmorLoad.armor_tex0;
+		tex_cnt = &ArmorLoad.armor_tex_cnt;
+		tex_loc = GSmem.stash_armor;
+		pal_loc = GSmem.perm_armor;
+		ArmorLoad.armor_index = armor_index;
+	} else {
+		data = ArmorLoad.armor2_ram_base;
+		tex0 = ArmorLoad.armor2_tex0;
+		tex_cnt = &ArmorLoad.armor2_tex_cnt;
+		ArmorLoad.armor2_index = armor_index;
+		tex_loc = GSmem.stash_armor2;
+		pal_loc = GSmem.perm_armor2;
+	}
+	VU1_syncChain(1);
+	music_Sync(1);
+	Fs::Sync(1);
+	Fs::Load(0, (unsigned int)data, g_wad.armor.index[armor_index].vram.offset + g_wad.armor.sector, g_wad.armor.index[armor_index].vram.length, 0, 0, 0);
+	*tex_cnt = *(int *)data;
+	pi = (int *)data + 1;
+	for (i = 0; i < *tex_cnt; i++) {
+		pif = (PifHeader *)((char *)data + *pi);
+		pal = (int *)(pif + 1);
+		sceGsSetDefLoadImage(&image, pal_loc >> 8, 1, 0, 0, 0, 0x10, 0x10);
+		FlushCache(0);
+		sceGsExecLoadImage(&image, pal);
+		sceGsSyncPath(0, 0);
+		value = pif->uSize;
+		tbw = value >> 6;
+		if (tbw < 1) tbw = 1;
+		res = skyLog2(value);
+		sceGsSetDefLoadImage(&image, tex_loc >> 8, tbw, 0x1b, 0, 0, pif->uSize, pif->vSize);
+		FlushCache(0);
+		sceGsExecLoadImage(&image, pal + 0x100);
+		sceGsSyncPath(0, 0);
+		tex0[i] = (unsigned long)(tex_loc >> 8) | ((unsigned long)tbw << 14) | ((unsigned long)0x1b << 20) | ((unsigned long)res << 26) | ((unsigned long)res << 30) | ((unsigned long)1 << 34) | ((unsigned long)(pal_loc >> 8) << 37) | ((unsigned long)4 << 61);
+		pal_loc += 0x400;
+		pi++;
+		ViewerGsRegs[i * 3] = tex0[i];
+		ViewerGsRegs[i * 3 + 1] = 0xffa0000000e0;
+		ViewerGsRegs[i * 3 + 2] = 0x40000400004000;
+		tex_loc += pif->uSize * pif->vSize * 4;
+	}
+	Fs::Sync(1);
+	Fs::Load(0, (unsigned int)data, g_wad.armor.index[armor_index].main.offset + g_wad.armor.sector, g_wad.armor.index[armor_index].main.length, 0, 0, 0);
+	ParseMobyClass((MobyClass *)data, 0, dummy_tex_refs, -1);
+}
 
 GAME_SECTION(RemapArmor) void RemapArmor(MobyClass *armor, MobyClass *ratchet)
 {
@@ -424,7 +494,40 @@ GAME_SECTION(SwitchMobyToCoOpArmor) void SwitchMobyToCoOpArmor(MobyInstance *pMo
 	pMoby->pClass = (MobyClass *)ArmorLoad.armor2_ram_base;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", AttachPaintJobTextures);
+/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(AttachPaintJobTextures) int AttachPaintJobTextures2(int tex_loc, int pal_loc, void *data, int *tex_cnt, unsigned long *tex0) __asm__("AttachPaintJobTextures");
+GAME_SECTION(AttachPaintJobTextures) int AttachPaintJobTextures2(int tex_loc, int pal_loc, void *data, int *tex_cnt, unsigned long *tex0)
+{
+	int *pi = (int *)data;
+	int i;
+	PifHeader *pif;
+	sceGsLoadImageBuf image;
+	int *pal;
+	int tbw;
+	int u_log;
+	*tex_cnt = *pi++;
+	for (i = 0; i < *tex_cnt; i++) {
+		int pal_gs = pal_loc >> 8;
+		pif = (PifHeader *)((char *)data + *pi);
+		sceGsSetDefLoadImage(&image, pal_gs, 1, 0, 0, 0, 0x10, 0x10);
+		pal = (int *)(pif + 1);
+		FlushCache(0);
+		sceGsExecLoadImage(&image, pal);
+		pal_loc += 0x400;
+		pi++;
+		sceGsSyncPath(0, 0);
+		tbw = pif->uSize >> 6;
+		if (tbw <= 0) tbw = 1;
+		u_log = skyLog2(pif->uSize);
+		sceGsSetDefLoadImage(&image, tex_loc >> 8, tbw, 0x1b, 0, 0, pif->uSize, pif->vSize);
+		FlushCache(0);
+		sceGsExecLoadImage(&image, (char *)pif + 0x420);
+		sceGsSyncPath(0, 0);
+		tex0[i] = (long)(tex_loc >> 8) | (long)tbw << 14 | (long)0x1b << 20 | (long)u_log << 26 | (long)u_log << 30 | (long)1 << 34 | (long)pal_gs << 37 | (long)4 << 61;
+		tex_loc += pif->uSize * pif->vSize * 4;
+	}
+	return tex_loc;
+}
 
 GAME_SECTION(LoadBotTextures) void LoadBotTextures(int bot_index)
 {
@@ -531,7 +634,57 @@ GAME_SECTION(LoadCompressedHudBank) void LoadCompressedHudBank(int bank, char *d
 	Hud.header->bank_load[bank] = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", SetUpVisGif);
+/* Not byte-exact yet: 188 instruction words differ from retail (register allocation and scheduling of the GS register packing; retail also keeps extra int-to-long copies of the arguments). */
+GAME_SECTION(SetUpVisGif) void SetUpVisGif(int *pGif, short *tex_def, int mip_dist, int filter, int u_clamp, int v_clamp, int index)
+{
+	long lindex = index;
+	long lfilter = filter;
+	long lmip = mip_dist;
+	int mip_cnt = tex_def[4];
+	int mip_3_loc = tex_def[7];
+	int packed = (unsigned short)tex_def[2] << 16;
+	int gs_loc = GSmem.perm_bank >> 8;
+	int mip_2_loc = tex_def[6];
+	int pal_loc = tex_def[5];
+	int u_log = skyLog2(tex_def[3]);
+	int v_log = skyLog2(packed >> 16);
+	long tbw_1 = packed >> 23;
+	if (tbw_1 < 1) tbw_1 = 1;
+	long tbw_0 = packed >> 22;
+	if (tbw_0 < 1) tbw_0 = 1;
+	if (lindex < 0) {
+		if (lindex < -1) {
+			unsigned long *pregs = ChromeGsRegs;
+			if (lindex == -3) pregs = GlassGsRegs;
+			*(unsigned long *)pGif = lfilter << 6 | lmip << 32 | 0x20;
+			*(unsigned long *)(pGif + 4) = 5;
+			*(unsigned long *)(pGif + 8) = pregs[0];
+			*(unsigned long *)(pGif + 12) = pregs[2];
+		} else {
+			*(unsigned long *)pGif = lfilter << 6 | lmip << 32 | 0x20;
+			*(unsigned long *)(pGif + 4) = 5;
+			*(unsigned long *)(pGif + 12) = 0;
+			*(unsigned long *)(pGif + 8) = (long)(GSmem.perm_grey_tex >> 8) | 0x80000004cc004000;
+		}
+	} else {
+		unsigned long tex_0;
+		unsigned long mip_1;
+		if (mip_cnt == 0) {
+			int addr = GSmem.stash_mobys + *(int *)tex_def * 4;
+			*(unsigned long *)pGif = lfilter << 6 | lmip << 32 | 0x20;
+			tex_0 = (long)(addr >> 8) | tbw_0 << 14 | (long)v_log << 26 | 0x1b00000 | (long)u_log << 30 | (long)(pal_loc + gs_loc) << 37 | 0x400000000;
+			*(long *)(pGif + 4) = (long)u_clamp | (long)v_clamp << 2 | lindex << 24;
+			mip_1 = 0x40000400004000;
+		} else {
+			*(unsigned long *)pGif = (long)(mip_cnt - 1) << 2 | lfilter << 6 | 0x20 | lmip << 32;
+			*(long *)(pGif + 4) = (long)u_clamp | (long)v_clamp << 2 | lindex << 24;
+			tex_0 = tbw_0 << 14 | (long)v_log << 26 | 0x1300000 | (long)u_log << 30 | (long)(pal_loc + gs_loc) << 37 | 0x400000000;
+			mip_1 = tbw_1 << 14 | (long)(mip_2_loc + gs_loc) << 20 | (long)(mip_3_loc + gs_loc) << 40 | 0x400000000 | 0x40000000000000;
+		}
+		*(unsigned long *)(pGif + 8) = tex_0 | 0x8000000000000000;
+		*(unsigned long *)(pGif + 12) = mip_1;
+	}
+}
 
 GAME_SECTION(SetUpVisGifViewer) void SetUpVisGifViewer(int *pGif, int mip_dist, int filter, int u_clamp, int v_clamp, int index)
 {
@@ -564,7 +717,68 @@ GAME_SECTION(SetUpVisGifViewer) void SetUpVisGifViewer(int *pGif, int mip_dist, 
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParsePermGsRam);
+extern int GSloc __asm__("GSloc");
+void ParsePermGsRam(void *gsram, int normal_tex_cnt, int stash_tex_cnt, int *parse_data) __asm__("ParsePermGsRam");
+/* Not byte-exact yet: 81 instruction words differ from retail (the first loop: retail hoists the tbw 1 and the 0x100 size constants; tail and stash loop nearly exact). */
+GAME_SECTION(ParsePermGsRam) void ParsePermGsRam(void *gsram, int normal_tex_cnt, int stash_tex_cnt, int *parse_data)
+{
+	sceGsLoadImageBuf image;
+	int gs_stash_loc;
+	int i;
+	GSbase = GSloc = GSmem.perm_bank;
+	for (i = 0; i < normal_tex_cnt; i++) {
+		int type = parse_data[0];
+		int size_x = parse_data[1] & 0xffff;
+		int size_y = parse_data[1] >> 16;
+		int ram_loc = parse_data[3];
+		void *pdata = (char *)gsram + ram_loc;
+		if (type == 0x13) {
+			int tbw = size_x >> 6;
+			int size;
+			if (tbw == 0)
+				tbw = 1;
+			sceGsSetDefLoadImage(&image, GSloc >> 8, tbw, 0x13, 0, 0, size_x, size_y);
+			size = size_x * size_y;
+			if (size < 0x100)
+				size = 0x100;
+			GSloc += size;
+		} else if (type == 2) {
+			sceGsSetDefLoadImage(&image, GSloc >> 8, 1, 2, 0, 0, 0x10, 0x10);
+			GSloc += 0x200;
+		} else if (type == 0) {
+			sceGsSetDefLoadImage(&image, GSloc >> 8, 1, 0, 0, 0, 0x10, 0x10);
+			GSloc += 0x400;
+		}
+		FlushCache(0);
+		sceGsExecLoadImage(&image, pdata);
+		sceGsSyncPath(0, 0);
+		parse_data += 4;
+	}
+	GSbase = GSloc;
+	gs_stash_loc = GSmem.stash_mobys;
+	for (i = stash_tex_cnt; i > 0; i--) {
+		int size_x = parse_data[1] & 0xffff;
+		int size_y = parse_data[1] >> 16;
+		int ram_loc = parse_data[2];
+		void *pdata = (char *)gsram + ram_loc;
+		int tbw = size_x >> 6;
+		if (tbw == 0)
+			tbw = 1;
+		sceGsSetDefLoadImage(&image, gs_stash_loc >> 8, tbw, 0x1b, 0, 0, size_x, size_y);
+		gs_stash_loc += size_x * size_y * 4;
+		FlushCache(0);
+		sceGsExecLoadImage(&image, pdata);
+		sceGsSyncPath(0, 0);
+		parse_data += 4;
+	}
+	snow.GSloc = GSloc;
+	sceGsSetDefLoadImage(&image, GSloc >> 8, 1, 0, 0, 0, 8, 8);
+	GSloc += 0x100;
+	FlushCache(0);
+	sceGsExecLoadImage(&image, SnowTexture);
+	sceGsSyncPath(0, 0);
+	GSbase = GSloc;
+}
 
 GAME_SECTION(ParseMobyGifs) void ParseMobyGifs(void *packets, short *tex_defs, char *tex_refs, int total_packet_cnt)
 {
@@ -685,7 +899,53 @@ GAME_SECTION(ParseMoby) void ParseMoby(char *data, short *tex_defs, char *tex_re
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseTfrag);
+extern LevelChunkDef LevelChunk __asm__("LevelChunk");
+void ParseTfrag(char *data, short *tex_defs) __asm__("ParseTfrag");
+/* one-element array views: retail reloads both after every store through the tfrag list, as for an aggregate */
+extern Tfrag *TfragsView[1] __asm__("Tfrags");
+extern int TfragCntView[1] __asm__("TfragCnt");
+
+/* Not byte-exact yet: 126 instruction words differ from retail (scheduling: retail hoists 0 and 1 for the mip clamps instead of the 0x1300000 and cld constants, and steps pgif with addiu between the GIF stores). */
+GAME_SECTION(ParseTfrag) void ParseTfrag(char *data, short *tex_defs)
+{
+	Tfrag *pTfrags;
+	int i;
+	int j;
+	TfragCntView[0] = *(int *)(data + 4);
+	TfragRadius = *(float *)(data + 8);
+	TfragDists[0] = TfragRadius * 6.0f;
+	TfragDists[1] = TfragRadius * 4.0f;
+	LevelChunk.tfrag_total_cnt = *(int *)(data + 0xc);
+	TfragDists[2] = TfragRadius + TfragRadius;
+	SetTfragDists();
+	pTfrags = (Tfrag *)(data + *(int *)data);
+	TfragsView[0] = pTfrags;
+	for (i = 0; i < TfragCntView[0]; i++) {
+		TfragsView[0][i].data = (char *)pTfrags + (int)TfragsView[0][i].data;
+	}
+	for (i = 0; i < TfragCntView[0]; i++) {
+		int ofs = 0;
+		for (j = 0; j < (u8)TfragsView[0][i].tex_cnt; j++) {
+			int bank = GSmem.perm_bank >> 8;
+			long *pgif = (long *)((char *)TfragsView[0][i].data + TfragsView[0][i].tex_ofs + ofs);
+			int index = *(int *)pgif;
+			short *tex_def = &tex_defs[index * 8];
+			int res = (unsigned short)tex_def[2] << 16;
+			long mip = 1;
+			int tbw0 = res >> 22;
+			int tbw1 = res >> 23;
+			if (0 < tbw0) mip = tbw0;
+			ofs += 0x50;
+			pgif[0] = mip << 14 | (long)0x13 << 20 | (long)skyLog2(res >> 16) << 26 | (long)skyLog2(tex_def[3]) << 30 | (long)1 << 34 | (long)(tex_def[5] + bank) << 37 | (long)4 << 61;
+			mip = 1;
+			if (0 < tbw1) mip = tbw1;
+			pgif[2] = (long)(tex_def[4] - 1) << 2 | (long)((int *)pgif)[5] << 6 | 0x20 | (long)((int *)pgif)[4] << 32;
+			pgif[4] = (long)((int *)pgif)[8] | (long)((int *)pgif)[9] << 2 | (long)index << 24;
+			pgif[8] = 0;
+			pgif[6] = mip << 14 | (long)(tex_def[6] + bank) << 20 | (long)1 << 34 | (long)(tex_def[7] + bank) << 40 | (long)1 << 54;
+		}
+	}
+}
 
 GAME_SECTION(LoadFrontData) int LoadFrontData()
 {
@@ -712,7 +972,151 @@ JUNK_ASM(func_004636B8,
 	"\taddiu $29, $29, 0x40\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", LoadLevelData);
+extern int LevelLoadState __asm__("LevelLoadState");
+/* The first two pointers of LEVELLOAD (dltypes.txt) after its state word, which the symbol map
+   names LevelLoadState. Kept at 8 bytes so GCC treats it as small data, as retail does; the third
+   pointer, level_gameplay_mission, is reached through its address. */
+struct levelLoadPtrs { // 0x8
+	/* 0x0 */ void *level_data;
+	/* 0x4 */ void *level_header_backup;
+};
+extern levelLoadPtrs LevelLoadPtrs __asm__("LevelLoad");
+static inline void *&levelLoadMission()
+{
+	return ((void **)&LevelLoadPtrs)[2];
+}
+extern int g_loadTimeLd __asm__("D_0021DAA0");
+extern int g_loadErrLd __asm__("g_loadErr");
+extern int g_spinSpeedLd __asm__("g_spinSpeed");
+extern int g_LoadMissionIndex __asm__("g_LoadMissionIndex");
+extern int g_LoadChunk __asm__("g_LoadChunk");
+extern int g_MissionFuncMissionIndex __asm__("g_MissionFuncMissionIndex");
+extern int g_newmissionindexLd __asm__("g_newmissionindex");
+extern int LevelLd __asm__("Level");
+extern SoundGlobals Sound __asm__("Sound");
+extern "C" void snd_FlushSoundCommands();
+int IsLoading() __asm__("IsLoading");
+void Abort() __asm__("Abort");
+void MF_UpdateProgress() __asm__("MF_UpdateProgress");
+int MF_GetNextMissionIndex() __asm__("MF_GetNextMissionIndex");
+void sound_LevelInit() __asm__("sound_LevelInit");
+void music_LoadCoreBank() __asm__("music_LoadCoreBank");
+int LoadLevelData() __asm__("LoadLevelData");
+static inline int isMultiplayerLevel(int level)
+{
+	int r = 0;
+	if (level == 0 || level >= 0x28) r = 1;
+	return r;
+}
+/* Not byte-exact yet: 19 instruction words differ from retail, ignoring alignment (register allocation: the mask temporary, the Sound.handles compare; scheduling: the LevelLoad store before Sync, the case 0 return and the case 1 IsSceneLevel delay slot). */
+GAME_SECTION(LoadLevelData) int LoadLevelData()
+{
+	long mp;
+	int data_length;
+	int max_mission_size;
+	int i;
+	int mission_size;
+	char *data;
+	snd_FlushSoundCommands();
+	Sync(0);
+	if (IsLoading()) {
+		g_loadTimeLd = g_loadTimeLd + 1;
+		if (g_spinSpeedLd != 1) {
+			return 0;
+		}
+		if (g_loadTimeLd > 0x2d0) {
+			g_loadErrLd = g_spinSpeedLd;
+			g_spinSpeedLd = 0;
+			if (LevelLoadState < 3) {
+				LevelLoadState = LevelLoadState - 1;
+			}
+			Abort();
+			return 0;
+		}
+		return 0;
+	}
+	switch (LevelLoadState) {
+	case 0:
+		g_LoadMissionIndex = 0;
+		g_LoadChunk = 0;
+		max_mission_size = 0;
+		for (i = 0; i < 128; i++) {
+			mission_size = g_wad.level.gameplay_mission_data[i].length << 11;
+			if (max_mission_size < mission_size) {
+				max_mission_size = mission_size;
+			}
+		}
+		LevelLoadPtrs.level_header_backup = (char *)MemSlots.perm_base - 0x100;
+		FastMemSet(LevelLoadPtrs.level_header_backup, 0, 0x100);
+		levelLoadMission() = (char *)LevelLoadPtrs.level_header_backup - ((max_mission_size + 0xff) & ~0xff);
+		FastMemSet(levelLoadMission(), 0, (max_mission_size + 0xff) & ~0xff);
+		LevelLoadPtrs.level_data = (char *)levelLoadMission() - ((g_wad.level.data.length * 0x800 + 0xfff) & ~0xfff);
+		Sync(1);
+		LoadAsync(0, LevelLoadPtrs.level_data, g_wad.level.data.offset + g_wad.level.sector, g_wad.level.data.length, 0, 0, 0);
+		LevelLoadState = LevelLoadState + 1;
+		return 0;
+	case 1:
+		mp = isMultiplayerLevel(LevelLd);
+		if (!mp) {
+			MF_UpdateProgress();
+			g_MissionFuncMissionIndex = MF_GetNextMissionIndex();
+			if (g_MissionFuncMissionIndex == -1) {
+				g_MissionFuncMissionIndex = g_newmissionindexLd;
+			}
+			g_newmissionindexLd = -1;
+			data = 0;
+			g_LoadMissionIndex = -1;
+			g_LoadChunk = 0;
+			if (!IsSceneLevel()) {
+				data = (char *)LevelLoadPtrs.level_data + *(int *)LevelLoadPtrs.level_data;
+				g_LoadMissionIndex = *(int *)(data + 0x800);
+			}
+			if (data && g_MissionFuncMissionIndex != -1) {
+				int *entry = (int *)(data + g_MissionFuncMissionIndex * 0x20);
+				g_LoadChunk = *(unsigned char *)(entry + 6);
+				g_LoadMissionIndex = *entry;
+			}
+			if (g_LoadMissionIndex >= 0) {
+				Sync(1);
+				LoadAsync(0, levelLoadMission(), g_wad.level.gameplay_mission_data[g_LoadMissionIndex].offset + g_wad.level.sector, g_wad.level.gameplay_mission_data[g_LoadMissionIndex].length, 0, 0, 0);
+			}
+		}
+		LevelLoadState = LevelLoadState + 1;
+		break;
+	case 2:
+	case 3:
+	case 4:
+	case 5:
+	case 6:
+	case 7:
+		LevelLoadState = 8;
+		break;
+	case 8:
+		sound_LevelInit();
+		mp = isMultiplayerLevel(LevelLd);
+		if (mp) {
+			music_LoadCoreBank();
+		} else {
+			LoadAsync(1, (void *)g_LoadMissionIndex, 0, 0, 0, 0, 0);
+		}
+		LevelLoadState = LevelLoadState + 1;
+		break;
+	case 9:
+		mp = isMultiplayerLevel(LevelLd);
+		if (mp) {
+			snd_FlushSoundCommands();
+			if (Sound.handles[3] != 0xffffffff) {
+				LevelLoadState = LevelLoadState + 1;
+			}
+		} else {
+			LevelLoadState = LevelLoadState + 1;
+		}
+		break;
+	case 10:
+		return 1;
+	}
+	return 0;
+}
 
 GAME_SECTION(LoadNpcMobys) int LoadNpcMobys(int level_id, int scene_id)
 {
@@ -796,7 +1200,67 @@ GAME_SECTION(PreLoadNpcChunk) int PreLoadNpcChunk(int chunk_id)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", ParseNpcChunk);
+extern Hero *g_HeroPtrs[10] __asm__("g_Hero");
+extern long _dma_1[] __asm__("D_1170D0");
+void VU0_loadMicroProgram(long *) __asm__("VU0_loadMicroProgram");
+MobyInstance *CreateMoby(int, int) __asm__("CreateMoby");
+unsigned char g_NoSetTransformInParseNpcChunk __asm__("g_NoSetTransformInParseNpcChunk") GAME_GP_DATA = 0;
+struct NpcActorHeader { // 0x10
+	/* 0x00 */ int oclass;
+	/* 0x04 */ int trans_offset;
+	/* 0x08 */ int pad[2];
+};
+void ParseNpcChunk() __asm__("ParseNpcChunk");
+
+/* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(ParseNpcChunk) void ParseNpcChunk()
+{
+	int base;
+	int iact;
+	NpcActorHeader *actor_header;
+	MobySeq *pSeq;
+	moby *pMoby;
+	VU0_loadMicroProgram(_dma_1);
+	FastDecompress((char *)Scene.mem_chunk_comp, (char *)Scene.mem_chunk_uncomp);
+	base = (int)Scene.mem_chunk_uncomp;
+	Scene.cframe = 0;
+	Scene.frame_cnt = *(short *)(base + 0);
+	Scene.actor_cnt = *(short *)(base + 2);
+	Scene.speech_adjust = *(short *)(base + 8);
+	Scene.cam_path = (vec4 *)(base + *(int *)(base + 0xc));
+	if (*(short *)(base + 4) != 0) {
+		if (*(short *)(base + 6) < 7) *(short *)(base + 4) += 5;
+		*(short *)(base + 4) += 1;
+		*(short *)(base + 6) += 1;
+		Scene.biggest_chunk_uncomp = *(short *)(base + 4);
+		Scene.biggest_chunk_comp = *(short *)(base + 6);
+	}
+	if (!g_NoSetTransformInParseNpcChunk) Scene.transform = *(mtx4 *)(base + 0x10);
+	else g_NoSetTransformInParseNpcChunk--;
+	for (iact = 0; iact < Scene.actor_cnt; iact++) {
+		actor_header = (NpcActorHeader *)(base + ((int *)(base + 0x50))[iact]);
+		pSeq = (MobySeq *)(actor_header + 1);
+		if (pSeq->animInfo) *(int *)pSeq->animInfo = 0;
+		pSeq->trigs = 0;
+		pSeq->frameData = (char *)pSeq + (int)pSeq->frameData;
+		pMoby = Scene.actors[iact];
+		if (!pMoby) {
+			pMoby = CreateMoby(actor_header->oclass, 0);
+			pMoby->drawDist = 0x1ff;
+			pMoby->lod_trans = 0xff;
+			pMoby->modeBits |= 6;
+			pMoby->lod_trans2 = 0xff;
+			pMoby->collData = 0;
+			pMoby->bolts = 0;
+			if (!g_HeroPtrs[0] || !g_HeroPtrs[0]->pMoby) pMoby->lights = 0x38383800000000;
+			else pMoby->lights = g_HeroPtrs[0]->pMoby->lights;
+			if (pMoby->pClass->metal_cnt) pMoby->metal = 0x18;
+			Scene.actors[iact] = pMoby;
+		}
+		pMoby->pVar = (void *)(base + actor_header->trans_offset);
+		pMoby->animSeq = pSeq;
+	}
+}
 
 GAME_SECTION(ParseSpaceSceneChunk) void ParseSpaceSceneChunk(int chunk_id)
 {
@@ -815,7 +1279,114 @@ JUNK_ASM(func_00464090,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/loaders", PushMobyStack);
+extern int MobyTexLocs[] __asm__("MobyTexLocs");
+
+/* Not byte-exact yet: 269 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(PushMobyStack) void PushMobyStack(int class_id, void *main_data, void *vram_data, int paging_marker, bool useStack)
+{
+	char tex_refs[16];
+	short tex_defs[120];
+	sceGsLoadImageBuf image;
+	int moby_tex_start;
+	int tex_cnt;
+	int i;
+
+	if ((unsigned char)MobyClassLookup[class_id] != 0xff)
+		return;
+	if (useStack) {
+		if (MobyStack.in_use >= 40)
+			return;
+		VU1_syncChain(1);
+		MobyStack.oclass[MobyStack.in_use] = class_id;
+		MobyStack.mclass[MobyStack.in_use] = MobyClassIndex;
+		MobyStack.texcnt[MobyStack.in_use] = MobyTexCnt;
+		MobyStack.gsbase[MobyStack.in_use] = GSbase;
+		MobyStack.rambase[MobyStack.in_use] = 0;
+		MobyStack.in_use++;
+	}
+	moby_tex_start = MobyTexCnt;
+	FastMemSet(tex_refs, -1, 16);
+	if (vram_data) {
+		int *pi = (int *)vram_data;
+		short *pDef = tex_defs;
+		tex_cnt = *pi++;
+		for (i = 0; i < tex_cnt; i++, pi++, pDef += 8) {
+			char *pif = (char *)vram_data + *pi;
+			char *tex_data;
+			int *pLoc;
+			short mipCnt;
+			tex_refs[i] = MobyTexCnt;
+			pLoc = &MobyTexLocs[MobyTexCnt];
+			tex_data = pif + 0x420;
+			*pLoc = (int)tex_data;
+			*pLoc = (int)tex_data + (skyLog2(*(int *)(pif + 8)) << 28);
+			SwizzleTextureInPlace(tex_data, *(int *)(pif + 0x10), *(int *)(pif + 8), *(int *)(pif + 0xc));
+			if (*(int *)(pif + 0x1c) >= 2)
+				SwizzleTextureInPlace(pif + *(int *)(pif + 8) * *(int *)(pif + 0xc) + 0x420, *(int *)(pif + 0x10), *(int *)(pif + 8) >> 1, *(int *)(pif + 0xc) >> 1);
+			if (MobyTexCnt < 0x100)
+				MobyTexCnt++;
+			mipCnt = *(short *)(pif + 0x1c);
+			pDef[2] = *(short *)(pif + 8);
+			pDef[3] = *(short *)(pif + 0xc);
+			pDef[4] = mipCnt;
+			if (mipCnt > 3)
+				mipCnt = 3;
+			pDef[4] = mipCnt;
+			sceGsSetDefLoadImage(&image, (GSbase << 8) >> 16, 1, 0, 0, 0, 0x10, 0x10);
+			FlushCache(0);
+			sceGsExecLoadImage(&image, pif + 0x20);
+			sceGsSyncPath(0, 0);
+			{
+				int base = GSbase;
+				GSbase = base + 0x400;
+				pDef[5] = (base - GSmem.perm_bank) >> 8;
+			}
+			if (*(int *)(pif + 0x1c) >= 3) {
+				int size;
+				sceGsSetDefLoadImage(&image, (GSbase << 8) >> 16, 1, 0x13, 0, 0, (*(int *)(pif + 8) << 14) >> 16, (*(int *)(pif + 0xc) << 14) >> 16);
+				FlushCache(0);
+				sceGsExecLoadImage(&image, pif + ((*(int *)(pif + 8) * *(int *)(pif + 0xc) * 5) >> 2) + 0x420);
+				sceGsSyncPath(0, 0);
+				size = (*(int *)(pif + 8) * *(int *)(pif + 0xc)) >> 4;
+				pDef[7] = 0;
+				pDef[6] = (GSbase - GSmem.perm_bank) >> 8;
+				if (size < 0x100)
+					size = 0x100;
+				GSbase += size;
+			}
+		}
+		GSloc = GSbase;
+	} else if (paging_marker) {
+		int j;
+		unsigned long *pDst;
+		if (paging_marker == 1) {
+			unsigned long *pSrc = ArmorLoad.bot_tex0;
+			pDst = ViewerGsRegs;
+			for (j = 1; j >= 0; j--, pSrc++, pDst += 3)
+				*pDst = *pSrc;
+		} else if (paging_marker == 2) {
+			unsigned long *pSrc = ArmorLoad.landstalker_tex0;
+			pDst = ViewerGsRegs;
+			for (j = 1; j >= 0; j--, pSrc++, pDst += 3)
+				*pDst = *pSrc;
+		} else if (paging_marker == 3) {
+			unsigned long *pSrc = ArmorLoad.dropship_tex0;
+			pDst = ViewerGsRegs;
+			for (j = 2; j >= 0; j--, pSrc++, pDst += 3)
+				*pDst = *pSrc;
+		}
+		pDst = ViewerGsRegs + 2;
+		for (j = 3; j >= 0; j--, pDst += 3) {
+			pDst[-1] = 0xffa0000000e0;
+			pDst[0] = 0x40000400004000;
+		}
+		ParseMoby((char *)main_data, 0, dummy_tex_refs, class_id);
+		MobyMipDists[MobyClassIndex - 1] = 0xfffc0000;
+		FastMemSet(&MobyTexLookup[MobyClassIndex - 1], -1, 16);
+		return;
+	}
+	ParseMoby((char *)main_data, tex_defs - moby_tex_start * 8, tex_refs, class_id);
+}
 
 GAME_SECTION(PopMobyStack) void PopMobyStack()
 {
@@ -855,7 +1426,6 @@ GAME_SECTION(PopMobyStack) void PopMobyStack()
 	}
 }
 
-extern int GSloc __asm__("GSloc");
 extern int GifLoadCnt __asm__("GifLoadCnt");
 extern GifLoad GifLoads[64] __asm__("GifLoads");
 extern unsigned long g_emergency_texture __asm__("g_emergency_texture");

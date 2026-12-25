@@ -216,7 +216,23 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_CalcPro
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CalculateTrajectory);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_AddGravity);
+void WPN_AddGravity(vec4 &pos, vec4 &vel, float gmag) __asm__("WPN_AddGravity");
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_AddGravity) void WPN_AddGravity(vec4 &pos, vec4 &vel, float gmag)
+{
+	vec4 up;
+	WPN_GetUp(pos, up, 0);
+	{
+		register int b __asm__("$2") = *(int *)&gmag;
+		register s128 u __asm__("vf2") = vecLoad(up.v);
+		register s128 s __asm__("vf1") = vecFromBitsFree(b);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(u) : "j"(s));
+		up.v = u;
+		register s128 v __asm__("vf1") = vel.v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v) : "j"(u));
+		vel.v = v;
+	}
+}
 
 GAME_SECTION(WPN_GetUp) void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero)
 {
@@ -560,7 +576,99 @@ GAME_SECTION(WPN_RemoveVelOrientExternal) void WPN_RemoveVelOrientExternal(int i
 	c->pParent = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_VelOrientExternal);
+void WPN_VelOrientExternal(int index, vec4 &vel, vec4 *pos, Hero *pHero) __asm__("WPN_VelOrientExternal");
+
+/* Not byte-exact yet: 71 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_VelOrientExternal) void WPN_VelOrientExternal(int index, vec4 &vel, vec4 *pos, Hero *pHero)
+{
+	WPN_VelOrientationCache *pVOC;
+	s128 refPos;
+	float accuracy;
+	s128 lenSq[1];
+	s128 tmp[1];
+	if (pHero == 0) pHero = GB_GetLocalHeroFromSlot(0);
+	if (index < 0) return;
+	if (g_gameType == 1) return;
+	if (SphericalWorld == 0) {
+		if (SphericalCageMatch == 0 && pHero->ground.magnetic == 0) return;
+	} else if (pHero->fps.active > 0) {
+		return;
+	}
+	pVOC = &WPN_velOrientationCache[index];
+	if (pos) {
+		refPos = pos->v;
+	} else {
+		if (pVOC->pParent == 0) return;
+		refPos = pVOC->pParent->pos.v;
+	}
+	accuracy = 1.0f;
+	if (g_gameType == 0) {
+		if (pHero->ground.magnetic) {
+			if (SphericalCageMatch) accuracy = pVOC->cylindricalAccuracy;
+			else accuracy = pVOC->magneticAccuracy;
+		} else if (SphericalCageMatch) {
+			accuracy = pVOC->cylindricalAccuracy;
+		}
+		if (SphericalWorld) accuracy = pVOC->sphericalAccuracy;
+	}
+	{
+		register s128 old __asm__("vf9") = pVOC->curGravity.v;
+		register s128 g __asm__("vf6");
+		register s128 one __asm__("vf5");
+		register s128 m __asm__("vf1");
+		register s128 s2a __asm__("vf4");
+		register s128 s2b __asm__("vf7");
+		register s128 v __asm__("vf2");
+		register s128 z0 __asm__("vf8");
+		register s128 q __asm__("vf3");
+		register s128 sc __asm__("vf5");
+		s128 acc;
+		float angle;
+		if (g_gameType == 0 && pHero->ground.magnetic && !SphericalCageMatch) {
+			pVOC->curGravity = pHero->pMoby->rMtx.m_v2;
+		} else {
+			tmp[0] = old;
+			pVOC->curGravity.v = MB_FindGravity(*(vec4 *)&refPos, 1);
+			old = tmp[0];
+		}
+		g = pVOC->curGravity.v;
+		one = vecOneFree();
+		VU0_ASM("vmul.xyzw %0, %1, %2" : "=j"(m) : "j"(old), "j"(g));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(g), "j"(old));
+		VU0_ASM("vadday.x ACC, %1, %1y" : "+j"(acc) : "j"(m));
+		VU0_ASM("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(m), "j"(acc));
+		angle = -vecLowFloat(one);
+		s2a = vecFromBitsFree(0x3fb504f3);
+		v = vel.v;
+		lenSq[0] = one;
+		angle = angle * 0.5f;
+		s2b = vecFromBits(0x3fb504f3);
+		VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(z0));
+		VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(q));
+		angle = angle * accuracy * 0.5f;
+		sc = vecFromBits(vecSinCos(vecFromBits(vecFromFloatFree(angle))));
+		VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(old) : "j"(g), "j"(acc));
+		VU0_ASM("vmulx.xyz %0, %1, %2x" : "=j"(m) : "j"(old), "j"(sc));
+		VU0_ASM("vsuby.w %0, %1, %2y" : "+j"(m) : "j"(z0), "j"(sc));
+		VU0_ASM("vmulx.xyzw %0, %1, %0x" : "+j"(s2a) : "j"(m));
+		VU0_ASM("vsub.xyzw %0, %0, %1" : "+j"(q) : "j"(m));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(s2a), "j"(v));
+		VU0_ASM("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(s2b));
+		VU0_ASM("vmsubaw.xyz ACC, %1, %2w" : "+j"(acc) : "j"(v), "j"(s2a));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(m) : "j"(v), "j"(s2a), "j"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(s2a), "j"(m));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+j"(acc) : "j"(v));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(v) : "j"(m), "j"(s2a), "j"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(q), "j"(v));
+		vel.v = v;
+		VU0_ASM("vmaddaw.xyz ACC, %1, %2w" : "+j"(acc) : "j"(v), "j"(q));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(m) : "j"(v), "j"(q), "j"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(q), "j"(m));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+j"(acc) : "j"(v));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(v) : "j"(m), "j"(q), "j"(acc));
+		vel.v = v;
+	}
+}
 
 JUNK_ASM(func_004EAAD8,
 	"\taddiu $29, $29, 0x10\n"
@@ -670,7 +778,139 @@ GAME_SECTION(WPN_SetOClass) void WPN_SetOClass(moby *pMoby, int oClass)
 	if ((pMoby->modeBits & 4) == 0) PostUpdateMoby(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CreateMoby);
+void MB_snapAnim(MobyInstance *, int, float) __asm__("MB_snapAnim");
+void FastMulQuatsTo(vec4 &ret, vec4 &a, vec4 &b) __asm__("FastMulQuats");
+extern float WPN_Profiles_Main[][4] __asm__("WPN_Profiles_Main");
+
+/* (x, y, z, w) built from word bits in GPRs, as the inlined vec4 constructor does. */
+static inline s128 wpnVecBits(int x, int y, int z, int w)
+{
+	return wordsJoinLowFree(wordsMergeLowFree(w, z), wordsMergeLowFree(y, x));
+}
+
+/* p = normalize(p) in memory; tmp[0] receives the squared length, tmp[1] the zero vector when the length is zero. */
+static inline void wpnNormalize(vec4 *p, s128 v, s128 one, s128 *tmp)
+{
+	s128 prod;
+	s128 sum;
+	register s64 len __asm__("$2");
+	VU0_ASM("vmul.xyzw %0, %1, %1" : "=j"(prod) : "j"(v));
+	p->v = v;
+	accSum2(prod);
+	VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(prod) : "j"(one));
+	sum = prod;
+	len = vecBits(sum);
+	tmp[0] = sum;
+	qInvSqrt(sum);
+	if (len) {
+		qWait();
+		v = p->v;
+		v = qScale3Free(v);
+		p->v = v;
+	} else {
+		v = vecZero3Free();
+		p->v = v;
+		tmp[1] = v;
+	}
+}
+
+/* Not byte-exact yet: 171 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_CreateMoby) moby *WPN_CreateMoby(int oClass, int anim, MobyInstance *altMoby)
+{
+	s128 tmp[2];
+	vec4 qA;
+	vec4 qB;
+	vec4 ret;
+	vec4 n1;
+	vec4 n2;
+	vec4 xAxis;
+	vec4 zAxis;
+	mtx3 *pMtx;
+	if (altMoby == 0) altMoby = _WPN_umv.pReserveMoby[0];
+	pMtx = &altMoby->rMtx;
+	WPN_SetOClass(altMoby, oClass);
+	altMoby->modeBits &= 0xffbc;
+	altMoby->updateDist = 0xff;
+	altMoby->drawDist = 0x20;
+	altMoby->drawn = 1;
+	{
+		register s128 sc1 __asm__("vf6");
+		register s128 sc2 __asm__("vf4");
+		register s128 z __asm__("vf5");
+		register s128 y __asm__("vf2");
+		register s128 a __asm__("vf1");
+		register s128 b __asm__("vf3");
+		register s128 x __asm__("vf2");
+		float scale;
+		sc1 = vecFromBits(vecSinCos(vecFromBits(vecFromFloatFree(-1.0035644f))));
+		scale = WPN_Profiles_Main[_WPN_umv.weaponId][0];
+		z = vecFromBitsFree(wpnVecBits(0, 0, 0x3f800000, 0));
+		scale = altMoby->scale * scale;
+		sc2 = vecFromBits(vecSinCos(vecFromBits(vecFromFloatFree(-0.17453292f))));
+		y = vecFromBitsFree(wpnVecBits(0, 0x3f800000, 0, 0));
+		altMoby->pos.v = wpnVecBits(0x40a00000, 0x40a00000, 0x44610000, 0x3f800000);
+		VU0_ASM("vmulx.xyz %0, %1, %2x" : "=j"(a) : "j"(y), "j"(sc2));
+		VU0_ASM("vmulx.xyz %0, %1, %2x" : "=j"(b) : "j"(z), "j"(sc1));
+		VU0_ASM("vsub.xyzw %0, vf0, vf0" : "=j"(y));
+		pMtx->m_v0.v = z;
+		VU0_ASM("vsuby.w %0, %1, %2y" : "+j"(a) : "j"(y), "j"(sc2));
+		VU0_ASM("vsuby.w %0, %1, %2y" : "+j"(b) : "j"(y), "j"(sc1));
+		altMoby->modeBits |= 0x100;
+		x = vecFromBitsFree(wpnVecBits(0x3f800000, 0, 0, 0));
+		*(s128 *)&altMoby->rot = 0;
+		altMoby->scale = scale;
+		qA.v = a;
+		qB.v = b;
+		xAxis.v = x;
+		zAxis.v = z;
+	}
+	FastMulQuatsTo(ret, qA, qB);
+	{
+		register s128 q __asm__("vf1");
+		register s128 x __asm__("vf2");
+		register s128 z __asm__("vf5");
+		register s128 s2 __asm__("vf3");
+		register s128 one __asm__("vf4");
+		register s128 one2 __asm__("vf6");
+		register s128 t __asm__("vf3");
+		register s128 v __asm__("vf2");
+		s128 acc;
+		q = ret.v;
+		x = xAxis.v;
+		s2 = vecFromBitsFree(0x3fb504f3);
+		z = zAxis.v;
+		VU0_ASM("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(s2));
+		one = vecOne();
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(q), "j"(x));
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(one2) : "j"(one));
+		VU0_ASM("vmsubaw.xyz ACC, %1, %2w" : "+j"(acc) : "j"(x), "j"(q));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(t) : "j"(x), "j"(q), "j"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(q), "j"(t));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+j"(acc) : "j"(x));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(v) : "j"(t), "j"(q), "j"(acc));
+		pMtx->m_v1.v = v;
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(z), "j"(v));
+		VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(v) : "j"(z), "j"(acc));
+		wpnNormalize(&n1, v, one, tmp);
+		pMtx->m_v2 = n1;
+		{
+			register s128 r2 __asm__("vf3") = pMtx->m_v2.v;
+			register s128 r1 __asm__("vf1") = pMtx->m_v1.v;
+			VU0_ASM("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(r2), "j"(r1));
+			VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(r1) : "j"(r2), "j"(acc));
+			wpnNormalize(&n2, r1, one2, tmp);
+		}
+		pMtx->m_v0 = n2;
+	}
+	if (anim >= 0) {
+		MB_snapAnim(altMoby, anim, 0.0f);
+	} else if (altMoby->pClass && *(unsigned char *)((char *)altMoby->pClass + 0xc) >= 2) {
+		MB_snapAnim(altMoby, 1, 0.0f);
+	}
+	if (altMoby->modeBits & 4) return altMoby;
+	PostUpdateMoby(altMoby);
+	return altMoby;
+}
 
 GAME_SECTION(WPN_DeleteMoby) void WPN_DeleteMoby(moby *altMoby)
 {
@@ -871,7 +1111,71 @@ JUNK_ASM(func_004ED7F0,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_ShowcaseGadget);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_Showcase_Side);
+extern float WPN_Profiles_Side[][3] __asm__("WPN_Profiles_Side");
+void WPN_Showcase_Side(moby *pMoby) __asm__("WPN_Showcase_Side");
+/* Not byte-exact yet: 65 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_Showcase_Side) void WPN_Showcase_Side(moby *pMoby)
+{
+	mtx3 *cm;
+	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd) return;
+	int rootID = _WPN_umv.weaponId;
+	cm = &Camera.uMtx;
+	float *prof = WPN_Profiles_Side[rootID];
+	{
+		register s128 s __asm__("vf2");
+		{
+			register long c __asm__("$6") = 0x40400000; /* 3.0f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "r"(c));
+		}
+		register s128 s2 __asm__("vf3");
+		{
+			register long c __asm__("$8") = 0x3f333333; /* 0.7f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(s2) : "r"(c));
+		}
+		pMoby->scale = WPN_Profiles_Side[rootID][0] * 0.07f;
+		register s128 fwd __asm__("vf4") = cm->m_v0.v;
+		register s128 off __asm__("vf1");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(off) : "j"(fwd));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(off) : "j"(s));
+		register s128 pos __asm__("vf2") = ((vec4 *)cm)[-2].v;
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(fwd) : "j"(s2));
+		pos = vecAdd3Free(pos, off);
+		register s128 side __asm__("vf3") = cm->m_v1.v;
+		register long zero __asm__("$0");
+		register s32 raw1 __asm__("$3");
+		raw1 = floatBits(prof[1] + -1.1f);
+		register long bits1 __asm__("$2") = raw1 + zero;
+		register s128 t1 __asm__("vf1");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(t1) : "e"(bits1));
+		pos = vecSub3Free(pos, fwd);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(side) : "j"(t1));
+		pos = vecSub3Free(pos, side);
+		register s128 up __asm__("vf1") = cm->m_v2.v;
+		register s32 raw2 __asm__("$2");
+		raw2 = floatBits(prof[2] + 0.4f);
+		register long bits2 __asm__("$3") = raw2 + zero;
+		register s128 t2 __asm__("vf3");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(t2) : "e"(bits2));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(up) : "j"(t2));
+		pos = vecAdd3Free(pos, up);
+		pMoby->pos.v = pos;
+	}
+	{
+		mtx3 *r = &pMoby->rMtx;
+		register s128 neg __asm__("vf2");
+		{
+			register long c __asm__("$9") = (int)0xbf800000; /* -1.0f */
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(neg) : "r"(c));
+		}
+		r->m_v0 = cm->m_v2;
+		r->m_v1 = cm->m_v1;
+		s128 v0 = cm->m_v0.v;
+		v0 = vecScale3Free(v0, neg);
+		r->m_v2.v = v0;
+	}
+	pMoby->alpha = 0x80;
+	PostUpdateMoby(pMoby);
+}
 
 void WPN_Showcase_Visor(moby *pMoby) __asm__("WPN_Showcase_Visor");
 GAME_SECTION(WPN_Showcase_Visor) void WPN_Showcase_Visor(moby *pMoby)
@@ -920,7 +1224,30 @@ GAME_SECTION(WPN_Showcase_Visor) void WPN_Showcase_Visor(moby *pMoby)
 	PostUpdateMoby(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_ShowcaseGadgets);
+/* WPN_ShowcaseGadget takes its vec4 by value in $5; this s128 view lets the offset stay in a VU register, as retail does */
+void WPN_ShowcaseGadgetRaw(moby *pMoby, s128 vOffset) __asm__("WPN_ShowcaseGadget");
+void WPN_Showcase_Side(moby *pMoby) __asm__("WPN_Showcase_Side");
+void WPN_ShowcaseGadgets() __asm__("WPN_ShowcaseGadgets");
+GAME_SECTION(WPN_ShowcaseGadgets) void WPN_ShowcaseGadgets()
+{
+	s128 vOffset;
+	register s128 tmp __asm__("vf2");
+	VU0_OP("qmtc2.ni $0, %0" : "=j"(vOffset));
+	if (_WPN_umv.pGadget[1] && _WPN_umv.pGadget[1]->state != 0xfe && _WPN_umv.pGadget[1]->state != 0xfd) {
+		register moby *pGadget0 __asm__("$3") = _WPN_umv.pGadget[0];
+		register s128 scale __asm__("vf2");
+		register int bits __asm__("$2");
+		VU0_ASM("li %1, 0x3ecccccd\n\tqmtc2.ni %1, %0" : "=j"(scale), "=&r"(bits) : "r"(pGadget0));
+		vOffset = pGadget0->rMtx.m_v2.v;
+		vOffset = vecScale3Free(vOffset, scale);
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(tmp) : "j"(vOffset));
+		VU0_ASM("vsub.xyz %0, vf0, %0" : "+j"(tmp));
+		WPN_ShowcaseGadgetRaw(_WPN_umv.pGadget[1], tmp);
+	}
+	WPN_ShowcaseGadgetRaw(_WPN_umv.pGadget[0], vOffset);
+	WPN_Showcase_Side(_WPN_umv.pGadget[2]);
+	WPN_Showcase_Visor(_WPN_umv.pGadget[3]);
+}
 
 GAME_SECTION(WPN_UpgradeDrawFx) void WPN_UpgradeDrawFx(void *pMoby)
 {

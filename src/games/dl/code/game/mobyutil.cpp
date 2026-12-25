@@ -9,6 +9,7 @@
 #include "mobyanim_c.h"
 #include "fastfunc.h"
 #include "path.h"
+#include "group_control.h"
 #include "gameglobals.h"
 #include "partfunc.h"
 #include "guber/LocalHero.h"
@@ -439,7 +440,47 @@ GAME_SECTION(MB_AllocateXPBundle) void MB_AllocateXPBundle(XPBundle *pBundle, in
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_SpawnBolts);
+struct BoltInfo { // 0x8
+	/* 0x0 */ int value;
+	/* 0x4 */ short oClass;
+};
+extern BoltInfo SpawnBoltInfo[10] __asm__("SpawnBoltInfo");
+moby *M9450_SpawnMoby(int value, int oClass, vec4 pos) __asm__("M9450_SpawnMoby");
+int MB_SpawnBolts(moby *pMoby, int bolts, int mobyCountMax) __asm__("MB_SpawnBolts");
+/* Not byte-exact yet: 15 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_SpawnBolts) int MB_SpawnBolts(moby *pMoby, int bolts, int mobyCountMax)
+{
+	int index;
+	int extraOClass;
+	int extraValue;
+	int value;
+	vec4 pos;
+	s128 scale = vecFromBitsFree(0x3a800000);
+	pos.v = *(s128 *)&pMoby->bSphere;
+	pos.v = vecScale3Free(pos.v, scale);
+	index = 0;
+	if (mobyCountMax != 0 && bolts > 0) {
+		BoltInfo *p = SpawnBoltInfo;
+		do {
+			if (p->value < bolts || (bolts == p->value && mobyCountMax == 1 && index != 9)) {
+				bolts -= p->value;
+				mobyCountMax--;
+				M9450_SpawnMoby(p->value, p->oClass, pos);
+			} else {
+				p++;
+				index++;
+			}
+		} while (mobyCountMax != 0 && bolts > 0 && index < 10);
+	}
+	extraOClass = SpawnBoltInfo[9].oClass;
+	extraValue = SpawnBoltInfo[9].value;
+	while (mobyCountMax != 0) {
+		bolts -= extraValue;
+		M9450_SpawnMoby(extraValue, extraOClass, pos);
+		mobyCountMax--;
+	}
+	return bolts;
+}
 
 GAME_SECTION(MB_HandleBoltMultiplier) void MB_HandleBoltMultiplier()
 {
@@ -530,7 +571,36 @@ GAME_SECTION(MB_CubicInterpolate) float MB_CubicInterpolate(float v0, float v1, 
 	return P * (x * x * x) + Q * (x * x) + R * x + v1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_CubicInterpVec);
+s128 MB_CubicInterpVec(s128 p1, s128 p2, s128 c1, s128 c2, float alpha) __asm__("MB_CubicInterpVec");
+/* Not byte-exact yet: 37 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(MB_CubicInterpVec) s128 MB_CubicInterpVec(s128 p1, s128 p2, s128 c1, s128 c2, float alpha)
+{
+	if (alpha == 0.0f) return p1;
+	if (alpha == 1.0f) return p2;
+	float a2 = alpha * alpha;
+	float a3 = a2 * alpha;
+	s128 a = vecSub3Free(c2, p2);
+	s128 b = vecSub3Free(p2, c1);
+	s128 c = vecSub3Free(c1, p1);
+	s128 d = vecSub3Free(a, c);
+	s128 t;
+	t = vecFromBitsFree(*(int *)&a2);
+	d = vecScale3Free(d, t);
+	t = vecFromBitsFree(*(int *)&a3);
+	a = vecScale3Free(a, t);
+	a = vecAdd3Free(a, d);
+	t = vecFromBitsFree(*(int *)&alpha);
+	b = vecScale3Free(b, t);
+	a = vecAdd3Free(a, b);
+	a = vecAdd3Free(a, p1);
+	float w_ = 0.0f;
+	int _tmp1 = *(int *)&w_;
+	long _tmp2 = (long)_tmp1 << 32;
+	s128 tmp;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+	a = vecCopyWFree(a, tmp);
+	return a;
+}
 
 GAME_SECTION(MB_CosineInterpolate) float MB_CosineInterpolate(float a, float b, float x)
 {
@@ -667,7 +737,66 @@ GAME_SECTION(SolveQuad) int SolveQuad(float a, float b, float c, float &r1, floa
 	return n;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", GetGroundZ);
+static inline float vecZFloatV(s128 v)
+{
+	float res;
+	s128 t;
+	MMI_ASM("pextuw %1, $0, %2\n\tmtc1 %1, %0" : "=f"(res), "=&r"(t) : "r"(v));
+	return res;
+}
+static inline float fastMaxV(float a, float b)
+{
+	float res;
+	__asm__ __volatile__("max.s %0, %1, %2" : "=f"(res) : "f"(a), "f"(b));
+	return res;
+}
+static inline s128 vecCopyFreeT(s128 v)
+{
+	s128 res;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(res) : "j"(v));
+	return res;
+}
+int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(GetGroundZ) float GetGroundZ(s128 pos, int flags, float up, moby *pIgnore, float down)
+{
+	s128 end[1];
+	s128 start[1];
+	s128 e;
+	s128 s;
+	float lo;
+	float *ip;
+	s128 p = vecFromBitsFree(pos);
+	lo = fastMax(vecZFloat(pos) - down, 0.01f);
+	end[0] = p;
+	e = vecCopyFreeT(p);
+	start[0] = p;
+	{
+		register int ib __asm__("$2") = floatBits(up);
+		register long bits __asm__("$3");
+		bits = ib;
+		s128 f;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(f) : "r"(bits));
+		s = vecAddZFree(p, f);
+	}
+	start[0] = s;
+	{
+		register int ib __asm__("$3") = floatBits(lo);
+		register long bits __asm__("$2");
+		bits = ib;
+		s128 f;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(f) : "r"(bits));
+		e = vecSetZ(e, f);
+	}
+	end[0] = e;
+	if (CollLine_Fix((vec4 *)start, (vec4 *)end, flags | 2, pIgnore, 0)) {
+		ip = (float *)&CollOutput.ip;
+		__asm__("" : "+r"(ip));
+		return ip[2];
+	}
+	return 0.0f;
+}
 
 JUNK_ASM(func_00474088,
 	"\taddiu $29, $29, 0x60\n"
@@ -697,7 +826,65 @@ GAME_SECTION(PointInsideComplexPoly) int PointInsideComplexPoly(vec4f &point, ve
 	return oddNodes;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", SegmentIntersect2D);
+int SegmentIntersect2D(vec4 p1, vec4 p2, vec4 p3, vec4 p4, float *t) __asm__("SegmentIntersect2D");
+/* Not byte-exact yet: 5 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(SegmentIntersect2D) int SegmentIntersect2D(vec4 p1, vec4 p2, vec4 p3, vec4 p4, float *t)
+{
+	float alpha;
+	float beta;
+	float denom;
+	vec4f a;
+	vec4f b;
+	vec4f c;
+	float f;
+	register float eps __asm__("$f3") = 0.0001f;
+	{
+		register s128 v3 __asm__("vf4") = p3.v;
+		register s128 v1 __asm__("vf3") = p1.v;
+		register s128 vb __asm__("vf1");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(vb) : "j"(v3));
+		register s128 va __asm__("vf2") = p2.v;
+		register s128 v4 __asm__("vf5") = p4.v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(va) : "j"(v1));
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(vb) : "j"(v4));
+		*(s128 *)&a = va;
+		*(s128 *)&b = vb;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(v1) : "j"(v3));
+		*(s128 *)&c = v1;
+	}
+	register float ay __asm__("$f9") = a.y;
+	register float bx __asm__("$f7") = b.x;
+	register float ax __asm__("$f8") = a.x;
+	register float by __asm__("$f5") = b.y;
+	register float d __asm__("$f4");
+	{
+		register float p __asm__("$f2") = ay * bx;
+		register float q __asm__("$f1") = ax * by;
+		d = p - q;
+	}
+	{
+		register float ab __asm__("$f0") = fastAbs(d);
+		if (ab < eps) return 0;
+	}
+	{
+		register float cx __asm__("$f1") = c.x;
+		register float cy __asm__("$f0") = c.y;
+		register float one __asm__("$f6") = 1.0f;
+		register float inv __asm__("$f4") = one / d;
+		register float p __asm__("$f3") = by * cx;
+		register float q __asm__("$f2") = bx * cy;
+		register float al __asm__("$f2") = (p - q) * inv;
+		alpha = al;
+		*t = alpha;
+		register float be __asm__("$f0") = (ax * cy - ay * cx) * inv;
+		beta = be;
+		if (alpha <= 0.0f) return 0;
+		if (one <= alpha) return 0;
+		if (beta <= 0.0f) return 0;
+		if (one <= beta) return 0;
+	}
+	return 1;
+}
 
 JUNK_ASM(func_00474290,
 	"\taddiu $29, $29, 0x10\n"
@@ -723,7 +910,116 @@ JUNK_ASM(func_004742D0,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", DamageSphereAtPos);
+int CollMobysSphere_Fix(vec4 &pos, float radius, int collFlags, MobyInstance *pMoby, COLL_DAM_IN *pDamIn) __asm__("CollMobysSphere_Fix");
+int DamageSphereAtPos(MobyInstance *pMoby, vec4 pos, float radius, int damageType, float damageHp, float momentumScale, int damageClass, int damageStrength, int collFlags) __asm__("DamageSphereAtPos");
+
+/* Not byte-exact yet: 22 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(DamageSphereAtPos) int DamageSphereAtPos(MobyInstance *pMoby, vec4 pos, float radius, int damageType, float damageHp, float momentumScale, int damageClass, int damageStrength, int collFlags)
+{
+	s128 tmp[2];
+	COLL_DAM_IN damIn;
+	register s128 m __asm__("vf1");
+	if (pMoby->modeBits & 0x100) {
+		register s128 v0 __asm__("vf5") = pMoby->rMtx.m_v0.v;
+		register s128 one __asm__("vf1");
+		register s128 d __asm__("vf4");
+		register s128 sq __asm__("vf2");
+		register s128 num __asm__("vf3");
+		s128 acc;
+		int ret;
+		one = vecOneFree();
+		{
+			register s32 bits __asm__("$2");
+			__asm__ __volatile__("mfc1 %0, %1" : "=r"(bits) : "f"(0.25f));
+			num = vecFromBitsFree(bits);
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(d) : "j"(v0));
+		}
+		sq = vecSquareNewFree(d);
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+		qRsqrt(num, one);
+		ret = vecBits(one);
+		tmp[0] = one;
+		if (ret) {
+			qWait();
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(d) : "j"(v0));
+			d = qScale3(d);
+		} else {
+			d = vecClear3Free(d);
+		}
+		m = pMoby->rMtx.m_v0.v;
+		d = vecAdd3(d, m);
+		m = d;
+	} else {
+		register s128 zw __asm__("$3");
+		register s128 a __asm__("vf15");
+		register s128 sc __asm__("$5");
+		float *sincos = (float *)tmp;
+		register int oneBits __asm__("$4");
+		{
+			register s128 bits __asm__("$5");
+			FLOAT_BITS_REG(bits, pMoby->rot.z);
+			a = bits;
+		}
+		MMI_OP("addiu $4, $0, 0\n\taddiu $2, $0, 0\n\tpextlw %0, $4, $2" : "=r"(zw) : : "$2", "$4");
+		/* the $6 clobber keeps damageType in $10 across the branch, as retail does */
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sc), "+j"(a) : "i"(VU0_SIN_COS) : "$6");
+		oneBits = 0x3f800000;
+		{
+			s128 ry;
+			register s128 xy __asm__("$2");
+			register float sn __asm__("$f0");
+			register float cs __asm__("$f1");
+			sn = vecLowFloat(sc);
+			ry = wordsYzx(sc);
+			cs = vecLowFloat(ry);
+			{
+				register int by __asm__("$7") = floatBits(sn);
+				register int bx __asm__("$8") = floatBits(cs);
+				VU0_OP("pextlw %0, %1, %2" : "=r"(xy) : "r"(by), "r"(bx));
+			}
+			sincos[0] = sn;
+			sincos[1] = cs;
+			{
+				register s128 dir __asm__("vf2");
+				MMI_OP("pcpyld %0, %0, %1" : "+r"(zw) : "r"(xy));
+				dir = vecFromBitsFree(zw);
+				register s128 oneV __asm__("vf2");
+				VU0_OP("vmove.xyz %0, %1" : "=j"(m) : "j"(dir));
+				oneV = vecFromBitsFree(oneBits);
+				VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(m) : "j"(oneV));
+			}
+		}
+	}
+	{
+		register long zero __asm__("$0");
+		register s32 raw __asm__("$2");
+		register s128 sc __asm__("vf2");
+		register s128 wv __asm__("vf2");
+		vec4 momentum;
+		FLOAT_BITS_REG(raw, momentumScale);
+		{
+			register long bits __asm__("$3") = raw + zero;
+			sc = vecFromBitsFree(bits);
+		}
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(m) : "j"(sc));
+		{
+			register int wsrc __asm__("$4") = 0x45afdf66;
+			register long wbits __asm__("$2");
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(wbits) : "r"(wsrc));
+			register s128 q __asm__("$2");
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(wbits));
+			wv = vecFromBitsFree(q);
+		}
+		m = vecCopyWFree(m, wv);
+		momentum.v = m;
+		SetCollDamIn(damIn, pMoby, damageType, damageHp, momentum);
+	}
+	damIn.damageIndex = pMoby->oClass;
+	damIn.damageClass = damageClass;
+	damIn.damageStrength = damageStrength;
+	return CollMobysSphere_Fix(pos, radius, collFlags, pMoby, &damIn);
+}
 
 JUNK_ASM(func_00474478,
 	"\taddiu $29, $29, 0x60\n"
@@ -763,17 +1059,162 @@ GAME_SECTION(CollDamageMobyDirect) void CollDamageMobyDirect(MobyInstance *pMoby
 	CollOutput.damage_next = (next + 1) & 0x3f;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollDamageMobyDirect___dupe2);
+void CollDamageMobyDirect___dupe2(MobyInstance *pMoby, MobyInstance *pDamager, int damageFlags, float damageHp, s128 ip, s128 momentum) __asm__("CollDamageMobyDirect___dupe2");
+/* Not byte-exact yet: 50 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CollDamageMobyDirect___dupe2) void CollDamageMobyDirect___dupe2(MobyInstance *pMoby, MobyInstance *pDamager, int damageFlags, float damageHp, s128 ip, s128 momentum)
+{
+	s128 lenSq[1];
+	s128 len[1];
+	register s128 m __asm__("vf3");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(m) : "r"(momentum));
+	int next = CollOutput.damage_next;
+	int prevFlags = 0;
+	if (pMoby->collDamage != 0xff) {
+		COLL_DAM_OUT *d = &CollDamage[pMoby->collDamage];
+		if (d->pMoby == pMoby) {
+			if (damageHp < d->damageHp) {
+				d->damageFlags |= damageFlags;
+				return;
+			}
+			prevFlags = d->damageFlags;
+		}
+	}
+	register s128 sq __asm__("vf2") = vecSquareNewFree(m);
+	register s128 one __asm__("vf1");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	s128 acc = accSum2Free(sq);
+	VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+	CollDamage[next].damageFlags = damageFlags | prevFlags;
+	s128 qtok;
+	VU0_OP("vsqrt Q, %1x" : "=j"(qtok) : "j"(one));
+	CollDamage[next].pDamager = pDamager;
+	CollDamage[next].damageHeroHp = damageHp;
+	CollDamage[next].shotUID = 0;
+	CollDamage[next].damageClass = 0;
+	CollDamage[next].pMoby = pMoby;
+	CollDamage[next].damageHp = damageHp;
+	lenSq[0] = one;
+	qWait();
+	register s128 l __asm__("vf1");
+	VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(l) : "j"(qtok));
+	float f = vecXFloat(l);
+	len[0] = l;
+	if (0.0001f < f)
+		CollDamage[next].flags = 1;
+	else
+		CollDamage[next].flags = 0;
+	CollDamage[next].ip.v = ip;
+	CollDamage[next].momentum.v = m;
+	pMoby->collDamage = next;
+	CollOutput.damage_next = (next + 1) & 0x3f;
+}
 
 JUNK_ASM(func_004746C0,
 	"\taddiu $29, $29, 0xa0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollWaterHeight);
+extern int WaterTileCnt __asm__("WaterTileCnt");
+extern int WaterPlaneActive __asm__("WaterPlaneActive");
+extern vec4 WaterPlaneBounds __asm__("WaterPlaneBounds");
+int WaterTile_GetHeight(float x, float y, float z, float *height, vec4 *normal) __asm__("WaterTile_GetHeight");
+static inline bool cwhInside(float d, float r)
+{
+	return d < r;
+}
+float CollWaterHeight(vec4 pos, vec4 *normal) __asm__("CollWaterHeight");
+/* Not byte-exact yet: 57 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CollWaterHeight) float CollWaterHeight(vec4 pos, vec4 *normal)
+{
+	s128 tmp[2];
+	register s128 p __asm__("$16");
+	MMI_OP("por %0, $0, %1" : "=r"(p) : "r"(pos.v));
+	if (WaterTileCnt) {
+		float height = vecZFloat(p);
+		if (WaterTile_GetHeight(vecXFloat(p), vecYFloat(p), height, &height, normal))
+			return height;
+	}
+	if (WaterPlaneActive) {
+		vec4f *b = (vec4f *)&WaterPlaneBounds;
+		s128 bv = WaterPlaneBounds.v;
+		register s128 pv __asm__("vf1") = p;
+		if (fastAbs(vecZFloat(p) - vecZFloat(bv)) < 0.5f) {
+			register s128 bb __asm__("vf2") = bv;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(pv) : "j"(bb));
+			VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(pv));
+			VU0_OP("vaddy.x %0, %0, %0y" : "+j"(pv));
+			qSqrt(pv);
+			((volatile s128 *)tmp)[0] = pv;
+			qWait();
+			register s128 l __asm__("vf1");
+			VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(l));
+			float r = b->w;
+			float d = vecXFloat(l);
+			((volatile s128 *)tmp)[1] = l;
+			if (cwhInside(d, r)) {
+				if (normal) {
+					register s128 u __asm__("vf1");
+					VU0_OP("vmr32.xyzw %0, vf0" : "=j"(u));
+					normal->v = u;
+					((volatile s128 *)tmp)[0] = u;
+				}
+				return b->z;
+			}
+		}
+	}
+	if (normal) {
+		register s128 u __asm__("vf1");
+		VU0_OP("vmr32.xyzw %0, vf0" : "=j"(u));
+		normal->v = u;
+		((volatile s128 *)tmp)[0] = u;
+	}
+	return vecZFloat(p);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollMovingSphere);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_RegisterLameShadow);
+extern int LameShadowCnt __asm__("LameShadowCnt");
+extern s128 LameShadows[32][2] __asm__("LameShadows");
+int CollHotspot(void) __asm__("CollHotspot");
+/* CollOutput.normal, addressed directly (lui/addiu of CollOutput + 0x40). */
+extern s128 CollOutputNormal __asm__("CollOutputNormal");
+void MB_RegisterLameShadow(moby *pMoby, float size, float groundZ) __asm__("MB_RegisterLameShadow");
+/* Not byte-exact yet: 31 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_RegisterLameShadow) void MB_RegisterLameShadow(moby *pMoby, float size, float groundZ)
+{
+	float height;
+	float scale;
+	if (pMoby->drawn && LameShadowCnt < 0x20) {
+		float gz0 = groundZ;
+		LameShadows[LameShadowCnt][0] = pMoby->pos.v;
+		if (gz0 <= 0.0f)
+			gz0 = GetGroundZ(pMoby->pos.v, 0, 0.5f, 0, 32.0f);
+		if (CollHotspot()) {
+			s128 *pShadow = LameShadows[LameShadowCnt];
+			{
+				float gz = gz0 + 0.025f;
+				register s128 v __asm__("vf1") = pShadow[0];
+				register s128 t __asm__("vf2") = vecFromBitsFree((long)*(int *)&gz);
+				v = vecSetZFree(v, t);
+				pShadow[0] = v;
+			}
+			LameShadows[LameShadowCnt][1] = CollOutputNormal;
+			{
+				register s128 v __asm__("vf1") = pShadow[0];
+				height = fastAbs(((vec4f *)&pMoby->pos)->z - gz0);
+				scale = fastMax((8.0f - height) * 0.125f, 0.25f);
+				float w_ = size * scale;
+				s128 _tmp2;
+				s128 tmp;
+				MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(w_));
+				MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+				register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+				v = vecCopyWFree(v, t);
+				pShadow[0] = v;
+			}
+			LameShadowCnt++;
+		}
+	}
+}
 
 JUNK_ASM(func_00474DA0,
 	"\taddiu $29, $29, 0x30\n"
@@ -982,7 +1423,63 @@ GAME_SECTION(AccelDelt) float AccelDelt(float &val, float target, float &speed, 
 	return f;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", AccelDelt___dupe2);
+float AccelDelt___dupe2(vec4 &val, vec4 &target, float &speed, float gain, float damp, float limit) __asm__("AccelDelt___dupe2");
+/* Not byte-exact yet: 15 instruction words differ from retail (register allocation and the order of the first length block). */
+GAME_SECTION(AccelDelt___dupe2) float AccelDelt___dupe2(vec4 &val, vec4 &target, float &speed, float gain, float damp, float limit)
+{
+	s128 tmp[2];
+	vec4 delta;
+	register s128 one __asm__("vf1");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	register s128 v __asm__("vf2") = val.v;
+	register s128 d __asm__("vf4") = target.v;
+	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(v));
+	register s128 sq __asm__("vf2") = vecSquareNewFree(d);
+	s128 acc = accSum2Free(sq);
+	VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+	qSqrt(one);
+	((volatile s128 *)tmp)[0] = one;
+	qWait();
+	register s128 l __asm__("vf1");
+	VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(l));
+	float len = vecXFloat(l);
+	((volatile s128 *)tmp)[1] = l;
+	((volatile s128 *)&delta)[0] = d;
+	GainDampLimit(speed, len, gain, damp, limit);
+	register s128 d2 __asm__("vf4");
+	VU0_OP("lqc2 %0, %1" : "=j"(d2) : "m"(delta));
+	register s128 one2 __asm__("vf2");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one2));
+	register s128 sq2 __asm__("vf3") = vecSquareNewFree(d2);
+	s128 acc2 = accSum2Free(sq2);
+	register s128 num __asm__("vf1");
+	register s128 c __asm__("vf5");
+	/* One noreorder block: retail has no hazard nops before the vrsqrt. */
+	VU0_ASM(".set noreorder\n\tvmaddz.x %0, %0, %5z\n\tqmtc2.ni %6, %1\n\tvmove.xyzw %2, %3\n\tvrsqrt Q, %1x, %0x\n\t.set reorder"
+		: "+j"(one2), "=&j"(num), "=&j"(c) : "j"(d2), "j"(acc2), "j"(sq2), "r"(floatBits(speed)));
+	int bits = vecBits(one2);
+	tmp[0] = one2;
+	register s128 r __asm__("vf2");
+	register s128 p __asm__("vf1");
+	if (bits) {
+		qWait();
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(r) : "j"(c));
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(r));
+	} else {
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(r) : "j"(d2));
+		VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(r));
+	}
+	p = val.v;
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(p) : "j"(r));
+	val.v = p;
+	register float rem __asm__("$f0") = len - speed;
+	if (fastAbs(rem) < limit * 0.01f) {
+		val = target;
+		speed = 0;
+		rem = speed;
+	}
+	return rem;
+}
 
 float OrganicDelt(float &val, float target, float &speed, float accel, float deccel, float limit) __asm__("OrganicDelt");
 GAME_SECTION(OrganicDelt) float OrganicDelt(float &val, float target, float &speed, float accel, float deccel, float limit)
@@ -1267,9 +1764,123 @@ GAME_SECTION(MB_SetDefaultLights) void MB_SetDefaultLights(moby *pMoby)
 	if (pHero && pHero->pMoby) pMoby->lights = pHero->pMoby->lights;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", CollLineValidate);
+void CollLineValidate(vec4 &beg, vec4 &end) __asm__("CollLineValidate");
+GAME_SECTION(CollLineValidate) void CollLineValidate(vec4 &beg, vec4 &end)
+{
+	register int i __asm__("$7");
+	s128 tmp[1];
+	for (i = 0; i < 3; i++) {
+		register s128 e __asm__("$4") = end.v;
+		register int sa __asm__("$6") = i * 4;
+		float ei;
+		{
+			register s128 r __asm__("$2");
+			MMI_OP("nop\n\tnop\n\tnop\n\tmtsab %1, 0\n\tqfsrv %0, %2, %2" : "=r"(r) : "r"(sa), "r"(e));
+			MMI_OP("mtc1 %1, %0" : "=f"(ei) : "r"(r));
+			tmp[0] = r;
+		}
+		if (ei < 0.0f) {
+			register s128 b __asm__("vf2");
+			VU0_ASM("lqc2 %0, %1" : "=j"(b) : "m"(beg.v));
+			register s128 d __asm__("vf1") = e;
+			float bi;
+			float di;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(b));
+			{
+				register s128 bg __asm__("$2") = vecToGpr(b);
+				register s128 r __asm__("$3");
+				MMI_OP("nop\n\tnop\n\tnop\n\tmtsab %1, 0\n\tqfsrv %0, %2, %2" : "=r"(r) : "r"(sa), "r"(bg));
+				MMI_OP("mtc1 %1, %0" : "=f"(bi) : "r"(r));
+				tmp[0] = r;
+			}
+			{
+				register s128 dg __asm__("$4") = vecToGpr(d);
+				register s128 r __asm__("$2");
+				MMI_OP("nop\n\tnop\n\tnop\n\tmtsab %1, 0\n\tqfsrv %0, %2, %2" : "=r"(r) : "r"(sa), "r"(dg));
+				MMI_OP("mtc1 %1, %0" : "=f"(di) : "r"(r));
+				tmp[0] = r;
+			}
+			float t = fastAbs((bi - 0.1f) / di);
+			register long zero __asm__("$0");
+			register s32 raw __asm__("$3");
+			raw = floatBits(t);
+			register long bits __asm__("$2") = raw + zero;
+			register s128 tv __asm__("vf3");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(tv) : "e"(bits));
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(tv));
+			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(b) : "j"(d));
+			end.v = b;
+		}
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", DecomposeMtx4ToAng);
+float FastArcTan(float, float) __asm__("FastArcTan");
+void DecomposeMtx4ToAng(mtx4 &matrix, vec4f &angle) __asm__("DecomposeMtx4ToAng");
+/* Not byte-exact yet: 19 instruction words differ from retail (prologue scheduling, the row 0 load around the Q read, and the GPR of the first sin/cos call). */
+GAME_SECTION(DecomposeMtx4ToAng) void DecomposeMtx4ToAng(mtx4 &matrix, vec4f &angle)
+{
+	float (*mat)[4] = (float (*)[4])&matrix;
+	float cs;
+	float sn;
+	float rvx;
+	float rvy;
+	float rvz;
+	float f;
+	/* Row 0 length: retail keeps the dead stack stores of both vector temps. */
+	{
+		s128 tmp;
+		s128 tmp1[1];
+		s128 tmp2[1];
+		tmp = vecLoad(matrix.m_v0.v);
+		VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(tmp));
+		VU0_ASM("vaddy.x %0, %0, %0y" : "+j"(tmp));
+		qSqrt(tmp);
+		vecStore(tmp1[0], tmp);
+		VU0_ASM("vwaitq\n\tvaddq.x %0, vf0, Q" : "+j"(tmp));
+		f = vecXFloat(tmp);
+		vecStore(tmp2[0], tmp);
+	}
+	angle.y = FastArcTan(f, -mat[0][2]);
+	angle.z = FastArcTan(mat[0][0], mat[0][1]);
+	/* Undo the z rotation of row 1; sc mirrors retail's dead sin/cos stack stores. */
+	if (fastAbs(angle.z) > 1e-05f) {
+		float m10 = mat[1][0];
+		float m11 = mat[1][1];
+		float sc[2];
+		s128 r = vecSinCos(vecFromBits(-angle.z));
+		s128 t;
+		MMI_OP("prot3w %0, %1" : "=r"(t) : "r"(r));
+		sc[0] = vecXFloat(r);
+		sc[1] = vecXFloat(t);
+		sn = sc[0];
+		cs = sc[1];
+		rvx = cs * m10 - sn * m11;
+		rvy = sn * m10 + cs * m11;
+	} else {
+		rvx = mat[1][0];
+		rvy = mat[1][1];
+	}
+	/* Then undo the y rotation. */
+	if (fastAbs(angle.y) > 1e-05f) {
+		float m12 = mat[1][2];
+		float sc[2];
+		s128 r = vecSinCos(vecFromBits(-angle.y));
+		s128 t;
+		MMI_OP("prot3w %0, %1" : "=r"(t) : "r"(r));
+		sc[0] = vecXFloat(r);
+		sc[1] = vecXFloat(t);
+		sn = sc[0];
+		cs = sc[1];
+		rvz = -sn * rvx + cs * m12;
+		rvx = cs * rvx + sn * m12;
+	} else {
+		rvz = mat[1][2];
+	}
+	angle.x = FastArcTan(fastSqrt(rvx * rvx + rvy * rvy), rvz);
+	if (rvy < 0.0f) {
+		angle.x = (angle.x < 0.0f ? -3.1415927f : 3.1415927f) - angle.x;
+	}
+}
 
 GAME_SECTION(MB_GetFlashVars) void *MB_GetFlashVars(moby *pMoby)
 {
@@ -1329,7 +1940,99 @@ GAME_SECTION(MB_EndColorFlash) void MB_EndColorFlash(moby *pMoby, FlashVars *fVa
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_UpdateColorFlash);
+void MB_UpdateColorFlash(moby *pMoby, FlashVars *fVars) __asm__("MB_UpdateColorFlash");
+/* Not byte-exact yet: 242 instruction words differ from retail (retail repeats the color split in each case; ours shares one tail). */
+GAME_SECTION(MB_UpdateColorFlash) void MB_UpdateColorFlash(moby *pMoby, FlashVars *fVars)
+{
+	int c[3];
+	int a;
+	int col;
+	float t;
+
+	if (!fVars && !(fVars = (FlashVars *)MB_GetFlashVars(pMoby)))
+		return;
+	switch (fVars->type) {
+	case 0:
+		if (fVars->flags & 2)
+			break;
+		GetMobyAmbientLights(pMoby, &c[0], &c[1], &c[2]);
+		fVars->srcColor = pMoby->alpha << 24 | c[2] << 16 | c[1] << 8 | c[0];
+		break;
+	case 1:
+		if (fVars->timer < 5)
+			col = FastTweenColor(fVars->srcColor, fVars->destColor, fVars->timer * 0.25f);
+		else if (fVars->timer < 20)
+			col = FastTweenColor(fVars->destColor, fVars->srcColor, (fVars->timer - 5) / 14.0f);
+		else
+			goto end;
+		goto split;
+	case 2:
+		if (fVars->timer >= 40)
+			goto end;
+		col = FastTweenColor(fVars->srcColor, fVars->destColor, FastCos((fVars->timer % 20) * 6.2831855f / 20.0f - 3.1415927f) * 0.5f + 0.5f);
+		goto split;
+	case 3:
+		col = FastTweenColor(fVars->srcColor, fVars->destColor, FastCos((fVars->timer % 60) * 6.2831855f / 60.0f - 3.1415927f) * 0.5f + 0.5f);
+		goto split;
+	case 4:
+		if (fVars->timer >= 40)
+			goto end;
+		if (fVars->timer % 6 < 3) {
+			int s = fVars->srcColor;
+			c[2] = (s >> 16) & 0xff;
+			a = (unsigned int)s >> 24;
+			c[1] = ((unsigned char *)&fVars->srcColor)[1];
+			c[0] = ((unsigned char *)&fVars->srcColor)[0];
+		} else {
+			int s = fVars->destColor;
+			c[2] = (s >> 16) & 0xff;
+			a = (unsigned int)s >> 24;
+			c[1] = ((unsigned char *)&fVars->destColor)[1];
+			c[0] = ((unsigned char *)&fVars->destColor)[0];
+		}
+		goto set;
+	case 5:
+		{
+			int s = fVars->destColor;
+			c[2] = (s >> 16) & 0xff;
+			a = (unsigned int)s >> 24;
+			c[1] = ((unsigned char *)&fVars->destColor)[1];
+			c[0] = ((unsigned char *)&fVars->destColor)[0];
+		}
+		goto set;
+	case 6:
+		t = fVars->timer / 30.0f;
+		t = t <? 1.0f;
+		t = t >? 0.0f;
+		col = FastTweenColor(fVars->destColor, fVars->srcColor, t);
+		c[2] = (col >> 16) & 0xff;
+		c[1] = (col >> 8) & 0xff;
+		c[0] = col & 0xff;
+		a = (unsigned int)col >> 24;
+		SetMobyAmbientLights(pMoby, c[0], c[1], c[2]);
+		if (fVars->flags & 1)
+			pMoby->alpha = a;
+		if (1.0f <= t)
+			MB_EndColorFlash(pMoby, fVars);
+		break;
+	}
+	fVars->timer++;
+	return;
+split:
+	c[2] = (col >> 16) & 0xff;
+	c[1] = (col >> 8) & 0xff;
+	c[0] = col & 0xff;
+	a = (unsigned int)col >> 24;
+set:
+	SetMobyAmbientLights(pMoby, c[0], c[1], c[2]);
+	if (fVars->flags & 1)
+		pMoby->alpha = a;
+	fVars->timer++;
+	return;
+end:
+	MB_EndColorFlash(pMoby, fVars);
+	fVars->timer++;
+}
 
 JUNK_ASM(func_00477648,
 	"\taddiu $29, $29, 0x10\n"
@@ -1463,15 +2166,163 @@ JUNK_ASM(func_00477B88,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_RandomizeVector);
+s128 MB_RandomizeVector(float range) __asm__("MB_RandomizeVector");
+/* Not byte-exact yet: 7 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_RandomizeVector) s128 MB_RandomizeVector(float range)
+{
+	register float r __asm__("$f22") = range;
+	register float neg __asm__("$f23") = -r;
+	register float x __asm__("$f21") = MB_randRange(neg, r);
+	register float y __asm__("$f20") = MB_randRange(neg, r);
+	float z = MB_randRange(neg, r);
+	register int iw __asm__("$7");
+	register int ix __asm__("$6");
+	register int iy __asm__("$5");
+	register int iz __asm__("$4");
+	register s128 xy __asm__("$3");
+	s128 zw;
+	s128 v;
+	FLOAT_BITS_REG(iy, y);
+	iw = 0;
+	FLOAT_BITS_REG(ix, x);
+	__asm__ volatile("pextlw %0, %1, %2" : "=r"(xy) : "r"(iy), "r"(ix));
+	FLOAT_BITS_REG(iz, z);
+	__asm__("pextlw %0, %1, %2" : "=r"(zw) : "r"(iw), "r"(iz));
+	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+	return v;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_RandomizeVector___dupe2);
+static inline s128 vec4SetT(float x, float y, float z, int w)
+{
+	s128 _xy;
+	s128 _zw;
+	int _tmp1 = *(int *)&x;
+	int _tmp2 = *(int *)&y;
+	int _tmp3 = *(int *)&z;
+	int _tmp4 = w;
+	_xy = wordsMergeLowFree(_tmp2, _tmp1);
+	_zw = wordsMergeLowFree(_tmp4, _tmp3);
+	return wordsJoinLowFree(_zw, _xy);
+}
+float MB_randRange2(float, float) __asm__("MB_randRange2");
+s128 MB_RandomizeVector2(float mn, float mx) __asm__("MB_RandomizeVector___dupe2");
+/* Not byte-exact yet: 7 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_RandomizeVector___dupe2) s128 MB_RandomizeVector2(float mn_, float mx_)
+{
+	register float mx __asm__("$f23") = mx_;
+	register float mn __asm__("$f22") = mn_;
+	float x = MB_randRange2(mn, mx);
+	float y = MB_randRange2(mn, mx);
+	float z = MB_randRange2(mn, mx);
+	return vec4SetT(x, y, z, 0);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_RandomizeVectorRange);
+s128 MB_RandomizeVectorRange(float mn, float mx) __asm__("MB_RandomizeVectorRange");
+/* Not byte-exact yet: 7 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_RandomizeVectorRange) s128 MB_RandomizeVectorRange(float mn_, float mx_)
+{
+	register float mx __asm__("$f23") = mx_;
+	register float mn __asm__("$f22") = mn_;
+	float x = MB_randRange(mn, mx);
+	float y = MB_randRange(mn, mx);
+	float z = MB_randRange(mn, mx);
+	return vec4SetT(x, y, z, 0);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_IsPntInCylinder);
+/* Not byte-exact yet: 49 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(MB_IsPntInCylinder) int MB_IsPntInCylinder(vec4 pnt, int cylinder, vec4 *relative)
+{
+	Cylinder *cyl;
+	s128 v = pnt.v;
+	s128 r;
+	s128 s;
+	s128 lenSq[1];
+	s128 res[1];
+	float z;
+	float dist;
+	int ret;
+	if (cylinder < 0) return 0;
+	cyl = &Cylinders[cylinder];
+	{
+		int _tmp1 = 0;
+		s128 _tmp2;
+		s128 tmp;
+		MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(_tmp1));
+		MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+		v = vecSub3(v, cyl->pos.v);
+		v = vecCopyW(v, vecFromBits(tmp));
+	}
+	{
+		s128 *m = (s128 *)&cyl->imatrix;
+		accMulX(m[0], v);
+		accMaddY(m[1], v);
+		accMaddZ(m[2], v);
+		r = accAddW(v);
+	}
+	if (relative) relative->v = vecToGprFree(r);
+	z = vecZFloat(r);
+	s = vecSquare(r);
+	s = vecSum2(s);
+	qSqrt(s);
+	lenSq[0] = s;
+	qWait();
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(s));
+	dist = vecLowFloat(s);
+	res[0] = s;
+	ret = 0;
+	if (dist < 1.0f && -1.0f <= z && z <= 1.0f) ret = 1;
+	return ret;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_IsPntInSphere);
+/* Not byte-exact yet: 15 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(MB_IsPntInSphere) int MB_IsPntInSphere(vec4 pnt, int spherelink, vec4 *relative)
+{
+	register s128 rel __asm__("vf1") = pnt.v;
+	s128 lenSq[1];
+	s128 res[1];
+	if (spherelink >= 0) {
+		Sphere *sphere = &Spheres[spherelink];
+		register int zero __asm__("$5");
+		s128 hi;
+		s128 w;
+		s128 g;
+		MMI_OP("addiu %0, $0, 0" : "=r"(zero));
+		MMI_OP("dsll32 %0, %1, 0" : "=r"(hi) : "r"(zero));
+		MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(hi));
+		{
+			mtx3 *pm = &sphere->imatrix;
+			register s128 pos __asm__("vf2") = sphere->pos.v;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(rel) : "j"(pos));
+			register s128 m0 __asm__("vf3") = sphere->imatrix.m_v0.v;
+			register s128 wv __asm__("vf2") = vecFromBitsFree(w);
+			VU0_OP("vmove.w %0, %1" : "+j"(rel) : "j"(wv));
+			register s128 m1 __asm__("vf4") = pm->m_v1.v;
+			s128 acc;
+			VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(rel));
+			register s128 m2 __asm__("vf2") = pm->m_v2.v;
+			VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(m1), "j"(rel));
+			VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(m2), "j"(rel));
+			VU0_OP("vmaddw.xyzw %0, vf0, %0w" : "+j"(rel) : "j"(acc));
+		}
+		g = vecToGprFree(rel);
+		if (relative) relative->v = g;
+		{
+			register s128 sq __asm__("vf2") = vecSquareNewFree(rel);
+			register s128 one __asm__("vf1") = vecOne();
+			s128 acc;
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+			VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+			qSqrt(one);
+			lenSq[0] = one;
+			qWait();
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(one));
+			float len = vecLowFloat(one);
+			res[0] = one;
+			if (len < 1.0f) return 1;
+		}
+	}
+	return 0;
+}
 
 GAME_SECTION(MB_IsPntInPath) int MB_IsPntInPath(vec4 pnt, int path, int error)
 {
@@ -1655,9 +2506,81 @@ JUNK_ASM(func_00478E20,
 	"\taddiu $29, $29, 0x190\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_compressVector);
+int FastVectorToPackedChars(vec4 &v) __asm__("FastVectorToPackedChars");
+void MB_compressVector(vec4 v, int *c) __asm__("MB_compressVector");
+GAME_SECTION(MB_compressVector) void MB_compressVector(vec4 v, int *c)
+{
+	vec4 s;
+	register s128 p __asm__("$9");
+	MMI_OP("por %0, $0, %1" : "=r"(p) : "r"(v.v));
+	float ax = fastAbs(vecXFloat(p));
+	float m = fastAbs(vecYFloat(p));
+	float az = fastAbs(vecZFloat(p));
+	if (m < ax)
+		m = ax;
+	float mx;
+	if (az < m)
+		mx = m;
+	else
+		mx = az;
+	register s128 vv __asm__("vf2") = vecFromBitsFree(p);
+	register int c42 __asm__("$6") = 0x42fe0000;
+	register s128 ofs __asm__("vf3");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(ofs) : "r"(c42));
+	int i = (int)(mx * 10000.0f / 63.0f);
+	if (i > 0xff)
+		i = 0xff;
+	if (i < 1)
+		i = 1;
+	float fi = (float)i;
+	s128 _tmp2;
+	s128 wbits;
+	MMI_OP("dsll32 %0, %1, 0" : "=r"(_tmp2) : "r"(fi));
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(wbits) : "r"(_tmp2));
+	register s32 raw __asm__("$5");
+	raw = floatBits(1.0f / (fi * 0.0001f));
+	register long zero __asm__("$0");
+	register long bits __asm__("$2") = raw + zero;
+	register s128 k __asm__("vf1");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(k) : "r"(bits));
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(vv) : "j"(k));
+	register s128 r __asm__("vf1");
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r) : "j"(vv));
+	s.v = vv;
+	VU0_OP("vaddx.xyz %0, %0, %1x" : "+j"(r) : "j"(ofs));
+	s.v = r;
+	register s128 w __asm__("vf2");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(w) : "r"(wbits), "m"(s));
+	r = vecCopyWFree(r, w);
+	s.v = r;
+	*c = FastVectorToPackedChars(s);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_decompressVector);
+static inline int luiBits(int hi) { int r; __asm__ __volatile__("lui %0, %1" : "=r"(r) : "i"(hi)); return r; }
+static inline int zeroBits() { int r; __asm__ __volatile__("addiu %0, $0, 0" : "=r"(r)); return r; }
+void FastVectorFromPackedChars(void *, int) __asm__("FastVectorFromPackedChars");
+s128 MB_decompressVector(int *pPacked) __asm__("MB_decompressVector");
+/* Not byte-exact yet: 24 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_decompressVector) s128 MB_decompressVector(int *pPacked)
+{
+	s128 ofs;
+	{
+		s128 _xy, _zw;
+		register int _tmp2 __asm__("$5") = luiBits(0x42fe);
+		register int _tmp1 __asm__("$3") = luiBits(0x42fe);
+		MMI_OP("pextlw %0, %1, %2" : "=r"(_xy) : "r"(_tmp2), "r"(_tmp1));
+		register int _tmp4 __asm__("$4") = zeroBits();
+		register int _tmp3 __asm__("$3") = luiBits(0x42fe);
+		MMI_OP("pextlw %0, %1, %2" : "=r"(_zw) : "r"(_tmp4), "r"(_tmp3));
+		ofs = wordsJoinLowFree(_zw, _xy);
+	}
+	vec4 v;
+	FastVectorFromPackedChars(&v, *pPacked);
+	s128 g = vecToGprFree(v.v);
+	float scale = vecLowFloat(wordsYzxFree(wordsJoinHighFree(g, g))) * 0.0001f;
+	v.v = vecSub3Free(v.v, ofs);
+	return vecScale3Free(v.v, vecFromFloatFree(scale));
+}
 
 JUNK_ASM(func_00478FD8,
 	"\taddiu $29, $29, 0x30\n"
@@ -1669,7 +2592,26 @@ JUNK_ASM(func_00478FD8,
 	"\tnop\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_MayaFrameTrigger);
+/* Not byte-exact yet: 12 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_MayaFrameTrigger) int MB_MayaFrameTrigger(moby *pMoby, float frameTrig)
+{
+	float frameCurr = MobyMayaFrame(pMoby);
+	int iframeTrig = (int)(frameTrig * 4096.0f + 0.5f);
+	int iframeCurr = (int)(frameCurr * 4096.0f + 0.5f);
+	int iframePrev = (int)((frameCurr - pMoby->animSpeed * 0.5f) * 4096.0f + 0.5f);
+	int hit;
+	if (pMoby->animSpeed < 0.0f) {
+		if (iframeTrig < iframeCurr)
+			return 0;
+		hit = iframeTrig < iframePrev;
+	} else {
+		if (iframeCurr < iframeTrig)
+			return 0;
+		hit = iframePrev < iframeTrig;
+	}
+	__asm__("" : "+r"(hit));
+	return hit ? 1 : 0;
+}
 
 JUNK_ASM(func_004790B0,
 	"\taddiu $29, $29, 0xe0\n"
@@ -1718,7 +2660,79 @@ GAME_SECTION(AddMotionBlurElem) void AddMotionBlurElem(MotionBlur &blur, int alp
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", UpdateMotionBlur);
+void UpdateMotionBlur(MotionBlur &blur, int fadeout) __asm__("UpdateMotionBlur");
+/* Not byte-exact yet: 60 instruction words differ from retail (register allocation, scheduling and an equivalent byte-change test). */
+GAME_SECTION(UpdateMotionBlur) void UpdateMotionBlur(MotionBlur &blur, int fadeout)
+{
+	int i;
+	moby *pBlurMoby;
+	if (!blur.active)
+		return;
+	moby *pTracked = blur.pTrackedMoby;
+	if (!pTracked || pTracked->state == 0xfe || pTracked->state == 0xfd) {
+		DeleteMotionBlur(blur);
+		return;
+	}
+	*(s128 *)&blur.posRing[blur.ringIndex] = *(s128 *)&pTracked->pos;
+	*(s128 *)&blur.rotRing[blur.ringIndex] = *(s128 *)&blur.pTrackedMoby->rot;
+	blur.ringValidSize++;
+	blur.ringIndex = (blur.ringIndex + 1) % 8;
+	blur.ringValidSize = (blur.ringValidSize > 8) ? 8 : blur.ringValidSize;
+	i = 0;
+	if (blur.blurCnt <= 0)
+		goto fade;
+next:
+	{
+		int steps = blur.blurSteps[i];
+		if (blur.ringValidSize < steps)
+			goto skip;
+		pBlurMoby = blur.blurMobys[i];
+		pBlurMoby->animSeq = blur.pTrackedMoby->animSeq;
+		int index = (blur.ringIndex - steps + 8) % 8;
+		pBlurMoby->animSeqId = blur.pTrackedMoby->animSeqId;
+		pBlurMoby->animSeqT = blur.pTrackedMoby->animSeqT;
+		register s128 p __asm__("vf3") = blur.posRing[index].v;
+		pBlurMoby->pos.v = p;
+		*(s128 *)&pBlurMoby->rot = *(s128 *)&blur.rotRing[index];
+		float gap = blur.gapReduction[i];
+		register s128 d __asm__("vf2");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(d) : "j"(p));
+		if (gap != 0.0f) {
+			register s128 t __asm__("vf1") = blur.pTrackedMoby->pos.v;
+			VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(t));
+			register s128 s __asm__("vf1") = vecFromBitsV0Free(floatBits(gap));
+			d = vecScale3Free(d, s);
+			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(p) : "j"(d));
+			pBlurMoby->pos.v = p;
+		}
+		PostUpdateMoby(pBlurMoby);
+		moby *pT = blur.pTrackedMoby;
+		if (pT->bangles & 0x8000) {
+			*(s128 *)&pBlurMoby->rMtx.m_v0 = *(s128 *)&pT->rMtx.m_v0;
+			*(s128 *)&pBlurMoby->rMtx.m_v1 = *(s128 *)&pT->rMtx.m_v1;
+			*(s128 *)&pBlurMoby->rMtx.m_v2 = *(s128 *)&pT->rMtx.m_v2;
+		}
+	}
+skip:
+	if (++i < blur.blurCnt)
+		goto next;
+fade:
+	if (fadeout) {
+		int done = 1;
+		for (i = 0; i < blur.blurCnt; i++) {
+			pBlurMoby = blur.blurMobys[i];
+			if (pBlurMoby) {
+				int alpha = pBlurMoby->alpha;
+				int delt = (fadeout < alpha) ? fadeout : alpha;
+				pBlurMoby->alpha = alpha - delt;
+				if ((u8)(alpha - delt))
+					done = 0;
+			}
+		}
+		if (done)
+			DeleteMotionBlur(blur);
+	}
+}
 
 GAME_SECTION(DeleteMotionBlur) void DeleteMotionBlur(MotionBlur &blur)
 {
@@ -1758,7 +2772,46 @@ GAME_SECTION(MB_BobMotion) void MB_BobMotion(moby *pMoby, float &bobt, float &bo
 	MB_BobMotion___dupe2(pMoby->pos, bobt, bobz, bobAmp, bobSpeed, centerZ);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_BobMotion___dupe2);
+GAME_SECTION(MB_BobMotion___dupe2) void MB_BobMotion___dupe2(vec4 &pPos, float &bobt, float &bobz, float bobAmp, float bobSpeed, float centerZ)
+{
+	register long zero __asm__("$0");
+	if (0.0f < centerZ) {
+		bobt = FastAddRots(bobt, bobSpeed);
+		float s = FastSin(bobt) * bobAmp + centerZ;
+		register s128 v __asm__("vf1") = pPos.v;
+		register s32 raw __asm__("$3");
+		raw = floatBits(s);
+		register long bits __asm__("$2") = raw + zero;
+		register s128 t __asm__("vf2");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "e"(bits));
+		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(v) : "j"(t));
+		pPos.v = v;
+	} else {
+		bobt = FastAddRots(bobt, bobSpeed);
+		{
+			s128 v;
+			s128 t;
+			t = vecFromBits(*(int *)&bobz);
+			v = pPos.v;
+			v = vecSubZFree(v, t);
+			pPos.v = v;
+		}
+		{
+			float s = FastSin(bobt) * bobAmp;
+			bobz = s;
+			__asm__ volatile("");
+			register s32 raw __asm__("$3");
+			raw = floatBits(s);
+			register long bits __asm__("$2") = raw + zero;
+			register s128 t __asm__("vf2");
+			register s128 v __asm__("vf1");
+			VU0_ASM("lqc2 %0, %1" : "=j"(v) : "m"(pPos.v));
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "e"(bits));
+			VU0_OP("vaddx.z %0, %0, %1x" : "+j"(v) : "j"(t));
+			pPos.v = v;
+		}
+	}
+}
 
 JUNK_ASM(func_004796C0,
 	"\taddiu $29, $29, 0x40\n"
@@ -1804,9 +2857,97 @@ JUNK_ASM(func_00479818,
 	"\tdaddu $2, $0, $0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AttachMobyToJoint);
+void GetMobyJointMatrix(MobyInstance *pMoby, int index, mtx4 &mtx) __asm__("GetMobyJointMatrix");
+void NormalizeColumns(mtx3 *self) __asm__("NormalizeColumns");
+void PostUpdateMobyBsphere(MobyInstance *pMoby) __asm__("PostUpdateMobyBsphere");
+void MB_AttachMobyToJoint(moby *pParent, moby *pAttachedMoby, int joint, int reverse) __asm__("MB_AttachMobyToJoint");
+/* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_AttachMobyToJoint) void MB_AttachMobyToJoint(moby *pParent, moby *pAttachedMoby, int joint, int reverse)
+{
+	mtx4 rMtx;
+	mtx3 *m;
+	int r;
+	int g;
+	int b;
+	GetMobyJointMatrix(pParent, joint, rMtx);
+	pAttachedMoby->pos = rMtx.m_v3;
+	if (reverse & 1) { int nb = 0xbf800000; s128 v = vecLoad(rMtx.m_v0.v); rMtx.m_v0.v = vecScale3(v, vecFromBits(nb)); }
+	if (reverse & 2) { s128 v = vecLoadFree(rMtx.m_v1.v); rMtx.m_v1.v = vecScale3(v, vecFromBitsFree(0xbf800000)); }
+	if (reverse & 4) { s128 v = vecLoadFree(rMtx.m_v2.v); rMtx.m_v2.v = vecScale3(v, vecFromBitsFree(0xbf800000)); }
+	if (!(pAttachedMoby->modeBits & 4)) PostUpdateMoby(pAttachedMoby);
+	m = &pAttachedMoby->rMtx;
+	{
+		register s128 row __asm__("$2");
+		row = rMtx.m_v0.v;
+		m->m_v0.v = row;
+		m->m_v1.v = rMtx.m_v1.v;
+		row = rMtx.m_v2.v;
+		m->m_v2.v = row;
+	}
+	GetMobyAmbientLights(pParent, &r, &g, &b);
+	SetMobyAmbientLights(pAttachedMoby, r, g, b);
+	NormalizeColumns(m);
+	PostUpdateMobyBsphere(pAttachedMoby);
+	if (pParent->modeBits & 1) pAttachedMoby->modeBits |= 0x41;
+	else pAttachedMoby->modeBits &= ~0x41;
+	pAttachedMoby->modeBits |= 6;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_ComputeTargetScore);
+float FastDiffRots(float, float) __asm__("FastDiffRots");
+/* Not byte-exact yet: 4 instruction words differ from retail (the dead Q-result temp stores use the qmfc2 GPR copy instead of sqc2, and one mtc1 order). */
+GAME_SECTION(MB_ComputeTargetScore) float MB_ComputeTargetScore(vec4 &firePos, moby *pMoby, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int &outOfRange)
+{
+	float score;
+	float angDiff;
+	float angDiffY;
+	float dist;
+	outOfRange = 0;
+	{
+		s128 tmp1[1];
+		s128 tmp2[1];
+		s128 one = vecOneFree();
+		s128 b = pMoby->pos.v;
+		s128 d = vecSub3Free(firePos.v, b);
+		d = vecMul4Free(d, d);
+		one = vecSum3Free(one, d);
+		qSqrt(one);
+		tmp1[0] = one;
+		qWait();
+		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(d));
+		dist = vecLowFloat(d);
+		tmp2[0] = d;
+	}
+	if (range < dist) outOfRange = 1;
+	{
+		s128 p = pMoby->pos.v;
+		s128 f = firePos.v;
+		angDiff = FastDiffRots(FastArcTan(vecXFloat(p) - vecXFloat(f), vecYFloat(p) - vecYFloat(f)), aimingAngZ);
+	}
+	{
+		s128 tmp1[1];
+		s128 tmp2[1];
+		float lenXY;
+		float dz;
+		register s128 b __asm__("vf2") = pMoby->pos.v;
+		register s128 d __asm__("vf1") = firePos.v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(b));
+		VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(d));
+		d = vecSum2(d);
+		qSqrt(d);
+		tmp1[0] = d;
+		qWait();
+		dz = ((vec4f *)&pMoby->pos)->z - ((vec4f *)&firePos)->z;
+		d = qRead();
+		lenXY = vecLowFloat(d);
+		tmp2[0] = d;
+		angDiffY = FastDiffRots(FastArcTan(lenXY, dz), 0.0f);
+	}
+	if (0.0f < maxAngDiffThresh && maxAngDiffThresh < angDiff) outOfRange = 1;
+	if (0.0f < maxElvDiffThresh && maxElvDiffThresh < angDiffY) outOfRange = 1;
+	score = dist + angDiff * dist;
+	if (MB_isCrate(pMoby)) score += 8.0f;
+	return score;
+}
 
 GAME_SECTION(MB_getTarget) moby *MB_getTarget(vec4 firePos, float aimingAngZ, float range, float maxAngDiffThresh, float maxElvDiffThresh, int rc3AgentTargetMode)
 {
@@ -1856,7 +2997,48 @@ JUNK_ASM(func_0047AA28,
 	"\tqmfc2.ni $2, $vf2\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetLocalSpaceVector);
+/* Not byte-exact yet: 32 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_GetLocalSpaceVector) s128 MB_GetLocalSpaceVector(moby *pMoby, vec4 vector, mtx4 *pInvMtx)
+{
+	mtx4 invMtx;
+	register s128 v __asm__("vf3") = vecFromBitsFree(vector.v);
+	register s128 r __asm__("vf1");
+	if (!pInvMtx) {
+		invMtx.m_v0 = pMoby->rMtx.m_v0;
+		invMtx.m_v1 = pMoby->rMtx.m_v1;
+		invMtx.m_v2 = pMoby->rMtx.m_v2;
+		s128 w;
+		VU0_OP("qmfc2.ni %0, vf0" : "=r"(w));
+		invMtx.m_v3.v = w;
+		s128 v0 = invMtx.m_v0.v;
+		s128 v1 = invMtx.m_v1.v;
+		s128 v2 = invMtx.m_v2.v;
+		s128 v3 = invMtx.m_v3.v;
+		s128 tmp1 = wordsMergeLowFree(v1, v0);
+		s128 tmp2 = wordsMergeHighFree(v1, v0);
+		s128 tmp3 = wordsMergeLowFree(v3, v2);
+		s128 tmp4 = wordsMergeHighFree(v3, v2);
+		invMtx.m_v0.v = wordsJoinLowFree(tmp3, tmp1);
+		invMtx.m_v1.v = wordsJoinHighFree(tmp1, tmp3);
+		invMtx.m_v2.v = wordsJoinLowFree(tmp4, tmp2);
+		invMtx.m_v3.v = wordsJoinHighFree(tmp2, tmp4);
+		s128 acc = accMulXTokenFree(invMtx.m_v0.v, v);
+		acc = accMaddYFree(acc, invMtx.m_v1.v, v);
+		acc = accMaddZFree(acc, invMtx.m_v2.v, v);
+		r = accAddWFree(v, acc);
+	} else {
+		s128 *m = (s128 *)pInvMtx;
+		register s128 a __asm__("vf1") = m[0];
+		s128 acc;
+		VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(a), "j"(v));
+		register s128 c __asm__("vf2") = m[1];
+		register s128 d __asm__("vf1") = m[2];
+		VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(c), "j"(v));
+		VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(d), "j"(v));
+		r = accAddWFree(v, acc);
+	}
+	return vecToGprFree(r);
+}
 
 GAME_SECTION(MB_GetWorldSpaceVector) s128 MB_GetWorldSpaceVector(moby *pMoby)
 {
@@ -1945,7 +3127,59 @@ JUNK_ASM(func_0047AC20,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindGravity_CageMatch);
+/* SphericalCenter is followed by the cage-match center (prototype CageMatchCenter) */
+extern vec4 SphericalCenters[2] __asm__("SphericalCenter");
+/* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_FindGravity_CageMatch) s128 MB_FindGravity_CageMatch(vec4 referencePos, int up)
+{
+	vec4 gravity;
+	s128 lenSq[1];
+	s128 tmp[1];
+	register s128 pos __asm__("vf2") = referencePos.v;
+	register s128 g __asm__("vf3");
+	register s128 one __asm__("vf1");
+	register s128 sq __asm__("vf2");
+	s128 acc;
+	int ret;
+	vec4 *pc;
+	MMI_OP("la %0, %1" : "=r"(pc) : "i"(&SphericalCenters[1]));
+	g = pc->v;
+	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(g) : "j"(pos));
+	one = vecOne();
+	{
+		register int z __asm__("$3");
+		MMI_OP("addiu %0, $0, 0" : "=r"(z));
+		register s128 zero __asm__("vf2") = vecFromBitsFree(z);
+		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(g) : "j"(zero));
+	}
+	{
+		register vec4 *self __asm__("$3") = &gravity;
+		sq = vecSquareNew(g);
+		self->v = g;
+		VU0_ASM("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+		ret = vecBits(one);
+		lenSq[0] = one;
+		qInvSqrt(one);
+		if (ret) {
+			s128 v;
+			qWait();
+			v = self->v;
+			v = qScale3(v);
+			self->v = v;
+		} else {
+			one = vecClear3Free(one);
+			tmp[0] = one;
+			gravity.v = one;
+		}
+	}
+	g = gravity.v;
+	if (!up) {
+		long bits = (int)0xbf800000;
+		g = vecScale3Free(g, vecFromBitsFree(bits));
+	}
+	return g;
+}
 
 GAME_SECTION(MB_FindGravity) s128 MB_FindGravity(vec4 referencePos, int up)
 {
@@ -2068,8 +3302,6 @@ JUNK_ASM(func_0047AEA8,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-/* SphericalCenter is followed by the cage-match center (prototype CageMatchCenter) */
-extern vec4 SphericalCenters[2] __asm__("SphericalCenter");
 /* Distance from v to center; with fromTop, the height below the cage-match top (100). */
 static inline float sphericalDistance(s128 v, const vec4 &center, int fromTop)
 {
@@ -2114,7 +3346,104 @@ GAME_SECTION(MB_AlignWithGravity) void MB_AlignWithGravity(mtx3 &rMtx, s128 grav
 	MB_AlignWithNormal(rMtx, g, adjMtx);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_AlignWithNormal);
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+
+/* Not byte-exact yet: 12 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_AlignWithNormal) void MB_AlignWithNormal(mtx3 &rMtx, s128 normal, mtx3 *adjMtx)
+{
+	mtx3 rotMat;
+	s128 lenSq[1];
+	s128 tmp[1];
+	vec4 nn;
+	register s128 n __asm__("vf2") = vecFromBitsFree(normal);
+	register s128 one __asm__("vf1");
+	register s128 sq __asm__("vf3");
+	register s128 ones __asm__("vf4");
+	s128 acc;
+	int ret;
+	one = vecOneFree();
+	{
+		register vec4 *self __asm__("$3") = &nn;
+		sq = vecSquareNewFree(n);
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(ones) : "j"(one));
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+		ret = vecBitsFree(one);
+		self->v = n;
+		qInvSqrt(one);
+		lenSq[0] = one;
+		if (ret) {
+			s128 v;
+			qWait();
+			v = self->v;
+			v = qScale3(v);
+			self->v = v;
+		} else {
+			one = vecClear3Free(one);
+			tmp[0] = one;
+			nn.v = one;
+		}
+	}
+	{
+		register s128 v2 __asm__("vf1") = rMtx.m_v2.v;
+		register s128 c __asm__("vf2") = nn.v;
+		register s128 half __asm__("vf1");
+		register s128 r3 __asm__("vf3");
+		register s128 r4 __asm__("vf4");
+		register s128 r5 __asm__("vf5");
+		register s128 q15 __asm__("vf15");
+		register s128 m0 __asm__("vf27");
+		register s128 m1 __asm__("vf28");
+		register s128 m2 __asm__("vf29");
+		register s128 len __asm__("vf1");
+		register s128 wq __asm__("vf1");
+		register s128 out __asm__("vf1");
+		float s, w;
+		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(c) : "j"(v2), "0"(c));
+		half = vecFromBitsFree((int)0x3f000000);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(c) : "j"(half));
+		len = vecSquareNew(c);
+		len = vecSum3Self(len, ones);
+		qSqrt(len);
+		lenSq[0] = len;
+		len = qWaitRead();
+		{
+			int b = vecBitsFree(len);
+			MMI_OP("mtc1 %1, %0" : "=f"(s) : "r"(b));
+		}
+		r3 = rMtx.m_v0.v;
+		r4 = rMtx.m_v1.v;
+		r5 = rMtx.m_v2.v;
+		tmp[0] = len;
+		w = -fastSqrt(1.0f - s * s);
+		{
+			register s32 raw __asm__("$5") = floatBits(w);
+			register long bits __asm__("$2") = (long)raw << 32;
+			register s128 q __asm__("$2");
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(bits));
+			wq = vecFromBitsFree(q);
+		}
+		c = vecCopyWFree(c, wq);
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(q15) : "j"(c));
+		VU0_OP("vcallms %3\n\tvnop" : "=j"(m0), "=j"(m1), "=j"(m2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15));
+		acc = accMulXTokenFree(m0, r3);
+		rotMat.m_v0.v = m0;
+		acc = accMaddYFree(acc, m1, r3);
+		rotMat.m_v1.v = m1;
+		rotMat.m_v2.v = m2;
+		VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(out) : "j"(m2), "j"(r3), "j"(acc));
+		VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(r4), "m"(rotMat.m_v2));
+		rMtx.m_v0.v = out;
+		acc = accMaddYFree(acc, m1, r4);
+		VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(out) : "j"(m2), "j"(r4), "j"(acc));
+		acc = accMulXTokenFree(m0, r5);
+		rMtx.m_v1.v = out;
+		acc = accMaddYFree(acc, m1, r5);
+		VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(out) : "j"(m2), "j"(r5), "j"(acc));
+		rMtx.m_v2.v = out;
+	}
+	if (adjMtx) FastMemCopy(adjMtx, &rotMat, 0x30);
+}
 
 JUNK_ASM(func_0047B0F0,
 	"\taddiu $29, $29, 0x40\n"
@@ -2126,7 +3455,111 @@ JUNK_ASM(func_0047B0F0,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_DrawGlowFX);
+/* FXRegistrySystemInterface FXReg's stripXYZ, stripRGBA and stripST, declared with small-data sizes so GCC emits whole-address accesses (assembler macros), as retail does */
+extern s128 *FXRegStripXYZ __asm__("FXReg");
+extern int *FXRegStripRGBA __asm__("D_221274");
+extern void *FXRegStripST __asm__("D_221278");
+/* FXRegistrySystemInterface::quadSquareCoords[4] and quadBaseSTValues[8][4] */
+extern s128 FXQuadSquareCoords[4] __asm__("D_3CFFF0");
+/* declared with a small-data size so the row offset stays a separate add, as retail does; the table is [8][4] st_t */
+extern char FXQuadBaseSTValuesLa[8] __asm__("D_3D0030");
+extern s128 CameraGlowRows[] __asm__("Camera");
+void SetBlendModeFX(void *, int, int, int) __asm__("SetBlendMode");
+void DrawQuadFX(void *, int) __asm__("DrawQuad___dupe3");
+void MB_DrawGlowFX(vec4 pos, int rgba, float scale, float pushForward) __asm__("MB_DrawGlowFX");
+
+/* Not byte-exact yet: 74 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_DrawGlowFX) void MB_DrawGlowFX(vec4 pos, int rgba, float scale, float pushForward)
+{
+	s128 mat[4];
+	s128 tmp[2];
+	int i;
+	SetBlendModeFX(&FXRegStripXYZ, 0, 1, 1);
+	FastMemCopy(FXRegStripST, FXQuadBaseSTValuesLa + 0x60, 0x20);
+	FXRegStripRGBA[0] = rgba;
+	{
+		register s128 one __asm__("vf2");
+		register s128 sc __asm__("vf3");
+		register s128 push __asm__("vf4");
+		register s128 r0 __asm__("vf5");
+		register s128 r1 __asm__("vf6");
+		register s128 r2 __asm__("vf7");
+		register s128 r0c __asm__("vf8");
+		register s128 sq __asm__("vf1");
+		register s128 p __asm__("vf2");
+		register s128 pp __asm__("vf1");
+		s128 *cm;
+		s128 acc;
+		int ret;
+		{
+			register long zero __asm__("$0");
+			register s32 raw __asm__("$2");
+			register s32 praw __asm__("$5");
+			float npf = -pushForward;
+			FLOAT_BITS_REG(praw, npf);
+			FLOAT_BITS_REG(raw, scale);
+			one = vecOneFree();
+			{
+				register long bits __asm__("$2") = raw + zero;
+				sc = vecFromBitsFree(bits);
+			}
+			push = vecFromBitsFree(praw);
+		}
+		FXRegStripRGBA[1] = rgba;
+		FXRegStripRGBA[2] = rgba;
+		FXRegStripRGBA[3] = rgba;
+		vec4 *pPos = &pos;
+		s128 *pm = mat;
+		cm = &CameraGlowRows[2];
+		r0 = cm[0];
+		sq = vecSquareNewFree(r0);
+		r2 = cm[2];
+		VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+		r1 = cm[1];
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(r0c) : "j"(r0));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r2) : "j"(sc));
+		qRsqrt(push, one);
+		ret = vecBitsFree(one);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r1) : "j"(sc));
+		tmp[0] = one;
+		if (ret) {
+			qWait();
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(p) : "j"(r0c));
+			p = qScale3(p);
+		} else {
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(p) : "j"(r0));
+			p = vecClear3Free(p);
+		}
+		pp = pPos->v;
+		{
+			register int ob __asm__("$3") = 0x3f800000;
+			register long wbits __asm__("$2");
+			register s128 q __asm__("$2");
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(wbits) : "r"(ob));
+			p = vecAdd3(p, pp);
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(wbits));
+			pp = vecFromBitsFree(q);
+			p = vecCopyWFree(p, pp);
+		}
+		pm[0] = r0;
+		pm[3] = p;
+		pm[1] = r1;
+		pm[2] = r2;
+	}
+	for (i = 0; i < 4; i++) {
+		register s128 c __asm__("vf3") = FXQuadSquareCoords[i];
+		s128 acc;
+		s128 out;
+		acc = accMulXTokenFree(mat[0], c);
+		acc = accMaddYFree(acc, mat[1], c);
+		acc = accMaddZFree(acc, mat[2], c);
+		VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(out) : "j"(mat[3]), "j"(c), "j"(acc));
+		tmp[0] = out;
+		FXRegStripXYZ[i] = out;
+	}
+	DrawQuadFX(&FXRegStripXYZ, 1);
+}
 
 JUNK_ASM(func_0047B2D0,
 	"\taddiu $29, $29, 0x20\n"
@@ -2150,7 +3583,89 @@ JUNK_ASM(func_0047B2D0,
 	"\taddiu $29, $29, 0x1c0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_BlowCorn);
+float MB_randRot() __asm__("MB_randRot");
+void GetMobyBangleStats(MobyInstance *pMoby, int &bangle_bits, int &bangle_cnt) __asm__("GetMobyBangleStats");
+MobyInstance *CS_SpawnChunk(MobyInstance *pParent, int type, int oClass, int bangle_num, vec4 pos, vec4f rot, vec4 vel, float rotSpeed_dps, float gravity_mps, char sound, int chunkTimer, bool ignoreCPU, int pvarSize, int flags) __asm__("CS_SpawnChunk");
+int *MobyGetInterface(int oClass, int id) __asm__("MobyGetInterface");
+
+typedef void (*cornFlame_t)(int count, MobyInstance **chunks, int percent, int a, int b, float scale, float c);
+
+/* Not byte-exact yet: 218 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_BlowCorn) void MB_BlowCorn(MobyInstance *pMoby, int cornMask, vec4 momentum, float minXY_mps, float maxXY_mps, float minZ_mps, float maxZ_mps, unsigned char sound, float gravity, float rotSpeed, int chunkTimer, bool ignoreCPU, int flameMode, int flamePercent, float flameScale, int unused0, int unused1, float unused2, MobyInstance *pParent, int flags)
+{
+	MobyInstance *chunkList[16];
+	vec4f rot;
+	int bangleBits;
+	int bangleCnt;
+	vec4 vel;
+	vec4 mom;
+	vec4 vel2;
+	int n = 0;
+	int i;
+
+	if (!pParent)
+		pParent = pMoby;
+	mom = momentum;
+	for (i = 0; i < 15; i++) {
+		float ang;
+		float spd;
+		s128 sc;
+		float s;
+		float c;
+		float rotR;
+		float gravR;
+		MobyInstance *ret;
+
+		if (!((cornMask >> i) & 1))
+			continue;
+		GetMobyBangleStats(pMoby, bangleBits, bangleCnt);
+		ang = MB_randRot();
+		spd = MB_randRange(minXY_mps, maxXY_mps) * (1.0f / 60.0f);
+		sc = vecSinCos(vecFromBits(vecFromFloatFree(ang)));
+		s = vecXFloat(sc);
+		c = vecXFloat(wordsYzxFree(sc));
+		rot.x = s;
+		rot.y = c;
+		vel.v = vecCopyXyzFree(vel.v, wordsJoinLowFree(wordsMergeLowFree(0, 0), wordsMergeLowFree(floatBits(s * spd), floatBits(c * spd))));
+		{
+			s128 zb = vecFromBits(floatBits(MB_randRange(minZ_mps, maxZ_mps) * (1.0f / 60.0f)));
+			s128 v = vel.v;
+			VU0_ASM("vaddx.z %0, vf0, %1x" : "+j"(v) : "j"(zb));
+			vel.v = v;
+		}
+		if (SphericalWorld) {
+			s128 acc;
+			s128 v = vel.v;
+			acc = accMulXToken(pMoby->rMtx.m_v0.v, v);
+			acc = accMaddY(acc, pMoby->rMtx.m_v1.v, v);
+			acc = accMaddZ(acc, pMoby->rMtx.m_v2.v, v);
+			VU0_ASM("vmaddw.xyzw %0, vf0, %1w" : "=j"(v) : "j"(v), "j"(acc));
+			vel.v = v;
+		}
+		VU0_ASM("vadd.xyz %0, %1, %2" : "=j"(vel2.v) : "j"(vel.v), "j"(mom.v));
+		vel = vel2;
+		if (rotSpeed == -1.0f)
+			rotR = MB_randRange(200.0f, 350.0f);
+		else
+			rotR = MB_randRange(rotSpeed * 0.75f, rotSpeed * 1.25f);
+		if (gravity == -1.0f)
+			gravR = MB_randRange(10.0f, 20.0f);
+		else
+			gravR = MB_randRange(gravity * 0.75f, gravity * 1.25f);
+		if (chunkTimer > 0xb4)
+			chunkTimer = MB_randRangeInt(0xb4, chunkTimer);
+		*(s128 *)&rot = *(s128 *)&pMoby->rot;
+		ret = CS_SpawnChunk(pParent, 2, pMoby->oClass, i, pMoby->pos, rot, vel2, rotR, gravR, sound, chunkTimer, ignoreCPU, 0x80, flags);
+		chunkList[n] = ret;
+		if (ret)
+			n++;
+	}
+	if (flameMode) {
+		int *iface = MobyGetInterface(0x1cd7, 4);
+		if (iface)
+			((cornFlame_t)iface[0])(n, chunkList, flamePercent, 7, 5, flameScale, -100000.0f);
+	}
+}
 
 GAME_SAVE_GPR128_PRIMER(mobyutil_SaveGpr128Primer);
 GAME_SECTION(MB_BlowFlamingCorn) void MB_BlowFlamingCorn(MobyInstance *pMoby, int cornMask, vec4 momentum, int flameMode, int flamePercent, float flameScale, float minXY_mps, float maxXY_mps, float minZ_mps, float maxZ_mps, unsigned char sound, float gravity, float rotSpeed, int chunkTimer, bool ignoreCPU, MobyInstance *pParent)
@@ -2449,7 +3964,123 @@ GAME_SECTION(MB_InitializeCommandCache) void MB_InitializeCommandCache()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_DrawDestroyIcon);
+extern Cuboid *Cuboids __asm__("Cuboids");
+void MB_DrawDestroyIcon(moby *pMoby) __asm__("MB_DrawDestroyIcon");
+void SetIconTexture(void *, int, int) __asm__("SetIconTexture");
+
+/* Not byte-exact yet: 157 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_DrawDestroyIcon) void MB_DrawDestroyIcon(moby *pMoby)
+{
+	CommandVars *cVars;
+	s128 mat[4];
+	s128 tmp[2];
+	vec4 pos[1];
+	int icon;
+	unsigned int rgba;
+	float s;
+	int i;
+	vec4 *pPos = pos;
+	cVars = (CommandVars *)MB_GetCommandVars(pMoby);
+	if (!cVars || cVars->spot < 0 || cVars->commandType != 2 || !*(unsigned char *)&cVars->active) return;
+	icon = CMD_CommandData[2].icon;
+	if (!icon) return;
+	rgba = CMD_CommandData[2].color;
+	s = FastSin(((float)(worldUpdateTime % 90) / 90.0f) * 6.2831855f - 3.1415927f);
+	{
+		register s128 half __asm__("vf2") = vecFromBitsFree(0x3f000000);
+		register s128 p __asm__("vf1");
+		p = Cuboids[cVars->spot].pos.v;
+		pPos->v = p;
+		p = vecAddZFree(p, half);
+		pPos->v = p;
+	}
+	rgba = (rgba & 0xffffff) | ((int)((s + 1.0f) * 0.5f * 191.0f + 64.0f) << 24);
+	SetIconTexture(&FXRegStripXYZ, icon, 0);
+	SetBlendModeFX(&FXRegStripXYZ, 0, 1, 1);
+	FXRegStripRGBA[0] = rgba;
+	FXRegStripRGBA[1] = rgba;
+	FXRegStripRGBA[2] = rgba;
+	FXRegStripRGBA[3] = rgba;
+	FastMemCopy(FXRegStripST, FXQuadBaseSTValuesLa + 0x60, 0x20);
+	{
+		register s128 one __asm__("vf1");
+		register s128 sc __asm__("vf3");
+		register s128 push __asm__("vf2");
+		register s128 r0 __asm__("vf4");
+		register s128 r1 __asm__("vf5");
+		register s128 r2 __asm__("vf6");
+		register s128 r0c __asm__("vf7");
+		register s128 sq __asm__("vf2");
+		register s128 p __asm__("vf2");
+		register s128 pp __asm__("vf1");
+		s128 *cm;
+		s128 acc;
+		int ret;
+		cm = &CameraGlowRows[2];
+		one = vecOneFree();
+		r0 = cm[0];
+		sq = vecSquareNewFree(r0);
+		{
+			register long zero __asm__("$0");
+			register s32 raw __asm__("$5");
+			register s32 praw __asm__("$3");
+			float npf = -0.5f;
+			float scale = 1.0f;
+			FLOAT_BITS_REG(praw, npf);
+			FLOAT_BITS_REG(raw, scale);
+			VU0_OP("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(sq));
+			{
+				register long bits __asm__("$5") = raw + zero;
+				VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+				r2 = cm[2];
+				r1 = cm[1];
+				push = vecFromBitsFree(praw);
+				sc = vecFromBitsFree(bits);
+			}
+		}
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(r0c) : "j"(r0));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r2) : "j"(sc));
+		qRsqrt(push, one);
+		ret = vecBitsFree(one);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r1) : "j"(sc));
+		tmp[0] = one;
+		if (ret) {
+			qWait();
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(p) : "j"(r0c));
+			p = qScale3(p);
+		} else {
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(p) : "j"(r0));
+			p = vecClear3Free(p);
+		}
+		pp = pPos->v;
+		{
+			register int ob __asm__("$3") = 0x3f800000;
+			register long wbits __asm__("$2");
+			register s128 q __asm__("$2");
+			MMI_OP("dsll32 %0, %1, 0" : "=r"(wbits) : "r"(ob));
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(q) : "r"(wbits));
+			p = vecAdd3(p, pp);
+			pp = vecFromBitsFree(q);
+			p = vecCopyWFree(p, pp);
+		}
+		mat[0] = r0;
+		mat[3] = p;
+		mat[1] = r1;
+		mat[2] = r2;
+	}
+	for (i = 0; i < 4; i++) {
+		register s128 c __asm__("vf3") = FXQuadSquareCoords[i];
+		s128 acc;
+		s128 out;
+		acc = accMulXTokenFree(mat[0], c);
+		acc = accMaddYFree(acc, mat[1], c);
+		acc = accMaddZFree(acc, mat[2], c);
+		VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(out) : "j"(mat[3]), "j"(c), "j"(acc));
+		tmp[0] = out;
+		FXRegStripXYZ[i] = out;
+	}
+	DrawQuadFX(&FXRegStripXYZ, 1);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindVisibleContextCommand);
 
@@ -2671,7 +4302,65 @@ GAME_SECTION(Bot_GetGlobalComm) Bot_Communication *Bot_GetGlobalComm()
 	return &Bot_Comm_Instance;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", Bot_ResetGlobalComm);
+extern int Level __asm__("Level");
+extern int mf_activeMissionIndex __asm__("mf_activeMissionIndex");
+void GUI_SetHudPanelVisibility(int, int, bool) __asm__("GUI_SetHudPanelVisibility");
+void Bot_ResetGlobalComm() __asm__("Bot_ResetGlobalComm");
+/* Not byte-exact yet: 29 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Bot_ResetGlobalComm) void Bot_ResetGlobalComm()
+{
+	Bot_Comm_Instance.initialized = 1;
+	Bot_Comm_Instance.lastRoleUpdate = -1;
+	Bot_Comm_Instance.nextIndex = 0;
+	Bot_Comm_Instance.isLocked = 0;
+	Bot_Comm_Instance.ignoreVehicles = 0;
+	register s128 dir __asm__("vf1");
+	register s128 k __asm__("vf2");
+	if (MyHero->pMoby) {
+		dir = MyHero->pMoby->rMtx.m_v0.v;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(k) : "r"(0x3c888889));
+	} else {
+		int one = luiBits(0x3f80);
+		int y = zeroBits();
+		s128 xy = wordsMergeLowNewFree(y, one);
+		int z = zeroBits();
+		s128 zw;
+		MMI_OP("pextlw %0, $0, %1" : "=r"(zw) : "r"(z));
+		s128 v = wordsJoinLowFree(zw, xy);
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(dir) : "r"(v));
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(k) : "r"(0x3c888889));
+	}
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(dir) : "j"(k));
+	Bot_Comm_Instance.heroMovement.v = dir;
+	Bot_Comm_Instance.botActive = 0;
+	Bot_Comm_Instance.lastAttackMsg = -1000;
+	Bot_Comm_Instance.nextSpeaker = MB_randRangeInt(1, 2);
+	{
+		vec4 *pPos = Bot_Comm_Instance.formationPos;
+		IssuedCommand **ppCmd = Bot_Comm_Instance.botCommands;
+		int i = 3;
+		vecStoreZero(Bot_Comm_Instance.heroProjection.v);
+		do {
+			vecStoreZero(pPos->v);
+			i--;
+			ppCmd[4] = 0;
+			pPos++;
+			*ppCmd = 0;
+			ppCmd++;
+		} while (-1 < i);
+	}
+	{
+		int i = 0;
+		do {
+			Bot_Comm_Instance.botAbilities[i] = BotSave.botUpgrades[i] != 0;
+			i++;
+		} while (i < 0x11);
+	}
+	if (Level == 0xb && mf_activeMissionIndex == 2)
+		Bot_Comm_Instance.ignoreVehicles = 1;
+	if (g_gameType == 0 && g_gameRules == 0)
+		GUI_SetHudPanelVisibility(0, 8, false);
+}
 
 JUNK_ASM(func_0047D6A8,
 	"\tsb $4, 0x1($2)\n"
@@ -2687,7 +4376,65 @@ JUNK_ASM(func_0047D6A8,
 	"\taddiu $29, $29, 0x150\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetShadowSurface);
+typedef struct shadowVolume {
+	/* 0x00 */ s128 a;
+	/* 0x10 */ s128 b;
+} shadowVolume_t;
+
+int GetMobyShadowVolumes(MobyInstance *pMoby, vec4 *pVolumes) __asm__("GetMobyShadowVolumes");
+
+/* v.w as a float: the high doubleword, rotated so w lands in the low word. */
+static inline float vecWFloatGpr(s128 v)
+{
+	s128 tmp1;
+	s128 tmp2;
+	float ret;
+	MMI_OP("pcpyud %0, %1, %1" : "=r"(tmp1) : "r"(v));
+	MMI_OP("prot3w %0, %1" : "=r"(tmp2) : "r"(tmp1));
+	MMI_OP("mtc1 %1, %0" : "=f"(ret) : "r"(tmp2));
+	return ret;
+}
+
+float MB_GetShadowSurface(MobyInstance *pMoby) __asm__("MB_GetShadowSurface");
+/* Not byte-exact yet: 29 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_GetShadowSurface) float MB_GetShadowSurface(MobyInstance *pMoby)
+{
+	int shadowCount;
+	float totalShadowArea;
+	float rad;
+	int i;
+
+	if (!pMoby) return 0.0f;
+	shadowCount = GetMobyShadowVolumes(pMoby, (vec4 *)0x70000000);
+	if ((unsigned int)(shadowCount - 1) >= 0x40) {
+		rad = pMoby->bSphere.rad * 0.0009765625f;
+		return rad * 12.566371f * rad;
+	}
+	totalShadowArea = 0.0f;
+	for (i = 0; i < shadowCount; i++) {
+		s128 a = ((shadowVolume_t *)0x70000000)[i].a;
+		s128 bGpr = ((shadowVolume_t *)0x70000000)[i].b;
+		float r2 = vecWFloatGpr(bGpr);
+		float r1 = vecWFloatGpr(vecToGprFree(a));
+		float area;
+		if (r2 == 0.0f) {
+			area = r1 * 12.566371f * r1;
+		} else {
+			struct {
+				/* 0x00 */ s128 d;
+				/* 0x10 */ s128 q;
+			} frame;
+			float r;
+			s128 b;
+			s128 d;
+			s128 one;
+			float dist;
+			r = (r1 + r2) * 0.5f; float s1 = r1 * 6.2831855f * r1; float s2 = r2 * 6.2831855f * r2; one = vecOneFree(); VU0_OP("qmtc2.ni %1, %0" : "=j"(b) : "r"(bGpr)); d = vecSub3Free(a, b); d = vecSquareSelfFree(d); d = vecSum3SelfFree(d, one); qSqrt(d); vecStore(frame.d, d); totalShadowArea = totalShadowArea + s1 + s2; d = qWaitRead(); dist = vecXFloat(vecToGprFree(d)); vecStore(frame.q, d); area = dist * 3.1415927f * 2.0f * r;
+		}
+		totalShadowArea += area;
+	}
+	return totalShadowArea;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_GetRandomShadowPoints);
 

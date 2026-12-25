@@ -250,7 +250,29 @@ JUNK_ASM(func_004E7A68,
 	"\tsw $2, 0x0($28)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/vuchain", VU1_setScissor);
+extern fsAABuff aaBuff __asm__("aaBuff");
+void VU1_setScissor(int left, int right, int top, int bot) __asm__("VU1_setScissor");
+
+/* Not byte-exact yet: 37 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(VU1_setScissor) void VU1_setScissor(int left, int right, int top, int bot)
+{
+	long l = left >? 0;
+	long r = right <? aaBuff.drawW - 1;
+	long t = top >? 0;
+	long b = bot <? aaBuff.drawH - 1;
+	(*vu1_bufPtr)[0] = 0x10000002;
+	(*vu1_bufPtr)[1] = 0;
+	(*vu1_bufPtr)[2] = 0;
+	(*vu1_bufPtr)[3] = 0x50000002;
+	vu1_bufPtr[1][0] = 0x8001;
+	vu1_bufPtr[1][1] = 0x10000000;
+	vu1_bufPtr[1][2] = 0xe;
+	vu1_bufPtr[1][3] = 0;
+	*(u64 *)vu1_bufPtr[2] = l | r << 16 | t << 32 | b << 48;
+	vu1_bufPtr[2][2] = 0x40;
+	vu1_bufPtr[2][3] = 0;
+	vu1_bufPtr = vu1_bufPtr + 3;
+}
 
 GAME_SECTION(VU1_texFlush) void VU1_texFlush()
 {

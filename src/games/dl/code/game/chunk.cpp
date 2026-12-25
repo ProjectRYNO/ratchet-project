@@ -10,7 +10,10 @@
 int CS_RodType_Move(moby *pMoby) __asm__("CS_RodType_Move");
 int CS_BallsType_Move(moby *pMoby) __asm__("CS_BallsType_Move");
 s128 MB_GetWorldSpaceVector(moby *pMoby) __asm__("MB_GetWorldSpaceVector");
-void GetMobyCornVerts(moby *pMoby, vec4 &bSphere, vec4 *pVerts, int bangle) __asm__("GetMobyCornVerts");
+int GetMobyCornVerts(moby *pMoby, vec4 &bSphere, vec4 *pVerts, int bangle) __asm__("GetMobyCornVerts");
+void GetMobyBangleVolume(moby *pMoby, int bangle_index, vec4 &bsphere) __asm__("GetMobyBangleVolume");
+s128 MB_GetLocalSpaceVector(moby *pMoby, s128 vector, mtx4 *pInvMtx) __asm__("MB_GetLocalSpaceVector");
+void CS_InitChunk(moby *pMoby, int type, int bangle_num, vec4 &vel, vec4 &rotQuat, float gravity_mps, char sound, int chunkTimer, int flags) __asm__("CS_InitChunk");
 int CS_BlockType_Move(moby *pMoby) __asm__("CS_BlockType_Move");
 int CS_SphereType_Move(moby *pMoby) __asm__("CS_SphereType_Move");
 int CS_UpdateChunk(moby *pMoby) __asm__("CS_UpdateChunk");
@@ -73,7 +76,74 @@ int CS_ReflectVector(vec4 &vec, vec4 &normal, vec4 &grav, float damp, float drag
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_SpawnChunk);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_InitChunk);
+static inline s128 chunkCMFromBSphere(moby *pMoby, ChunkVars *pVar)
+{
+	s128 scale = vecFromBits(0x3a800000);
+	s128 cm = vecLoad(*(s128 *)&pMoby->bSphere);
+	s128 w;
+	long wHigh;
+	cm = vecScale3(cm, scale);
+	vecStore(pVar->CM, cm);
+	wHigh = (long)floatBits(pMoby->bSphere.rad * (1.0f / 1024.0f)) << 32;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(wHigh));
+	w = vecFromBits(w);
+	cm = vecCopyW(cm, w);
+	vecStore(pVar->CM, cm);
+	return cm;
+}
+
+static inline void chunkSetLocalCM(moby *pMoby, ChunkVars *pVar, s128 cm)
+{
+	cm = vecSub3(cm, vecLoad(pMoby->pos.v));
+	vecStore(pVar->CM, cm);
+	pVar->CM = MB_GetLocalSpaceVector(pMoby, cm, 0);
+}
+
+/* Not byte-exact yet: 81 instruction words differ from retail (scheduling: retail sets the MB_GetLocalSpaceVector arguments inside each case, so its cross-jumped tail starts at the vsub). */
+GAME_SECTION(CS_InitChunk) void CS_InitChunk(moby *pMoby, int type, int bangle_num, vec4 &vel, vec4 &rotQuat, float gravity_mps, char sound, int chunkTimer, int flags)
+{
+	ChunkVars *pVar;
+	pMoby->collData = 0;
+	pVar = (ChunkVars *)pMoby->pVar;
+	pMoby->modeBits |= 0x100;
+	pVar->vel = vel.v;
+	pVar->rotQuat = rotQuat.v;
+	pVar->bounceDamp = 0.45f;
+	pVar->bounceDrag = 0.033333335f;
+	pVar->spinDamp = 0.5f;
+	pVar->spinDrag = 0.0130899707f;
+	pVar->gravity = gravity_mps * 0.00027777778f;
+	pVar->rotGravity = 0.00174532935f;
+	pVar->timer = chunkTimer;
+	pVar->sound = sound;
+	pVar->flags = flags;
+	pVar->chunkType = type;
+	pVar->numVerts = 0;
+	pVar->numPivots = 0;
+	pVar->vertList = 0;
+	switch (type) {
+	case 0:
+		chunkSetLocalCM(pMoby, pVar, chunkCMFromBSphere(pMoby, pVar));
+		break;
+	case 2:
+		pVar->bangle_num = bangle_num;
+		pMoby->bangles = 1 << bangle_num | 0x8000;
+		pVar->numVerts = GetMobyCornVerts(pMoby, *(vec4 *)&pVar->CM, (vec4 *)pVar->vertList, bangle_num);
+		chunkSetLocalCM(pMoby, pVar, vecLoad(pVar->CM));
+		break;
+	case 3:
+		chunkSetLocalCM(pMoby, pVar, chunkCMFromBSphere(pMoby, pVar));
+		break;
+	case 1: {
+		vec4 bSphere;
+		pVar->bangle_num = bangle_num;
+		pMoby->bangles = 1 << bangle_num | 0x8000;
+		GetMobyBangleVolume(pMoby, bangle_num, bSphere);
+		chunkSetLocalCM(pMoby, pVar, vecLoad(bSphere.v));
+		break;
+	}
+	}
+}
 
 GAME_SECTION(CS_UpdateChunk) int CS_UpdateChunk(moby *pMoby)
 {
@@ -136,7 +206,79 @@ GAME_SECTION(CS_UpdateChunk) int CS_UpdateChunk(moby *pMoby)
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_BlockType_Move);
+void CS_MovePivot(moby *pMoby) __asm__("CS_MovePivot");
+int CS_DoCollision(moby *pMoby) __asm__("CS_DoCollision");
+void CS_AddRotationVel(moby *pMoby, s128 *rotVel, vec4 *rotQuat) __asm__("CS_AddRotationVel");
+s128 MB_FindGravity(vec4 referencePos, int up) __asm__("MB_FindGravity");
+int sound_MobyPlay(int, int, moby *) __asm__("sound_MobyPlay");
+void sound_SetOffset(short, s128 *) __asm__("sound_SetOffset");
+
+int CS_BlockType_Move(moby *pMoby) __asm__("CS_BlockType_Move");
+/* Not byte-exact yet: 37 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_BlockType_Move) int CS_BlockType_Move(moby *pMoby)
+{
+	ChunkVars *pVar = (ChunkVars *)pMoby->pVar;
+	int coll;
+	vec4 rotQuat;
+	vec4 grav;
+	int channel;
+	if (pVar->numPivots >= 3) return 1;
+	if (pVar->numPivots != 0)
+		CS_MovePivot(pMoby);
+	else
+		CS_MoveFree(pMoby);
+	coll = CS_DoCollision(pMoby);
+	if (coll != -1) {
+		{
+			s128 tmp[2];
+			vec4 unit;
+			vec4 *p = &unit;
+			s128 one = vecOneFree();
+			register s128 v __asm__("vf1") = CollOutput.normal.v;
+			s128 prod;
+			register s128 sum __asm__("vf2");
+			register s64 len __asm__("$2");
+			prod = vecSquareFree(v);
+			accSum2(prod);
+			sum = accAddZAny(one, prod);
+			unit.v = v;
+			len = vecBits(sum);
+			tmp[0] = sum;
+			qInvSqrt(sum);
+			if (len) {
+				qWait();
+				v = p->v;
+				v = qScale3Free(v);
+				p->v = v;
+			} else {
+				v = vecZero3Free();
+				tmp[1] = v;
+				unit.v = v;
+			}
+			CollOutput.normal = unit;
+		}
+		channel = -1;
+		{
+			s128 a = pVar->vel;
+			s128 n = CollOutput.normal.v;
+			s128 r;
+			VU0_OP("vopmula.xyz ACC, %1, %2" : "=j"(r) : "j"(a), "j"(n));
+			VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(r) : "j"(n), "j"(a));
+			rotQuat.v = r;
+		}
+		CS_AddRotationVel(pMoby, &pVar->rotQuat, &rotQuat);
+		grav.v = MB_FindGravity(pMoby->pos, 1);
+		if (CS_ReflectVector(*(vec4 *)&pVar->vel, CollOutput.normal, grav, pVar->bounceDamp, pVar->bounceDrag) == 0) {
+			if ((unsigned char)pVar->sound != 0xff && pVar->numPivots == 0)
+				channel = sound_MobyPlay((unsigned char)pVar->sound, 0, pMoby);
+			CS_AttachPivot(pMoby, coll, grav.v);
+		} else if ((unsigned char)pVar->sound != 0xff) {
+			channel = sound_MobyPlay((unsigned char)pVar->sound, 0, pMoby);
+		}
+		if (channel != -1) sound_SetOffset(channel, &pVar->CM);
+	}
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_SphereType_Move);
 
@@ -552,4 +694,38 @@ GAME_SECTION(CS_ReflectVector) int CS_ReflectVector(vec4 &vec, vec4 &normal, vec
 		".set at\n.set reorder\n" GAME_ASM_TAIL(CS_ReflectVector) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_UnPackCollData);
+static inline s128 vecCopyW1(s128 v)
+{
+	VU0_OP("vmove.w %0, vf0" : "+j"(v));
+	return v;
+}
+/* Not byte-exact yet: 37 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_UnPackCollData) int CS_UnPackCollData(moby *pMoby, vec4 *collVerts, int maxCollVerts)
+{
+	int *collData = (int *)pMoby->pClass->collision;
+	int vert_cnt;
+	short *verts;
+	float vertScale;
+	int i;
+	if (!collData)
+		return 0;
+	vert_cnt = collData[3] / 8;
+	verts = (short *)((char *)collData + collData[1] + 0x10);
+	vertScale = pMoby->scale * 0.0009765625f;
+	if (vert_cnt > maxCollVerts)
+		vert_cnt = maxCollVerts;
+	for (i = 0; i < vert_cnt; i++) {
+		register s128 sc __asm__("vf3") = vecFromBitsFree(vecFromFloatFree(vertScale));
+		register s128 tmp __asm__("vf1") = vec4Set(verts[0], verts[1], verts[2], 0);
+		register s128 v __asm__("vf2") = collVerts[i].v;
+		register s128 r __asm__("vf1");
+		v = vecCopyXyzFree(v, tmp);
+		r = vecCopy(v);
+		r = vecScale3Free(r, sc);
+		((volatile s128 *)collVerts)[i] = r;
+		r = vecCopyW1(r);
+		collVerts[i].v = r;
+		verts += 4;
+	}
+	return vert_cnt;
+}

@@ -3,7 +3,10 @@
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
+#include "mobyfunc.h"
+#include "mobyanim_c.h"
 #include "move.h"
+#include "FXSpawn.h"
 
 struct COLL_DAM_OUT;
 MoveVars_V2 *MB_GetMoveVars(moby *) __asm__("MB_GetMoveVars_2");
@@ -279,7 +282,104 @@ GAME_SECTION(MVE_GetBoundArea) int MVE_GetBoundArea(moby *pMoby, MoveVars_V2 *pM
 	return -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_DrawImpactEffect);
+TargetVars *MB_getTargetVars(moby *) __asm__("MB_getTargetVars");
+/* FXUtilsInterface::DrawPinchDistort; the interface object sits 8 bytes into FXSpawn. */
+void FXU_DrawPinchDistort(void *pFX, mtx4 *matrix, int iSectors, float fPinchFactor, float fRot, int iEdgeRGBA, int iCenterRGBA, int iMaskEdgeRGBA, int iMaskCenterRGBA, int maskTex, int bufferTex) __asm__("DrawPinchDistort");
+/* (0, 0, 1, 0). */
+static inline s128 mveUnitZ()
+{
+	s128 res;
+	VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(res));
+	return res;
+}
+/* Normalize *p in memory, as retail's inlined vec4 normalize does. The first call keeps
+   the squared length in a copy of one and stores it after starting the rsqrt; the second
+   sums into the squares and stores it first. */
+static inline void mveNormalize(vec4 *p, s128 v, s128 one, s128 *tmp, int first)
+{
+	s128 prod = vecSquareFree(v);
+	s128 sum;
+	register s64 len __asm__("$2");
+	accSum2(prod);
+	if (first) {
+		sum = accAddZ(one, prod);
+		len = vecBits(sum);
+		qInvSqrt(sum);
+		tmp[0] = sum;
+	} else {
+		sum = prod;
+		VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sum) : "j"(one));
+		len = vecBits(sum);
+		tmp[0] = sum;
+		qInvSqrt(sum);
+	}
+	if (len) {
+		qWait();
+		v = p->v;
+		v = qScale3Free(v);
+		p->v = v;
+	} else {
+		v = vecZero3Free();
+		p->v = v;
+		tmp[1] = v;
+	}
+}
+void MVE_DrawImpactEffect(moby *pMoby) __asm__("MVE_DrawImpactEffect");
+/* Not byte-exact yet: 123 instruction words differ from retail (scheduling: retail interleaves the target-height and velocity offset of the matrix origin with the first normalize, and VU register assignment differs). */
+GAME_SECTION(MVE_DrawImpactEffect) void MVE_DrawImpactEffect(moby *pMoby)
+{
+	MoveVars_V2 *pMVars = MB_GetMoveVars(pMoby);
+	ReactVars *pRVars = MB_getReactVars(pMoby);
+	TargetVars *pTVars = MB_getTargetVars(pMoby);
+	if (pRVars && pMVars && pTVars) {
+		mtx4 mtx;
+		/* A one-element array, so up gets its stack slot ahead of the normalize temporaries. */
+		vec4 up[1];
+		{
+		s128 tmp[2];
+		vec4 fwd;
+		vec4 side;
+		mtx4 *pMtx = &mtx;
+		float fPinchFactor = (float)pRVars->effectTimers[4] / 6.0f;
+		s128 pos = pMoby->pos.v;
+		s128 upv = mveUnitZ();
+		s128 back = vecSub3(vecCopy(pos), pMVars->vel.v);
+		s128 dir = vecSub3(vecCopy(pos), back);
+		up[0].v = upv;
+		s128 one = vecOneFree();
+		s128 upc = vecCopy(upv);
+		pos = vecAddZ(pos, vecFromBits(pTVars->targetHeight));
+		pos = vecSub3(pos, vecScale3(pMVars->vel.v, vecFromBits(0x41200000)));
+		fwd.v = dir;
+		mveNormalize(&fwd, dir, one, tmp, 1);
+		{
+			s128 f = fwd.v;
+			s128 s = vecCopy(f);
+			VU0_OP("vopmula.xyz ACC, %0, %1" : : "j"(upc), "j"(f));
+			VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(s) : "j"(upc));
+			side.v = s;
+			mveNormalize(&side, s, one, tmp, 0);
+			s = side.v;
+			{
+				float scale = (1.0f - fPinchFactor) * 3.0f;
+				VU0_OP("vopmula.xyz ACC, %0, %1" : : "j"(f), "j"(s));
+				pMtx->m_v3.v = pos;
+				pMtx->m_v0.v = f;
+				pMtx->m_v1.v = s;
+				VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(s) : "j"(f));
+				pMtx->m_v2.v = s;
+				{
+					s128 k = vecFromBits(vecFromFloatFree(scale));
+					mtx.m_v0.v = vecScale3Free(mtx.m_v0.v, k);
+					mtx.m_v1.v = vecScale3Free(mtx.m_v1.v, k);
+					mtx.m_v2.v = vecScale3Free(mtx.m_v2.v, k);
+				}
+			}
+		}
+		FXU_DrawPinchDistort((char *)&FXSpawn + 8, pMtx, 8, fPinchFactor, 0.0f, 0x7f808080, 0x7f808080, 0x80808080, 0x80808080, 0x4d, -1);
+		}
+	}
+}
 
 JUNK_ASM(func_00483648,
 	"\taddiu $29, $29, 0x170\n"
@@ -289,7 +389,68 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_GetGroundInfo
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_Collision2);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_MoveSystemInit);
+void MB_snapAnim(MobyInstance *, int, float) __asm__("MB_snapAnim");
+int MB_MoveSystemInit(moby *) __asm__("MB_MoveSystemInit");
+/* Not byte-exact yet: 108 instruction words differ from retail (retail hoists 60.0f into $f20 but rematerializes the other loop constants; the goto loop keeps them all in the loop). */
+GAME_SECTION(MB_MoveSystemInit) int MB_MoveSystemInit(moby *pMoby)
+{
+	MoveVars_V2 *pMoveVars = MB_GetMoveVars(pMoby);
+	if (!pMoveVars) return 0;
+	pMoby->modeBits |= 0x100;
+	pMoveVars->effectorFlags = 0x3f;
+	pMoveVars->elv_state = 1;
+	pMoveVars->flags = 0x3278;
+	pMoveVars->internalFlags = 0x800;
+	pMoveVars->moveDamper = 1.0f;
+	pMoveVars->bodyAngularSpeed = 0.0f;
+	pMoveVars->linearSpeed = 0.0f;
+	pMoveVars->linearLimit = 0.0f;
+	pMoveVars->pAttach = 0;
+	pMoveVars->attachJoint = -1;
+	pMoveVars->arrestedTimer = 0;
+	pMoveVars->lostTimer = 0;
+	pMoveVars->moveDamperTimer = 0;
+	float facing = pMoby->rot.z;
+	pMoveVars->legFacing = facing;
+	pMoveVars->blend = 10;
+	pMoveVars->attachGroupCache = -1;
+	pMoveVars->passThruSurfaceType = -1;
+	pMoveVars->avoidHotspots = 0x395b;
+	pMoveVars->passThruHotspots = 0x2003;
+	pMoveVars->slopeLimit = 1.0471976f;
+	pMoveVars->gravity = 20.0f;
+	pMoveVars->bodyFacing = facing;
+	pMoveVars->groupCache = -1;
+	pMoveVars->effectorOverrideList = 0;
+	pMoveVars->effectorOverrideCount = 0;
+	pMoveVars->passThruSurface = 0.0f;
+	vecStoreZero(pMoveVars->arrestedPos.v);
+	vecStoreZero(pMoveVars->vel.v);
+	vecStoreZero(pMoveVars->jumpVel.v);
+	vecStoreZero(pMoveVars->groundNormal.v);
+	int i;
+	MoveAnimData *pAnim;
+	i = 0;
+	if (((MoveMobyClass *)pMoby->pClass)->seqCnt <= 0) return 1;
+loop:
+	pAnim = ((MoveMobyClass *)pMoby->pClass)->seqs[i]->pInfo->pData;
+	if (pAnim) {
+		if (!MB_GetAnimData(pMoby)) MB_snapAnim(pMoby, i, 0.0f);
+		if (!(pAnim->flags & 0x80000000)) {
+			pAnim->flags |= 0x80000000;
+			pAnim->speed = fabsf(pAnim->speed / 60.0f);
+			pAnim->turnSpeed = pAnim->turnSpeed / 60.0f;
+		}
+		if ((*(unsigned int *)pAnim & 0xff0000ff) == 0x1000000) pMoveVars->internalFlags |= 0x10000;
+		if (pAnim->dir == 1) pMoveVars->internalFlags |= 1;
+		else if ((unsigned char)(pAnim->dir - 2) < 2) pMoveVars->internalFlags |= 2;
+		if (pAnim->react == 2) pMoveVars->internalFlags |= 0x2000;
+		else if (pAnim->react == 3) pMoveVars->internalFlags |= 0x4000;
+		else if (pAnim->react == 4) pMoveVars->internalFlags |= 0x8000;
+	}
+	if (++i < ((MoveMobyClass *)pMoby->pClass)->seqCnt) goto loop;
+	return 1;
+}
 
 GAME_SECTION(MB_InitCache) void MB_InitCache(moby *pMoby, MoveVarsAnimCache *pAnimCache)
 {
@@ -332,7 +493,23 @@ GAME_SECTION(MB_IncomingAnimationMayaFrame) float MB_IncomingAnimationMayaFrame(
 	return MobyMayaFrame(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_IncomingMayaFrameTrigger);
+/* Not byte-exact yet: 12 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_IncomingMayaFrameTrigger) int MB_IncomingMayaFrameTrigger(moby *pMoby, float frameTrig)
+{
+	float frameCurr = MB_IncomingAnimationMayaFrame(pMoby);
+	int iframeTrig = (int)(frameTrig * 4096.0f + 0.5f);
+	int iframeCurr = (int)(frameCurr * 4096.0f + 0.5f);
+	int iframePrev = (int)((frameCurr - pMoby->animSpeed * 0.5f) * 4096.0f + 0.5f);
+	int b;
+	if (pMoby->animSpeed < 0.0f) {
+		if (iframeTrig < iframeCurr) return 0;
+		b = iframeTrig < iframePrev;
+	} else {
+		if (iframeCurr < iframeTrig) return 0;
+		b = iframePrev < iframeTrig;
+	}
+	return b != 0;
+}
 
 GAME_SECTION(MB_SwitchToDeathState) void MB_SwitchToDeathState(moby *pMoby)
 {
@@ -409,7 +586,105 @@ GAME_SECTION(MB_MoveSystemUpdateReaction) void MB_MoveSystemUpdateReaction(moby 
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_MoveSystemUpdateAttach);
+float FastSubRots(float, float) __asm__("FastSubRots");
+void GetMobyJointMatrix(MobyInstance *pMoby, int index, mtx4 &mtx) __asm__("GetMobyJointMatrix");
+void GetMobyAmbientLights(moby *pMoby, int *r, int *g, int *b) __asm__("GetMobyAmbientLights");
+void SetMobyAmbientLights(moby *pMoby, int r, int g, int b) __asm__("SetMobyAmbientLights");
+
+void MB_MoveSystemUpdateAttach(MobyInstance *pMoby, MoveVars_V2 *pMoveVars) __asm__("MB_MoveSystemUpdateAttach");
+/* Not byte-exact yet: 79 instruction words differ from retail (stack slots of axis and q are swapped, and register allocation of the quaternion rotation). */
+GAME_SECTION(MB_MoveSystemUpdateAttach) void MB_MoveSystemUpdateAttach(MobyInstance *pMoby, MoveVars_V2 *pMoveVars)
+{
+	mtx4 rMtx;
+	s128 tmp[2];
+	vec4 q;
+	vec4 axis;
+	float bodyAngDiff;
+	int r;
+	int g;
+	int b;
+	bodyAngDiff = FastSubRots(pMoveVars->bodyFacing, pMoveVars->legFacing);
+	GetMobyJointMatrix(pMoby, pMoveVars->attachJoint, rMtx);
+	{
+		vec4 *p = &axis;
+		s128 one = vecOneFree();
+		register s128 v __asm__("vf2") = rMtx.m_v2.v;
+		s128 prod;
+		register s128 sum __asm__("vf1");
+		register s64 len __asm__("$2");
+		s128 row0;
+		prod = vecSquareFree(v);
+		accSum2(prod);
+		sum = accAddZAny(one, prod);
+		row0 = rMtx.m_v0.v;
+		len = vecBits(sum);
+		axis.v = v;
+		qInvSqrt(sum);
+		tmp[0] = sum;
+		if (len) {
+			qWait();
+			v = p->v;
+			v = qScale3Free(v);
+			p->v = v;
+		} else {
+			v = vecZero3Free();
+			tmp[1] = v;
+			axis.v = v;
+		}
+		{
+			s128 a = axis.v;
+			s128 sqrt2 = vecFromBitsFree(0x3fb504f3);
+			s128 zero;
+			s128 sc;
+			register s128 ang __asm__("vf15");
+			int scBits;
+			s128 qv;
+			s128 t;
+			VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(zero));
+			ang = vecFromBitsFree(floatBits(bodyAngDiff * 0.5f));
+			VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(scBits), "+j"(ang) : "i"(VU0_SIN_COS));
+			sc = vecFromBitsFree(scBits);
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(a) : "j"(sc));
+			VU0_OP("vsuby.w %0, %1, %2y" : "+j"(a) : "j"(zero), "j"(sc));
+			vecStore(q.v, a);
+			qv = vecLoad(q.v);
+			VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(qv) : "j"(sqrt2));
+			VU0_OP("vopmula.xyz ACC, %1, %2" : "=j"(t) : "j"(qv), "j"(row0));
+			VU0_OP("vmsubaw.xyz ACC, %1, %2w" : "+j"(t) : "j"(row0), "j"(qv));
+			VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(t) : "j"(row0), "j"(qv));
+			VU0_OP("vopmula.xyz ACC, %1, %2" : "=j"(sc) : "j"(qv), "j"(t));
+			VU0_OP("vmaddaw.xyz ACC, %1, vf0w" : "+j"(sc) : "j"(row0));
+			VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(row0) : "j"(t), "j"(qv), "j"(sc));
+			rMtx.m_v0.v = row0;
+		}
+	}
+	{
+		s128 r2 = vecLoad(rMtx.m_v2.v);
+		s128 r0 = vecLoad(rMtx.m_v0.v);
+		s128 acc;
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=j"(acc) : "j"(r2), "j"(r0));
+		VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(r0) : "j"(r2), "j"(acc));
+		rMtx.m_v1.v = r0;
+		if (pMoveVars->pAttach->modeBits & 0x8000) {
+			s128 neg = vecFromBitsFree(0xbf800000);
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(r0) : "j"(neg));
+			rMtx.m_v1.v = r0;
+		}
+	}
+	pMoveVars->pAttach->pos = rMtx.m_v3;
+	pMoveVars->pAttach->rMtx.m_v0 = rMtx.m_v0;
+	pMoveVars->pAttach->rMtx.m_v1 = rMtx.m_v1;
+	pMoveVars->pAttach->rMtx.m_v2 = rMtx.m_v2;
+	pMoveVars->pAttach->scale = pMoveVars->pAttach->pClass->gScale * (pMoby->scale / pMoby->pClass->gScale);
+	if (pMoby->modeBits & 1)
+		pMoveVars->pAttach->modeBits |= 1;
+	else
+		pMoveVars->pAttach->modeBits &= ~1;
+	GetMobyAmbientLights(pMoby, &r, &g, &b);
+	SetMobyAmbientLights(pMoveVars->pAttach, r, g, b);
+	if (pMoveVars->reaction_state)
+		pMoveVars->pAttach->animSpeed = pMoby->animSpeed;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_SpawnWaterSplash);
 
@@ -755,7 +1030,154 @@ GAME_SECTION(MB_UseLinearAnim) int MB_UseLinearAnim(float desiredSpeed, float co
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_GetBestAnimFast);
+int MB_GetBestAnimSlow(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn) __asm__("MB_GetBestAnimSlow");
+int MB_GetBestAnimFast(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn) __asm__("MB_GetBestAnimFast");
+
+/* cache[index], widened to the neighbouring entries (clamped to 0..max) until it overlaps animSelect or range steps are done. */
+static inline AnimCacheBitField gbaWiden(unsigned long *cache, int index, int max, int range, AnimCacheBitField animSelect)
+{
+	AnimCacheBitField bits = cache[index];
+	int i;
+	if (!(bits & animSelect)) {
+		i = 0;
+		do {
+			int hi;
+			int lo;
+			i++;
+			hi = index + i;
+			lo = index - i;
+			if (hi > max)
+				hi = max;
+			if (lo < 0)
+				lo = 0;
+			bits |= cache[hi] | cache[lo];
+		} while (!(bits & animSelect) && i < range);
+	}
+	return bits;
+}
+
+/* Walks the selected animations and keeps the one whose speeds best fit the request. */
+static inline int gbaPick(moby *pMoby, AnimCacheBitField animSelect, float desired_speed, float desired_turn)
+{
+	float bestLinSpeed = 0.0f;
+	float bestAngSpeed = 0.0f;
+	int bestIndex = -1;
+	int animIndex = 0;
+	for (; animSelect; animSelect >>= 1, animIndex++) {
+		if (animSelect & 1) {
+			float *pAnim = *(float **)((char *)pMoby->pClass->seqs[animIndex]->animInfo + 4);
+			float linearSpeed = pAnim[3] * (pMoby->scale / pMoby->pClass->gScale);
+			float angularSpeed = pAnim[4];
+			if (bestIndex < 0)
+				goto take;
+			if (linearSpeed == bestLinSpeed) {
+				if (angularSpeed != bestAngSpeed) {
+					if ((angularSpeed * desired_turn > 0.0f && bestAngSpeed * desired_turn <= 0.0f) ||
+						(angularSpeed == 0.0f && desired_turn == 0.0f && bestAngSpeed != 0.0f))
+						goto take;
+					if (angularSpeed * desired_turn > 0.0f && (desired_turn - angularSpeed) / (bestAngSpeed - angularSpeed) < 0.5f)
+						goto take;
+				}
+			} else if (desired_speed == 0.0f) {
+				if (desired_turn != 0.0f && bestAngSpeed == 0.0f && 0.0f < linearSpeed)
+					goto take;
+			} else if (MB_UseLinearAnim(desired_speed, bestLinSpeed, linearSpeed)) {
+			take:
+				bestAngSpeed = angularSpeed;
+				bestLinSpeed = linearSpeed;
+				bestIndex = animIndex;
+			}
+		}
+	}
+	return bestIndex;
+}
+
+/* Not byte-exact yet: 504 instruction words differ from retail (retail inlines the pick loop into both cache paths; ours shares one). */
+GAME_SECTION(MB_GetBestAnimFast) int MB_GetBestAnimFast(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn)
+{
+	MoveVarsAnimCache *pCache;
+	int desired_react;
+	int desired_act;
+	int desired_elv;
+	int desired_alert;
+	AnimCacheBitField animSelect;
+	AnimCacheBitField newAnimSelect;
+	AnimCacheBitField bits;
+	unsigned long *pReact;
+
+	if (pMoby == pMoveVars->pAttach)
+		pCache = pMoveVars->pAttachAnimCache;
+	else
+		pCache = pMoveVars->pAnimCache;
+	if (!pCache)
+		return MB_GetBestAnimSlow(pMoby, pMoveVars, desired_mot, desired_mot_dir, desired_speed, desired_turn);
+	desired_react = pMoveVars->reaction_state;
+	desired_act = pMoveVars->action_state;
+	desired_elv = pMoveVars->elv_state;
+	desired_alert = pMoveVars->alert_state;
+	if (pMoby == pMoveVars->pAttach) {
+		animSelect = pMoveVars->attachGroupCache;
+	} else if (!pMoveVars->pAttach || !desired_elv) {
+		animSelect = pMoveVars->groupCache;
+	} else {
+		animSelect = pMoveVars->groupCache;
+		pReact = &pCache->reactCache[desired_react];
+		newAnimSelect = animSelect & *pReact;
+		if (!newAnimSelect && desired_react > 0) {
+			do {
+				pReact--;
+				newAnimSelect = animSelect & *pReact;
+				desired_react--;
+				if (newAnimSelect)
+					break;
+			} while (desired_react > 0);
+		}
+		animSelect = newAnimSelect;
+		bits = gbaWiden(pCache->motCache, desired_mot, 4, 2, animSelect);
+		animSelect &= bits;
+		newAnimSelect = animSelect & pCache->dirCache[desired_mot_dir];
+		if (newAnimSelect)
+			animSelect = newAnimSelect;
+		newAnimSelect = animSelect & pCache->actCache[desired_act];
+		if (!newAnimSelect)
+			newAnimSelect = animSelect & pCache->actCache[0];
+		animSelect = newAnimSelect;
+		bits = gbaWiden(pCache->elvCache, desired_elv, 4, 5, animSelect);
+		animSelect &= bits;
+		bits = gbaWiden(pCache->alertCache, desired_alert, 3, 4, animSelect);
+		animSelect &= bits;
+		goto pick;
+	}
+	pReact = &pCache->reactCache[desired_react];
+	newAnimSelect = animSelect & *pReact;
+	if (!newAnimSelect && desired_react > 0) {
+		do {
+			pReact--;
+			newAnimSelect = animSelect & *pReact;
+			desired_react--;
+			if (newAnimSelect)
+				break;
+		} while (desired_react > 0);
+	}
+	animSelect = newAnimSelect;
+	newAnimSelect = animSelect & pCache->actCache[desired_act];
+	if (!newAnimSelect)
+		newAnimSelect = animSelect & pCache->actCache[0];
+	animSelect = newAnimSelect;
+	if (desired_mot != 2) {
+		bits = gbaWiden(pCache->elvCache, desired_elv, 4, 4, animSelect);
+		animSelect &= bits;
+	}
+	bits = gbaWiden(pCache->motCache, desired_mot, 4, 2, animSelect);
+	animSelect &= bits;
+	newAnimSelect = animSelect & pCache->dirCache[desired_mot_dir];
+	if (newAnimSelect)
+		animSelect = newAnimSelect;
+	bits = gbaWiden(pCache->alertCache, desired_alert, 3, 3, animSelect);
+	animSelect &= bits;
+pick:
+	return gbaPick(pMoby, animSelect, desired_speed, desired_turn);
+}
 
 JUNK_ASM(func_004887B0,
 	"\taddiu $29, $29, 0x50\n"

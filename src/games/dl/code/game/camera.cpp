@@ -281,7 +281,62 @@ GAME_SECTION(Camera_FindCameraOfType) UpdateCam *Camera_FindCameraOfType(int cam
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Cam_InterpVecs);
+vec4 Cam_InterpVecs(vec4 current, vec4 target, vec4 &speed, float gain, float damp, float limit) __asm__("Cam_InterpVecs");
+/* Not byte-exact yet: 126 instruction words differ from retail (retail copies each float to a second GPR before its qmtc2 and schedules the VU ops freely; same clamp sequence). */
+GAME_SECTION(Cam_InterpVecs) vec4 Cam_InterpVecs(vec4 current, vec4 target, vec4 &speed, float gain, float damp, float limit)
+{
+	s128 cur = vecFromBits(current.v);
+	s128 diff;
+	s128 s;
+	s128 t;
+	vec4 ret;
+	{
+		s128 tgt = vecFromBits(target.v);
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(tgt) : "j"(cur));
+		diff = vecToGpr(tgt);
+	}
+	if (g_nwInfo.NumLocalPlayers > 1 && gFrameHz == 1) {
+		gain = (gain * 60.0f) / 30.0f;
+		if (limit != 0.0f) limit = (limit * 60.0f) / 30.0f;
+	}
+	{
+		s128 d = vecFromBits(diff);
+		s128 v;
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(vecFromBits(gain)));
+		v = vecLoad(speed.v);
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(vecFromBits(damp)));
+		VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(v));
+		s = vecLoad(speed.v);
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(s) : "j"(d));
+		vecStore(speed.v, s);
+	}
+	/* Clamp each component of speed to +-limit, storing after every step as retail does. */
+	if (limit != 0.0f) {
+		float lo = -limit;
+		t = vecCopy(s); VU0_ASM("vmaxx.x %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(lo))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vminix.x %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(limit))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vmaxx.y %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(lo))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vminix.y %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(limit))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vmaxx.z %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(lo))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vminix.z %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(limit))); vecStore(speed.v, t); s = t;
+	}
+	/* Then clamp it to the remaining distance on each axis. */
+	{
+		float ax = fastAbs(vecXFloat(diff));
+		float ay = fastAbs(vecYFloat(diff));
+		float az = fastAbs(vecZFloat(diff));
+		s = vecLoad(speed.v);
+		VU0_ASM("vmaxx.x %0, %0, %1x" : "+j"(s) : "j"(vecFromBits(-ax))); vecStore(speed.v, s);
+		t = vecCopy(s); VU0_ASM("vminix.x %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(ax))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vmaxx.y %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(-ay))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vminix.y %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(ay))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vmaxx.z %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(-az))); vecStore(speed.v, t); s = t;
+		t = vecCopy(s); VU0_ASM("vminix.z %0, %0, %1x" : "+j"(t) : "j"(vecFromBits(az))); vecStore(speed.v, t); s = t;
+	}
+	VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(cur) : "j"(s));
+	ret.v = vecToGpr(cur);
+	return ret;
+}
 
 GAME_SECTION(Cam_InterpValues) float Cam_InterpValues(float current, float target, float *speed, float gain, float damp, float limit)
 {
@@ -752,7 +807,65 @@ GAME_SECTION(Camera_InitBlender) void Camera_InitBlender(UpdateCam *pLast)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCamsPosQuat);
+quat QuatSlerp(quat, quat, float) __asm__("QuatSlerp");
+
+/* Not byte-exact yet: 23 instruction words differ from retail (scheduling of the position blend block and the return-value move only). */
+GAME_SECTION(Camera_BlendCamsPosQuat) int Camera_BlendCamsPosQuat(UpdateCam *pCurr, CamBlenderPosQuat *pBlend)
+{
+	mtx4 mat;
+	quat targQuat;
+	float zero, one;
+	if (pBlend->posInterpFac == 1.0f && pBlend->quatInterpFac == 1.0f) return 1;
+	one = 1.0f;
+	zero = 0.0f;
+	{
+		float f = MB_CosineInterpolate(zero, one, pBlend->posInterpFac);
+		register s128 org __asm__("vf2") = pBlend->orgPos.v;
+		register s128 fac __asm__("vf3");
+		register s128 p __asm__("vf1");
+		s128 acc;
+		register long zero0 __asm__("$0");
+		register s32 raw __asm__("$3") = floatBits(f);
+		register long bits __asm__("$3") = raw + zero0;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(fac) : "r"(bits));
+		/* address loads/stores through registers so GCC keeps GameCamera+0x1c0 as the base, as retail does */
+		VU0_OP("lqc2 %0, 0x0(%1)" : "=j"(p) : "r"((char *)GameCamera + 0x1c0 + pCurr->gameCamIdx * 0x470));
+		p = vecAdd3(p, org);
+		pBlend->orgPos.v = p;
+		VU0_OP("vaddax.xyz ACC, %1, $vf0x\n\tvmsubax.xyz ACC, %1, %2x" : "=j"(acc) : "j"(p), "j"(fac));
+		register s128 cur __asm__("vf2") = pCurr->pos.v;
+		VU0_OP("vmaddx.xyz %0, %2, %3x" : "=j"(p) : "0"(p), "j"(cur), "j"(fac), "j"(acc));
+		pBlend->pos.v = p;
+		VU0_OP("sqc2 %0, 0x0(%1)" : : "j"(p), "r"(&GameCamera[pCurr->gameCamIdx]) : "memory");
+	}
+	SetFromMat3(&targQuat, pCurr->mtx);
+	{
+		float f = MB_CosineInterpolate(zero, one, pBlend->quatInterpFac);
+		quat q = QuatSlerp(pBlend->orgQuat, targQuat, f);
+		register s128 q15 __asm__("vf15");
+		register s128 qv __asm__("vf1");
+		register s128 r0 __asm__("vf27");
+		register s128 r1 __asm__("vf28");
+		register s128 r2 __asm__("vf29");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(qv) : "r"(q.q));
+		pBlend->q.q = qv;
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(q15) : "j"(qv));
+		VU0_OP("sqc2 $vf0, %0" : "=m"(mat.m_v3) : "j"(q15));
+		VU0_OP("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15), "m"(mat.m_v3));
+		mat.m_v1.v = r1;
+		mat.m_v2.v = r2;
+		mat.m_v0.v = r0;
+		{
+			volatile s128 *gc = (volatile s128 *)&GameCamera[pCurr->gameCamIdx].uMtx;
+			gc[0] = r0;
+			gc[1] = ((volatile s128 *)&mat.m_v1)[0];
+			gc[2] = ((volatile s128 *)&mat.m_v2)[0];
+		}
+	}
+	pBlend->posInterpFac = (pBlend->posInterpFac + pBlend->posInterpAdd) <? one;
+	pBlend->quatInterpFac = (pBlend->quatInterpFac + pBlend->quatInterpAdd) <? one;
+	return 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCamsPolQuat);
 
@@ -782,7 +895,72 @@ GAME_SECTION(HandleCameraUnderWaterOverlay) void HandleCameraUnderWaterOverlay(i
 	GameCamera[cameraIndex].CamUnderWater = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Cam_HandleHotspots);
+extern int Level __asm__("Level");
+extern int CAMERA_COLL_FLAGS[4] __asm__("CAMERA_COLL_FLAGS");
+extern int CAMERA_COLL_SPHERE_FLAGS[4] __asm__("CAMERA_COLL_SPHERE_FLAGS");
+extern int CAMERA_COLL_BUMP_FLAGS[4] __asm__("CAMERA_COLL_BUMP_FLAGS");
+
+/* Retail tests these through byte-sized flags (andi 0xff). */
+static inline u8 camFloatLess(float a, float b)
+{
+	return a < b;
+}
+
+static inline u8 camInLevel6Box(s128 p)
+{
+	float x = vecXFloat(p);
+	u8 res = 0;
+	if (x > 485.7f && x < 570.7f) {
+		float y = vecYFloat(p);
+		if (y > 250.0f) res = y < 334.5f;
+	}
+	return res;
+}
+
+void Cam_HandleHotspots(int cameraIndex) __asm__("Cam_HandleHotspots");
+/* Not byte-exact yet: 80 instruction words differ from retail (register allocation of the flag-array addresses, and the water-height flag skips its andi 0xff). */
+GAME_SECTION(Cam_HandleHotspots) void Cam_HandleHotspots(int cameraIndex)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	CameraHeroData *camHeroData = &gameCam->camHeroData;
+	CameraStatics *pCs = &gameCam->camStatics;
+	int flags;
+	/* Retail keeps the full sphere-flag array address in a register. */
+	int *sphereFlags = CAMERA_COLL_SPHERE_FLAGS;
+
+	sphereFlags[cameraIndex] = 0x1004;
+	if ((unsigned int)(camHeroData->stateType - 0x11) < 2 || camHeroData->state == 0x72) {
+		sphereFlags[cameraIndex] = 0x1024;
+	}
+	if (camHeroData->stateType != 0x11 && camFloatLess(camHeroData->groundWaterHeight, ((vec4f *)&gameCam->pos)->z)) {
+		sphereFlags[cameraIndex] = 0x1004;
+	}
+	if (Level == 6) {
+		if (camInLevel6Box(camHeroData->pos.v)) sphereFlags[cameraIndex] = 0x1024;
+	}
+	flags = sphereFlags[cameraIndex];
+	sphereFlags[cameraIndex] = flags | 0x80;
+	CAMERA_COLL_BUMP_FLAGS[cameraIndex] = flags;
+	CAMERA_COLL_FLAGS[cameraIndex] = 0x10a4;
+	if (camHeroData->hotSpotLava) {
+		pCs->hotspot = 0x100;
+		CAMERA_COLL_FLAGS[cameraIndex] = 0x11a4;
+	} else if (camHeroData->hotSpotDeathSand) {
+		pCs->hotspot = 0xb00;
+		CAMERA_COLL_FLAGS[cameraIndex] = 0x1ba4;
+	} else if (camHeroData->hotSpotQuickSand) {
+		pCs->hotspot = 0x300;
+		CAMERA_COLL_FLAGS[cameraIndex] = 0x13a4;
+	} else if (camHeroData->hotSpotIceWater) {
+		pCs->hotspot = 0xd00;
+		CAMERA_COLL_FLAGS[cameraIndex] = 0x1da4;
+	} else if (camHeroData->hotSpotWater) {
+		CAMERA_COLL_FLAGS[cameraIndex] = 0x10a4;
+		pCs->hotspot = 0;
+	} else {
+		CAMERA_COLL_FLAGS[cameraIndex] = pCs->hotspot | 0x10a4;
+	}
+}
 
 GAME_SECTION(Camera_HandleScreenFade) void Camera_HandleScreenFade(int cameraIndex)
 {
@@ -848,7 +1026,84 @@ GAME_SECTION(Camera_CopyGameCameraToRenderCamera) void Camera_CopyGameCameraToRe
 	FastMemCopy16(&Camera.uMtx, &GameCamera[cameraIndex].uMtx, sizeof(mtx3));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", UpdateCamera);
+extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
+extern int *gNumLocalBots __asm__("gNumLocalBots");
+extern int screenMode __asm__("screenMode");
+void Cam_HandleHotspots(int) __asm__("Cam_HandleHotspots");
+void DecomposeMtx4ToAng(mtx3 &, vec4f &) __asm__("DecomposeMtx4ToAng");
+void HandleCameraShake(int, CameraShake *, int) __asm__("HandleCameraShake");
+void UpdateCamera() __asm__("UpdateCamera");
+/* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(UpdateCamera) void UpdateCamera()
+{
+	int *ignorance_coll_array[16];
+	int i;
+	{
+		int j = 0;
+		register int **pa __asm__("$4") = ignorance_coll_array;
+		moby **pp = g_CameraIgnoreMobys;
+		do {
+			moby *pMoby = *pp;
+			if (pMoby) {
+				if (pMoby->state == 0xfe)
+					*pp = 0;
+				else if (pMoby->state == 0xfd)
+					*pp = 0;
+				else {
+					*pa = pMoby->collData;
+					pMoby->collData = 0;
+				}
+			}
+			pa++;
+			pp++;
+		} while (++j < 16);
+	}
+	for (i = 0; i < *gNumLocalHeroes + *gNumLocalBots; i++) {
+		GAMECAMERA *gameCam = &GameCamera[i];
+		CameraHeroData *camHeroData = &gameCam->camHeroData;
+		if (camHeroData && camHeroData->pMoby) {
+			UpdateCam *pCurrCam;
+			if (camHeroData->state == 0x31 && camHeroData->vehicleMoby)
+				camHeroData->vehicleMoby->collData = 0;
+			gameCam->camTimer++;
+			Camera_HandleScreenFade(i);
+			Camera_HandleScreenFlash(i);
+			Cam_HandleHotspots(i);
+			Camera_UpdateHeroInfo(i, false);
+			UpdateAllCameras(i);
+			pCurrCam = gameCam->pCurrentUpdCam;
+			if (gameCam->disableBlendTimer > 0)
+				gameCam->blender.state = 0;
+			if ((unsigned short)(gameCam->blender.state - 1) < 2)
+				Camera_InitBlender(gameCam->pLastUpdCam);
+			if (gameCam->blender.state == 3) {
+				Camera_BlendCams(pCurrCam);
+			} else {
+				gameCam->pos = pCurrCam->pos;
+				gameCam->uMtx = pCurrCam->mtx;
+			}
+			DecomposeMtx4ToAng(gameCam->uMtx, gameCam->rot);
+			HandleCameraShake(i, &gameCam->shake, 0);
+			HandleCameraShake(i, &gameCam->shakeFwd, 1);
+			HandleCameraShake(i, &gameCam->shakeTilt, 2);
+			HandleCameraUnderWaterOverlay(i);
+			Camera_UpdateFog(gameCam->pos);
+			Camera_UpdateFov(i);
+			gameCam->external.move.v = 0;
+			if (camHeroData->state == 0x31 && camHeroData->vehicleMoby)
+				camHeroData->vehicleMoby->collData = (int *)camHeroData->vehicleMoby->pClass->collision;
+			GameCameraPos[i] = gameCam->pos;
+			FastDecTimer(gameCam->disableBlendTimer);
+		}
+	}
+	if (screenMode == 0)
+		Camera_CopyGameCameraToRenderCamera(0);
+	for (int k = 0; k < 16; k++) {
+		moby *pMoby = g_CameraIgnoreMobys[k];
+		if (pMoby)
+			pMoby->collData = ignorance_coll_array[k];
+	}
+}
 
 GAME_SECTION(Camera_resetToFollow) void Camera_resetToFollow(int cameraIndex, bool resetTimer)
 {
@@ -922,7 +1177,53 @@ GAME_SECTION(Camera_UpdateFog) void Camera_UpdateFog(vec4 &pos)
 {
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_StartShake);
+extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
+Hero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
+void Camera_StartShake(float, int, vec4, float, float, int) __asm__("Camera_StartShake");
+/* Not byte-exact yet: 32 instruction words differ from retail (register allocation, scheduling and branch layout only). */
+GAME_SECTION(Camera_StartShake) void Camera_StartShake(float strength, int time, vec4 pos, float fullRad, float noRad, int type)
+{
+	int i;
+	s128 ones;
+	for (i = 0; i < *gNumLocalHeroes; i++) {
+		GAMECAMERA *pCam = GB_GetLocalHeroFromSlot(i)->camera;
+		ones = vecOneFree();
+		if (pCam) {
+			s128 tmp[1];
+			float distSq;
+			float actualStrength;
+			float noRadSq;
+			float fullRadSq;
+			CameraShake *pShake;
+			s128 d;
+			d = vecSub3(pCam->pos.v, pos.v);
+			d = vecSquareSelf(d);
+			accSum2(d);
+			d = accAddZSelf(d, ones);
+			noRadSq = noRad * noRad;
+			actualStrength = strength;
+			tmp[0] = d;
+			distSq = vecXFloat(d);
+			if (distSq > noRadSq) continue;
+			fullRadSq = fullRad * fullRad;
+			if (distSq > fullRadSq) actualStrength *= (noRadSq - distSq) / (noRadSq - fullRadSq);
+			switch (type) {
+			case 1:
+				pShake = &pCam->shakeFwd;
+				break;
+			case 2:
+				pShake = &pCam->shakeTilt;
+				break;
+			case 0:
+			default:
+				pShake = &pCam->shake;
+				break;
+			}
+			pShake->strength = actualStrength;
+			pShake->time = time;
+		}
+	}
+}
 
 JUNK_ASM(func_0043DA90,
 	"\taddiu $29, $29, 0x10\n"

@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "vector.h"
 #include "gameglobals.h"
+#include "mathfunc_inline.h"
 
 
 unsigned int Draw2DZ __asm__("D_21EC20") GAME_GP_DATA = 0xffffff;
@@ -152,9 +153,185 @@ GAME_SECTION(DrawQuad___dupe2) void DrawQuad(vec2 *vPoints, unsigned int colour,
 	DrawQuad(vPoints, colours, iTex0);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", CalcMapUvs);
+void CalcMapUvs(vec4 *m, vec4 *s, vec2 *suv) __asm__("CalcMapUvs");
+/* Not byte-exact yet: 73 instruction words differ from retail (register allocation/scheduling only). */
+/* mA = identity with -m[0] as row 2, temp2 = inverse of the 2x2 edge basis, temp1 = mA * temp2; the
+ * stack matrices are volatile because retail keeps their (dead) stores. */
+GAME_SECTION(CalcMapUvs) void CalcMapUvs(vec4 *m, vec4 *s, vec2 *suv)
+{
+	volatile s128 mA[3];
+	volatile s128 temp2[3];
+	volatile s128 temp1[3];
+	s128 rowZ, rowY, rowX, org, a, b, aBits, bBits, row0, row1, acc, r0, r1, r2, one;
+	float ax, ay, bx, by, invDet;
+	int i;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw2d", DrawQuadMap);
+	VU0_ASM("vmr32.xyzw %0, vf0" : "=j"(rowZ));
+	VU0_ASM("vmr32.xyzw %0, %1" : "=j"(rowY) : "j"(rowZ));
+	org = vecLoadFree(*(s128 *)&m[0]);
+	a = vecSub3Free(vecFromBitsFree(*(s128 *)&m[1]), org);
+	b = vecSub3Free(vecFromBitsFree(*(s128 *)&m[2]), org);
+	aBits = vecToGprFree(a);
+	bBits = vecToGprFree(b);
+	ay = vecXFloat(wordsYzxFree(aBits));
+	by = vecXFloat(wordsYzxFree(bBits));
+	bx = vecXFloat(bBits);
+	ax = vecXFloat(aBits);
+	VU0_OP("vmr32.xyzw %0, %1" : "=j"(rowX) : "j"(rowY));
+	temp2[0] = rowX;
+	temp2[1] = rowY;
+	mA[0] = rowX;
+	mA[1] = rowY;
+	VU0_OP("vsub.xyz %0, vf0, %0" : "+j"(org));
+	mA[2] = rowZ;
+	VU0_OP("vmove.w %0, vf0" : "=j"(one));
+	invDet = 1.0f / (ax * by - ay * bx);
+	temp2[2] = rowZ;
+	mA[2] = org;
+	((volatile float *)&temp2[0])[0] = by * invDet;
+	((volatile float *)&temp2[0])[1] = -ay * invDet;
+	((volatile float *)&temp2[1])[1] = ax * invDet;
+	((volatile float *)&temp2[1])[0] = -bx * invDet;
+	row0 = vecLoadFree(*(s128 *)&temp2[0]);
+	row1 = vecLoadFree(*(s128 *)&temp2[1]);
+	acc = accMulXTokenFree(row0, rowX);
+	acc = accMaddYFree(acc, row1, rowX);
+	VU0_OP("vmaddz.xyzw %0, %1, %0z" : "+j"(rowX) : "j"(rowZ), "j"(acc));
+	temp1[0] = rowX;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r0) : "j"(rowX));
+	acc = accMulXTokenFree(row0, rowY);
+	acc = accMaddYFree(acc, row1, rowY);
+	VU0_OP("vmaddz.xyzw %0, %1, %0z" : "+j"(rowY) : "j"(rowZ), "j"(acc));
+	temp1[1] = rowY;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r1) : "j"(rowY));
+	acc = accMulXTokenFree(row0, org);
+	acc = accMaddYFree(acc, row1, org);
+	VU0_OP("vmaddz.xyzw %0, %0, %1z" : "+j"(rowZ) : "j"(org), "j"(acc));
+	temp1[2] = rowZ;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(r2) : "j"(rowZ));
+	for (i = 3; i >= 0; i--) {
+		s128 p = vecLoadFree(*(s128 *)s);
+		s128 res = one;
+		s128 bits;
+		VU0_OP("vmulax.xyz ACC, %1, %2x" : "=j"(acc) : "j"(r0), "j"(p));
+		VU0_OP("vmadday.xyz ACC, %1, %2y" : "+j"(acc) : "j"(r1), "j"(p));
+		VU0_OP("vmaddz.xyz %0, %1, %2z" : "+j"(res) : "j"(r2), "j"(p), "j"(acc));
+		s++;
+		bits = vecToGprFree(res);
+		suv->y = vecXFloat(wordsYzxFree(bits));
+		suv->x = vecXFloat(bits);
+		suv++;
+	}
+}
+
+void GetScissoringScreen(int &, int &, int &, int &) __asm__("GetScissoringScreen");
+void GetScreenFrustumCoords(int, int &, int &, int &, int &) __asm__("GetScreenFrustumCoords");
+extern int g_ActiveDrawFrustum __asm__("g_ActiveDrawFrustum");
+void DrawQuadMap(vec2 *vPoints, unsigned int *vColors, u64 iTex0) __asm__("DrawQuadMap");
+
+/* Not byte-exact yet: 317 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(DrawQuadMap) void DrawQuadMap(vec2 *vPoints, unsigned int *vColors, u64 iTex0)
+{
+	vec2 s_uvs[4];
+	vec4f m[4];
+	vec4f s[4];
+	int sl, sr, st, sb;
+	int fx0, fy0, fx1, fy1;
+	qword *pInitial;
+	u64 *q;
+	int sw, nStrips, x, i;
+	float frac, fn, dut, dvt, dub, dvb;
+	float ut, vt, ub, vb;
+
+	GetScissoringScreen(sl, sr, st, sb);
+	GetScreenFrustumCoords(g_ActiveDrawFrustum, fx0, fy0, fx1, fy1);
+	sl -= fx0;
+	sr -= fx0;
+	st -= fy0;
+	sb -= fy0;
+	for (i = 0; i < 4; i++) {
+		m[i].x = vPoints[i].x;
+		m[i].y = vPoints[i].y;
+		m[i].z = 1.0f;
+		m[i].w = 0.0f;
+		s[i].z = 1.0f;
+		s[i].w = 0.0f;
+	}
+	s[0].x = sl;
+	s[0].y = st;
+	s[1].x = sr;
+	s[1].y = st;
+	s[2].x = sl;
+	s[2].y = sb;
+	s[3].x = sr;
+	s[3].y = sb;
+	CalcMapUvs((vec4 *)m, (vec4 *)s, s_uvs);
+	pInitial = vu1_bufPtr;
+	q = (u64 *)(pInitial + 1);
+	q[0] = 0x3400000000000001;
+	q[1] = 0x16;
+	q[2] = iTex0;
+	q[3] = vColors[0] | 0x3f80000000000000;
+	q[4] = 0x54;
+	q[5] = 0;
+	sw = sr - sl;
+	nStrips = sw >> 5;
+	frac = (float)(nStrips << 5) / (float)sw;
+	fn = nStrips;
+	dut = (s_uvs[1].x - s_uvs[0].x) * frac / fn;
+	dvt = (s_uvs[1].y - s_uvs[0].y) * frac / fn;
+	dub = (s_uvs[3].x - s_uvs[2].x) * frac / fn;
+	dvb = (s_uvs[3].y - s_uvs[2].y) * frac / fn;
+	i = (nStrips + 1) * 2;
+	if (sw & 0x1f)
+		i += 2;
+	q[7] = 0x52;
+	q[6] = i | 0x2400000000000000;
+	q += 8;
+	ut = s_uvs[0].x;
+	vt = s_uvs[0].y;
+	ub = s_uvs[2].x;
+	vb = s_uvs[2].y;
+	x = sl;
+	for (i = nStrips + 1; nStrips >= 0 && i != 0; i--) {
+		int sx = x * 16;
+		((float *)q)[0] = ut;
+		((float *)q)[1] = vt;
+		x += 0x20;
+		q++;
+		ut += dut;
+		vt += dvt;
+		*q++ = (long)(sx + Scrn.ofs_x - 8) | (long)(st * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		((float *)q)[0] = ub;
+		((float *)q)[1] = vb;
+		q++;
+		ub += dub;
+		vb += dvb;
+		*q++ = (long)(sx + Scrn.ofs_x - 8) | (long)(sb * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	}
+	if (sw & 0x1f) {
+		((float *)q)[0] = s_uvs[1].x;
+		((float *)q)[1] = s_uvs[1].y;
+		q++;
+		*q++ = (long)(sr * 16 + Scrn.ofs_x - 8) | (long)(st * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+		((float *)q)[0] = s_uvs[3].x;
+		((float *)q)[1] = s_uvs[3].y;
+		q++;
+		*q++ = (long)(sr * 16 + Scrn.ofs_x - 8) | (long)(sb * 16 + Scrn.ofs_y - 8) << 16 | (u64)Draw2DZ << 32;
+	}
+	*q++ = 0x1000000000008001;
+	*q++ = 0xe;
+	*q++ = 0;
+	*q++ = 0x3f;
+	{
+		unsigned int size = ((char *)q - (char *)(pInitial + 1)) >> 4;
+		(*vu1_bufPtr)[0] = size | 0x10000000;
+		(*vu1_bufPtr)[1] = 0;
+		(*vu1_bufPtr)[2] = 0;
+		(*vu1_bufPtr)[3] = size | 0x50000000;
+		vu1_bufPtr += size + 1;
+	}
+}
 
 void FastIntersectVert(void) __asm__("FastIntersectVert");
 GAME_SECTION(FastIntersectVert) void FastIntersectVert(void)

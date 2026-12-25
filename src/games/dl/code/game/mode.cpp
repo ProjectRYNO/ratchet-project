@@ -137,7 +137,32 @@ GAME_SECTION(mode_requestChange) int mode_requestChange(int newMode, int switchT
 	return ret;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mode", mode_pop);
+/* Not byte-exact yet: 18 instruction words differ from retail (equivalent select sequence and scheduling only). */
+GAME_SECTION(mode_pop) int mode_pop(int arg0, int arg1)
+{
+	int iHeroLoopIndex;
+	Hero *pLoopHero;
+	int ret;
+	int index;
+
+	index = modeStackIndex;
+	register int one __asm__("$8") = 1;
+	ret = one;
+	if (pendingGameMode == -2 && index != 0) ret = 0;
+	for (iHeroLoopIndex = 0, pLoopHero = g_Hero[0]; iHeroLoopIndex < 10; iHeroLoopIndex++, pLoopHero = g_Hero[iHeroLoopIndex]) {
+		if (pLoopHero && gameMode != 4 && gameMode != -1 && pLoopHero->hitPoints == 0.0f && gameMode != 3) {
+			if (g_gameType != 0 || g_gameRules != one || InTheEndOfGameSequence == 0) ret = -1;
+		}
+	}
+	if (ret == 0) {
+		rmc_callback_flag = 0;
+		pendingGameMode = modeStack[index - 1].mode;
+		rmc_arg0 = arg0;
+		rmc_arg1 = arg1;
+		modeStackIndex = index - 1;
+	}
+	return ret;
+}
 
 GAME_SECTION(mode_peek) int mode_peek()
 {

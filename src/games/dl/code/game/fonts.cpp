@@ -214,7 +214,23 @@ GAME_SECTION(FontForceInitialize) void FontForceInitialize()
 	fontLastFrame = gsFrame - 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontSet);
+/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(FontSet) void FontSet(int font)
+{
+	if (Level < 0 || InFrontEnd || font != 2) {
+		char *f = ((char **)&g_FontArray)[font];
+		int *m = (int *)((unsigned int **)&g_FontMetricsArrayInt)[font];
+		char *k = ((char **)&g_FontKerningArrayInt)[font];
+		char *b = g_FontTableB[font];
+		char *a = g_FontTableA[font];
+		g_Font = f;
+		g_FontMetrics = m;
+		g_FontKerning = k;
+		g_FontTableAPtr = a;
+		g_FontTableBPtr = b;
+		g_CurrentFontName = font;
+	}
+}
 
 GAME_SECTION(FontGetCharacterCount) int FontGetCharacterCount()
 {

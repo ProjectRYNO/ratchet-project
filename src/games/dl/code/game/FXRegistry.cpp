@@ -4,6 +4,7 @@
 #include "gameglobals.h"
 #include "quad.h"
 #include "mathfunc_inline.h"
+#include "game_vu0.h"
 
 
 
@@ -414,7 +415,71 @@ JUNK_ASM(func_0044DD98,
 	"\taddiu $29, $29, 0x70\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXRegistry", STScale);
+typedef struct st {
+	/* 0x00 */ float s;
+	/* 0x04 */ float t;
+} st_t;
+
+static inline s128 vecMul3Test(s128 v, s128 other)
+{
+	VU0_OP("vmul.xyz %0, %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+
+static inline s128 stZeroPair()
+{
+	s128 v;
+	int _tmp1;
+	int _tmp2;
+	MMI_ASM("addiu %1, $0, 0\n\taddiu %2, $0, 0\n\tpextlw %0, %1, %2" : "=r"(v), "=&r"(_tmp1), "=&r"(_tmp2));
+	return v;
+}
+
+void STScale(void *self, st_t stAnchor, float fSScale, float fTScale, int iNumVerts, st_t *pSTCoords) __asm__("STScale");
+/* Not byte-exact yet: 37 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(STScale) void STScale(void *self, st_t stAnchor, float fSScale, float fTScale, int iNumVerts, st_t *pSTCoords)
+{
+	int iVert;
+	vec4 vTransformed;
+	st_t *pCurrCoord;
+	s128 scale;
+	s128 vertPos;
+	s128 anchor;
+	{
+		s128 _xy = wordsMergeLowFree(fTScale, fSScale);
+		s128 _zero = stZeroPair();
+		s128 _zw;
+		{
+			int _tmp4 = 0x3f800000;
+			int _tmp3;
+			MMI_ASM("addiu %0, $0, 0" : "=r"(_tmp3));
+			_zw = wordsMergeLowFree(_tmp4, _tmp3);
+		}
+		scale = wordsJoinLowFree(_zero, _xy);
+		_xy = wordsMergeLowFree(stAnchor.t, stAnchor.s);
+		vertPos = wordsJoinLowFree(_zw, _zero);
+		anchor = wordsJoinLowFree(_zw, _xy);
+	}
+	for (iVert = 0; iVert < iNumVerts; iVert++) {
+		s128 tmp;
+		s128 v;
+		pCurrCoord = &pSTCoords[iVert];
+		{
+			int _tmp2 = *(int *)&pCurrCoord->t;
+			int _tmp1 = *(int *)&pCurrCoord->s;
+			s128 _xy = wordsMergeLowFree(_tmp2, _tmp1);
+			tmp = wordsJoinLowFree(stZeroPair(), _xy);
+		}
+		vertPos = vecCopyXy(vertPos, tmp);
+		v = vecSub3Free(vertPos, anchor);
+		vTransformed.v = v;
+		tmp = vecMul3Test(v, scale);
+		vTransformed.v = tmp;
+		tmp = vecAdd3Free(tmp, anchor);
+		vTransformed.v = tmp;
+		*pCurrCoord = *(st_t *)&vTransformed;
+	}
+}
 
 JUNK_ASM(func_0044DE70,
 	"\taddiu $29, $29, 0x40\n"

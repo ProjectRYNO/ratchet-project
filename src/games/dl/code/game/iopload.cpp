@@ -454,7 +454,57 @@ GAME_SECTION(QueueIOPModuleLoad) void QueueIOPModuleLoad(IOPMODULELOADQUEUE *que
 	queue->expected_load_size = queue->expected_load_size + len;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/iopload", LoadIOPModuleQueue);
+extern "C" int sceSifLoadModuleBuffer(void *, int, const char *);
+void LoadIOPModuleQueue(IOPMODULELOADQUEUE *queue, void *iop_address) __asm__("LoadIOPModuleQueue");
+/* Not byte-exact yet: 89 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(LoadIOPModuleQueue) void LoadIOPModuleQueue(IOPMODULELOADQUEUE *queue, void *iop_address)
+{
+	int i;
+	int free_memory_before_load;
+	bool free_iop_memory;
+	char buffer[128];
+	void *aligned_iop_address;
+	int (*load_condition)();
+	int (*load_callback)();
+	i = 0;
+	free_iop_memory = false;
+	memset(buffer, 0, 0x80);
+	if (!iop_address) {
+		free_iop_memory = true;
+		iop_address = sceSifAllocIopHeap(sceSifQueryMaxFreeMemSize() - queue->expected_load_size);
+		if (!iop_address) return;
+	}
+	aligned_iop_address = (void *)(((int)iop_address + 3) & ~3);
+	for (; i < queue->num_iop_modules; i++) {
+		if (queue->iop_modules[i].irx_module->offset >= 0) {
+			if (queue->iop_modules[i].irx_module->length > 0) {
+				int load_module;
+				load_condition = (int (*)())GetModuleLoadCondition(queue->iop_modules[i].function_set);
+				if (load_condition)
+					load_module = load_condition();
+				else
+					load_module = 1;
+				if (load_module) {
+					/* irx_data through a byte offset from queue: retail addresses it from queue + i * 0x168, which the field form does not give. */
+					DmaToIop((char *)*(void **)((char *)queue + i * 0x168 + 0x16c) + queue->iop_modules[i].irx_module->offset, aligned_iop_address, queue->iop_modules[i].irx_module->length);
+					free_memory_before_load = sceSifQueryTotalFreeMemSize();
+					queue->iop_modules[i].module_id = sceSifLoadModuleBuffer(aligned_iop_address, queue->iop_modules[i].argument_size, queue->iop_modules[i].arguments);
+					if (queue->iop_modules[i].module_id < 0) {
+						queue->iop_modules[i].loaded = 0;
+					} else {
+						queue->iop_modules[i].loaded = 1;
+						load_callback = (int (*)())GetModuleLoadCallback(queue->iop_modules[i].function_set);
+						if (load_callback) load_callback();
+						queue->iop_modules[i].module_load_size = free_memory_before_load - sceSifQueryTotalFreeMemSize();
+						queue->actual_load_size += queue->iop_modules[i].module_load_size;
+					}
+					DisplayIOPInfo();
+				}
+			}
+		}
+	}
+	if (free_iop_memory) sceSifFreeIopHeap(iop_address);
+}
 
 GAME_SECTION(LoadIOPModuleQueueSet) void LoadIOPModuleQueueSet(IOPMODULELOADQUEUE *queues, int num_queues, char *message)
 {

@@ -9,6 +9,8 @@
 #include "draw.h"
 #include "globals.h"
 #include "path.h"
+#include "mathfunc_inline.h"
+#include "camera.h"
 
 /* tfragfunc */
 extern TfragPatch TfragGifRectify[] __asm__("TfragGifRectify");
@@ -26,12 +28,9 @@ void DmaTfragTextures() __asm__("DmaTfragTextures");
 
 /* tfragfunc: SetTfragDists, SetTfragDistsByFOV */
 extern ViewContext VC __asm__("VC");
-extern float TfragRadius __asm__("TfragRadius");
-extern float TfragDists[3] __asm__("TfragDists");
 extern int TfragIntDists[3] __asm__("TfragIntDists");
 extern float tfrag_setup_consts[] __asm__("D_3DA170");
 void FastMemZero16(void *, int) __asm__("FastMemZero16");
-void SetTfragDists() __asm__("SetTfragDists");
 void SetTfragDistsByFOV(int reset) __asm__("SetTfragDistsByFOV");
 
 ;
@@ -167,4 +166,100 @@ GAME_SECTION(PatchTfragGifs) void PatchTfragGifs()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/tfragfunc", DrawTfrag);
+extern CAMERA CameraState __asm__("D_229A80");
+extern int GSbase __asm__("GSbase");
+void TfragProc() __asm__("TfragProc");
+void PreserveRegs() __asm__("PreserveRegs");
+void RestoreRegs() __asm__("RestoreRegs");
+void FastFromSpr(void *, int, int) __asm__("FastFromSpr");
+void VU1_addDataDirect(int, void *, int) __asm__("VU1_addDataDirect");
+extern char LightTfragsData[] __asm__("LightTfragsData");
+void DrawTfrag() __asm__("DrawTfrag");
+
+/* Not byte-exact yet: 4 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(DrawTfrag) void DrawTfrag()
+{
+	mtx4 xmtx;
+	vec4 *pPos;
+	mtx4 *pM;
+	register s128 r3 __asm__("vf10");
+	register s128 r2 __asm__("vf2");
+	register s128 r1 __asm__("vf3");
+	register s128 r0 __asm__("vf8");
+	register s128 m0 __asm__("vf7");
+	register s128 m1 __asm__("vf5");
+	register s128 m2 __asm__("vf6");
+	register s128 m3 __asm__("vf4");
+	register s128 pos __asm__("vf1");
+	register s128 n0 __asm__("vf12");
+	register s128 n1 __asm__("vf11");
+	register s128 n2 __asm__("vf9");
+	register s128 n3 __asm__("vf4");
+	register s128 c __asm__("vf9");
+	register s128 one __asm__("vf9");
+	int cBits;
+	register int oneBits __asm__("$4");
+	register long hi __asm__("$2");
+	s128 w;
+	qword *buf;
+	int gs;
+
+	VU0_OP("vmove.xyzw %0, vf0" : "=j"(r3));
+	VU0_ASM("vmr32.xyzw %0, %1" : "=j"(r2) : "j"(r3));
+	pPos = &CameraState.pos;
+	VU0_OP("vmr32.xyzw %0, %1" : "=j"(r1) : "j"(r2));
+	VU0_ASM("vmr32.xyzw %0, %1" : "=j"(r0) : "j"(r1));
+	VU0_ASM("lqc2 %0, %1" : "=j"(m0) : "m"(CameraState.fMtx.m_v0.v));
+	pM = &CameraState.fMtx;
+	m1 = pM->m_v1.v;
+	accMulX(m0, r0);
+	m2 = pM->m_v2.v;
+	accMaddY(m1, r0);
+	m3 = pM->m_v3.v;
+	accMaddZ(m2, r0);
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(n0) : "j"(m3), "j"(r0));
+	pos = pPos->v;
+	accMulX(m0, r1);
+	cBits = 0xc4800000;
+	accMaddY(m1, r1);
+	oneBits = 0x3f800000;
+	MMI_OP("dsll32 %0, %1, 0" : "=r"(hi) : "r"(oneBits));
+	accMaddZ(m2, r1);
+	VU0_ASM("qmtc2.ni %1, %0" : "=j"(c) : "r"(cBits));
+	VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(n1) : "j"(m3), "j"(r1));
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(hi));
+	accMulX(m0, r2);
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(pos) : "j"(c));
+	accMaddY(m1, r2);
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(one) : "r"(w));
+	VU0_OP("vmove.w %0, %1" : "+j"(pos) : "j"(one));
+	accMaddZ(m2, r2);
+	VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(n2) : "j"(m3), "j"(r2));
+	buf = vu1_bufPtr;
+	accMulX(m0, pos);
+	xmtx.m_v3.v = r3;
+	accMaddY(m1, pos);
+	gs = GSbase;
+	accMaddZ(m2, pos);
+	TfragVu1Marker = buf;
+	xmtx.m_v2.v = r2;
+	VU0_ASM("vmaddw.xyzw %0, %1, %2w" : "=j"(n3) : "j"(m3), "j"(pos));
+	xmtx.m_v1.v = r1;
+	buf++;
+	xmtx.m_v0.v = r0;
+	xmtx.m_v3.v = pos;
+	VU0_OP("sqc2 %2, %0" : "=m"(xmtx.m_v0.v), "=m"(xmtx.m_v1.v) : "j"(n0), "m"(xmtx.m_v3.v));
+	xmtx.m_v1.v = n1;
+	xmtx.m_v2.v = n2;
+	xmtx.m_v3.v = n3;
+	GSloc = gs;
+	vu1_bufPtr = buf;
+	VU1_addDataDirect(5, &xmtx, 4);
+	VU1_addDataDirect(0x14d, &xmtx, 4);
+	PreserveRegs();
+	FlushCache(0);
+	TfragProc();
+	DmaTfragTextures();
+	RestoreRegs();
+	FastFromSpr(LightTfragsData, 0x3000, 0x40);
+}

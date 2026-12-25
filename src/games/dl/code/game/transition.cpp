@@ -7,6 +7,8 @@
 #include "fs.h"
 #include "memcard.h"
 #include "sound.h"
+#include "mathfunc_inline.h"
+#include "tables.h"
 struct FXRegistrySystemInternal;
 
 
@@ -863,7 +865,25 @@ GAME_SECTION(Transition_DrawClankEffects) void Transition_DrawClankEffects(MobyI
 	MB_DrawGlowFX(*(vec4 *)&g_TransitionClankGlowPos, g_TransitionClankGlowColor, g_TransitionClankGlowSize, g_TransitionClankGlowOfs);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_MovieRobotEyeGlow);
+int FastTweenColor(int, int, float) __asm__("FastTweenColor");
+float FastSin(float) __asm__("FastSin");
+GAME_SAVE_GPR128_PRIMER(transition_SaveGpr128Primer);
+void Transition_MovieRobotEyeGlow(moby *pMoby, int rBase, int gBase, int bBase, int aBase, int rAmp, int gAmp, int bAmp, int glowTimer) __asm__("Transition_MovieRobotEyeGlow") GAME_SAVE_GPR128;
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Transition_MovieRobotEyeGlow) void Transition_MovieRobotEyeGlow(moby *pMoby, int rBase, int gBase, int bBase, int aBase, int rAmp, int gAmp, int bAmp, int glowTimer)
+{
+	float t;
+	float f;
+	int rGlow;
+	int gGlow;
+	int bGlow;
+	t = (float)(worldUpdateTime % glowTimer) / (float)glowTimer;
+	f = FastSin((t + t) * 3.1415927f + -3.1415927f);
+	rGlow = (int)(f * rAmp) + rAmp / 2;
+	gGlow = (int)(f * gAmp) + gAmp / 2;
+	bGlow = (int)(f * bAmp) + bAmp / 2;
+	pMoby->glow_rgba = FastTweenColor(pMoby->glow_rgba, aBase << 24 | (bBase + bGlow) << 16 | (gBase + gGlow) << 8 | (rBase + rGlow), 0.05f);
+}
 
 void Transition_MovieRobotEyeGlow(MobyInstance *pMoby, int a, int b, int c, int d, int e, int f, int g, int h) __asm__("Transition_MovieRobotEyeGlow");
 void GetMobyJointWorld(MobyInstance *pMoby, int joint, vec4 &pos) __asm__("GetMobyJointWorld");
@@ -887,7 +907,65 @@ GAME_SECTION(Transition_UpdateClankEffects) void Transition_UpdateClankEffects(M
 	RegisterDrawFunction(pRegistered_MobyDraws, Transition_DrawClankEffects, pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_UpdateMovieMobys);
+void AnimEvaluateResolve(moby *) __asm__("AnimEvaluateResolve");
+void PostUpdateMoby(moby *) __asm__("PostUpdateMoby");
+static inline s128 movieFloatVec(float f)
+{
+	register int pinned __asm__("$2") = *(int *)&f;
+	s128 v;
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(v) : "r"(pinned));
+	return v;
+}
+void Transition_UpdateMovieMobys() __asm__("Transition_UpdateMovieMobys");
+/* Not byte-exact yet: 94 instruction words differ from retail (register allocation: retail keeps pMoby in $16, the index in $17 and 0xff hoisted in $19). */
+GAME_SECTION(Transition_UpdateMovieMobys) void Transition_UpdateMovieMobys()
+{
+	int cActor = 0;
+	if (Scene.actor_cnt <= 0) return;
+loop:
+	{
+		moby *pMoby = Scene.actors[cActor];
+		int ifrm;
+		float intp;
+		vec4 *ptrans;
+		pMoby->animSeqT = (float)Scene.cframe * 0.5f;
+		AnimEvaluateResolve(pMoby);
+		ifrm = Scene.cframe >> 1;
+		ptrans = (vec4 *)pMoby->pVar + ifrm;
+		intp = pMoby->animSeqT - (float)ifrm;
+		{
+			s128 b = vecLoadFree(ptrans[1].v);
+			s128 a = vecLoadFree(ptrans[0].v);
+			b = vecScale3Free(b, movieFloatVec(intp));
+			a = vecScale3Free(a, movieFloatVec(1.0f - intp));
+			a = vecAdd3Free(a, b);
+			pMoby->pos.v = a;
+		}
+		if (pMoby->oClass == 0x2567) {
+			vec4a ofs;
+			*(s128 *)&ofs = 0;
+			ofs.x = -4.0f;
+			ofs.y = 4.0f;
+			ofs.z = 8.0f;
+			pMoby->pos.v = vecAdd3Free(vecLoadFree(pMoby->pos.v), vecLoadFree(*(s128 *)&ofs));
+		}
+		pMoby->drawDist = 0x1ff;
+		pMoby->lod_trans = 0xff;
+		if ((signed char)pMoby->state < 0) {
+			pMoby->lSeq = 0xff;
+		} else if (pMoby->pUpdate == 0) {
+			pMoby->lSeq = 0xff;
+		} else if (pMoby->modeBits & 2) {
+			pMoby->lSeq = 0xff;
+		} else {
+			((void (*)(moby *))pMoby->pUpdate)(pMoby);
+			pMoby->lSeq = 0xff;
+		}
+		PostUpdateMoby(pMoby);
+		if (pMoby->oClass == 10) Transition_UpdateClankEffects(pMoby);
+	}
+	if (++cActor < Scene.actor_cnt) goto loop;
+}
 
 GAME_SECTION(Transition_UpdateMovie) bool Transition_UpdateMovie()
 {

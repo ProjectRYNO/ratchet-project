@@ -14,4 +14,6 @@ typedef struct { // 0x18
 	/* 0x14 */ unsigned char completed;
 } ST_SkillPointInfo;
 
+extern int ST_ExterminatorCardOClasses[6] __asm__("ST_ExterminatorCardOClasses");
+
 #endif

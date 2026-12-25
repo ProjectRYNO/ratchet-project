@@ -13,7 +13,45 @@ JUNK_ASM(func_004FE840,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mathutil", GetVectorSphere);
+static inline s128 vec4SetT(float x, float y, float z, int w)
+{
+	s128 _xy;
+	s128 _zw;
+	int _tmp1 = *(int *)&x;
+	int _tmp2 = *(int *)&y;
+	int _tmp3 = *(int *)&z;
+	int _tmp4 = w;
+	_xy = wordsMergeLowNew(_tmp2, _tmp1);
+	_zw = wordsMergeLowNew(_tmp4, _tmp3);
+	return wordsJoinLow(_zw, _xy);
+}
+/* Not byte-exact yet: 25 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(GetVectorSphere) s128 MathUtilities::GetVectorSphere(float rad, float ang, float elv)
+{
+	float sincos[2];
+	float z, r;
+	register s128 be __asm__("$5");
+	register s128 ba __asm__("$4");
+	register s128 sce __asm__("$5");
+	register s128 sca __asm__("$4");
+	FLOAT_BITS_REG(be, elv);
+	FLOAT_BITS_REG(ba, ang);
+	{
+		register s128 arg __asm__("vf15") = be;
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sce), "+j"(arg) : "i"(VU0_SIN_COS));
+	}
+	sincos[0] = vecLowFloat(sce);
+	sincos[1] = vecLowFloat(wordsYzxFree(sce));
+	z = sincos[0] * rad;
+	r = sincos[1];
+	{
+		register s128 arg __asm__("vf15") = ba;
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sca), "+j"(arg) : "i"(VU0_SIN_COS));
+	}
+	sincos[0] = vecLowFloat(sca);
+	sincos[1] = vecLowFloat(wordsYzxFree(sca));
+	return vec4SetT(sincos[1] * rad * r, sincos[0] * rad * r, z, 0);
+}
 
 GAME_SECTION(GetVectorCircle) s128 MathUtilities::GetVectorCircle(float rad, float ang)
 {

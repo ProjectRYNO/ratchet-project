@@ -4,6 +4,10 @@
 #include "gameglobals.h"
 #include "fonts.h"
 #include "partfunc.h"
+#include "globals.h"
+#include "guber/LevelBox.h"
+#include "mathfunc_inline.h"
+#include "lights.h"
 
 struct TransitionData_Undefined {
 	/* 0x00 */ int m_Timer;
@@ -89,12 +93,12 @@ bool TransitionUpdate_ShuttleInterior(bool) __asm__("TransitionUpdate_ShuttleInt
 int Transition_GetNumMoviesPlayed() __asm__("Transition_GetNumMoviesPlayed");
 void Transition_UpdateMidSceneOrMovie() __asm__("Transition_UpdateMidSceneOrMovie");
 void TransitionPostUpdate_ShuttleInterior(bool) __asm__("TransitionPostUpdate_ShuttleInterior");
-struct TransitionData_Space {
-	/* 0x00 */ char unk00[0x10];
+struct TransitionData_Space { // 0x58
+	/* 0x00 */ void *m_pPlanetTex;
+	/* 0x08 */ u64 m_PlanetTex0;
 	/* 0x10 */ char m_StrPlanetName[64];
 	/* 0x50 */ unsigned char m_bMovieDone;
 	/* 0x51 */ unsigned char m_bPlayingFinalAproach;
-	/* 0x52 */ char unk52[2];
 };
 extern TransitionData_Space g_TransitionData_Space __asm__("g_TransitionData_Space");
 struct SpaceShipClass {
@@ -214,7 +218,62 @@ GAME_SECTION(TransitionSpace_ResetParticles) void TransitionSpace_ResetParticles
 	PartUpdate[0x7f] = (void *)UpdatePart_127;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionPre_Space);
+extern int screenMode __asm__("screenMode");
+unsigned char g_UseLevel1Transitions __asm__("D_2209B4") GAME_GP_DATA = 0;
+extern unsigned char g_save_planet_name[] __asm__("D_3DB7E0");
+extern int TransitionSpace_Level1MovieIds[] __asm__("TransitionSpace_Level1MovieIds");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
+extern "C" char *strncpy(char *, const char *, unsigned int);
+char *msg_string(int) __asm__("msg_string");
+int Transition_GetLevelTo() __asm__("Transition_GetLevelTo");
+void Transition_SetupMovieIds(int, int *, int) __asm__("Transition_SetupMovieIds");
+void Transition_LoadPlanetTex(int, int &, void *) __asm__("Transition_LoadPlanetTex");
+bool TransitionPre_Space(unsigned int, unsigned int) __asm__("TransitionPre_Space");
+static inline s128 vec4Set(float x, float y, float z, float w)
+{
+	s128 _xy = wordsMergeLowNewFree(*(int *)&y, *(int *)&x);
+	s128 _zw = wordsMergeLowNewFree(*(int *)&w, *(int *)&z);
+	return wordsJoinLowFree(_zw, _xy);
+}
+
+/* Not byte-exact yet: 51 instruction words differ from retail (retail rematerializes each light vector constant per pextlw, with addiu for 0.0; ours shares them). */
+GAME_SECTION(TransitionPre_Space) bool TransitionPre_Space(unsigned int Arg1_, unsigned int Arg2_)
+{
+	int Size;
+	float f06 = 0.6f, fm06 = -0.6f, fm05 = -0.5f, f0 = 0.0f, fm04 = -0.4f, f08 = 0.8f;
+	screenMode = 0;
+	g_TransitionData_Space.m_bMovieDone = 0;
+	g_TransitionData_Space.m_bPlayingFinalAproach = 0;
+	int iLevelTo = Transition_GetLevelTo();
+	Transition_SetKeepLastFrame(true);
+	levelDef_t *pDef = GetLevelDef(ConvertLevelIndex(iLevelTo));
+	if (g_UseLevel1Transitions) {
+		if (g_save_planet_name[0] != 0) strncpy(g_TransitionData_Space.m_StrPlanetName, (char *)g_save_planet_name, 0x40);
+	} else {
+		strncpy(g_TransitionData_Space.m_StrPlanetName, msg_string(pDef->name_tag), 0x40);
+	}
+	Transition_LoadWad(true, false);
+	Transition_LoadSounds(5, TransitionSpace_MovieIds);
+	if (g_UseLevel1Transitions) {
+		Transition_SetupMovieIds(4, TransitionSpace_Level1MovieIds + 1, TransitionSpace_Level1MovieIds[0]);
+	} else {
+		Transition_SetupMovieIds(4, TransitionSpace_MovieIds + 1, TransitionSpace_MovieIds[0]);
+	}
+	void *pTex = MemSlots.level_end;
+	Transition_LoadPlanetTex(iLevelTo, Size, pTex);
+	g_TransitionData_Space.m_pPlanetTex = pTex;
+	MemSlots.level_end = (char *)pTex + Size;
+	DirLights[0xe].dir_b.v = vec4Set(f06, f06, fm05, f0);
+	g_TransitionSpaceLight = 0x2a2828;
+	DirLights[0xe].dir_a.v = vec4Set(fm06, fm06, fm05, f0);
+	DirLights[0xe].color_b.v = vec4Set(f06, f06, f06, fm04);
+	DirLights[0xe].color_a.v = vec4Set(f08, f08, f08, fm04);
+	Transition_SetupFirstMovie(Transition_GetMovieId());
+	Transition_InitMobys(TransitionSpace_InitMoby);
+	TransitionSpace_ResetParticles();
+	Space.level_entry = 1;
+	return true;
+}
 
 GAME_SECTION(TransitionSpace_InitMoby) void TransitionSpace_InitMoby(moby *pMoby_)
 {
@@ -322,7 +381,39 @@ GAME_SECTION(TransitionSpace_DrawMobyShip) void TransitionSpace_DrawMobyShip(mob
 	Level_TransitionFX(true);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionfunc", TransitionDraw_Space);
+/* declared without a size so GCC addresses it with lui/lw, as retail does */
+extern int g_CurrentFontNameFar[] __asm__("g_CurrentFontName");
+
+/* Not byte-exact yet: 15 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(TransitionDraw_Space) void TransitionDraw_Space(bool bLevelLoadAlmostDone_)
+{
+	int font_name;
+	int len;
+	int sizeY;
+	int fade;
+	int alpha;
+	int y;
+	long color;
+	Transition_DefaultDraw(bLevelLoadAlmostDone_);
+	if (g_TransitionData_Space.m_bPlayingFinalAproach && Scene.iframe > 0x1e) {
+		font_name = g_CurrentFontNameFar[0];
+		FontSet(0);
+		len = FontStringLength(g_TransitionData_Space.m_StrPlanetName, -1, 1.2f);
+		sizeY = Scrn.size_y;
+		SetupGifPaging(1);
+		fade = (Scene.iframe - 0x1e) * 2;
+		if (fade > 0xa0) fade = 0xa0;
+		alpha = (fade < 0x41) ? fade : 0x40;
+		y = sizeY - 0x5a;
+		color = (long)(fade << 0x18) | 0xc37a33;
+		VU1_addGSregister(0x42, 0x8000000044, 0);
+		VU1_addGSregister(0x47, 0x33001, 0);
+		DrawTextShadow(sizeY - 0x5c, sizeY - 0x45, 0x56, len + 0x5e, alpha, 0);
+		FontPrint(90.0f, (float)y, color, g_TransitionData_Space.m_StrPlanetName, -1, 1.2f, 1.2f, 0, 0, 0x80000000, 0.0f, 0.0f);
+		FontSet(font_name);
+		DoGifPaging();
+	}
+}
 
 GAME_SECTION(TransitionPost_Space) void TransitionPost_Space()
 {

@@ -5,6 +5,7 @@
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
 #include "FXUtil.h"
+#include "fastfunc.h"
 
 
 
@@ -19,7 +20,10 @@ struct FXU_CubicPoint {
 	/* 0x30 */ vec4 vTangentOccQuat;
 };
 struct FXU_CubicLineSet_t {
-	/* 0x00 */ int unk00[4];
+	/* 0x00 */ int iCycleFrames;
+	/* 0x04 */ int iCycleOffset;
+	/* 0x08 */ int fadeType;
+	/* 0x0c */ int (*LineReinitCallback)(FXU_CubicLineSet_t &lineSet, int iLine);
 	/* 0x10 */ FXU_CubicPoint *lines[0x20];
 	/* 0x90 */ float fFadeTypeScale;
 	/* 0x94 */ float fFadeScale;
@@ -653,9 +657,155 @@ GAME_SECTION(DrawAlphaMaskPoly) void DrawAlphaMaskPoly(void)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", DrawPinchDistort);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", FXU_SetupRingStripVerts);
+typedef struct fxStripSt {
+	/* 0x00 */ float s;
+	/* 0x04 */ float t;
+} fxStripSt_t;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", DrawLayeredRing);
+extern vec4 *FXRegStripXYZ __asm__("FXReg");
+extern int *FXRegStripRGBA __asm__("D_221274");
+extern fxStripSt_t *FXRegStripST __asm__("D_221278");
+extern float fShellCircleCos[11] __asm__("D_3D0340");
+extern float fShellCircleSin[11] __asm__("D_3D0370");
+
+static inline void mtx4MulPoint(vec4 &out, const mtx4 &m, s128 pos)
+{
+	s128 m0 = m.m_v0.v;
+	s128 m1 = m.m_v1.v;
+	s128 m2 = m.m_v2.v;
+	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(m0), "j"(pos));
+	s128 m3 = m.m_v3.v;
+	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(m1), "j"(pos));
+	VU0_ASM("vmaddaz.xyzw ACC, %0, %1z" : : "j"(m2), "j"(pos));
+	VU0_OP("vmaddw.xyzw %0, %0, %1w" : "+j"(m3) : "j"(pos));
+	out.v = m3;
+}
+
+void FXU_SetupRingStripVerts(int parity, float radius, float height, mtx4 &mat, int iRowNumVerts, float &fTexScroll, int iColor) __asm__("FXU_SetupRingStripVerts");
+/* Not byte-exact yet: 13 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(FXU_SetupRingStripVerts) void FXU_SetupRingStripVerts(int parity, float radius, float height, mtx4 &mat, int iRowNumVerts, float &fTexScroll, int iColor)
+{
+	vec4 vSpherePos;
+	s128 pos;
+	int iVert;
+	int i;
+	{
+		s128 _zw;
+		s128 _xy;
+		MMI_OP("pextlw %0, %1, %2" : "=r"(_zw) : "r"(1.0f), "r"(height));
+		{
+			int _tmp2;
+			int _tmp1;
+			MMI_OP("addiu %1, $0, 0\n\taddiu %2, $0, 0\n\tpextlw %0, %1, %2" : "=r"(_xy), "=&r"(_tmp2), "=&r"(_tmp1));
+		}
+		MMI_OP("pcpyld %0, %1, %2" : "=r"(pos) : "r"(_zw), "r"(_xy));
+	}
+	fTexScroll -= 1.0f;
+	i = 0;
+	for (iVert = parity; iVert < iRowNumVerts; iVert += 2) {
+		s128 tmp;
+		s128 acc;
+		s128 _zw;
+		s128 _xy;
+		float x = radius * fShellCircleCos[i];
+		float y = radius * fShellCircleSin[i];
+		i++;
+		{
+			int _tmp4;
+			int _tmp3;
+			MMI_OP("addiu %1, $0, 0\n\taddiu %2, $0, 0\n\tpextlw %0, %1, %2" : "=r"(_zw), "=&r"(_tmp4), "=&r"(_tmp3));
+		}
+		MMI_OP("pextlw %0, %1, %2" : "=r"(_xy) : "r"(y), "r"(x));
+		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(_zw), "r"(_xy));
+		VU0_OP("vmove.xy %0, %1" : "+j"(pos) : "j"(tmp));
+		register int offset __asm__("$6") = iVert * sizeof(vec4);
+		s128 *pOut = (s128 *)(offset + (int)FXRegStripXYZ);
+		register s128 m0 __asm__("vf2") = mat.m_v0.v;
+		s128 m1 = mat.m_v1.v;
+		s128 m2 = mat.m_v2.v;
+		VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc) : "j"(m0), "j"(pos));
+		VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc) : "j"(m1), "j"(pos));
+		VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+j"(acc) : "j"(m2), "j"(pos));
+		s128 m3 = mat.m_v3.v;
+		VU0_OP("vmaddw.xyzw %0, %0, %1w" : "+j"(m3) : "j"(pos), "j"(acc));
+		*(volatile s128 *)&vSpherePos = m3;
+		*pOut = m3;
+		FXRegStripRGBA[iVert] = iColor;
+		FXRegStripST[iVert].t = fTexScroll;
+	}
+}
+
+struct FXStripST { // 0x8
+	/* 0x00 */ float s;
+	/* 0x04 */ float t;
+};
+extern int FXReg __asm__("FXReg");
+struct FXRegStrips {
+	/* 0x00 */ FXStripST *stripST;
+};
+extern FXRegStrips FXRegST __asm__("D_221278");
+void SetTexture(void *, int) __asm__("SetTexture");
+void SetBlendMode(int *, int, int, int) __asm__("SetBlendMode");
+void DrawStrip(void *, int, int, int) __asm__("DrawStrip");
+void DrawLayeredRing(void *fxu, int numLayers, mtx4 &mat, float edgeHeight, float edgeRadius, float centerRadius, int texture, int quadST, float fTexScroll, int iColor, int blendMode) __asm__("DrawLayeredRing");
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(DrawLayeredRing) void DrawLayeredRing(void *fxu, int numLayers, mtx4 &mat, float edgeHeight, float edgeRadius, float centerRadius, int texture, int quadST, float fTexScroll, int iColor, int blendMode)
+{
+	int iVert;
+	float radius;
+	float r0;
+	float rDelta;
+	float hDelta;
+	float centerLayer;
+	int i;
+	float res;
+	float radStep;
+	int layers;
+
+	int pos = numLayers > 0;
+	layers = 1;
+	if (pos)
+		layers = numLayers;
+	SetTexture(&FXReg, texture);
+	SetBlendMode(&FXReg, blendMode, 1, 1);
+	iVert = 0;
+	do {
+		FXRegST.stripST[iVert].s = (float)((iVert / 2) & 1);
+		iVert++;
+	} while (iVert < 0x16);
+	r0 = centerRadius;
+	if (layers > 1)
+		r0 = edgeRadius;
+	rDelta = centerRadius - edgeRadius;
+	centerLayer = (float)layers * 0.5f;
+	radStep = (rDelta + rDelta) / (float)(layers & ~1);
+	{
+		register float h2 __asm__("$f2") = edgeHeight + edgeHeight;
+		hDelta = h2 / (float)layers;
+	}
+	FXU_SetupRingStripVerts(0, r0, edgeHeight, mat, 0x16, fTexScroll, iColor);
+	for (i = 1; i <= layers; i++) {
+		res = fastAbs(centerLayer - (float)i);
+		if (res <= 0.5f) {
+			radius = centerRadius;
+			if (layers & 1)
+				edgeHeight -= hDelta;
+			else
+				edgeHeight = 0.0f;
+		} else {
+			res = centerLayer - res;
+			if (res == 0.0f)
+				radius = edgeRadius;
+			else {
+				float ang = (radStep * res + edgeRadius) * 1.5707964f;
+				radius = FastSin(ang / centerRadius) * centerRadius;
+			}
+			edgeHeight -= hDelta;
+		}
+		FXU_SetupRingStripVerts(i & 1, radius, edgeHeight, mat, 0x16, fTexScroll, iColor);
+		DrawStrip(&FXReg, 0x16, 1, 1);
+	}
+}
 
 GAME_SECTION(AttachPointToJoint) int AttachPointToJoint(void *self, void *pTargetMoby, vec4 &vWorldSpaceResult, vec4 &vJointSpacePoint, unsigned char volumeIdx, short jointIdx, int flag)
 {
@@ -796,7 +946,44 @@ GAME_SECTION(CubicLineSet_SetStyle) void CubicLineSet_SetStyle(void *self, FXU_C
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", CubicLineSet_Update);
+/* Not byte-exact yet: 104 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CubicLineSet_Update) void CubicLineSet_Update(void *self, FXU_CubicLineSet_t &lineSet, void *pStyle)
+{
+	int iLine = 0;
+	int iCycleStep = lineSet.iCycleFrames / lineSet.count;
+	int iOffset;
+	FXU_CubicPoint *pEndPoints;
+	int iFrame;
+	if (lineSet.count <= 0) return;
+	iOffset = 0;
+top:
+	pEndPoints = lineSet.lines[iLine];
+	iFrame = (worldUpdateTime + lineSet.iCycleOffset + iOffset) % lineSet.iCycleFrames;
+	if (lineSet.bDeactivating) {
+		if (pEndPoints->bDisabled) goto next;
+		if (iFrame == 0) pEndPoints->bDisabled = 1;
+		goto check;
+	}
+	if (iFrame != 0 && pEndPoints->bDisabled == 0) goto update;
+	if ((lineSet.iSetInitFrame + lineSet.iCycleFrames <= worldUpdateTime) | (iFrame == 0)) {
+		int (*cb)(FXU_CubicLineSet_t &, int);
+		CubicLine_Init(self, pEndPoints, pEndPoints->count, pStyle, pEndPoints->style);
+		if (lineSet.iMinStartSkipPoints != 0 || lineSet.iMaxStartSkipPoints != 0)
+			pEndPoints->iNumSkipPoints = MB_randRangeInt(lineSet.iMinStartSkipPoints, lineSet.iMaxStartSkipPoints);
+		if (lineSet.iMinEndSkipPoints != 0 || lineSet.iMaxEndSkipPoints != 0)
+			pEndPoints[pEndPoints->count - 1].iNumSkipPoints = MB_randRangeInt(lineSet.iMinEndSkipPoints, lineSet.iMaxEndSkipPoints);
+		cb = lineSet.LineReinitCallback;
+		if (cb && cb(lineSet, iLine) == 0) pEndPoints->bDisabled = 1;
+	}
+check:
+	if (pEndPoints->bDisabled) goto next;
+update:
+	CubicLine_Update(self, pEndPoints, 0);
+next:
+	iLine++;
+	iOffset += iCycleStep;
+	if (iLine < lineSet.count) goto top;
+}
 
 GAME_SECTION(CubicLineSet_Draw) void CubicLineSet_Draw(void *self, FXU_CubicLineSet_t &lineSet, void *pStyle)
 {
@@ -806,11 +993,11 @@ GAME_SECTION(CubicLineSet_Draw) void CubicLineSet_Draw(void *self, FXU_CubicLine
 	int ofs;
 	FXU_CubicPoint **pp;
 
-	iCycleStep = lineSet.unk00[0] / lineSet.count;
+	iCycleStep = lineSet.iCycleFrames / lineSet.count;
 	for (iLine = 0; iLine < lineSet.count; iLine++) {
 		FXU_CubicPoint *pCurrLine = lineSet.lines[iLine];
 		if (!pCurrLine->bDisabled) {
-			fLineAlpha = CalcCycleFade(self, ((float)((worldUpdateTime + lineSet.unk00[1] + iLine * iCycleStep) % lineSet.unk00[0]) / (float)lineSet.unk00[0]) * lineSet.fFadeTypeScale, lineSet.unk00[2]);
+			fLineAlpha = CalcCycleFade(self, ((float)((worldUpdateTime + lineSet.iCycleOffset + iLine * iCycleStep) % lineSet.iCycleFrames) / (float)lineSet.iCycleFrames) * lineSet.fFadeTypeScale, lineSet.fadeType);
 			CubicLine_Draw(self, pCurrLine, 0, pStyle, (fLineAlpha * lineSet.fFadeScale + lineSet.fFadeShift <? lineSet.fFadeMaxValue) >? lineSet.fFadeMinValue);
 		}
 	}
@@ -829,11 +1016,11 @@ GAME_SECTION(CubicLineSet_InitAsLightning) void CubicLineSet_InitAsLightning(voi
 	int iCurrGlowColor;
 	FXU_CubicPoint *pCurrLine;
 
-	lineSet.unk00[0] = 0x32;
-	lineSet.unk00[1] = MB_randRangeInt(0, 0x32);
-	lineSet.unk00[2] = 3;
+	lineSet.iCycleFrames = 0x32;
+	lineSet.iCycleOffset = MB_randRangeInt(0, 0x32);
+	lineSet.fadeType = 3;
 	lineSet.fFadeTypeScale = 2.0f;
-	lineSet.unk00[3] = 0;
+	lineSet.LineReinitCallback = 0;
 	lineSet.fFadeScale = 1.1f;
 	lineSet.fFadeMaxValue = 1.1f;
 	lineSet.fFadeShift = 0.0f;

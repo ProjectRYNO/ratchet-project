@@ -5,7 +5,30 @@
 
 void QuadScaleQuad(QuadDef *quad_t, float scale) __asm__("QuadScaleQuad");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/quad", QuadResetQuad);
+void QuadResetQuad(QuadDef *quad) __asm__("QuadResetQuad");
+/* Not byte-exact yet: 36 instruction words differ from retail (retail rematerializes each float constant in a GPR; ours shares them, so the function is 4 words shorter). */
+GAME_SECTION(QuadResetQuad) void QuadResetQuad(QuadDef *quad)
+{
+	/* word pairs for (0, -1), (-1, 1), (0, 1) and (1, 1) */
+	s128 xyN = wordsMergeLowNewFree(0xbf800000, 0);
+	s128 zwN = wordsMergeLowNewFree(0x3f800000, 0xbf800000);
+	s128 xyP = wordsMergeLowNewFree(0x3f800000, 0);
+	s128 zwP = wordsMergeLowNewFree(0x3f800000, 0x3f800000);
+	quad->xyzw[3].v = wordsJoinLowFree(zwP, xyP);
+	quad->clamp = 0;
+	quad->tex1 = 0xff9000000260;
+	quad->xyzw[0].v = wordsJoinLowFree(zwN, xyN);
+	quad->xyzw[1].v = wordsJoinLowFree(zwP, xyN);
+	quad->xyzw[2].v = wordsJoinLowFree(zwN, xyP);
+	quad->st[0][0] = 0.0f;
+	quad->st[0][1] = 0.0f;
+	quad->st[1][0] = 1.0f;
+	quad->st[1][1] = 0.0f;
+	quad->st[2][0] = 0.0f;
+	quad->st[2][1] = 1.0f;
+	quad->st[3][0] = 1.0f;
+	quad->st[3][1] = 1.0f;
+}
 
 GAME_SECTION(QuadScaleQuad) void QuadScaleQuad(QuadDef *quad_t, float scale)
 {

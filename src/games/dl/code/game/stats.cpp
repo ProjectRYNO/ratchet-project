@@ -2,6 +2,8 @@
 #include "game_section.h"
 #include "stats.h"
 #include "missionfunc.h"
+#include "gameglobals.h"
+#include "guber/Hero.h"
 
 
 struct ST_EnemyKill {
@@ -53,6 +55,17 @@ extern ST_MissionData ST_MissionStatistics __asm__("D_MISSIONSTATS");
 extern int mf_missionStatus __asm__("mf_missionStatus");
 extern int worldUpdateTime __asm__("worldUpdateTime");
 int ST_CalculateExterminatorCardVisibility(int, int *, int *) __asm__("ST_CalculateExterminatorCardVisibility");
+int IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
+extern int pendingGameMode __asm__("pendingGameMode");
+extern int gameMode __asm__("gameMode");
+extern unsigned char g_ExterminatorCardFlags[] __asm__("D_21DE20");
+extern _HeroSave HeroSave __asm__("HeroSave");
+extern Hero *g_Hero[10] __asm__("g_Hero");
+Hero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
+u64 HasGadget(GadgetBox *, s32) __asm__("HasGadget");
+bool HasMod(GadgetBox *, s32) __asm__("HasMod");
+s32 GetGadgetLevel(GadgetBox *, s32) __asm__("GetGadgetLevel");
+void Freeze_DisplayMessage(int, int, void (*)(void *)) __asm__("Freeze_DisplayMessage");
 int ConvertSkillPointIndex(int, int) __asm__("ConvertSkillPointIndex");
 SkillPointDef *GetSkillPointDef(int) __asm__("GetSkillPointDef");
 int ConvertMissionIndex(int, int) __asm__("ConvertMissionIndex");
@@ -208,7 +221,86 @@ GAME_SECTION(ST_RegisterEnemyKill) void ST_RegisterEnemyKill(int id)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_RegisterStatKill);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stats", ST_CalculateExterminatorCardVisibility);
+/* Not byte-exact yet: 92 instruction words differ from retail (register allocation: retail keeps checked in $16 and oClass in $17; the card flag load/store share a %hi here, retail rebuilds it per access). */
+GAME_SECTION(ST_CalculateExterminatorCardVisibility) int ST_CalculateExterminatorCardVisibility(int oClass, int *acquired, int *checked)
+{
+	int i;
+	if (!IsGameInChallengeMode()) return 0;
+	if (worldUpdateTime < 5) return 0;
+	if (pendingGameMode == 2) return 0;
+	if (pendingGameMode == 1) return 0;
+	if (gameMode == 2) return 0;
+	if (gameMode == 1) return 0;
+	{
+		int j;
+		for (j = 0; j < 6; j++) {
+			if (oClass == ST_ExterminatorCardOClasses[j] && (g_ExterminatorCardFlags[0] >> j & 1)) return 1;
+		}
+	}
+	if (acquired && *acquired) return 1;
+	if (checked && *checked) return 0;
+	switch (oClass) {
+	case 0x26fa: {
+		int numGadgets = 0;
+		int numMods = 0;
+		for (i = 2; i < 0xb; i++) {
+			if (HasGadget(GB_GetLocalHeroFromSlot(0)->pGadgetBox, i)) numGadgets++;
+		}
+		if (HasGadget(GB_GetLocalHeroFromSlot(0)->pGadgetBox, 0xf)) numGadgets++;
+		for (i = 1; i < 9; i++) {
+			if (HasMod(GB_GetLocalHeroFromSlot(0)->pGadgetBox, i)) numMods++;
+		}
+		if (numGadgets < 10) return 0;
+		if (numMods < 8) return 0;
+		g_ExterminatorCardFlags[0] |= 1;
+		Freeze_DisplayMessage(0x352a, 2, 0);
+		return 1;
+	}
+	case 0x26fb: {
+		int numMaxed = 0;
+		for (i = 2; i < 0xb; i++) {
+			if (GetGadgetLevel(g_Hero[0]->pGadgetBox, i) >= 10) numMaxed++;
+		}
+		if (GetGadgetLevel(GB_GetLocalHeroFromSlot(0)->pGadgetBox, 0xf) >= 10) numMaxed++;
+		if (numMaxed < 10) return 0;
+		g_ExterminatorCardFlags[0] |= 2;
+		Freeze_DisplayMessage(0x352b, 2, 0);
+		return 1;
+	}
+	case 0x26fc:
+		if (HeroSave.HeroMaxHp > 100) {
+			g_ExterminatorCardFlags[0] |= 4;
+			Freeze_DisplayMessage(0x352c, 2, 0);
+			return 1;
+		}
+		break;
+	case 0x26fd:
+		if (HeroSave.points >= 400000) {
+			g_ExterminatorCardFlags[0] |= 8;
+			Freeze_DisplayMessage(0x352d, 2, 0);
+			return 1;
+		}
+		break;
+	case 0x26fe:
+		if (ST_AcquiredAllSkillPoints()) {
+			g_ExterminatorCardFlags[0] |= 0x10;
+			Freeze_DisplayMessage(0x352e, 2, 0);
+			return 1;
+		}
+		break;
+	case 0x2716:
+		if (ST_GetNumDifficultyStars() >= 0x1bd) {
+			g_ExterminatorCardFlags[0] |= 0x20;
+			Freeze_DisplayMessage(0x352f, 2, 0);
+			return 1;
+		}
+		break;
+	default:
+		return 0;
+	}
+	if (checked) *checked = 1;
+	return 0;
+}
 
 GAME_SECTION(ST_GetNumExterminatorCardsCollected) int ST_GetNumExterminatorCardsCollected()
 {

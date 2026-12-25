@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "vector.h"
 #include "guber/Hero.h"
+#include "guber/RemoteHero.h"
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
 #include "mobyutil.h"
@@ -281,7 +282,113 @@ GAME_SECTION(sound_GetFade___dupe2) int sound_GetFade(SoundData *channel, s128 &
 	return sound_GetFade(channel->def, dist, channel->def->minRange, channel->def->maxRange, bForceExp);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_GetPan);
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
+float FastArcTan(float, float) __asm__("FastArcTan");
+float FastSubRots(float, float) __asm__("FastSubRots");
+float FastAddRots(float, float) __asm__("FastAddRots");
+int sound_GetPan(SoundData *channel, vec4 &pos) __asm__("sound_GetPan");
+/* Not byte-exact yet: 52 instruction words differ from retail (scheduling of the camera-matrix transpose block only). */
+GAME_SECTION(sound_GetPan) int sound_GetPan(SoundData *channel, vec4 &pos)
+{
+	s128 viewMtx[4];
+	s128 trans[1];
+	s128 lenSq[1];
+	s128 len[1];
+	vec4 rel;
+	float ang;
+	float dist;
+	s128 one;
+	{
+		s128 bits;
+		int oneBits = 0x3f800000;
+		MMI_ASM("dsll32 %0, %1, 0" : "=r"(bits) : "r"(oneBits));
+		MMI_ASM("pcpyld %0, %1, $0" : "=r"(one) : "r"(bits));
+	}
+	{
+		s128 r0, r1, r2, r3, lo01, lo23, hi01, hi23, t0, t1, t2, t3;
+		s128 vOne, v0, v1, v2, v3, c, p, acc;
+		VU0_OP("qmfc2.ni %0, vf0" : "=r"(r3));
+		/* rows and position through one pointer, so GCC keeps GameCamera + 0x390 as the base, as retail does */
+		s128 *m = (s128 *)&GameCamera[0].uMtx;
+		MMI_OP("lq %0, 0x0(%1)" : "=r"(r0) : "r"(m));
+		vOne = vecFromBitsFree(one);
+		MMI_OP("lq %0, 0x10(%1)" : "=r"(r1) : "r"(m));
+		MMI_OP("lq %0, 0x20(%1)" : "=r"(r2) : "r"(m));
+		lo01 = wordsMergeLowFree(r1, r0);
+		VU0_OP("lqc2 %0, -0x390(%1)" : "=j"(c) : "r"(m));
+		lo23 = wordsMergeLowFree(r3, r2);
+		t0 = wordsJoinLowFree(lo23, lo01);
+		VU0_OP("vsub.xyz %0, vf0, %0" : "+j"(c));
+		v0 = vecFromBitsFree(t0);
+		VU0_OP("vmove.w %0, %1" : "+j"(c) : "j"(vOne));
+		t1 = wordsJoinHighFree(lo23, lo01);
+		hi01 = wordsMergeHighFree(r1, r0);
+		v1 = vecFromBitsFree(t1);
+		acc = accMulXTokenFree(v0, c);
+		hi23 = wordsMergeHighFree(r3, r2);
+		p = pos.v;
+		t2 = wordsJoinLowFree(hi23, hi01);
+		VU0_OP("vmove.w %0, %1" : "+j"(p) : "j"(vOne));
+		v2 = vecFromBitsFree(t2);
+		t3 = wordsJoinHighFree(hi23, hi01);
+		acc = accMaddYFree(acc, v1, c);
+		v3 = vecFromBitsFree(t3);
+		acc = accMaddZFree(acc, v2, c);
+		viewMtx[3] = r3;
+		VU0_OP("vmaddw.xyzw %0, %1, %0w" : "+j"(c) : "j"(v3), "j"(acc));
+		viewMtx[0] = r0;
+		acc = accMulXTokenFree(v0, p);
+		viewMtx[1] = r1;
+		acc = accMaddYFree(acc, v1, p);
+		viewMtx[2] = r2;
+		acc = accMaddZFree(acc, v2, p);
+		viewMtx[3] = t3;
+		VU0_OP("vmaddw.xyzw %0, %1, %0w" : "+j"(p) : "j"(c), "j"(acc));
+		viewMtx[0] = v0;
+		{
+			s128 bits = vecToGprFree(p);
+			float y = vecXFloat(wordsYzxFree(bits));
+			float x = vecXFloat(bits);
+			viewMtx[1] = v1;
+			viewMtx[2] = v2;
+			trans[0] = c;
+			viewMtx[3] = c;
+			ang = -FastArcTan(x, y);
+		}
+	}
+	if (ang < 0.0f) ang += 6.2831855f;
+	{
+		/* Retail measures rel, which is never written: the view-space position above stays in registers. */
+		s128 d = rel.v;
+		d = vecSquareFree(d);
+		d = vecSum2(d);
+		qSqrt(d);
+		lenSq[0] = d;
+		qWait();
+		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(d));
+		dist = vecLowFloat(d);
+		len[0] = d;
+	}
+	if (dist < 2.0f) {
+		if (channel->pan >= 0.0f) {
+			float delt = FastSubRots(ang, channel->pan);
+			if (delt > 0.2f) ang = FastAddRots(channel->pan, 0.2f);
+			else if (delt < -0.2f) ang = FastSubRots(channel->pan, 0.2f);
+		}
+		channel->pan = ang;
+	} else {
+		channel->pan = -1.0f;
+	}
+	{
+		/* cvt.w.s as a word: the assembler encodes the mnemonic as trunc.w.s. */
+		register float deg __asm__("$f0") = ang * 180.0f * 0.31830987f;
+		register float res __asm__("$f1");
+		int bits;
+		__asm__(".word 0x46000064" : "=f"(res) : "f"(deg));
+		__asm__("mfc1 %0, %1" : "=r"(bits) : "f"(res));
+		return bits;
+	}
+}
 
 void FastMemCopy16(void *dst, const void *src, int size) __asm__("FastMemCopy16");
 extern int gGroupVolumes[6] __asm__("gGroupVolumes");
@@ -447,7 +554,116 @@ GAME_SECTION(sound_GetFreeChannel) int sound_GetFreeChannel(MobyInstance *pMoby)
 	return i == max_channel ? -1 : i;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Play);
+Guber *GetObject(MobyInstance *moby) __asm__("GetObject___dupe3");
+int IsFPSModeActive(Hero *pHero) __asm__("IsFPSModeActive");
+extern int kGidObjectTypeMask __asm__("kGidObjectTypeMask");
+extern int kGidObjectTypeShift __asm__("kGidObjectTypeShift");
+extern int screenMode __asm__("screenMode");
+extern int g_gameType __asm__("g_gameType");
+extern int SplitScreenHeadroom __asm__("D_21DD88");
+int MB_rand(int) __asm__("MB_rand");
+/* retail .sdata of sound.cpp: when set, sound_Play clamps a sound's maxVolume to 0x400 */
+int sound_ClampMaxVolume __asm__("D_21FCE0") GAME_GP_DATA = 0;
+unsigned char gsUniqueId __asm__("gsUniqueId") GAME_GP_DATA = 0;
+
+/* Not byte-exact yet: 218 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(sound_Play) int sound_Play(SoundDef *sd, unsigned int flags, moby *pMoby, float *pos, int vol_mod)
+{
+	int fade = 0;
+	int i;
+	int noLoop = sd->loop == 0;
+	SoundData *ch;
+	if (flags & 4) {
+		if (noLoop) return -1;
+	} else if (!noLoop) {
+		return -1;
+	}
+	i = sound_GetFreeChannel(pMoby);
+	if (i < 0) return -1;
+	if (sound_ClampMaxVolume) {
+		int v = sd->maxVolume;
+		if (!(v < 0x401)) v = 0x400;
+		sd->maxVolume = v;
+	}
+	ch = &Sound.channels[i];
+	ch->delay = 0;
+	ch->def = sd;
+	ch->pan = -1.0f;
+	ch->index = sd->index;
+	ch->def_index = -1;
+	ch->volumeMod = vol_mod;
+	ch->pMoby = 0;
+	ch->pAmbient = 0;
+	*(s128 *)&ch->offset = 0;
+	if (pos || pMoby) {
+		if (pMoby) {
+			register s128 one __asm__("vf2") = vecFromBitsFree(0x3f800000);
+			register s128 p __asm__("vf1") = pMoby->pos.v;
+			ch->pos.v = p;
+			p = vecAddZFree(p, one);
+			ch->pos.v = p;
+		} else {
+			*(s128 *)&ch->pos = *(s128 *)pos;
+		}
+	} else {
+		flags |= 0x11;
+		*(s128 *)&ch->pos = 0;
+	}
+	if ((sd->flags & 0x40) && pMoby && pMoby->pParent) {
+		Guber *pObj = GetObject(pMoby->pParent);
+		Hero *pHero = 0;
+		if (pObj && !((*(unsigned int *)pObj & kGidObjectTypeMask) >> kGidObjectTypeShift)) pHero = (Hero *)pObj;
+		if (pHero && (g_gameType != 1 || pHero->isLocal) && IsFPSModeActive(pHero)) ch->flags |= 0x100;
+	}
+	if (flags & 0x10) {
+		fade = vol_mod;
+	} else if (screenMode == 0) {
+		fade = sound_GetFade(ch, *(s128 *)&ch->pos, 0, false);
+	} else {
+		int cam;
+		s128 one[1];
+		GAMECAMERA *pCam = GameCamera;
+		one[0] = vecOne();
+		for (cam = 0; cam < screenMode + 1; cam++, pCam++) {
+			s128 lenSq[1];
+			s128 dist[1];
+			register s128 d __asm__("vf1");
+			register s128 c __asm__("vf2");
+			s128 acc;
+			c = pCam->pos.v;
+			d = ch->pos.v;
+			d = vecSub3Free(d, c);
+			VU0_ASM("vmul.xyzw %0, %0, %0" : "+j"(d));
+			c = one[0];
+			VU0_ASM("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(d));
+			VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(d) : "j"(c), "j"(acc));
+			VU0_ASM("vsqrt Q, %0x" : : "j"(d));
+			lenSq[0] = d;
+			VU0_ASM("vwaitq");
+			VU0_ASM("vaddq.x %0, vf0, Q" : "=j"(d));
+			dist[0] = d;
+			{
+				SoundDef *def = ch->def;
+				fade += sound_GetFade(def, vecXFloat(vecToGpr(d)), def->minRange, def->maxRange, true);
+			}
+		}
+		if (fade > 0x400 - SplitScreenHeadroom) fade = 0x400 - SplitScreenHeadroom;
+	}
+	if (fade < 0x20) return -1;
+	ch->flags = flags;
+	ch->status = 7;
+	ch->occlpos = 0;
+	{
+		int pitch = sd->maxPitch;
+		if (pitch != sd->minPitch) pitch = MB_rand(pitch - sd->minPitch) + sd->minPitch;
+		ch->unused0 = gsUniqueId;
+		ch->pitch = pitch;
+		ch->handle = 0xffffffff;
+		gsUniqueId++;
+		ch->pitchMod = 0;
+	}
+	return i;
+}
 
 GAME_SECTION(sound_MobyPlay) short sound_MobyPlay(unsigned int sound, unsigned int flags, moby *pMoby)
 {
@@ -468,7 +684,31 @@ GAME_SECTION(sound_MobyPlay) short sound_MobyPlay(unsigned int sound, unsigned i
 	return sound_CreateHandle(channel);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_MobyPlay___dupe2);
+/* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(sound_MobyPlay___dupe2) short sound_MobyPlayOClass(int sound, unsigned int flags, moby *pMoby, int oClass)
+{
+	SndMobyClass *pClass;
+	int channel;
+	int idx;
+	if (!pMoby) goto fail;
+	if (oClass < 0) return -1;
+	if (MobyClassLookup[oClass] == 0xff) goto fail;
+	pClass = MobyClassPtrs[MobyClassLookup[oClass]];
+	if (!pClass) return -1;
+	if (!pClass->sound_defs) return -1;
+	if (sound >= pClass->sound_cnt) {
+fail:
+		return -1;
+	}
+	channel = sound_Play((SoundDef *)((char *)pClass->sound_defs + sound * 0x20), flags, pMoby, 0, 0x400);
+	if (channel >= 0) {
+		SoundData *ch = (SoundData *)((char *)&Sound + channel * sizeof(SoundData));
+		((SoundData *)((char *)ch + 0x2c0))->pMoby = pMoby;
+		((SoundData *)((char *)ch + 0x2c0))->def_index = sound;
+		((SoundData *)((char *)ch + 0x2c0))->oClass = oClass;
+	}
+	return sound_CreateHandle(channel);
+}
 
 GAME_SECTION(sound_MobyPlay___dupe3) short sound_MobyPlayPos(int sound, unsigned int flags, moby *pMoby, float *pos, int oClass)
 {

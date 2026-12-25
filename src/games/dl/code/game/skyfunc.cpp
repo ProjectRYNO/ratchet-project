@@ -2,19 +2,13 @@
 #include "game_section.h"
 #include "skyfunc.h"
 #include "gameglobals.h"
+#include "mathfunc_inline.h"
+#include "fastfunc.h"
 
 
 extern skyDef_t *Sky __asm__("Sky");
 void SkyDrawShellGouraud(skyShellDef_t *) __asm__("SkyDrawShellGouraud");
 void SkyDrawShellTextured(skyShellDef_t *) __asm__("SkyDrawShellTextured");
-typedef struct skySprite {
-	/* 0x00 */ unsigned char type;
-	/* 0x01 */ char unk01[3];
-	/* 0x04 */ unsigned int rgba;
-	/* 0x08 */ char unk08[4];
-	/* 0x0c */ unsigned int user;
-	/* 0x10 */ char unk10[0x10];
-} skySprite_t;
 void SkyDrawShell(int index) __asm__("SkyDrawShell");
 
 extern int *vu1_bufPtr __asm__("vu1_bufPtr");
@@ -27,6 +21,9 @@ void DoSkyGifPaging() __asm__("DoSkyGifPaging");
 extern int GSloc __asm__("GSloc");
 extern int GifLoadCnt __asm__("GifLoadCnt");
 extern "C" int rand();
+int MB_rand(int) __asm__("MB_rand");
+float MB_randRot() __asm__("MB_randRot");
+float MB_randRange2(float, float) __asm__("MB_randRange2");
 extern int gameMode __asm__("gameMode");
 extern int worldUpdateTime __asm__("worldUpdateTime");
 extern int skyWorldUpdateTime __asm__("skyWorldUpdateTime");
@@ -50,7 +47,91 @@ void SkyBsphereCheck(skyClusterDef_t *, int, char *) __asm__("SkyBsphereCheck");
 void SkyShellSetup() __asm__("SkyShellSetup");
 int SkyProcessVerts(char *, char *, int) __asm__("SkyProcessVerts");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/skyfunc", SkyInitNightSprites);
+static inline s128 vec4SetSky(float x, float y, float z, int w)
+{
+	s128 _xy;
+	s128 _zw;
+	int _tmp1 = *(int *)&x;
+	int _tmp2 = *(int *)&y;
+	int _tmp3 = *(int *)&z;
+	register int _tmp4 __asm__("$6") = w;
+	_xy = wordsMergeLowNew(_tmp2, _tmp1);
+	MMI_ASM("pextlw %0, %1, %2" : "=&r"(_zw) : "r"(_tmp4), "r"(_tmp3));
+	return wordsJoinLow(_zw, _xy);
+}
+
+/* sin and cos of a, from the VU0 microprogram, written out to sc[0] and sc[1] */
+static inline void skySinCos(float a, float *sc)
+{
+	register s128 arg __asm__("vf15");
+	s128 bits;
+	s128 pair;
+	FLOAT_BITS_REG(bits, a);
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(arg) : "r"(bits));
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(pair), "+j"(arg) : "i"(VU0_SIN_COS));
+	sc[0] = vecLowFloat(pair);
+	sc[1] = vecLowFloat(wordsYzxFree(pair));
+}
+
+/* Not byte-exact yet: 72 instruction words differ from retail (register allocation: retail keeps the sprite in $17 and the VU0 position in vf1, and reuses the phi register for abs.s). */
+GAME_SECTION(SkyInitNightSprites) void SkyInitNightSprites(int star_cnt, int upper_hemisphere)
+{
+	int is;
+	SkyPtr[0]->sprite_cnt = star_cnt;
+	for (is = 0; is < SkyPtr[0]->sprite_cnt; is++) {
+		skySprite_t *pspr = &SkyPtr[0]->sprites[is];
+		float size;
+		float theta;
+		float phi;
+		float sinphi;
+		float sc[2];
+		int rand_color;
+		int r;
+		int rand_alpha;
+		*(short *)&pspr->user = MB_rand(0x100);
+		pspr->type = MB_rand(2);
+		r = rand();
+		pspr->gs_alpha = 0x48;
+		pspr->tex = (r >> 16) & 1;
+		pspr->rot = MB_randRot();
+		size = (float)(MB_rand(0x58) + 0x38) * (1.0f / 256.0f);
+		if (0.4f < size) pspr->tex = 1;
+		{
+			long wHigh = (long)floatBits(size) << 32;
+			s128 w;
+			s128 pos = vecLoad(pspr->pos.v);
+			MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(wHigh));
+			pos = vecCopyW(pos, vecFromBits(w));
+			pspr->pos.v = pos;
+		}
+		theta = MB_randRot();
+		phi = MB_randRange2(-1.0f, 1.0f);
+		phi = phi * -fastAbs(phi) * 3.1415927f;
+		skySinCos(theta, sc);
+		{
+			float sintheta = sc[0];
+			float costheta = sc[1];
+			float cosphi;
+			skySinCos(phi, sc);
+			sinphi = sc[0];
+			cosphi = sc[1];
+			if (upper_hemisphere) sinphi = fastAbs(sinphi);
+			{
+				s128 pos = vecLoad(pspr->pos.v);
+				s128 xyz = vec4SetSky(costheta * cosphi * 50.0f, sintheta * cosphi * 50.0f, sinphi * 50.0f, 0);
+				pos = vecCopyXyzFree(pos, vecFromBits(xyz));
+				pspr->pos.v = pos;
+			}
+		}
+		rand_color = MB_rand(0x20);
+		rand_alpha = MB_rand(0x38) << 24;
+		if ((rand() >> 16) & 1) {
+			pspr->user = rand_alpha + ((rand_color << 16) + 0x38505050);
+		} else {
+			pspr->user = (rand_alpha + ((rand_color << 8) + 0x38505050)) | rand_color;
+		}
+	}
+}
 
 GAME_SECTION(SkyUpdateNightSprites) void SkyUpdateNightSprites()
 {

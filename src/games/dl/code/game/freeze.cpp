@@ -1,6 +1,9 @@
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"
+#include "camera.h"
+#include "mathfunc_inline.h"
+#include "fastfunc.h"
 
 int lastFreezeDialogType __asm__("D_21ED20") GAME_GP_DATA = 0;
 int GetLastFreezeDialogType() __asm__("GetLastFreezeDialogType");
@@ -162,9 +165,131 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", UpdateModeFreez
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", Freeze_SphereMap_OrientDown);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", Freeze_SphereMap_Spin);
+float SPHERE_MAP_TILTSPEED __asm__("SPHERE_MAP_TILTSPEED") GAME_GP_DATA = 40.0f;
+void Freeze_SphereMap_Spin(float *input) __asm__("Freeze_SphereMap_Spin");
+/* Not byte-exact yet: 61 instruction words differ from retail (scheduling of the zero-quaternion qmtc2 and uMtx address; 2 words shorter). */
+GAME_SECTION(Freeze_SphereMap_Spin) void Freeze_SphereMap_Spin(float *input)
+{
+	mtx3 rotMat;
+	vec4 *pm = &Camera.uMtx.m_v0;
+	s128 lenSq[2];
+	float k = SPHERE_MAP_TILTSPEED * 0.017453292f * 0.016666668f;
+	s128 up = pm[0].v;
+	register s128 one __asm__("vf2");
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	register s128 axis __asm__("vf4");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(axis) : "r"(up));
+	register s128 sq __asm__("vf1") = vecSquareNewFree(axis);
+	s128 acc = accSum2Free(sq);
+	float ang = *input * k;
+	VU0_OP("vmaddaz.x ACC, %1, %2z" : "+j"(acc) : "j"(one), "j"(sq));
+	VU0_OP("vmaddw.x %0, %0, %1w" : "+j"(one) : "j"(sq), "j"(acc));
+	register s128 a __asm__("vf3") = vecFromBitsFree(floatBits(ang));
+	int bits = vecBits(one);
+	qRsqrt(a, one);
+	lenSq[0] = one;
+	float w = fastSqrt(1.0f - ang * ang);
+	s128 _w1;
+	s128 wq;
+	MMI_OP("dsll32 %0, %1, 0" : "=r"(_w1) : "r"(w));
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(wq) : "r"(_w1));
+	register s128 q __asm__("vf2");
+	VU0_OP("qmtc2.ni $0, %0" : "=j"(q));
+	if (bits) {
+		qWait();
+		VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(q) : "j"(axis));
+	}
+	s128 hi;
+	s128 rot;
+	MMI_OP("pcpyud %0, %1, %1" : "=r"(hi) : "r"(wq));
+	MMI_OP("prot3w %0, %1" : "=r"(rot) : "r"(hi));
+	s128 _w2;
+	s128 wq2;
+	MMI_OP("dsll32 %0, %1, 0" : "=r"(_w2) : "r"(rot));
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(wq2) : "r"(_w2));
+	register s128 m0 __asm__("vf1") = pm[0].v;
+	register s128 m1 __asm__("vf3") = pm[1].v;
+	register s128 wv __asm__("vf4");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(wv) : "r"(wq2));
+	q = vecCopyWFree(q, wv);
+	register s128 qin __asm__("vf15");
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(qin) : "j"(q));
+	register s128 m2 __asm__("vf4") = pm[2].v;
+	register s128 r0 __asm__("vf27");
+	register s128 r1 __asm__("vf28");
+	register s128 r2 __asm__("vf29");
+	VU0_ASM("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(qin));
+	s128 acc2;
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc2) : "j"(r0), "j"(m0) : "memory");
+	rotMat.m_v0.v = r0;
+	VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc2) : "j"(r1), "j"(m0) : "memory");
+	rotMat.m_v1.v = r1;
+	register s128 n0 __asm__("vf2");
+	VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(n0) : "j"(r2), "j"(m0), "j"(acc2) : "memory");
+	rotMat.m_v2.v = r2;
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc2) : "j"(r0), "j"(m1) : "memory");
+	pm[0].v = n0;
+	VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc2) : "j"(r1), "j"(m1) : "memory");
+	register s128 n1 __asm__("vf1");
+	VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(n1) : "j"(r2), "j"(m1), "j"(acc2) : "memory");
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=j"(acc2) : "j"(r0), "j"(m2) : "memory");
+	pm[1].v = n1;
+	VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+j"(acc2) : "j"(r1), "j"(m2) : "memory");
+	register s128 n2 __asm__("vf1");
+	VU0_OP("vmaddz.xyzw %0, %1, %2z" : "=j"(n2) : "j"(r2), "j"(m2), "j"(acc2) : "memory");
+	pm[2].v = n2;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", Freeze_SphereMap_Strafe);
+int SPHERE_MAP_HEIGHT __asm__("SPHERE_MAP_HEIGHT") GAME_GP_DATA = 0;
+extern vec4 SphericalCenter __asm__("SphericalCenter");
+static inline s128 vecCopyFreeT(s128 v)
+{
+	s128 res;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(res) : "j"(v));
+	return res;
+}
+static inline void qRsqrtT(s128 num, s128 v)
+{
+	int tok;
+	VU0_ASM("vrsqrt Q, %1x, %2x" : "=r"(tok) : "j"(num), "j"(v));
+}
+static inline void qWaitT()
+{
+	int tok;
+	VU0_ASM("vwaitq" : "=r"(tok));
+}
+static inline void vecSetLengthT(vec4 *self, float len)
+{
+	s128 lenSq[1];
+	vec4 lenRet[1];
+	register s128 v __asm__("vf5") = vecCopyFreeT(self->v);
+	register s128 h __asm__("vf4") = vecFromBitsFree(floatBits(len));
+	register s128 one __asm__("vf3") = vecOneFree();
+	register s128 ret __asm__("vf2") = vecCopyFreeT(v);
+	s128 sq = vecSquareFree(ret);
+	s128 acc = accSum2Free(sq);
+	one = accAddZ(one, sq, acc);
+	qRsqrtT(h, one);
+	int bits = vecBits(one);
+	lenSq[0] = one;
+	if (bits) {
+		qWaitT();
+		ret = vecCopyFreeT(v);
+		ret = qScale3Free(ret);
+	} else {
+		ret = vecClear3Free(ret);
+	}
+	self->v = ret;
+}
+void Freeze_SphereMap_Strafe(vec4 *pDelta) __asm__("Freeze_SphereMap_Strafe");
+/* Not byte-exact yet: 41 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Freeze_SphereMap_Strafe) void Freeze_SphereMap_Strafe(vec4 *pDelta)
+{
+	Camera.pos.v = vecSub3Free(Camera.pos.v, SphericalCenter.v);
+	Camera.pos.v = vecAdd3Free(Camera.pos.v, pDelta->v);
+	vecSetLengthT(&Camera.pos, (float)SPHERE_MAP_HEIGHT);
+	Camera.pos.v = vecAdd3Free(Camera.pos.v, SphericalCenter.v);
+}
 
 JUNK_ASM(func_0045C578,
 	"\tlh $2, 0x84($3)\n"

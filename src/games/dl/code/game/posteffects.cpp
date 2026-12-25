@@ -284,7 +284,32 @@ GAME_SECTION(PostEffects_RegisterEngine_AddStrips) void PostEffects_RegisterEngi
 	RegEngBase += 2;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_AddStrips);
+void PostEffects_AddStrips(unsigned long *&, int, int, int, int, int, int, int, int, int) __asm__("PostEffects_AddStrips") GAME_SAVE_GPR128;
+GAME_SAVE_GPR128_PRIMER(posteffects_SaveGpr128PrimerStrips);
+/* Not byte-exact yet: 34 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(PostEffects_AddStrips) void PostEffects_AddStrips(unsigned long *&pCurrent_, int x1_, int y1_, int u1_, int v1_, int x2_, int y2_, int u2_, int v2_, int z_)
+{
+	int w = x2_ - x1_;
+	int nStrips = w >> 9;
+	int wu = u2_ - u1_;
+	int x = x1_;
+	int u = u1_;
+	int i;
+	int xStep = w / nStrips;
+	int uStep = wu / nStrips;
+	*pCurrent_++ = (long)nStrips | 0x8000 | 0x4400000000000000;
+	*pCurrent_++ = 0x5353;
+	for (i = 0; i < nStrips; i++) {
+		int xn;
+		*pCurrent_++ = u | (long)v1_ << 16;
+		u += uStep;
+		*pCurrent_++ = x | (long)y1_ << 16 | (long)z_ << 32;
+		xn = x + xStep;
+		*pCurrent_++ = u | (long)v2_ << 16;
+		*pCurrent_++ = xn | (long)y2_ << 16 | (long)z_ << 32;
+		x = xn;
+	}
+}
 
 void PostEffects_RegisterEngine_AddStrips(unsigned int *&p_word, int &RegEngBase, int x0, int y0, int u0, int v0, int x1, int y1, int u1, int v1, int z) __asm__("PostEffects_RegisterEngine_AddStrips___dupe2") GAME_SAVE_GPR128;
 
@@ -797,7 +822,61 @@ GAME_SECTION(PostEffects_AddPutToScreen_imm) void PostEffects_AddPutToScreen_imm
 	vu1_bufPtr += Size * 4 + 4;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_CreateFrameBufferAlphaFromDepth_imm);
+/* Not byte-exact yet: 58 instruction words differ from retail (the strip loop: retail steps the x biv by a register 16 and shifts in the loop; ours folds it to 0x100). */
+GAME_SECTION(PostEffects_CreateFrameBufferAlphaFromDepth_imm) void PostEffects_CreateFrameBufferAlphaFromDepth_imm()
+{
+	unsigned long *pInitial;
+	unsigned long *pCurrent;
+	int x1;
+	int y1;
+	int y2;
+	int nStrips;
+	unsigned int Size;
+	int i;
+	pInitial = (unsigned long *)(vu1_bufPtr + 4);
+	pCurrent = pInitial;
+	*pCurrent++ = 0x1000000000000008;
+	*pCurrent++ = 0xe;
+	*pCurrent++ = (long)(GSmem.draw >> 13 | 0x2080000) | 0x3fff00000000;
+	*pCurrent++ = 0x4d;
+	*pCurrent++ = (long)(GSmem.zbuf >> 13 | 0x31000000) | 0x100000000;
+	*pCurrent++ = 0x4f;
+	*pCurrent++ = 0x30000;
+	*pCurrent++ = 0x48;
+	*pCurrent++ = 0;
+	*pCurrent++ = 0x19;
+	*pCurrent++ = (long)(g_PeInfo.m_ScreenW - 1) << 16 | (long)(g_PeInfo.m_ScreenH * 2 - 1) << 48;
+	*pCurrent++ = 0x41;
+	*pCurrent++ = 0;
+	*pCurrent++ = 0x3f;
+	*pCurrent++ = 0;
+	*pCurrent++ = 0x15;
+	*pCurrent++ = (long)GSmem.zbuf >> 8 | (long)g_PeInfo.m_ScreenW_d64 << 14 | 0xeab200000;
+	*pCurrent++ = 7;
+	*pCurrent++ = 0x2400000000000001;
+	*pCurrent++ = 1;
+	*pCurrent++ = 0x3f80000080808080;
+	*pCurrent++ = 0x316;
+	x1 = g_PeInfo.m_Pane_x1 & ~0x3f;
+	nStrips = (int)(((g_PeInfo.m_Pane_x2 + 0x3f) & ~0x3f) - x1) >> 4;
+	y1 = (g_PeInfo.m_Pane_y1 * 2) & ~0x3f;
+	y2 = (g_PeInfo.m_Pane_y2 * 2 + 0x3f) & ~0x3f;
+	*pCurrent++ = (long)(nStrips | 0x8000) | 0x4400000000000000;
+	*pCurrent++ = 0x5353;
+	for (i = 0; i < nStrips; i++) {
+		*pCurrent++ = (long)((x1 << 4) + 8) | (long)((y1 << 4) + 8) << 16;
+		*pCurrent++ = (long)((x1 + 8) << 4) | (long)(y1 << 4) << 16;
+		*pCurrent++ = (long)(((x1 + 8) << 4) + 8) | (long)((y2 << 4) + 8) << 16;
+		*pCurrent++ = (long)((x1 + 16) << 4) | (long)(y2 << 4) << 16;
+		x1 += 16;
+	}
+	Size = (unsigned int)((char *)pCurrent - (char *)pInitial) >> 4;
+	vu1_bufPtr[0] = Size | 0x10000000;
+	vu1_bufPtr[1] = 0;
+	vu1_bufPtr[2] = 0;
+	vu1_bufPtr[3] = Size | 0x50000000;
+	vu1_bufPtr += Size * 4 + 4;
+}
 
 extern alQword *alVu1 __asm__("vu1_bufPtr");
 GAME_SECTION(PostEffects_LoadPalToGs_imm) void PostEffects_LoadPalToGs_imm(int pPalGS_, void *pPal_)
