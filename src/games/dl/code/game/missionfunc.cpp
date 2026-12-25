@@ -1,6 +1,7 @@
 #include "common.h"
 #include "game_section.h"
 #include "gameglobals.h"
+#include "globals.h"
 #include "guber/LevelBox.h"
 #include "mathutil.h"
 #include "game_vu0.h"
@@ -523,7 +524,78 @@ JUNK_ASM(func_0046B6D0,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/missionfunc", MF_CheckSpawnPoint);
+int CollHotspot() __asm__("CollHotspot");
+int CollSphere_Fix(s128 *pos, int type, int flags, float radius) __asm__("CollSphere_Fix");
+float GetGroundZ(s128, int, float, moby *, float) __asm__("GetGroundZ");
+void *MobyGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+/* the spawn point checker mobys sit 0x638 bytes into the mission spawn data; retail has no symbol for them */
+extern char mf_spawnPointData[] __asm__("mf_spawnPointList");
+#define mf_spawnPointCheckers ((moby **)(mf_spawnPointData + 0x638))
+typedef int (*spawnPointCheckFunc)(moby *, vec4 *);
+GAME_SECTION(MF_CheckSpawnPoint) bool MF_CheckSpawnPoint(vec4 *pPoint)
+{
+	struct {
+		/* 0x00 */ vec4 tmp;
+		/* 0x10 */ vec4 point;
+	} frame;
+	s128 pointChanged;
+	float distChanged;
+	float z;
+	int hotSpot;
+	int i;
+	moby *pMoby;
+	int checkResult;
+	s128 one = vecOneFree();
+	distChanged = 1e8f;
+	for (i = 0; i < 8; i++) {
+		pMoby = mf_spawnPointCheckers[i];
+		if (pMoby) {
+			frame.point = *pPoint;
+			checkResult = (*(spawnPointCheckFunc *)MobyGetInterface(pMoby->oClass, 0x15, 4))(pMoby, &frame.point);
+			if (checkResult == 2) {
+				s128 d = pPoint->v;
+				s128 p = frame.point.v;
+				float dist;
+				d = vecSub3Free(d, p);
+				d = vecSquareSelfFree(d);
+				d = vecSum3SelfFree(d, one);
+				dist = vecXFloat(d);
+				frame.tmp.v = d;
+				if (dist < distChanged) {
+					distChanged = dist;
+					pointChanged = p;
+				}
+			} else if (checkResult == 1) {
+				return false;
+			}
+		}
+	}
+	if (distChanged < 1048576.0f) {
+		pPoint->v = pointChanged;
+	}
+	z = GetGroundZ(pPoint->v, 0, 0.5f, 0, 32.0f);
+	hotSpot = CollHotspot();
+	switch (hotSpot) {
+	case 0:
+	case 1:
+	case 3:
+	case 4:
+	case 11:
+	case 13:
+		return false;
+	}
+	if (fabsf(z - ((float *)pPoint)[2]) > 2.0f) {
+		return false;
+	}
+	if (CollSphere_Fix((s128 *)pPoint, 1, 0, 1.5f)) {
+		moby *pHit = (moby *)CollOutput.pMoby;
+		if (pHit) {
+			if (pHit->oClass == 0x24ba || pHit->oClass == 0x20be) return false;
+		}
+	}
+	return true;
+}
 
 GAME_SECTION(MF_ClearMidMissionData) void MF_ClearMidMissionData()
 {

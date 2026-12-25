@@ -36,6 +36,10 @@ int m_num_open_streams __asm__("StreamInterface_m_num_open_streams") GAME_GP_DAT
 unsigned short ms_unique_id __asm__("D_21F35C") GAME_GP_DATA = 0;
 extern "C" {
 	int snd_ContinueVAGStream(unsigned int);
+	void snd_StopSound(unsigned int);
+	void snd_PauseVAGStream(unsigned int);
+	void snd_SoundIsStillPlaying_CB(unsigned int, void (*)(unsigned int, unsigned long), unsigned long);
+	void snd_IsVAGStreamBuffered_CB(unsigned int, void (*)(unsigned int, unsigned long), unsigned long);
 }
 void InitSoundDef(SoundDef *) __asm__("InitSoundDef");
 
@@ -310,7 +314,83 @@ JUNK_ASM(func_0048A488,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/stream", Update___dupe54);
+GAME_SECTION(Update___dupe54) void StreamInterface::Update(float dt)
+{
+	int i;
+	Stream *stream;
+	for (i = 0; i < 3; i++) {
+		stream = &m_streams[i];
+		if (stream->m_state == 1) {
+			if ((stream->m_command & 8) || !AcquireResources(stream)) {
+				Free(stream);
+				continue;
+			}
+			stream->m_state = 2;
+		}
+		if (stream->m_state == 2 && (stream->m_command & 8)) {
+			Free(stream);
+			continue;
+		}
+		if (stream->m_state == 3) {
+			if (stream->m_command & 8) {
+				stream->m_state = 7;
+				stream->m_command &= ~8;
+			} else {
+				snd_IsVAGStreamBuffered_CB(stream->m_989_handle, StreamInterface3::Callback_IsVAGStreamBuffered, stream->m_stream_handle);
+			}
+		}
+		if (stream->m_state == 4) {
+			if (stream->m_command & 8) {
+				stream->m_state = 7;
+				stream->m_command &= ~8;
+			} else if (stream->m_command & 2) {
+				stream->m_last_state = stream->m_state;
+				stream->m_command &= ~2;
+				stream->m_state = 6;
+			} else if (stream->m_command & 1) {
+				SetGain(stream);
+				Start(stream);
+				stream->m_state = 5;
+				stream->m_command &= ~1;
+			}
+		}
+		if (stream->m_state == 5) {
+			if (stream->m_command & 8) {
+				stream->m_state = 7;
+				stream->m_command &= ~8;
+			} else if (stream->m_command & 2) {
+				snd_PauseVAGStream(stream->m_989_handle);
+				stream->m_last_state = stream->m_state;
+				stream->m_state = 6;
+				stream->m_command &= ~2;
+			} else {
+				SetGain(stream);
+			}
+			snd_SoundIsStillPlaying_CB(stream->m_989_handle, StreamInterface2::Callback_SoundIsStillPlaying, stream->m_stream_handle);
+		}
+		if (stream->m_state == 7) {
+			if (stream->m_fade_time_remaining > 0.0f) {
+				float t = (stream->m_fade_time_remaining - dt) >? 0.0f;
+				stream->m_fade_time_remaining = t;
+				stream->m_fade_gain = t * stream->m_inv_fade_time;
+				SetGain(stream);
+			} else {
+				snd_StopSound(stream->m_989_handle);
+			}
+			snd_SoundIsStillPlaying_CB(stream->m_989_handle, StreamInterface2::Callback_SoundIsStillPlaying, stream->m_stream_handle);
+		}
+		if (stream->m_state == 6) {
+			if (stream->m_command & 8) {
+				stream->m_state = 7;
+				stream->m_command &= ~8;
+			} else if (stream->m_command & 4) {
+				if (stream->m_last_state == 5) snd_ContinueVAGStream(stream->m_989_handle);
+				stream->m_state = stream->m_last_state;
+				stream->m_command &= ~4;
+			}
+		}
+	}
+}
 
 GAME_SECTION(StreamsStopped) unsigned int StreamInterface::StreamsStopped(Stream **pp_streams_observed)
 {

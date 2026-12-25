@@ -1103,7 +1103,36 @@ done:
 	return SubRots(target, val, turnDir);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", OrganicDeltSpeed);
+void OrganicDeltSpeed(float target, float &speed, float accel, float deccel, float limit) __asm__("OrganicDeltSpeed");
+GAME_SECTION(OrganicDeltSpeed) void OrganicDeltSpeed(float target, float &speed, float accel, float deccel, float limit)
+{
+	register float s __asm__("$f13");
+	if (target == 0.0f && speed == 0.0f) return;
+	float sp = speed;
+	s = sp;
+	if (sp * target >= 0.0f && target != 0.0f) {
+		float stopDist = sp * sp / deccel * 0.5f;
+		if (fastAbs(target) < stopDist) {
+			if (stopDist < fastAbs(target) + fastAbs(s)) Delt(speed, 0.0f, deccel);
+			else Delt(speed, 0.0f, deccel * 1.1f);
+		} else {
+			float termSpeed = fastSqrt((deccel + deccel) * target) <? limit;
+			if (target < 0.0f) Delt(speed, -termSpeed, accel);
+			else Delt(speed, termSpeed, accel);
+		}
+		if (fastAbs(speed) < fastAbs(target)) return;
+		speed = target;
+	} else {
+		if (speed < 0.0f) s = speed + deccel;
+		else s = speed - deccel;
+		speed = s;
+		if (target < 0.0f && s < target) {
+			speed = target;
+			return;
+		}
+		if (target > 0.0f && speed > target) speed = target;
+	}
+}
 
 GAME_SECTION(MatAdjoint) void MatAdjoint(mtx3 &dm, mtx3 &u)
 {

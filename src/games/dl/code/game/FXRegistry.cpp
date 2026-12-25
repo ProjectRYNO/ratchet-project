@@ -2,6 +2,8 @@
 #include "game_section.h"
 #include "draw.h"
 #include "gameglobals.h"
+#include "quad.h"
+#include "mathfunc_inline.h"
 
 
 
@@ -62,6 +64,8 @@ void SetTexture(void *, int) __asm__("SetTexture");
 void DrawQuad(FXStripData *, int) __asm__("DrawQuad___dupe3");
 void DrawStrip(FXStripData *, int, int, int) __asm__("DrawStrip");
 void DrawStrip(void *, int, void *, int *, void *, int, int) __asm__("DrawStrip___dupe2");
+void FastDrawQuadReal(QuadDef *, mtx4 *, int) __asm__("FastDrawQuadReal");
+void DrawQuad(FXRegistrySystemInternal *self, QuadDef *quad_t, mtx4 *pMat, int iSort) __asm__("DrawQuad___dupe4");
 
 
 extern int FXRG_FogModesForBlendModes[] __asm__("FXRG_FogModesForBlendModes");
@@ -337,7 +341,74 @@ JUNK_ASM(func_0044DB48,
 	"\taddiu $29, $29, 0x90\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXRegistry", DrawQuad___dupe4);
+GAME_SECTION(DrawQuad___dupe4) void DrawQuad(FXRegistrySystemInternal *self, QuadDef *quad_t, mtx4 *pMat, int iSort)
+{
+	if (!IntFXReg.tracking) {
+		FastDrawQuadReal(quad_t, pMat, iSort);
+		return;
+	}
+	vec4 vTempVerts[4];
+	int clamp = 0;
+	int i = 1;
+	SetTextureDirect(self, quad_t->tex0);
+	int *pRGBA = quad_t->rgba;
+	float (*pST)[2] = quad_t->st;
+	for (i = 1; i < 5; i++) {
+		if (quad_t->clamp == FXRG_clampModeRegisterSettings[i][2]) {
+			clamp = i;
+			break;
+		}
+	}
+	if (i == 5) {
+		ZAddGSRegister(self, 8, quad_t->clamp, 0);
+		clamp = 0;
+	}
+	int blendMode;
+	for (blendMode = 0; blendMode < 15; blendMode++) {
+		if ((u8)quad_t->alpha == (u8)FXRG_blendModeRegisterSettings[blendMode][2]) {
+			SetBlendMode((int *)self, blendMode, clamp, 1);
+			break;
+		}
+	}
+	if (blendMode == 15) {
+		ZAddGSRegister(self, 0x42, quad_t->alpha, 0);
+		SetTextureClamp(self, clamp);
+	}
+	if (pMat) {
+		/* 4 x 4 nops before the VU0 transform; the asm reads the counter to keep the decrement first */
+		{
+			int delay = 3;
+			do {
+				delay--;
+				__asm__ volatile("nop\n\tnop\n\tnop\n\tnop" : : "r"(delay));
+			} while (delay != -1);
+		}
+		register s128 m0 __asm__("vf4") = pMat->m_v0.v;
+		register s128 m1 __asm__("vf3") = pMat->m_v1.v;
+		register s128 m2 __asm__("vf2") = pMat->m_v2.v;
+		register s128 m3 __asm__("vf5") = pMat->m_v3.v;
+		vec4 *src = quad_t->xyzw;
+		vec4 *dst = vTempVerts;
+		i = 3;
+		do {
+			register s128 v __asm__("vf1") = vecLoadFree(src->v);
+			i--;
+			s128 acc = accMulXTokenFree(m0, v);
+			src++;
+			acc = accMaddYFree(acc, m1, v);
+			acc = accMaddZFree(acc, m2, v);
+			vec4 r;
+			VU0_OP("vmaddw.xyzw %0, %1, %0w" : "+j"(v) : "j"(m3), "j"(acc));
+			/* retail also writes each product to a dead stack temporary */
+			vecStore(r.v, v);
+			dst->v = v;
+			dst++;
+		} while (i >= 0);
+		DrawStrip(self, 4, vTempVerts, pRGBA, pST, 1, 1);
+	} else {
+		DrawStrip(self, 4, quad_t->xyzw, pRGBA, pST, 1, 1);
+	}
+}
 
 JUNK_ASM(func_0044DD98,
 	"\taddiu $29, $29, 0x70\n"

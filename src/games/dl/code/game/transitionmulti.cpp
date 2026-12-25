@@ -487,7 +487,70 @@ JUNK_ASM(func_0054C3B8,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", Transition_DrawBootLoadTexture);
+extern int gsFrame __asm__("gsFrame");
+void DrawScreenOverlay(int, int, int, int) __asm__("DrawScreenOverlay");
+void Hud_DrawRotatedSprite16(float, float, float, float, float, int, int, unsigned long) __asm__("Hud_DrawRotatedSprite16");
+/* function statics of Transition_DrawBootLoadTexture; the first two live in retail .sbss */
+float fScroll2 __asm__("D_2220F4") GAME_GP_DATA = 0;
+int fScroll2Init __asm__("D_2220F8") GAME_GP_DATA = 0;
+float fScroll1 __asm__("D_220F84") GAME_GP_DATA = 0.0f;
+float fScrollSpeed __asm__("D_220F88") GAME_GP_DATA = -1.0f;
+float fHudGhostImageX __asm__("D_220F8C") GAME_GP_DATA = 0.25f;
+float fHudGhostImageY __asm__("D_220F90") GAME_GP_DATA = 0.25f;
+float fHudGhostImageWidth __asm__("D_220F94") GAME_GP_DATA = 0.5f;
+float fHudGhostImageHeight __asm__("D_220F98") GAME_GP_DATA = 0.5f;
+float fArrowX __asm__("D_220F9C") GAME_GP_DATA = 0.5f;
+float fArrowY __asm__("D_220FA0") GAME_GP_DATA = 0.45f;
+float fArrowW __asm__("D_220FA4") GAME_GP_DATA = 0.1f;
+
+GAME_SECTION(Transition_DrawBootLoadTexture) void Transition_DrawBootLoadTexture()
+{
+	float fScreenWidth;
+	float fDoubleScreenWidth;
+	float fHalfHeight;
+	float fX;
+	float fY;
+	float fW;
+	float fH;
+	double d;
+
+	fScreenWidth = (float)Scrn.size_x;
+	fDoubleScreenWidth = fScreenWidth + fScreenWidth;
+	fHalfHeight = (float)Scrn.size_y * 0.5f;
+	if (!fScroll2Init) {
+		fScroll2Init = 1;
+		fScroll2 = fDoubleScreenWidth;
+	}
+	fScroll1 += fScrollSpeed;
+	fScroll2 += fScrollSpeed;
+	d = fScroll1;
+	if (d < 0) d = 0.0 - d;
+	if (d > fDoubleScreenWidth) fScroll1 = fScroll2 + fDoubleScreenWidth;
+	d = fScroll2;
+	if (d < 0) d = 0.0 - d;
+	if (d > fDoubleScreenWidth) fScroll2 = fScroll1 + fDoubleScreenWidth;
+	VU1_addGSregister(8, 5, false);
+	VU1_addGSregister(0x42, 0x8000000044, false);
+	VU1_addGSregister(0x47, 0x3004b, false);
+	DrawSprite(fScroll1, 0.0f, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2d, 1));
+	DrawSprite(fScroll1 + fScreenWidth, 0.0f, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2c, 1));
+	DrawSprite(fScroll1, fHalfHeight, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2f, 1));
+	DrawSprite(fScroll1 + fScreenWidth, fHalfHeight, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2e, 1));
+	DrawSprite(fScroll2, 0.0f, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2d, 1));
+	DrawSprite(fScroll2 + fScreenWidth, 0.0f, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2c, 1));
+	DrawSprite(fScroll2, fHalfHeight, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2f, 1));
+	DrawSprite(fScroll2 + fScreenWidth, fHalfHeight, fScreenWidth, fHalfHeight, 0, 0, 0x100, 0x100, 0x69696969, GetEffectTex(0x2e, 1));
+	DrawScreenOverlay(0, 0, 0, (int)((g_TransitionData_Lobby.scale * 0.5f + 0.5f) * 128.0f));
+	fX = fHudGhostImageX * (float)Scrn.size_x;
+	fY = fHudGhostImageY * (float)Scrn.size_y;
+	fW = fHudGhostImageWidth * (float)Scrn.size_x;
+	fH = fHudGhostImageHeight * (float)Scrn.size_y;
+	DrawSprite(fX, fY, fW, fH, 0, 0, 0x100, 0x100, 0x80d6cbbe, GetEffectTex(0x30, 1));
+	fX = fArrowX * (float)Scrn.size_x * 16.0f;
+	fY = fArrowY * (float)Scrn.size_y * 16.0f;
+	fW = fArrowW * (float)Scrn.size_x * 16.0f;
+	Hud_DrawRotatedSprite16(fX, fY, fW, fW, ((float)(gsFrame % 120) * -6.2831855f) / 120.0f, 0x80, 0x80, GetEffectTex(0x31, 1));
+}
 
 JUNK_ASM(func_0054C8B0,
 	"\taddiu $29, $29, 0x10\n"

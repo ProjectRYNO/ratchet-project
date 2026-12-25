@@ -890,4 +890,27 @@ JUNK_ASM(func_00452D70,
 	"\tswc1 $f0, 0x50($6)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", IsDrawOK);
+struct FXRegistrySystemInternal;
+extern FXRegistrySystemInternal IntFXReg __asm__("IntFXReg");
+int IsTrackingRegisters(FXRegistrySystemInternal *self) __asm__("IsTrackingRegisters");
+int FastBsphereCheck(vec4 &bSphere, float draw_dist) __asm__("FastBsphereCheck");
+int MB_FastBsphereCheck(vec4 bSphere, float draw_dist, float *closestDistSqr) __asm__("MB_FastBsphereCheck");
+
+GAME_SECTION(IsDrawOK) FXU_Drawn_e IsDrawOK(void *self, vec4 &vPos, float fDrawDist, float fRadius)
+{
+	vec4 vBSphere;
+	int raw = floatBits(fRadius);
+	// Retail keeps the float bits in $4: the shift owns $2 and $3 stays free.
+	register long high __asm__("$2");
+	MMI_OP("dsll32 %0, %1, 0" : "=&r"(high) : "r"(raw) : "$3");
+	s128 tmp;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(high));
+	register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+	register s128 cur __asm__("vf1") = vPos.v;
+	VU0_OP("vmove.w %0, %1" : "+j"(cur) : "j"(t));
+	vBSphere.v = cur;
+	FXU_Drawn_e r;
+	if (!IsTrackingRegisters(&IntFXReg)) r = (FXU_Drawn_e)MB_FastBsphereCheck(vBSphere, fDrawDist, 0);
+	else r = (FXU_Drawn_e)FastBsphereCheck(vBSphere, fDrawDist);
+	return r;
+}

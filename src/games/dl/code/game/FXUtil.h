@@ -58,6 +58,13 @@ struct FXU_ContrailInstance_t { // 0x50
 	/* 0x40 */ vec4 vCenterLineDir;
 };
 
+enum FXU_Drawn_e {
+	FXU_DRAWN_NO = -1,
+	FXU_DRAWN_PARTIAL = 0,
+	FXU_DRAWN_FULL = 1
+};
+
+FXU_Drawn_e IsDrawOK(void *self, vec4 &vPos, float fDrawDist, float fRadius) __asm__("IsDrawOK");
 void Contrail_Init(void *self, vec4 vInitPos, FXU_ContrailInstance_t *pTrail, FXU_ContrailStyle_t *pStyle, FXU_ContrailDataPoint_t *pDataPoints, int iNumDataPoints, unsigned char *pcDataPointFades) __asm__("Contrail_Init");
 
 #endif

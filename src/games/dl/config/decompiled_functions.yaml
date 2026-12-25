@@ -532,6 +532,19 @@ functions:
   sound_Occl: 0x004E0058
   pad_Init: 0x0048F960
   music_StartTrack: 0x00489030
+  MF_CheckSpawnPoint: 0x0046B6D8
+  Update___dupe54: 0x0048A498
+  UpdateModeMovie: 0x004E5070
+  music_Update: 0x00489740
+  DrawSubtitles: 0x00449840
+  QuadScaleQuad: 0x004FBA10
+  IsDrawOK: 0x00452D98
+  SpawnPart_044: 0x00492EC8
+  DrawQuad___dupe4: 0x0044DB58
+  WPN_MP_GetUp: 0x004EA490
+  UpdatePart_127: 0x00495148
+  Transition_DrawBootLoadTexture: 0x0054C3C8
+  OrganicDeltSpeed: 0x00476158
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11342,6 +11355,8 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/music, function: music_Update, section: .game_music_Update.rodata, start: 0x003D0F40, end: 0x003D0F54}
+      - {object: game/missionfunc, function: MF_CheckSpawnPoint, section: .game_MF_CheckSpawnPoint.rodata, start: 0x003D0D60, end: 0x003D0D98}
       - {object: game/chunk, function: CS_UpdateChunk, section: .game_CS_UpdateChunk.rodata, start: 0x003CFF90, end: 0x003CFFA8}
       - {object: game/posteffects, function: PostEffects_GetFbTex, section: .game_PostEffects_GetFbTex.rodata, start: 0x003D3330, end: 0x003D3350}
       - {object: game/stream, function: GetLocs, section: .game_GetLocs.rodata, start: 0x003D0F80, end: 0x003D0F9C}

@@ -36,6 +36,9 @@ void music_StartBodyCB(unsigned int, unsigned long) __asm__("music_StartBodyCB")
 
 extern wadinfo g_wad __asm__("D_001C2040");
 int gMusicStopping __asm__("gMusicStopping") GAME_GP_DATA = 0;
+float gsMusicVol __asm__("gsMusicVol") GAME_GP_DATA = 0;
+int MP_randTrackStart __asm__("MP_randTrackStart") GAME_GP_DATA = 0;
+int MP_randTrackRange __asm__("MP_randTrackRange") GAME_GP_DATA = 0;
 void music_PreseekTrack(int, int, int) __asm__("music_PreseekTrack");
 void snd_SRAMGetFreeMem() __asm__("snd_SRAMGetFreeMem");
 void snd_BankLoadByLoc_CB(int, int, void (*)(unsigned int, unsigned long), unsigned long) __asm__("snd_BankLoadByLoc_CB");
@@ -71,8 +74,13 @@ extern "C" {
 	void snd_GetVAGStreamTimeRemaining_CB(unsigned int, void (*)(unsigned int, unsigned long), unsigned long);
 	void snd_SoundIsStillPlaying_CB(unsigned int, void (*)(int, unsigned long), unsigned long);
 	void snd_IsVAGStreamBuffered_CB(unsigned int, void (*)(int, unsigned long), unsigned long);
+	void snd_SetSoundParams_A(unsigned int, unsigned int, int, int, int, int);
+	void snd_SetSoundParams_CB(unsigned int, unsigned int, int, int, int, int, void (*)(int, unsigned long), unsigned long);
 }
 int FastDecTimer(short *) __asm__("FastDecTimer___dupe2");
+int FastDecTimer(int &) __asm__("FastDecTimer");
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+int music_Transition(int, int, int, int) __asm__("music_Transition");
 void music_UpdateStream(music_Playing &stream) __asm__("music_UpdateStream");
 
 GAME_SECTION(music_LoadBankCB) void music_LoadBankCB(unsigned int handle, unsigned long user)
@@ -310,7 +318,95 @@ done:
 	if (!stream.status) stream.track = -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/music", music_Update);
+GAME_SECTION(music_Update) void music_Update()
+{
+	int volume;
+	int track;
+	unsigned int handle;
+
+	if (Music.off) return;
+	if (!(Music.play.pause & 0x8000) && !(Music.play.status & 0x8000)) {
+		if (Music.play.handle == 0 && (Music.play.flags & 1) && Music.transition_track == -1) {
+			if (g_gameType == 1) {
+				track = MB_randRangeInt(1, MP_randTrackRange - 2);
+				track = (Music.play.track - MP_randTrackStart * 2 + track * 2) % (MP_randTrackRange * 2) + MP_randTrackStart * 2;
+			} else {
+				track = Music.play.track;
+			}
+			music_StartTrack(track, Music.play.flags, Music.play.volume);
+		} else if (g_gameType == 0 && Music.play.handle != 0 && Music.play.handle != 0xffffffff && Music.play.status == 8) {
+			music_StartTrackBody(Music.play.track, Music.play.flags, Music.play.volume);
+		}
+	}
+	if (FastDecTimer(Music.transition_delay) && Music.transition_track != -1 && Music.transition == 0) {
+		if (Music.play.track != Music.transition_track) {
+			if (Music.transition_transition == -1) {
+				if (Music.play.status & 0x8000) {
+					Music.transition = 3;
+					Music.play.status = 5;
+				} else {
+					Music.transition_fade_time = 15;
+					Music.trans.remain = 15;
+					Music.transition = 6;
+				}
+				Music.transition_delay = 300;
+			} else if (music_Transition(Music.transition_track, Music.transition_transition, Music.play.flags, Music.play.volume)) {
+				Music.transition_delay = 420;
+			}
+		} else {
+			Music.transition_track = -1;
+		}
+	}
+	if (Music.play.status != 9 && Music.play.handle != 0xffffffff && !(Music.play.pause & 0x8000) && !(Music.play.status & 0x8000)
+		&& (Music.transition_transition == -1 || (!(Music.trans.pause & 0x8000) && !(Music.trans.status & 0x8000)))) {
+		switch (Music.transition) {
+		case 6:
+			handle = Music.play.handle;
+			Music.play.handle = 0xffffffff;
+			snd_SetSoundParams_CB(handle, 5, (Music.play.volume * Music.trans.remain) / Music.transition_fade_time, 0, 0, 0, music_FreshenCB, (unsigned long)(int)&Music.play);
+			if (FastDecTimer(Music.trans.remain)) {
+				Music.transition = 3;
+				Music.play.status = 5;
+			}
+			break;
+		case 2:
+			volume = (Music.play.volume * (Music.transition_fade_time - (Music.transition_length - Music.trans.remain))) / Music.transition_fade_time;
+			if (volume <= 0 || ((Music.trans.status != 4 || Music.trans.transition == 0) && Music.trans.handle == 0) || Music.play.handle == 0) {
+				Music.transition = 3;
+				Music.play.status = 5;
+			} else if (Music.play.status != 9) {
+				handle = Music.play.handle;
+				Music.play.handle = 0xffffffff;
+				snd_SetSoundParams_CB(handle, 5, volume, 0, 0, 0, music_FreshenCB, (unsigned long)(int)&Music.play);
+			}
+			break;
+		case 3:
+			if (Music.play.status == 0 && (Music.trans.transition != 0 || Music.trans.handle == 0)) {
+				music_PreseekTrack(Music.transition_track, Music.play.flags, Music.play.volume);
+				Music.transition_track = -1;
+				Music.transition = 4;
+			}
+			break;
+		case 4:
+			if (Music.play.status == 3 && (Music.trans.remain < Music.transition_fade_time || Music.trans.status != 4 || (Music.trans.transition == 0 && Music.trans.handle == 0))) {
+				snd_ContinueVAGStream(Music.play.handle);
+				Music.play.status = 4;
+				Music.transition = 5;
+			}
+			break;
+		case 5:
+			if (Music.trans.status != 4 || Music.trans.transition == 0) Music.transition = 0;
+			break;
+		}
+	}
+	{
+		music_Playing *p = &Music.play;
+		volume = (int)(gsMusicVol * 1024.0f);
+		if (Music.play.status == 4 && p->handle != 0xffffffff) snd_SetSoundParams_A(p->handle, 1, volume, 0, 0, 0);
+		music_UpdateStream(Music.play);
+		music_UpdateStream(Music.trans);
+	}
+}
 
 JUNK_ASM(func_00489C20,
 	"\taddiu $29, $29, 0x10\n"

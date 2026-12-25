@@ -388,7 +388,75 @@ GAME_SECTION(WPN_MP_AddGravity) bool WPN_MP_AddGravity(vec4 &up, vec4 &pos, vec4
 	return isMagneGrav;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_GetUp);
+void WPN_MP_GetUp(Hero *pHero, vec4 &pos, vec4 &up) __asm__("WPN_MP_GetUp");
+GAME_SECTION(WPN_MP_GetUp) void WPN_MP_GetUp(Hero *pHero, vec4 &pos, vec4 &up)
+{
+	s128 lenSq[1];
+	/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
+	vec4 lenRet[1];
+	vec4 tmp1;
+	vec4 tmp2;
+	if (pHero && pHero->ground.magnetic) {
+		MobyInstance *pMoby = pHero->pMoby;
+		register s128 one __asm__("vf2") = vecOne();
+		register s128 one2 __asm__("vf7");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(one2) : "j"(one));
+		s128 m2 = pMoby->rMtx.m_v2.v;
+		register s128 len __asm__("vf3") = vecFromBits(floatBits(0.1f));
+		register s128 v __asm__("vf5");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(v) : "r"(m2));
+		up.v = m2;
+		register s128 vA_ __asm__("vf4");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(vA_) : "j"(v));
+		register s128 sq __asm__("vf1") = vecSquareNewFree(vA_);
+		s128 acc = accSum2Free(sq);
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "j"(acc));
+		qRsqrt(len, one);
+		int itmp = vecBits(one);
+		lenSq[0] = one;
+		register s128 r __asm__("vf4");
+		if (itmp) {
+			qWait();
+			VU0_ASM("vmove.xyzw %0, %1" : "=j"(r) : "j"(v));
+			r = qScale3(r);
+		} else {
+			r = vecZero3();
+		}
+		register s128 u __asm__("vf6") = up.v;
+		vecStore(tmp1.v, r);
+		/* retail loads -6.0f into $f0 before the copy and moves it to a GPR after */
+		register float l2 __asm__("$f0") = -6.0f;
+		register s128 vB_ __asm__("vf5");
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(vB_) : "j"(u));
+		int b2 = floatBits(l2);
+		register s128 sq2 __asm__("vf1") = vecSquareNew(vB_);
+		register s128 p __asm__("vf3") = vecLoad(pos.v);
+		s128 acc2 = accSum2Free(sq2);
+		register s128 len2 __asm__("vf2") = vecFromBits(b2);
+		VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(sq2) : "j"(one2), "j"(acc2));
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(r) : "j"(p));
+		tmp1.v = r;
+		qRsqrt(len2, sq2);
+		int itmp2 = vecBits(sq2);
+		lenSq[0] = sq2;
+		register s128 r2 __asm__("vf5");
+		if (itmp2) {
+			qWait();
+			VU0_ASM("vmove.xyzw %0, %1" : "=j"(r2) : "j"(u));
+			r2 = qScale3(r2);
+		} else {
+			r2 = vecZero3();
+		}
+		register s128 p2 __asm__("vf1") = pos.v;
+		tmp2.v = r2;
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(r2) : "j"(p2));
+		tmp2.v = r2;
+		if (CollLine_Fix(&tmp1, &tmp2, 2, 0, 0) && CollHotspot() == 2) return;
+	}
+	register s128 z __asm__("vf1") = vecUnitX();
+	up.v = z;
+	lenSq[0] = z;
+}
 
 JUNK_ASM(func_004EA5E0,
 	"\taddiu $29, $29, 0x90\n"

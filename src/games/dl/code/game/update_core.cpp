@@ -4,6 +4,8 @@
 #include "gameglobals.h"
 #include "sound.h"
 #include "wad.h"
+#include "draw.h"
+#include "memcard.h"
 struct UberSound;
 
 typedef struct restartData {
@@ -54,6 +56,34 @@ extern "C" void FlushCache(int);
 void UberSound_Stop(unsigned int) __asm__("Stop___dupe2");
 void Help_Kill() __asm__("Help_Kill");
 void mode_movieInit(int lsn, int size, binblock *subtitles, int language, bool fullscreen) __asm__("mode_movieInit___dupe2");
+extern MEMSLOTS MemSlots __asm__("D_0023AB00");
+extern int vu1_bufSize __asm__("vu1_bufSize");
+extern memcard_globals g_memcard __asm__("D_171948");
+extern wadinfo g_wad __asm__("D_001C2040");
+extern SceneDef Scene __asm__("Scene");
+extern EffectTex EffectTexs[128] __asm__("EffectTexs");
+extern unsigned char g_spinSpeed __asm__("g_spinSpeed");
+void Abort(MovieQueue *) __asm__("Abort___dupe2");
+int DeQueueMovie(MovieQueue *, int &, int &) __asm__("DeQueueMovie");
+int mode_pop(int, int) __asm__("mode_pop");
+void mode_requestChange(int, int, int, int, char *) __asm__("mode_requestChange");
+void VU1_syncChain(int) __asm__("VU1_syncChain");
+void VU1_sendChain() __asm__("VU1_sendChain");
+void LoadFontToGs() __asm__("LoadFontToGs");
+void memcard_Update() __asm__("memcard_Update");
+int GetMovieOffset(int) __asm__("GetMovieOffset");
+int movie(int, int, void *(*)(unsigned int, unsigned int), int, int) __asm__("movie");
+void ResetTieLightingCache() __asm__("ResetTieLightingCache");
+void RebuildMobyJointCache() __asm__("RebuildMobyJointCache");
+void PIB_RefreshAll() __asm__("PIB_RefreshAll");
+void vsync_callback(int) __asm__("vsync_callback");
+void UpdateModeMovie(void *pMemA_, unsigned int SizeA_, void *pMemB_, unsigned int SizeB_, void *pMemC_, unsigned int SizeC_) __asm__("UpdateModeMovie");
+extern "C" {
+	int snd_StreamSafeCdSync(int);
+	int snd_StreamSafeCdRead(unsigned int, unsigned int, void *, sceCdRMode *);
+	int sceGsSyncVCallback(void (*)(int));
+	int sceGsSyncPath(int, unsigned short);
+}
 
 
 
@@ -142,7 +172,140 @@ GAME_SECTION(mode_movieUnInit) void mode_movieUnInit()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update_core", UpdateModeMovie);
+static inline void setAborted(MovieQueue *q, bool b)
+{
+	if (b) q->mAborted = 1;
+}
+
+GAME_SECTION(UpdateModeMovie) void UpdateModeMovie(void *pMemA_, unsigned int SizeA_, void *pMemB_, unsigned int SizeB_, void *pMemC_, unsigned int SizeC_)
+{
+	void *movie_mem_chunk_a;
+	unsigned int movie_mem_size_a;
+	void *movie_mem_chunk_b;
+	unsigned int movie_mem_size_b;
+	void *movie_mem_chunk_c;
+	unsigned int movie_mem_size_c;
+	Subtitle *buf;
+	int aborted;
+	int absolute_nextMovie;
+	int nextType;
+	int off;
+	bool donePlayingMpegs;
+	sceCdRMode mode;
+
+	FastMemSet(gFadeVolumes, 0x400, 0x18);
+	if (g_movie_size == 0) {
+		Abort(&gMovieQueue);
+		mode_pop(0, 0);
+		return;
+	}
+	movie_mem_size_c = vu1_bufSize << 1;
+	movie_mem_chunk_a = MemSlots.tie_cache;
+	movie_mem_size_a = 0xf8000;
+	movie_mem_chunk_b = MemSlots.moby_joint_cache;
+	movie_mem_size_b = 0xc0000;
+	movie_mem_chunk_c = MemSlots.vu1_chain[0];
+	if (pMemA_) {
+		movie_mem_chunk_a = pMemA_;
+		movie_mem_size_a = SizeA_;
+	}
+	if (pMemB_) {
+		movie_mem_chunk_b = pMemB_;
+		movie_mem_size_b = SizeB_;
+	}
+	if (pMemC_) {
+		movie_mem_chunk_c = pMemC_;
+		movie_mem_size_c = SizeC_;
+	}
+	buf = (Subtitle *)((char *)MemSlots.tie_cache + 0xf8000);
+	VU1_syncChain(1);
+	LoadFontToGs();
+	VU1_sendChain();
+	VU1_syncChain(1);
+	FlushCache(0);
+	UberSound_Stop(1);
+	while (g_memcard.stage > 2 || g_memcard.nextstage >= 0) memcard_Update();
+	nextType = -1;
+	absolute_nextMovie = 0;
+	donePlayingMpegs = false;
+	do {
+		if (g_movie_subtitles && g_movie_subtitles->offset) {
+			mode.trycount = 100;
+			mode.spindlctrl = g_spinSpeed;
+			mode.datapattern = 0;
+			snd_StreamSafeCdSync(0);
+			snd_StreamSafeCdRead(g_movie_subtitles->offset + g_wad.mpeg.sector, 0x10, buf, &mode);
+			snd_StreamSafeCdSync(0);
+			Scene.subtitles = buf;
+		} else {
+			Scene.subtitles = 0;
+		}
+		Scene.iframe = 0;
+		mpeg_malloc_reset(movie_mem_chunk_a, movie_mem_size_a, movie_mem_chunk_b, movie_mem_size_b, movie_mem_chunk_c, movie_mem_size_c);
+		aborted = movie(g_movie_lsn, g_movie_size, mpeg_malloc, g_movie_language, g_fullscreen);
+		setAborted(&gMovieQueue, aborted == 1);
+		if (aborted && !(g_easyAbort & 0x40)) {
+			gMovieQueue.mAborted = 1;
+			Abort(&gMovieQueue);
+		}
+		if (gMovieQueue.intro) {
+			switch (++gMovieQueue.intro) {
+			case 2:
+				g_fullscreen = 0;
+				g_easyAbort = 1;
+				off = GetMovieOffset(0);
+				break;
+			case 3:
+				if ((bootSettings.Wide & 0xff) == 0) {
+					g_fullscreen = 1;
+					g_easyAbort = 0;
+					off = GetMovieOffset(1);
+} else {
+					g_fullscreen = 0;
+					g_easyAbort = 1;
+					off = GetMovieOffset(0);
+				}
+				gMovieQueue.intro = 1;
+				break;
+			default:
+				g_fullscreen = 0;
+				g_easyAbort = 1;
+				off = GetMovieOffset(0);
+				gMovieQueue.intro = 1;
+				break;
+			}
+			g_movie_subtitles = &g_wad.mpeg.story[off * 2];
+			g_movie_lsn = g_wad.mpeg.story[off * 2 + 1].offset + g_wad.mpeg.sector;
+			g_movie_size = g_wad.mpeg.story[off * 2 + 1].length;
+		} else if (gMovieQueue.mItemCount == 0) {
+			donePlayingMpegs = true;
+		} else {
+			DeQueueMovie(&gMovieQueue, absolute_nextMovie, nextType);
+			if (nextType == 0) {
+				g_fullscreen = absolute_nextMovie == 0x18;
+				off = GetMovieOffset(absolute_nextMovie);
+				g_movie_subtitles = &g_wad.mpeg.story[off * 2];
+				g_movie_lsn = g_wad.mpeg.story[off * 2 + 1].offset + g_wad.mpeg.sector;
+				g_movie_size = g_wad.mpeg.story[off * 2 + 1].length;
+			} else if (nextType == 1) {
+				donePlayingMpegs = true;
+			}
+		}
+	} while (!donePlayingMpegs);
+	snd_StreamSafeCdSync(0);
+	sceGsSyncVCallback(vsync_callback);
+	sceGsSyncPath(0, 0);
+	ResetTieLightingCache();
+	EffectTexs[1].tex0 = 0;
+	RebuildMobyJointCache();
+	VU1_initChain();
+	if (aborted == 0 && nextType == 1) {
+		mode_requestChange(2, 2, absolute_nextMovie, 0, 0);
+	} else {
+		mode_pop(0, 0);
+		if (pendingGameMode == 3) PIB_RefreshAll();
+	}
+}
 
 JUNK_ASM(func_004E5548,
 	"\taddiu $29, $29, 0x10\n"

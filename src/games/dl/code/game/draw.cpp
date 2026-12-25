@@ -5,6 +5,7 @@
 #include "draw.h"
 #include "hud.h"
 #include "guber/RemoteHero.h"
+#include "fonts.h"
 
 
 struct RegisteredDrawRoutine_t {
@@ -144,6 +145,12 @@ int FastTweenColor(int, int, float) __asm__("FastTweenColor");
 void FontSet(int) __asm__("FontSet");
 char *msg_string(int) __asm__("msg_string");
 void FontPrint(float, float, unsigned long, char *, int, float, float, int, bool, unsigned long, float, float) __asm__("FontPrint");
+void SetFontWindow(FontWindow *window, int win_top, int win_bot, int win_left, int win_right, int text_x, int text_y, int line_spacing, int flags) __asm__("SetFontWindow");
+void FontPrintWindowSmall(FontWindow *, unsigned long, char *, int) __asm__("FontPrintWindowSmall");
+void FontPrintSmall(int, int, unsigned long, char *, int) __asm__("FontPrintSmall");
+int FontPrintCenterSmall(int, int, unsigned long, char *, int) __asm__("FontPrintCenterSmall");
+extern "C" unsigned int strlen(const char *);
+void DrawSubtitles() __asm__("DrawSubtitles");
 void DrawLogoAndStart() __asm__("DrawLogoAndStart");
 
 struct FXRegistryDraw {
@@ -612,7 +619,79 @@ GAME_SECTION(DrawLogoAndStart) void DrawLogoAndStart()
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", DrawSubtitles);
+GAME_SECTION(DrawSubtitles) void DrawSubtitles()
+{
+	int lang_id;
+	Subtitle *psubend;
+	int overlay_y;
+	Subtitle *psub;
+	int ty;
+	int fade;
+	FontWindow window;
+	int colour;
+	int win_wdt;
+	int win_hgt;
+	int win_left;
+	unsigned char *text;
+
+	if (!Scene.subtitles) return;
+	lang_id = 0;
+	if ((unsigned int)((((volatile GameSettings *)&bootSettings)->Language & 0xff) - 2) < 4) lang_id = (((volatile GameSettings *)&bootSettings)->Language & 0xff) - 1;
+	psubend = (Subtitle *)((char *)Scene.subtitles + Scene.subtitles->text_ofs[0]);
+	overlay_y = 0xd0;
+	for (psub = Scene.subtitles; psub < psubend; psub++) {
+		if (Scene.iframe < psub->start || psub->stop < Scene.iframe) continue;
+		if (!(bootSettings.SubtitlesActive & 0xff) && *((unsigned char *)Scene.subtitles + psub->text_ofs[lang_id]) != '*') continue;
+		text = (unsigned char *)Scene.subtitles + psub->text_ofs[lang_id];
+		if (*text == '*') {
+			int y = 0x40;
+			int alpha = 0xb0000000;
+			if (text[1] != '*') y = Scrn.size_y - 200;
+			else if (bootSettings.Wide & 0xff) y = 0x18;
+			if (psub->stop - Scene.iframe < 0x12) {
+				int prev = Scene.iframe - 1;
+				alpha = (psub->stop - prev) << 27;
+			} else if (Scene.iframe - psub->start < 0x12) {
+				int prev = psub->start - 1;
+				alpha = (Scene.iframe - prev) << 27;
+			}
+			if (((unsigned char *)Scene.subtitles + psub->text_ofs[lang_id])[1] != '*') {
+				FontPrintCenterSmall(0x100, overlay_y, alpha | 0xe0e0e0, (char *)Scene.subtitles + psub->text_ofs[lang_id] + 1, -1);
+				overlay_y += 0x14;
+			} else {
+				FontPrintSmall(0x20, y, alpha | 0xe0e0e0, (char *)Scene.subtitles + psub->text_ofs[lang_id] + 2, -1);
+			}
+		} else {
+			fade = 0x80;
+			ty = Scrn.size_y - 100;
+			if (bootSettings.Wide & 0xff) ty = Scrn.size_y - 0x36;
+			if (psub->stop - Scene.iframe < 8) {
+				int prev = Scene.iframe - 1;
+				fade = (psub->stop - prev) << 4;
+			} else if (Scene.iframe - psub->start < 8) {
+				int prev = psub->start - 1;
+				fade = (Scene.iframe - prev) << 4;
+			}
+			SetFontWindow(&window, 200, 0x1a4, 0x28, 0x1d8, 0x100, ty, 0x12, 7);
+			colour = fade + (fade >> 1);
+			colour = colour | colour << 8 | colour << 16 | fade << 24;
+			FontPrintWindowSmall(&window, colour, (char *)Scene.subtitles + psub->text_ofs[lang_id], -1);
+			window.text_y -= 4;
+			win_hgt = (window.max_height >> 1) + 5;
+			win_wdt = window.max_width >> 1;
+			win_left = win_wdt + 10;
+			if (window.text_y + win_hgt > Scrn.size_y - 0x14) {
+				int bottom = (window.max_height >> 1) + 0x19;
+				window.text_y = Scrn.size_y - bottom;
+			}
+			window.flags &= ~4;
+			if (strlen((char *)Scene.subtitles + psub->text_ofs[lang_id]) >= 0x96) return;
+			DrawTextShadow(window.text_y - win_hgt, window.text_y + win_hgt, 0x100 - win_left, win_wdt + 0x10a, (fade >> 1) + (fade >> 2), 0x40404);
+			FontPrintWindowSmall(&window, colour, (char *)Scene.subtitles + psub->text_ofs[lang_id], -1);
+			return;
+		}
+	}
+}
 
 JUNK_ASM(func_00449BE8,
 	"\taddiu $29, $29, 0x40\n"

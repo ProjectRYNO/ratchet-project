@@ -446,7 +446,65 @@ JUNK_ASM(func_00492E88,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_044);
+static inline void part044Vec3Set(vec3 *t, vec4 &src)
+{
+	s128 p = src.v;
+	t->x = vecXFloat(p);
+	t->y = vecYFloat(p);
+	t->z = vecZFloat(p);
+}
+struct Part044 {
+	/* 0x00 */ vec3 vel;
+	/* 0x0c */ float gravity;
+	/* 0x10 */ char rotSpeed;
+	/* 0x11 */ u8 r;
+	/* 0x12 */ u8 g;
+	/* 0x13 */ u8 b;
+	/* 0x14 */ float scaleSpeed;
+	/* 0x18 */ float damp;
+	/* 0x1c */ short frames;
+	/* 0x1e */ short alpha;
+};
+part *SpawnPart_044(vec4 &pos, vec4 &vel, int frames, int alpha, int rgb, int rot, float initScale, float scaleSpeed, float damp, float gravity, float heroExternalMovementMultiplier) __asm__("SpawnPart_044");
+GAME_SECTION(SpawnPart_044) part *SpawnPart_044(vec4 &pos, vec4 &vel, int frames, int alpha, int rgb, int rot, float initScale, float scaleSpeed, float damp, float gravity, float heroExternalMovementMultiplier)
+{
+	Part *pPart = (Part *)CreatePart(0x2c);
+	if (pPart) {
+		Part044 *pVar;
+		register s128 cur __asm__("vf1");
+		s128 tmp;
+		cur = pos.v;
+		int _tmp1 = *(int *)&heroExternalMovementMultiplier;
+		// Retail keeps the float bits in $4: the shift owns $2 and $3 stays free.
+		register s128 _tmp2 __asm__("$2");
+		pPart->scale = initScale;
+		MMI_OP("dsll32 %0, %1, 0" : "=&r"(_tmp2) : "r"(_tmp1) : "$3");
+		MMI_OP("pcpyld %0, %1, $0" : "=r"(tmp) : "r"(_tmp2));
+		pPart->pos = cur;
+		register s128 t __asm__("vf2") = vecFromBitsFree(tmp);
+		cur = vecCopyWFree(cur, t);
+		pPart->type = 0;
+		pPart->pos = cur;
+		pPart->rgba = (alpha << 24) | rgb;
+		pPart->gs_alpha = 0x48;
+		pPart->draw_dist = 0x44;
+		pPart->rot = MB_rand(0xff);
+		pVar = (Part044 *)pPart->update;
+		pPart->tex = *PartClassTexs[0x2c];
+		pPart->timer = frames;
+		part044Vec3Set(&pVar->vel, vel);
+		pVar->rotSpeed = rot;
+		pVar->scaleSpeed = scaleSpeed;
+		pVar->damp = damp;
+		pVar->g = rgb >> 8;
+		pVar->r = rgb;
+		pVar->b = rgb >> 16;
+		pVar->frames = frames;
+		pVar->alpha = alpha;
+		pVar->gravity = gravity;
+	}
+	return (part *)pPart;
+}
 
 JUNK_ASM(func_00493038,
 	"\taddiu $29, $29, 0x30\n"
@@ -1156,9 +1214,95 @@ GAME_SECTION(SpawnPart_126) part *SpawnPart_126(vec4 &pos, vec4 &vel, int lifesp
 	return (part *)pPart;
 }
 
+struct Part127 {
+	/* 0x00 */ s128 vel;
+	/* 0x10 */ float scaleDelt;
+	/* 0x14 */ char rotSp;
+	/* 0x15 */ char padc;
+	/* 0x16 */ short grav;
+	/* 0x18 */ int startRGBA;
+	/* 0x1c */ int endRGBA;
+};
+
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", SpawnPart_127);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", UpdatePart_127);
+int FastDecTimer(short &) __asm__("FastDecTimer___dupe2");
+void DeletePart(Part *) __asm__("DeletePart");
+int FastTweenColor(int, int, float) __asm__("FastTweenColor");
+void WPN_AddHeroExternal_Pos(vec4 &, vec4 &, Hero *) __asm__("WPN_AddHeroExternal_Pos");
+void WPN_MP_GetUp(Hero *, vec4 &, vec4 &) __asm__("WPN_MP_GetUp");
+extern int SphericalWorld __asm__("SphericalWorld");
+void UpdatePart_127(Part *pPart) __asm__("UpdatePart_127");
+GAME_SECTION(UpdatePart_127) void UpdatePart_127(Part *pPart)
+{
+	if (FastDecTimer(pPart->timer)) {
+		DeletePart(pPart);
+		return;
+	}
+	Part127 *pVar = (Part127 *)pPart->update;
+	vec4 &pos = *(vec4 *)&pPart->pos;
+	float invTime;
+	/* one-op load: retail schedules this lwc1 ahead of the pVar address */
+	__asm__("lwc1 %0, %1" : "=f"(invTime) : "m"(pPart->update[3]));
+	pPart->rgba = FastTweenColor(pVar->endRGBA, pVar->startRGBA, pPart->timer * invTime);
+	register s128 p __asm__("vf1") = pPart->pos;
+	register s128 v __asm__("vf2") = pVar->vel;
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(p) : "j"(v));
+	pPart->pos = p;
+	WPN_AddHeroExternal_Pos(pos, pos, 0);
+	if (!SphericalWorld) {
+		float g = pVar->grav * 0.0078125f * 0.00027777778f;
+		register s128 vel __asm__("vf1") = pVar->vel;
+		register long zero __asm__("$0");
+		register s32 raw __asm__("$3");
+		raw = floatBits(g);
+		register long bits __asm__("$2") = raw + zero;
+		register s128 s __asm__("vf2");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(s) : "e"(bits));
+		VU0_OP("vsubx.z %0, %0, %1x" : "+j"(vel) : "j"(s));
+		pVar->vel = vel;
+	} else {
+		vec4 grav;
+		s128 lenSq[1];
+		/* frame slot of the inlined setLength result: retail reserves it but never stores to it */
+		vec4 lenRet[1];
+		WPN_MP_GetUp(0, pos, grav);
+		int g = pVar->grav;
+		register s128 tmp1 __asm__("vf2") = vecOneFree();
+		/* pinned constants and the volatile VU ops keep retail's FP/VU interleave */
+		register float c1 __asm__("$f1") = 0.0078125f;
+		float a0 = (float)g;
+		register s128 gv __asm__("vf4") = vecLoad(grav.v);
+		register float c2 __asm__("$f2") = 0.00027777778f;
+		float a1 = a0 * c1;
+		register s128 vA_ __asm__("vf3");
+		VU0_ASM("vmove.xyzw %0, %1" : "=j"(vA_) : "j"(gv));
+		register s128 tmp2 __asm__("vf1") = vecSquareNewFree(vA_);
+		s128 acc;
+		VU0_ASM("vadday.x ACC, %1, %1y" : "=j"(acc) : "j"(tmp2));
+		float a2 = a1 * c2;
+		VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(tmp1) : "j"(tmp2), "j"(acc));
+		int itmp = vecBitsFree(tmp1);
+		lenSq[0] = tmp1;
+		float amount = -a2;
+		/* keep on one line: with -g the line notes change the schedule */
+		register s128 tmp __asm__("vf1"); int ab; FLOAT_BITS_REG(ab, amount); VU0_OP("qmtc2.ni %1, %0" : "=j"(tmp) : "r"(ab)); VU0_OP("vrsqrt Q, %0x, %1x" : : "j"(tmp), "j"(tmp1));
+		register s128 ret __asm__("vf3");
+		if (itmp) {
+			qWait();
+			ret = gv;
+			ret = qScale3(ret);
+		} else {
+			ret = vecZero3Free();
+		}
+		register s128 pp __asm__("vf1") = pPart->pos;
+		VU0_OP("vadd.xyz %0, %0, %1" : "+j"(pp) : "j"(ret));
+		grav.v = ret;
+		pPart->pos = pp;
+	}
+	pPart->rot += pVar->rotSp;
+	pPart->scale += pVar->scaleDelt;
+}
 
 struct Part128 {
 	/* 0x00 */ s128 vel;
