@@ -748,6 +748,7 @@ functions:
   ST_RegisterStatKill: 0x004FC6F0
   ConfigUtil_ParseLine: 0x004FD268
   startlevel: 0x00437EB0
+  SetupFS_AA_buffer: 0x004588D0
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
