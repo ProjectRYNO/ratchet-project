@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "gameglobals.h"
 #include "pad.h"
+#include "mathfunc_inline.h"
 
 
 extern PAD Pad[8] __asm__("Pad");
@@ -16,6 +17,14 @@ extern int g_gameType __asm__("g_gameType");
 int PadRingBitsOn(int bits, int frames, int *pFrame, PAD *pIn) __asm__("PadRingBitsOn");
 int Pad_MappedPad(int bits, int index) __asm__("Pad_MappedPad");
 void ClearPadInput(PAD &pad) __asm__("ClearPadInput");
+void ProcessPadInput(PAD &pad, unsigned char *rdata, int len) __asm__("ProcessPadInput");
+extern int gameMode __asm__("gameMode");
+/* proto gameglobals.h: char CheatsActivated[14]; at 8 bytes GCC keeps retail's small-data macro lbu out of a delay slot */
+extern unsigned char CheatsActivated[8] __asm__("CheatsActivated");
+/* proto globals.h: int gDoFullSplitUpdate; as an array its loads stay behind the PAD stores, as in retail */
+extern int gDoFullSplitUpdate[1] __asm__("gDoFullSplitUpdate");
+float FastArcTan(float, float) __asm__("FastArcTan");
+float FastDiffRots(float, float) __asm__("FastDiffRots");
 
 
 GAME_SECTION(InitPadRing) void InitPadRing(PAD *pIn)
@@ -143,7 +152,239 @@ GAME_SECTION(ClearPadInput) void ClearPadInput(PAD &pad)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/pad", ProcessPadInput);
+
+static inline int padLesser(int value, int limit)
+{
+	return value > limit ? limit : value;
+}
+
+static inline s128 padMul(s128 a, s128 b)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
+	return product;
+}
+
+static inline s128 padSumXy(s128 v)
+{
+	s128 sum;
+	__asm__("vaddy.x %0, %1, %1y" : "=j"(sum) : "j"(v));
+	return sum;
+}
+
+/* the square root of v.x by Q; the sum and the root are both stored, as retail does */
+static inline s128 padSqrtX(s128 sum, s128 *saved)
+{
+	s128 root;
+	int q;
+	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
+	return root;
+}
+
+static inline float padReadX(s128 v)
+{
+	float x;
+	s128 bits;
+	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
+	return x;
+}
+
+static inline float padStickSize(s128 v)
+{
+	s128 saved[2];
+	return padReadX(padSqrtX(padSumXy(padMul(v, v)), saved));
+}
+
+static inline s128 padSetX(s128 v, s128 x)
+{
+	__asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x));
+	return v;
+}
+
+static inline s128 padSetY(s128 v, s128 y)
+{
+	__asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y));
+	return v;
+}
+
+static inline s128 padSetXy(s128 v, s128 x, s128 y)
+{
+	v = padSetX(v, x);
+	v = padSetY(v, y);
+	return v;
+}
+
+#define PAD_LOAD_X(value) __extension__({ s128 x_; __asm__("lw %0, %1" : "=r"(x_) : "m"(value)); x_; })
+/* a float field as the x lane of a quadword, by lw into the register that qmtc2 reads */
+
+GAME_SECTION(ProcessPadInput) void ProcessPadInput(PAD &pad, unsigned char *rdata, int len)
+{
+	vec4 v;
+	int i, n, j, ival, b;
+	float mag, angle;
+	unsigned char c, r;
+	int q;
+	int b2;
+
+	pad.bits_Lagged[pad.lagIndex] = ((rdata[2] << 8) | rdata[3]) ^ 0xffff;
+	pad.digitalBits_Lagged[pad.lagIndex] = pad.bits_Lagged[pad.lagIndex];
+	for (i = 0; i < 16; i++) {
+		pad.analog_Lagged[pad.lagIndex][i] = 0.0f;
+	}
+	if (len >= 8) {
+		float range = 76.0f;
+
+		for (i = 0; i < 4; i++) {
+			ival = rdata[i + 4] - 0x7f;
+			if (ival < 0) {
+				ival = -ival;
+			}
+			if (ival >= 0x30) {
+				pad.analog_Lagged[pad.lagIndex][i] = (ival - 0x30) / range;
+				pad.analog_Lagged[pad.lagIndex][i] = pad.analog_Lagged[pad.lagIndex][i] <? 1.0f;
+				if (rdata[i + 4] < 0x7f) {
+					pad.analog_Lagged[pad.lagIndex][i] = -pad.analog_Lagged[pad.lagIndex][i];
+				}
+			}
+		}
+	}
+	if (len >= 0x14) {
+		for (i = 4; i < 16; i++) {
+			pad.analog_Lagged[pad.lagIndex][i] = rdata[i + 4] * 0.003921569f;
+		}
+	}
+	if (CheatsActivated[1]) {
+		pad.analog_Lagged[pad.lagIndex][2] = -pad.analog_Lagged[pad.lagIndex][2];
+		pad.analog_Lagged[pad.lagIndex][0] = -pad.analog_Lagged[pad.lagIndex][0];
+	}
+	if (gameMode == 7) {
+		if (pad.analog_Lagged[pad.lagIndex][2] < 0.0f) {
+			pad.bits_Lagged[pad.lagIndex] |= 0x8000;
+		}
+		if (pad.analog_Lagged[pad.lagIndex][2] > 0.0f) {
+			pad.bits_Lagged[pad.lagIndex] |= 0x2000;
+		}
+		if (pad.analog_Lagged[pad.lagIndex][3] < 0.0f) {
+			pad.bits_Lagged[pad.lagIndex] |= 0x1000;
+		}
+		if (pad.analog_Lagged[pad.lagIndex][3] > 0.0f) {
+			pad.bits_Lagged[pad.lagIndex] |= 0x4000;
+		}
+	}
+	if (pad.lagValidSize >= pad.lagFrames) {
+		j = (pad.lagIndex - pad.lagFrames + 7) % 7;
+		pad.bits = pad.bits_Lagged[j];
+		pad.digitalBits = pad.digitalBits_Lagged[j];
+		for (i = 0; i < 16; i++) {
+			pad.analog[i] = pad.analog_Lagged[(pad.lagIndex - pad.lagFrames + 7) % 7][i];
+		}
+	} else {
+		pad.bits = pad.bitsPrev;
+		pad.digitalBits = pad.digitalBitsPrev;
+	}
+	pad.lagIndex = (pad.lagIndex + 1) % 7;
+	pad.lagValidSize = padLesser(pad.lagValidSize + 1, pad.lagFrames);
+	for (i = 0; i < 16; i++) {
+		pad.hudAnalog[i] = pad.analog[i];
+	}
+	if (pad.analog[2] != 0.0f || pad.analog[3] != 0.0f) {
+		pad.useAnalog = 1;
+	} else {
+		pad.useAnalog = 0;
+	}
+	if (pad.analog[2] < 0.0f) {
+		pad.bits |= 0x8000;
+	}
+	if (pad.analog[2] > 0.0f) {
+		pad.bits |= 0x2000;
+	}
+	if (pad.analog[3] < 0.0f) {
+		pad.bits |= 0x1000;
+	}
+	if (pad.analog[3] > 0.0f) {
+		pad.bits |= 0x4000;
+	}
+	b = pad.bits;
+	pad.bitsOn = ~pad.bitsPrev & b;
+	pad.handsOffStick = (b & 0xf000) == 0;
+	pad.handsOff = b == 0;
+	pad.bitsOff = ~b & pad.bitsPrev;
+	pad.digitalBitsOn = ~pad.bitsPrev & pad.digitalBits;
+	pad.digitalBitsOff = ~b & pad.digitalBitsPrev;
+	pad.hudBitsOn = ~pad.bitsPrev & b;
+	pad.hudBitsOff = ~b & pad.bitsPrev;
+	pad.hudBits = b;
+	pad.unmaskedBits = b;
+	if (CheatsActivated[1]) {
+		pad.hudAnalog[2] = -pad.hudAnalog[2];
+		pad.hudAnalog[0] = -pad.hudAnalog[0];
+	}
+	if (pad.hudDivert == 1) {
+		pad.bits &= ~0x5030;
+		pad.bitsOn &= ~0x5030;
+		pad.bitsOff &= ~0x5030;
+		pad.analog[0] = 0.0f;
+		pad.analog[1] = 0.0f;
+		if (gDoFullSplitUpdate[0] != 0) {
+			pad.hudDivert = 0;
+		}
+	}
+	if (pad.hudDivert == 2) {
+		pad.bits &= 0x900;
+		pad.bitsOn &= 0x900;
+		pad.bitsOff &= 0x900;
+		pad.digitalBits &= 0x900;
+		pad.handsOffStick = 1;
+		pad.analog[2] = 0.0f;
+		pad.analog[3] = 0.0f;
+		if (gDoFullSplitUpdate[0] != 0) {
+			pad.hudDivert = 0;
+		}
+	}
+	v.v = padSetXy(v.v, PAD_LOAD_X(pad.analog[2]), PAD_LOAD_X(pad.analog[3]));
+	mag = padStickSize(v.v);
+	angle = FastArcTan(vecXFloat(v.v), vecYFloat(v.v));
+	pad.analogMagRing[pad.ringIndex] = mag;
+	pad.analogAngRing[pad.ringIndex] = angle;
+	if (mag > 0.9f) {
+		for (q = 1; q < 4; q++) {
+			j = (pad.ringIndex - q + 30) % 30;
+			if (pad.analogMagRing[j] > 0.9f) {
+				break;
+			}
+			if (pad.analogMagRing[j] < 0.25f) {
+				pad.bitsOn |= 0x10000;
+				break;
+			}
+		}
+		if (!(pad.bitsOn & 0x10000)) {
+			for (n = 1; n < 5; n++) {
+				if (FastDiffRots(pad.analogAngRing[(pad.ringIndex - n + 30) % 30], angle) > 0.959931076f) {
+					pad.bitsOn |= 0x10000;
+					break;
+				}
+			}
+		}
+	}
+	if (gameMode != -1) {
+		pad.bitsOnRing[pad.ringIndex] = pad.bitsOn;
+		pad.ringIndex = (pad.ringIndex + 1) % 30;
+		pad.ringValidSize = pad.ringValidSize + 1 > 30 ? 30 : pad.ringValidSize + 1;
+	}
+	r = pad.repeatSpeed;
+	if (r) {
+		b2 = pad.bits;
+		if (b2 != 0 && b2 == pad.bitsPrev) {
+			c = --pad.repeatCounter;
+			if (c == 0 || c == 0xff) {
+				pad.repeatCounter = r;
+				pad.bitsOn = b2;
+			}
+		} else {
+			pad.repeatCounter = pad.repeatDelay;
+		}
+	}
+}
 
 JUNK_ASM(func_004903F8,
 	"\taddiu $29, $29, 0x10\n"
@@ -165,7 +406,6 @@ extern "C" {
 	int scePadRead(int port, int slot, unsigned char *rdata);
 	int scePadSetActDirect(int port, int slot, const unsigned char *data);
 }
-void ProcessPadInput(PAD &pad, unsigned char *rdata, int len) __asm__("ProcessPadInput");
 void UpdatePad(PAD &pad) __asm__("UpdatePad");
 typedef void (*rawPadInput_t)(PAD *pad, unsigned char *rdata, int len, void *pData);
 
