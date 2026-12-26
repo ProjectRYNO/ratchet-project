@@ -12,6 +12,16 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
+typedef struct { // 0x10
+    /* 0x0 */ unsigned int MinUpdateInterval;
+    /* 0x4 */ int ErrorThresholdType;
+    /* 0x8 */ union {
+        /* 0x8 */ float ErrorThresholdMagnitude;
+        /* 0x8 */ int (*pfThresholdCallback)(void);
+    } ThresholdData;
+    /* 0xc */ char TransportFlags;
+} NetTypeBroadcastSchedule;
+
 // One registered field: 0x20-byte entries in MediusObjectLocals.FieldArr. A Type of 0x10 or
 // more names a child structure, Structs[Type - 0x10].
 typedef struct RField { // 0x20
@@ -19,10 +29,7 @@ typedef struct RField { // 0x20
     /* 0x04 */ int ElemSize;
     /* 0x08 */ int Count;
     /* 0x0C */ int Type;
-    /* 0x10 */ int Interval;
-    /* 0x14 */ int bUpdate;
-    /* 0x18 */ char pad18[4];
-    /* 0x1C */ int Bits;
+    /* 0x10 */ NetTypeBroadcastSchedule UpdateSchedule;
 } RField;
 
 typedef struct RStruct { // 0x30
@@ -42,7 +49,7 @@ typedef struct {
     /* 0x108 */ unsigned int MaxDataStreamTypes;
     /* 0x10C */ unsigned int MaxDataStreams;
     /* 0x110 */ unsigned int nStructures;
-    /* 0x114 */ char pad114[4];
+    /* 0x114 */ int NetFieldCount;
     /* 0x118 */ unsigned int nFilters;
     /* 0x11C */ unsigned int nDataStreamTypes;
     /* 0x120 */ char pad120[0x158 - 0x120];
@@ -63,6 +70,7 @@ void RegisterChildStructure(RStruct *dst, RStruct *src, int base);
 
 extern int mediusStubCodecHandle;
 extern int D_169B38;
+extern int *net_class_field_indices;
 extern char mediusObjectLocals[];
 int rt_memory_allocate_init_zero(void **p, unsigned long size);
 extern int NetMapRtError(int rtError);
@@ -90,7 +98,62 @@ int MEDIUS_OBJREG_SECTION(NetIRegisterObjectStart) NetIRegisterObjectStart(void)
     mediusStubCodecHandle = mediusStubCodecHandle;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectRegister", NetIObjectField);
+
+int MEDIUS_OBJREG_SECTION(NetIObjectField) NetIObjectField(int *FieldIndex, int FieldOffset, int ElementSize, int DataType, int ElementCount, NetTypeBroadcastSchedule *UpdateSchedule) {
+    int total_size;
+    unsigned int i;
+    unsigned int n;
+    unsigned int cnt;
+    RField *field;
+    RField *prev_field;
+
+    total_size = 0;
+    if (FieldIndex == 0) {
+        return 0x17;
+    }
+    if (FieldOffset < 0) {
+        return 0x17;
+    }
+    if (ElementSize <= 0) {
+        return 0x17;
+    }
+    if (ElementCount <= 0) {
+        return 0x17;
+    }
+    cnt = gObjectInterfacePtr->MaxFieldsPerStructure;
+    if (D_169B38 >= cnt) {
+        return 8;
+    }
+    n = gObjectInterfacePtr->NetFieldCount;
+    if (n >= gObjectInterfacePtr->MaxStructures * cnt) {
+        return 8;
+    }
+    for (i = 0; i < D_169B38; i++) {
+        prev_field = &gObjectInterfacePtr->FieldArr[n - D_169B38 + i];
+        total_size += prev_field->ElemSize * prev_field->Count;
+    }
+    total_size += ElementSize * ElementCount;
+    if ((unsigned int)total_size >= 0x1DB) {
+        return 0x1F;
+    }
+    field = gObjectInterfacePtr->FieldArr + gObjectInterfacePtr->NetFieldCount;
+    if (field == 0) {
+        return 0xA;
+    }
+    field->Offset = FieldOffset;
+    field->ElemSize = ElementSize;
+    field->Type = DataType;
+    field->Count = ElementCount;
+    if (UpdateSchedule != 0) {
+        field->UpdateSchedule = *UpdateSchedule;
+    }
+    net_class_field_indices[D_169B38] = gObjectInterfacePtr->NetFieldCount;
+    *FieldIndex = D_169B38;
+    D_169B38++;
+    gObjectInterfacePtr->NetFieldCount++;
+    return 0;
+}
+
 
 void MEDIUS_OBJREG_SECTION(RegisterChildStructure) RegisterChildStructure(RStruct *dst, RStruct *src, int base)
 {

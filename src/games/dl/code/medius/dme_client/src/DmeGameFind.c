@@ -37,12 +37,6 @@ typedef struct { int b[0x12]; } __attribute__((packed)) Blk48;
 typedef struct { int b[8]; } __attribute__((packed)) Blk20;
 
 typedef struct {
-    int Type;
-    char Address[16];
-    unsigned int Port;
-} NetAddress;
-
-typedef struct {
     /* 0x00 */ unsigned int SoftwareID;
     char pad4[0x3C];
     /* 0x40 */ void *f40;
@@ -50,6 +44,119 @@ typedef struct {
     /* 0x48 */ Blk48 b48;
     /* 0x90 */ Blk20 b90;
 } DmeGlobals;
+
+typedef int RT_4BYTE;
+typedef unsigned int RT_U4BYTE;
+typedef struct { RT_U4BYTE Addr[2]; } RT_LINKADDRESS;
+typedef enum {
+    EnumNetPlatformID_Unknown,
+    EnumNetPlatformID_PS2,
+    EnumNetPlatformID_PSP,
+    ExtraEnumNetPlatformID = 0xFFFFFF
+} EnumNetPlatformID;
+typedef enum {
+    NetLanguageNone,
+    NetLanguageUSEnglish,
+    NetLanguageUKEnglish,
+    NetLanguageJapanese,
+    NetLanguageKorean,
+    NetLanguageItalian,
+    NetLanguageSpanish,
+    NetLanguageGerman,
+    NetLanguageFrench,
+    NetLanguageDutch,
+    NetLanguagePortuguese,
+    NetLanguageChinese,
+    NetLanguageTaiwanese,
+    NetLanguageFinnish,
+    NetLanguageNorwegian,
+    ExtraNetLanguageType = 0xFFFFFF
+} NetLanguageType;
+typedef enum {
+    NetCharacterEncodingNone,
+    NetCharacterEncodingISO8859_1,
+    NetCharacterEncodingUTF_8,
+    ExtraNetCharacterEncodingType = 0xFFFFFF
+} NetCharacterEncodingType;
+typedef enum {
+    NetAddressNone,
+    NetAddressTypeExternal,
+    NetAddressTypeInternal,
+    NetAddressTypeNATService,
+    NetAddressTypeBinaryExternal,
+    NetAddressTypeBinaryInternal,
+    NetAddressTypeBinaryExternalVport,
+    NetAddressTypeBinaryInternalVport,
+    NetAddressTypeBinaryNATServices,
+    ExtraNetAddressType = -1
+} NetAddressType;
+typedef enum {
+    NetSessionTypeGame,
+    NetSessionTypePeer,
+    NetSessionTypeIntegratedServer,
+    ExtraNetSessionType = 0xFFFFFF
+} NetSessionType;
+typedef struct {
+    /* 0x00 */ unsigned int nVersion;
+    /* 0x04 */ char szVersion[16];
+} NetDmeVersion;
+typedef struct {
+    /* 0x00 */ NetAddressType AddressType;
+    /* 0x04 */ char Address[16];
+    /* 0x14 */ unsigned int Port;
+} NetAddress;
+typedef struct {
+    /* 0x00 */ NetCharacterEncodingType CharacterEncodingType;
+    /* 0x04 */ NetLanguageType LanguageType;
+} NetLocalizationParams;
+typedef struct {
+    /* 0x00 */ NetDmeVersion DmeVersion;
+    /* 0x14 */ EnumNetPlatformID NetPlatformID;
+    /* 0x18 */ int ApplicationID;
+    /* 0x1C */ NetAddress PeerAddress;
+    /* 0x34 */ NetLocalizationParams Localization;
+    /* 0x3C */ unsigned char ApplicationName[72];
+    /* 0x84 */ unsigned char UserName[32];
+} NetLANPeerDesc;
+typedef struct {
+    /* 0x00 */ int nSize;
+    /* 0x04 */ void *pData;
+} NetData;
+typedef struct {
+    /* 0x00 */ short int nNumClients;
+    /* 0x02 */ short int nMaxNumClients;
+    /* 0x04 */ NetSessionType SessionType;
+    /* 0x08 */ NetLANPeerDesc PeerDesc;
+    /* 0xAC */ NetData Details;
+    /* 0xB4 */ void *pUserData;
+} NetLANFindCallbackDataArgs;
+typedef struct {
+    /* 0x00 */ NetLanguageType Language;
+    /* 0x04 */ unsigned char szNameUTF8[72];
+} xNetApplicationName;
+typedef struct {
+    /* 0x00 */ NetAddressType AddressType;
+    /* 0x04 */ RT_LINKADDRESS Address;
+    /* 0x0C */ int Port;
+} xNetAddress;
+typedef struct {
+    /* 0x00 */ NetCharacterEncodingType CharacterEncodingType;
+    /* 0x04 */ NetLanguageType LanguageType;
+} xNetLocalizationParams;
+typedef struct {
+    /* 0x00 */ EnumNetPlatformID NetPlatformID;
+    /* 0x04 */ RT_4BYTE ApplicationID;
+    /* 0x08 */ RT_4BYTE nNumClients;
+    /* 0x0C */ RT_4BYTE nMaxNumClients;
+    /* 0x10 */ RT_U4BYTE nDmeVersion;
+    /* 0x14 */ xNetApplicationName ApplicationName;
+    /* 0x60 */ xNetAddress netAddress;
+    /* 0x70 */ RT_U4BYTE nLANFindVersion;
+    /* 0x74 */ xNetLocalizationParams Localization;
+    /* 0x7C */ unsigned char UserName[32];
+    /* 0x9C */ NetSessionType SessionType;
+} TypeOC_LANFINDReply;
+
 
 typedef struct {
     /* 0x00 */ unsigned int Magic;
@@ -89,7 +196,7 @@ typedef struct {
 typedef struct { unsigned short len; char data[2]; } LFPacket;
 extern LFFindCfg D_167F08;
 extern int rt_msg_get_u2byte(void *, unsigned short *);
-extern int OnReceivedLANFindReply(LFFindReq *, void *);
+extern int OnReceivedLANFindReply(NetLANFindCallbackDataArgs *, TypeOC_LANFINDReply *);
 
 
 int MEDIUS_GAMEFIND_SECTION(LANFindGetMyPeerDesc) LANFindGetMyPeerDesc(PeerDesc *pDesc, void *pConn)
@@ -201,7 +308,7 @@ int MEDIUS_GAMEFIND_SECTION(LANFindResultsPacketHandler) LANFindResultsPacketHan
                 memcpy(m.rep, p, n);
                 p += n;
                 if (n < m.size) p += m.size - n;
-                OnReceivedLANFindReply(&req, m.rep);
+                OnReceivedLANFindReply((NetLANFindCallbackDataArgs *)&req, (TypeOC_LANFINDReply *)m.rep);
                 break;
             case 0x8002:
                 memcpy(buf, p, m.size);
@@ -241,7 +348,58 @@ int MEDIUS_GAMEFIND_SECTION(SendLANFindResultsOnExchange) SendLANFindResultsOnEx
     return SendLANFindReply(pReply->Reply, pRequest->Field4, x);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeGameFind", SendLANFindReply);
+typedef struct { unsigned int Addr[2]; } __attribute__((packed)) LFLinkAddr;
+typedef struct { void *p; int len; } NetSendEntry;
+typedef struct { NetSendEntry e[8]; int total; int count; } NetSendList;
+typedef struct {
+    char pad0[0x18];
+    /* 0x18 */ LFLinkAddr CurrentUDPSource;
+    /* 0x20 */ unsigned int CurrentUDPSourcePort;
+} LFDmeGlobals;
+typedef struct {
+    int Length;
+    void *pData;
+} LANFindReplyIn;
+extern int InitLANFindReply();
+extern int rt_msg_set_u2byte(void *pDst, unsigned short Value);
+extern int NetISendTo(LFLinkAddr Addr, unsigned int Port, int a, int b, NetSendList *pList);
+
+#define ADD(PTR, LEN)     if (list.count < 8) {         list.e[list.count].p = (PTR);         list.e[list.count].len = (LEN);         list.total += (LEN);         list.count++;     }
+
+int MEDIUS_GAMEFIND_SECTION(SendLANFindReply) SendLANFindReply(void *pReply, int a1, int a2)
+{
+    LANFindReplyIn *pIn = pReply;
+    char reply[0xA0];
+    NetSendList list;
+    unsigned short hdr;
+    unsigned short *pa;
+    unsigned short *pb;
+
+    a2 = 0;
+    a1 = 0;
+    InitLANFindReply(reply);
+    list.count = 0;
+    list.total = 0;
+    if (pIn->Length > 0) {
+        if (pIn->Length >= 0x12D) return 0x1F;
+        {
+        register unsigned short *pa __asm__("$17"); // fake match: register pinning
+        { register unsigned short *t __asm__("$4"); // fake match: register pinning
+          t = (unsigned short *)&a1; pa = t; rt_msg_set_u2byte(t, 0x8002); }
+        rt_msg_set_u2byte(pa + 1, pIn->Length);
+        ADD(pIn->pData, pIn->Length)
+        ADD(pa, 4)
+        }
+    }
+    { register unsigned short *t __asm__("$4"); // fake match: register pinning
+      t = (unsigned short *)&a2; pb = t; rt_msg_set_u2byte(t, 0x8001); }
+    rt_msg_set_u2byte(pb + 1, 0xA0);
+    ADD(reply, 0xA0)
+    ADD(pb, 4)
+    hdr = list.total + 2;
+    ADD(&hdr, 2)
+    return NetISendTo(((LFDmeGlobals *)gDmeGlobals)->CurrentUDPSource, ((LFDmeGlobals *)gDmeGlobals)->CurrentUDPSourcePort, 0, 0x1A, &list);
+}
 
 typedef enum { LFE0, LFE1 } LFE;
 typedef struct {
@@ -370,4 +528,32 @@ int MEDIUS_GAMEFIND_SECTION(OnReceivedLANFindRequest) OnReceivedLANFindRequest(L
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeGameFind", OnReceivedLANFindReply);
+
+int MEDIUS_GAMEFIND_SECTION(OnReceivedLANFindReply) OnReceivedLANFindReply(NetLANFindCallbackDataArgs *pOutParams, TypeOC_LANFINDReply *pReply) {
+    pOutParams->PeerDesc.DmeVersion.nVersion = pReply->nDmeVersion;
+    sprintf(pOutParams->PeerDesc.DmeVersion.szVersion, D_195CF8, pReply->nDmeVersion >> 24, ((unsigned char *)&pReply->nDmeVersion)[2], pReply->nDmeVersion & 0xFFFF);
+    pOutParams->PeerDesc.NetPlatformID = pReply->NetPlatformID;
+    pOutParams->PeerDesc.ApplicationID = pReply->ApplicationID;
+    pOutParams->nNumClients = pReply->nNumClients;
+    pOutParams->nMaxNumClients = pReply->nMaxNumClients;
+    pOutParams->PeerDesc.Localization.LanguageType = pReply->ApplicationName.Language;
+    __builtin_memcpy(pOutParams->PeerDesc.ApplicationName, pReply->ApplicationName.szNameUTF8, sizeof(pOutParams->PeerDesc.ApplicationName));
+    // Retail stores the address type and port, copies the whole address block,
+    // then reapplies the binary address type, link address, and port fields.
+    pOutParams->PeerDesc.PeerAddress.AddressType = pReply->netAddress.AddressType;
+    pOutParams->PeerDesc.PeerAddress.Port = pReply->netAddress.Port;
+    __builtin_memcpy(pOutParams->PeerDesc.PeerAddress.Address, &pReply->netAddress.Address, sizeof(pOutParams->PeerDesc.PeerAddress.Address));
+    pOutParams->PeerDesc.PeerAddress.AddressType = pReply->netAddress.AddressType;
+    if (pReply->netAddress.AddressType == NetAddressTypeInternal) {
+        pOutParams->PeerDesc.PeerAddress.AddressType = NetAddressTypeBinaryInternal;
+    }
+    __builtin_memcpy(pOutParams->PeerDesc.PeerAddress.Address, &pReply->netAddress.Address, sizeof(pReply->netAddress.Address));
+    pOutParams->PeerDesc.PeerAddress.Port = pReply->netAddress.Port;
+    if (pReply->nLANFindVersion != 0) {
+        pOutParams->PeerDesc.Localization.CharacterEncodingType = pReply->Localization.CharacterEncodingType;
+        pOutParams->PeerDesc.Localization.LanguageType = pReply->Localization.LanguageType;
+        __builtin_memcpy(pOutParams->PeerDesc.UserName, pReply->UserName, sizeof(pOutParams->PeerDesc.UserName));
+        pOutParams->SessionType = pReply->SessionType;
+    }
+    return 0;
+}

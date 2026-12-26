@@ -12,6 +12,8 @@
             ".set reorder\n.set at\n.text\n")
 #endif
 
+typedef struct NetTypeConnectionInfo NetTypeConnectionInfo;
+typedef NetTypeConnectionInfo *HDME;
 typedef struct NetTypeObjectInfo_ { // 0x50
     /* 0x00 */ unsigned int Index;
     /* 0x04 */ int Status;
@@ -30,7 +32,7 @@ typedef struct NetTypeObjectInfo_ { // 0x50
     /* 0x4c */ struct NetTypeObjectInfo_ *next;
 } NetTypeObjectInfo;
 typedef struct {
-    /* 0x00 */ void *ConnectionHandle;
+    /* 0x00 */ HDME ConnectionHandle;
     /* 0x04 */ char TransportFlags;
     /* 0x08 */ int MessageType;
     /* 0x0C */ int TargetClient;
@@ -60,24 +62,51 @@ typedef struct {
     /* 0x10 */ unsigned char *pBuf;
     /* 0x14 */ unsigned char *pScratchBuf;
 } RT_CIRC_BUF;
+typedef enum {
+    NoThreshold = 0,
+    ThresholdEquality = 1,
+    ThresholdAbsoluteMagnitude = 2,
+    ThresholdRatioMagnitude = 3,
+    ThresholdAnchorDelta = 4,
+    ThresholdCallback = 5,
+    ExtraNetThresholdMethod = 0xFFFFFF
+} NetThresholdMethod;
+typedef int (*NetTypeErrorThresholdCallback)();
+typedef struct {
+    /* 0x00 */ unsigned int MinUpdateInterval;
+    /* 0x04 */ NetThresholdMethod ErrorThresholdType;
+    /* 0x08 */ union {
+        /* 0x08 */ float ErrorThresholdMagnitude;
+        /* 0x08 */ NetTypeErrorThresholdCallback pfThresholdCallback;
+    } ThresholdData;
+    /* 0x0C */ char TransportFlags;
+} NetTypeBroadcastSchedule;
+typedef struct {
+    /* 0x00 */ int Offset;
+    /* 0x04 */ int ElementSize;
+    /* 0x08 */ int ElementCount;
+    /* 0x0C */ int Type;
+    /* 0x10 */ NetTypeBroadcastSchedule UpdateSchedule;
+} NetTypeField;
+
 typedef struct { // 0x44
     /* 0x00 */ unsigned char Status;
-    /* 0x01 */ unsigned char Field1;
-    /* 0x02 */ unsigned char bHasBuffer;
-    /* 0x03 */ unsigned char Type;
+    /* 0x01 */ unsigned char CircularBuffer;
+    /* 0x02 */ unsigned char RemoteBuffer;
+    /* 0x03 */ unsigned char StreamType;
     /* 0x04 */ unsigned char BufferComplete;
-    /* 0x05 */ unsigned char bFlag5;
+    /* 0x05 */ unsigned char SendToAll;
     /* 0x06 */ char pad6[2];
-    /* 0x08 */ int Field8;
+    /* 0x08 */ int TargetClientIndex;
     /* 0x0C */ int OwnerClientIndex;
-    /* 0x10 */ void *pBuffer;
-    /* 0x14 */ int Field14;
-    /* 0x18 */ int Field18;
-    /* 0x1C */ int Field1C;
-    /* 0x20 */ int Field20;
-    /* 0x24 */ unsigned short Field24;
-    /* 0x26 */ unsigned short Field26;
-    /* 0x28 */ int Field28;
+    /* 0x10 */ void *BufferStart;
+    /* 0x14 */ int BufferEnd;
+    /* 0x18 */ int ReadPtr;
+    /* 0x1C */ int WritePtr;
+    /* 0x20 */ int DataRate;
+    /* 0x24 */ unsigned short MinPacketSize;
+    /* 0x26 */ unsigned short MaxPacketSize;
+    /* 0x28 */ int TimeOfLastUpdate;
     /* 0x2C */ RT_CIRC_BUF CircBuf;
 } NetTypeDataStream;
 
@@ -105,7 +134,41 @@ typedef struct NetTypeClientInfo {
     unsigned int SMMigrateOrder;
     int bConnected;
 } NetTypeClientInfo;
-typedef struct NetConnInfo {
+typedef enum {
+    NetObjectOwnershipNone = 0,
+    NetObjectOwnershipGranted = 1,
+    NetObjectOwnershipDenied = 2,
+    NetObjectOwnershipNotShared = 3,
+    NetObjectOwnershipShared = 4,
+    ExtraNetObjectOwnershipType = -1
+} NetObjectOwnershipType;
+typedef struct {
+    /* 0x00 */ HDME ConnectionHandle;
+    /* 0x04 */ int ClientIndex;
+    /* 0x08 */ int ObjectIndex;
+    /* 0x0C */ void *pUserData;
+} NetTypeOwnershipRequestData;
+typedef struct {
+    /* 0x00 */ HDME ConnectionHandle;
+    /* 0x04 */ int ClientIndex;
+    /* 0x08 */ int ObjectIndex;
+    /* 0x0C */ int state;
+    /* 0x10 */ void *pUserData;
+} NetTypeOwnershipUpdateData;
+typedef void (*NetTypeOwnershipUpdateCallback)(NetTypeOwnershipUpdateData *);
+typedef int (*NetTypeOwnershipRequestCallback)(NetTypeOwnershipRequestData *);
+typedef struct {
+    /* 0x0 */ short unsigned int ObjectIndex;
+} TypeRequestOwnershipPacket;
+typedef struct {
+    /* 0x0 */ unsigned char ClientIndex;
+    /* 0x2 */ short unsigned int ObjectIndex;
+    /* 0x4 */ unsigned char Ownership;
+} TypeGrantOwnershipPacket;
+typedef struct {
+    /* 0x0 */ short unsigned int ObjectIndex;
+} TypeReleaseOwnershipPacket;
+typedef struct NetTypeConnectionInfo {
     NetTypeClientInfo *ppClientInfo[256];
     NetTypeClientInfo *pMyClientInfo;
     int MyClientIndex;
@@ -114,11 +177,12 @@ typedef struct NetConnInfo {
     /* 0x45C */ int Field45C;
     int MaxClients;
     char pad464[0x478 - 0x464];
-    void (*pfCallback)(struct NetTypeOwnershipData_ *);
-    void *pCallbackData;
-    /* 0x480 */ int (*pfRequestCallback)(void *);
-    /* 0x484 */ void *pRequestCallbackData;
-} NetConnInfo;
+    void (*pfOwnershipUpdateCallback)(NetTypeOwnershipUpdateData *);
+    void *pOwnershipUpdateCallbackData;
+    /* 0x480 */ int (*pfOwnershipRequestCallback)(NetTypeOwnershipRequestData *);
+    /* 0x484 */ void *pOwnershipRequestCallbackData;
+} NetTypeConnectionInfo;
+typedef NetTypeConnectionInfo NetConnInfo;
 typedef struct {
     char pad0[4];
     int Size;
@@ -152,11 +216,73 @@ typedef struct {
     int Size;
 } CffMask;
 typedef struct {
-    char pad0[0xF8];
+    /* 0x000 */ void *NetIDataStreamBytesFree;
+    /* 0x004 */ void *NetIAddToDataStream;
+    /* 0x008 */ void *NetClientLeaves;
+    /* 0x00c */ void *MyClientJoins;
+    /* 0x010 */ void *NetIEndDataStream;
+    /* 0x014 */ void *NetIOpenDataStream;
+    /* 0x018 */ void *NetGetMyPersistantObjectCount;
+    /* 0x01c */ void *NetILeave;
+    /* 0x020 */ void *NetIRegisterDataStream;
+    /* 0x024 */ void *NetClientJoins;
+    /* 0x028 */ void *NetIGetObject;
+    /* 0x02c */ void *NetIJoin;
+    /* 0x030 */ void *NetIGetSessionMasterClientIndex;
+    /* 0x034 */ void *NetIGetDataStream;
+    /* 0x038 */ void *NetFreeRemoteObject;
+    /* 0x03c */ void *RemoteObjectUpdate;
+    /* 0x040 */ void *GetFreeNetObjectBlock;
+    /* 0x044 */ void *NetSetSessionMasterClientIndex;
+    /* 0x048 */ void *NetIGetClient;
+    /* 0x04c */ void *NetInitializeClients;
+    /* 0x050 */ void *NetCreateClient;
+    /* 0x054 */ void *NetFreeClient;
+    /* 0x058 */ void *NetFreeAllClients;
+    /* 0x05c */ void *NetFreeClients;
+    /* 0x060 */ void *NetFreeClientPointers;
+    /* 0x064 */ void *NetIRegisterObjectStart;
+    /* 0x068 */ void *NetIObjectField;
+    /* 0x06c */ void *NetIRegisterStructure;
+    /* 0x070 */ void *NetIRegisterRemoteObjectCallback;
+    /* 0x074 */ void *NetIRegisterObjectFilter;
+    /* 0x078 */ void *NetICreateObject;
+    /* 0x07c */ void *NetIRequestCreateRemoteNamedObject;
+    /* 0x080 */ void *NetISendObjectFullUpdate;
+    /* 0x084 */ void *NetISetMyClientObject;
+    /* 0x088 */ void *NetIFreeObject;
+    /* 0x08c */ void *NetIRequestObjectPrivateOwnership;
+    /* 0x090 */ void *NetIReleaseObjectPrivateOwnership;
+    /* 0x094 */ void *ElectSessionMaster;
+    /* 0x098 */ void *SendClientNetObjectUpdates;
+    /* 0x09c */ void *SendClientDataStreams;
+    /* 0x0a0 */ void *NetCompleteJoin;
+    /* 0x0a4 */ void *NetIFreeAllObjects;
+    /* 0x0a8 */ void *AcceptClientIntoGame;
+    /* 0x0ac */ void *FieldUpdatePacketHandler;
+    /* 0x0b0 */ void *NetObjectFullUpdatePacketHandler;
+    /* 0x0b4 */ void *DataStreamEndPacketHandler;
+    /* 0x0b8 */ void *AcceptClientPacketHandler;
+    /* 0x0bc */ void *DeleteNetObjectPacketHandler;
+    /* 0x0c0 */ void *RequestOwnershipPacketHandler;
+    /* 0x0c4 */ void *GrantOwnershipPacketHandler;
+    /* 0x0c8 */ void *ReleaseOwnershipPacketHandler;
+    /* 0x0cc */ void *DataStreamUpdatePacketHandler;
+    /* 0x0d0 */ void *ArbitrateJoinPacketHandler;
+    /* 0x0d4 */ void *SMMigrateOrderPacketHandler;
+    /* 0x0d8 */ void *StreamMediaClientInfoPacketHandler;
+    /* 0x0dc */ void *NetISendFieldUpdates;
+    /* 0x0e0 */ void *NetISendMyClientUpdate;
+    /* 0x0e4 */ void *NetIGetClientStatus;
+    /* 0x0e8 */ void *ClientLeavesPacketHandler;
+    /* 0x0ec */ void *ClientUpdatePacketHandler;
+    /* 0x0f0 */ void *CreateGlobalObjectInfo;
+    /* 0x0f4 */ void *DestroyGlobalObjectInfo;
     /* 0x0F8 */ unsigned int MaxStructures;
     /* 0x0FC */ unsigned int MaxFields;
     /* 0x100 */ unsigned int MaxObjects;
-    char pad104[0x10C - 0x104];
+    /* 0x104 */ unsigned int MaxObjectFilters;
+    /* 0x108 */ unsigned int MaxDataStreamTypes;
     /* 0x10C */ unsigned int MaxDataStreams;
     char pad110[0x11C - 0x110];
     /* 0x11C */ unsigned int nDataStreamTypes;
@@ -174,9 +300,12 @@ typedef struct {
     /* 0x158 */ void (**CreationCallbacks)(int, int);
     /* 0x15C */ void (**UpdateCallbacks)(int, int, int);
     /* 0x160 */ void (**DeletionCallbacks)(int, int);
-    char pad164[0x8];
+    /* 0x164 */ NetTypeField *filter;
+    /* 0x168 */ NetTypeField *NetFieldList;
     /* 0x16C */ CffStruct *Structures;
-    char pad170[0x8]; /* 0x178 */ void **DataStreamCallbacks2;
+    /* 0x170 */ void *gapfDataStreamUpdateCallback;
+    /* 0x174 */ void *gapfDataStreamEndCallback;
+    /* 0x178 */ void **gapfDataStreamFilterCallback;
     /* 0x17C */ NetTypeObjectInfo **Objects;
 } MediusObjectLocals;
 
@@ -184,13 +313,6 @@ typedef struct {
     char pad0[0x10];
     int Time;
 } DmeGlobals;
-typedef struct {
-    void *pConnInfo;
-    int ClientIndex;
-    int ObjectIndex;
-    int Status;
-    void *pUserData;
-} NetTypeOwnershipData;
 typedef struct {
     unsigned char Channel, b5, b3, b1, b2;
     char pad5;
@@ -535,9 +657,9 @@ typedef struct {
     /* 0x2C */ void *pClientJoinCallbackData;
     /* 0x30 */ void (*pfSMCallback)(void *);
     /* 0x34 */ void *pSMCallbackData;
-    /* 0x38 */ void (*pfOwnershipCallback)(struct NetTypeOwnershipData_ *);
+    /* 0x38 */ void (*pfOwnershipCallback)(NetTypeOwnershipUpdateData *);
     /* 0x3C */ void *pOwnershipCallbackData;
-    /* 0x40 */ int (*pfRequestCallback)(void *);
+    /* 0x40 */ int (*pfRequestCallback)(NetTypeOwnershipRequestData *);
     /* 0x44 */ void *pRequestCallbackData;
 } Nj2In;
 typedef struct {
@@ -597,10 +719,10 @@ int MEDIUS_OBJL_SECTION(NetJoin2) NetJoin2(NetJoinInParams *pInParams)
     gObjectInterfacePtr->pClientJoinCallbackData = p->pClientJoinCallbackData;
     gObjectInterfacePtr->pfSMCallback = p->pfSMCallback;
     gObjectInterfacePtr->pSMCallbackData = p->pSMCallbackData;
-    conn->pfCallback = p->pfOwnershipCallback;
-    conn->pCallbackData = p->pOwnershipCallbackData;
-    conn->pfRequestCallback = p->pfRequestCallback;
-    conn->pRequestCallbackData = p->pRequestCallbackData;
+    conn->pfOwnershipUpdateCallback = p->pfOwnershipCallback;
+    conn->pOwnershipUpdateCallbackData = p->pOwnershipCallbackData;
+    conn->pfOwnershipRequestCallback = p->pfRequestCallback;
+    conn->pOwnershipRequestCallbackData = p->pRequestCallbackData;
     gObjectInterfacePtr->State = (int)p->State;
     gObjectInterfacePtr->nObjects = 0;
     gObjectInterfacePtr->ConnInfo = conn;
@@ -822,7 +944,7 @@ int MEDIUS_OBJL_SECTION(NetICreateObject) NetICreateObject(int *pIndex, int mode
     return 0x13;
 }
 
-int MEDIUS_OBJL_SECTION(NetIOpenDataStream) NetIOpenDataStream(int *pChannel, int Size, int Target, int Type, int bHasBuffer, int Field8, int Field1, int Field24, int Extra)
+int MEDIUS_OBJL_SECTION(NetIOpenDataStream) NetIOpenDataStream(int *pChannel, int Size, int DataRate, int StreamType, int RemoteBuffer, int TargetClientIndex, int CircularBuffer, int MinPacketSize, int MaxPacketSize)
 {
     NetConnInfo *conn;
     NetTypeClient *client;
@@ -834,10 +956,10 @@ int MEDIUS_OBJL_SECTION(NetIOpenDataStream) NetIOpenDataStream(int *pChannel, in
     if (!pChannel) return 0x17;
     *pChannel = -1;
     if (Size < 0) return 0x17;
-    if (Target < 0) return 0x17;
+    if (DataRate < 0) return 0x17;
     conn = mediusObjectLocals.ConnInfo;
     if (!conn) return 0xF;
-    if ((unsigned int)Type >= mediusObjectLocals.nDataStreamTypes) return 0x17;
+    if ((unsigned int)StreamType >= mediusObjectLocals.nDataStreamTypes) return 0x17;
     if (conn->MyClientIndex == 0x100) return 0x15;
     client = NetIGetClient(conn, conn->MyClientIndex);
     if (!client) return 0x15;
@@ -849,31 +971,31 @@ int MEDIUS_OBJL_SECTION(NetIOpenDataStream) NetIOpenDataStream(int *pChannel, in
         if (!ds) return 0x14;
         if (ds->Status != 2) {
             buf = DMEmalloc(Size);
-            ds->pBuffer = buf;
+            ds->BufferStart = buf;
             if (!buf) {
                 ds->Status = 0;
                 return 0x16;
             }
             if (rt_circ_buf_create(&ds->CircBuf, Size, buf)) {
-                DmeFree(&ds->pBuffer);
+                DmeFree(&ds->BufferStart);
                 return 0x14;
             }
             ds->Status = 2;
-            ds->Field24 = Field24;
+            ds->MinPacketSize = MinPacketSize;
             ds->OwnerClientIndex = conn->MyClientIndex;
-            ds->Field20 = Target;
-            ds->Type = Type;
-            ds->bHasBuffer = bHasBuffer;
-            ds->Field26 = Extra;
-            ds->Field14 = (int)ds->pBuffer + Size;
-            ds->Field18 = (int)ds->pBuffer;
-            ds->Field1 = Field1;
-            ds->Field8 = Field8;
+            ds->DataRate = DataRate;
+            ds->StreamType = StreamType;
+            ds->RemoteBuffer = RemoteBuffer;
+            ds->MaxPacketSize = MaxPacketSize;
+            ds->BufferEnd = (int)ds->BufferStart + Size;
+            ds->ReadPtr = (int)ds->BufferStart;
+            ds->CircularBuffer = CircularBuffer;
+            ds->TargetClientIndex = TargetClientIndex;
             ds->BufferComplete = 0;
-            ds->Field28 = 0;
-            ds->Field1C = 0;
-            if (Field8 == -1) ds->bFlag5 = 1;
-            else ds->bFlag5 = 0;
+            ds->TimeOfLastUpdate = 0;
+            ds->WritePtr = 0;
+            if (TargetClientIndex == -1) ds->SendToAll = 1;
+            else ds->SendToAll = 0;
             *pChannel = idx;
             return 0;
         }
@@ -895,9 +1017,133 @@ int MEDIUS_OBJL_SECTION(NetIEndDataStream) NetIEndDataStream(int Channel)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectLocal", NetIRequestObjectPrivateOwnership);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectLocal", NetIReleaseObjectPrivateOwnership);
+
+int MEDIUS_OBJL_SECTION(NetIRequestObjectPrivateOwnership) NetIRequestObjectPrivateOwnership(unsigned int ObjectIndex)
+{
+    NetSendMessageInParams req;
+    NetSendMessageOutParams response;
+    TypeGrantOwnershipPacket reply;
+    NetTypeOwnershipRequestData check;
+    NetTypeOwnershipUpdateData accepted, rejected;
+    unsigned short key;
+    NetConnInfo *conn = mediusObjectLocals.ConnInfo;
+    NetTypeObjectInfo *record;
+    int status;
+
+    if (!conn)
+        return 8;
+    record = NetIGetObject(ObjectIndex);
+    if (!record)
+        return 8;
+    memset(&req, 0, sizeof(req));
+    req.TransportFlags = 0x50;
+    req.ConnectionHandle = mediusObjectLocals.ConnInfo;
+    req.max_id = ((NetConnInfo *)req.ConnectionHandle)->MaxClients;
+    if (record->CreatorClientIndex != conn->MyClientIndex) {
+        if (record->OwnerClientIndex != -1)
+            goto unavailable;
+        key = ObjectIndex;
+        req.TargetClient = record->CreatorClientIndex;
+        req.MessageType = 11;
+        req.MessageLength = sizeof(key);
+        req.MessageData = (unsigned char *)&key;
+        NetISendMessage(&req, &response, 0);
+        goto done;
+    }
+    if (record->OwnerClientIndex != -1)
+        goto unavailable;
+    status = 1;
+    if (conn->pfOwnershipRequestCallback) {
+        memset(&check, 0, sizeof(check));
+        check.ConnectionHandle = conn;
+        check.ClientIndex = conn->MyClientIndex;
+        check.ObjectIndex = ObjectIndex;
+        check.pUserData = conn->pOwnershipRequestCallbackData;
+        status = conn->pfOwnershipRequestCallback(&check);
+    }
+    if (status == 1) {
+        record->OwnerClientIndex = conn->MyClientIndex;
+        if (!conn->pfOwnershipUpdateCallback) {
+            RemoteObjectUpdate(record->OwnerClientIndex, ObjectIndex, -2);
+        } else {
+            memset(&accepted, 0, sizeof(accepted));
+            accepted.ConnectionHandle = conn;
+            accepted.ClientIndex = record->OwnerClientIndex;
+            accepted.ObjectIndex = ObjectIndex;
+            accepted.state = status;
+            accepted.pUserData = conn->pOwnershipUpdateCallbackData;
+            conn->pfOwnershipUpdateCallback(&accepted);
+        }
+        reply.ObjectIndex = ObjectIndex;
+        reply.ClientIndex = NetClientIndexToClientIndexPacket(record->OwnerClientIndex);
+        reply.Ownership = 1;
+        req.TargetClient = -1;
+        req.MessageType = 12;
+        req.MessageLength = sizeof(reply);
+        req.MessageData = (unsigned char *)&reply;
+        NetISendMessage(&req, &response, 0);
+    } else {
+        if (!conn->pfOwnershipUpdateCallback)
+            return 11;
+        memset(&rejected, 0, sizeof(rejected));
+        rejected.ConnectionHandle = conn;
+        rejected.ClientIndex = record->OwnerClientIndex;
+        rejected.ObjectIndex = ObjectIndex;
+        rejected.state = status;
+        rejected.pUserData = conn->pOwnershipUpdateCallbackData;
+        conn->pfOwnershipUpdateCallback(&rejected);
+    }
+done:
+    return 0;
+unavailable:
+    return 11;
+}
+
+int MEDIUS_OBJL_SECTION(NetIReleaseObjectPrivateOwnership) NetIReleaseObjectPrivateOwnership(int ObjectIndex)
+{
+    NetSendMessageInParams req;
+    NetSendMessageOutParams response;
+    NetTypeOwnershipUpdateData event;
+    TypeReleaseOwnershipPacket key;
+    NetConnInfo *conn = mediusObjectLocals.ConnInfo;
+    NetTypeObjectInfo *record;
+
+    if (!conn)
+        return 8;
+    record = NetIGetObject(ObjectIndex);
+    if (!record)
+        return 8;
+    if (record->OwnerClientIndex == conn->MyClientIndex) {
+        record->OwnerClientIndex = -1;
+        if (record->CreatorClientIndex != conn->MyClientIndex)
+            RemoveFromObjectUpdateList(ObjectIndex);
+        key.ObjectIndex = ObjectIndex;
+        SendGroupedFieldUpdate(record, 0x50, 1);
+        memset(&req, 0, sizeof(req));
+        req.TransportFlags = 0x50;
+        req.ConnectionHandle = mediusObjectLocals.ConnInfo;
+        req.TargetClient = -1;
+        req.max_id = ((NetConnInfo *)req.ConnectionHandle)->MaxClients;
+        req.MessageType = 13;
+        req.MessageLength = sizeof(key);
+        req.MessageData = (unsigned char *)&key;
+        NetISendMessage(&req, &response, 0);
+        if (!conn->pfOwnershipUpdateCallback) {
+            RemoteObjectUpdate(record->OwnerClientIndex, ObjectIndex, -2);
+        } else {
+            memset(&event, 0, sizeof(event));
+            event.ConnectionHandle = mediusObjectLocals.ConnInfo;
+            event.ClientIndex = record->OwnerClientIndex;
+            event.ObjectIndex = ObjectIndex;
+            event.state = 4;
+            event.pUserData = conn->pOwnershipUpdateCallbackData;
+            conn->pfOwnershipUpdateCallback(&event);
+        }
+        return 0;
+    }
+    return 8;
+}
 
 int GlobalFieldErrorExceedsThreshold(NetTypeObjectData *obj, int a, unsigned char fi);
 extern int NetBitMaskSet(void *, int);
@@ -1114,11 +1360,152 @@ int MEDIUS_OBJL_SECTION(NetIAddToDataStream) NetIAddToDataStream(unsigned int Ch
     if (mediusObjectLocals.ConnInfo->MyClientIndex != ds->OwnerClientIndex) return 9;
     if (rt_circ_buf_store(&ds->CircBuf, pData, nBytes)) return 0x1F;
     rt_circ_buf_normalize(&ds->CircBuf, 1);
-    memcpy(ds->pBuffer, ds->CircBuf.pBuf, ds->CircBuf.nSize);
+    memcpy(ds->BufferStart, ds->CircBuf.pBuf, ds->CircBuf.nSize);
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectLocal", ElementErrorExceedsThreshold);
+
+
+int MEDIUS_OBJL_SECTION(ElementErrorExceedsThreshold) ElementErrorExceedsThreshold(NetTypeField *ThisField, char *CurrentData, char *LastUpdateData)
+{
+    if (!ThisField)
+        return 0;
+    if (!CurrentData)
+        return 0;
+    if (!LastUpdateData)
+        return 0;
+    switch (ThisField->Type) {
+    case 0: {
+        int first = *(signed char *)CurrentData;
+        int second = *(signed char *)LastUpdateData;
+        int delta = first - second;
+        signed char distance;
+        distance = delta < 0 ? second - first : delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (signed char)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 1: {
+        int first = *(unsigned char *)CurrentData;
+        int second = *(unsigned char *)LastUpdateData;
+        int delta = first - second;
+        unsigned char distance = delta;
+        if (delta < 0)
+            distance = second - first;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (unsigned char)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 2: {
+        int first = *(short *)CurrentData;
+        int second = *(short *)LastUpdateData;
+        int delta = first - second;
+        short distance;
+        distance = delta < 0 ? second - first : delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (short)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 3: {
+        int first = *(unsigned short *)CurrentData;
+        int second = *(unsigned short *)LastUpdateData;
+        int delta = (short)(first - second);
+        unsigned short distance = delta < 0 ? -delta : delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (unsigned short)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 4: {
+        int delta = *(int *)CurrentData - *(int *)LastUpdateData;
+        int distance;
+
+        if (delta < 0)
+            delta = *(int *)LastUpdateData - *(int *)CurrentData;
+        distance = delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (int)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 5: {
+        int delta = *(unsigned int *)CurrentData - *(unsigned int *)LastUpdateData;
+        unsigned int distance;
+        if (delta < 0)
+            distance = *(unsigned int *)LastUpdateData - *(unsigned int *)CurrentData;
+        else
+            distance = delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (unsigned int)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 6: {
+        float delta = *(float *)CurrentData - *(float *)LastUpdateData;
+        float distance;
+
+        if (delta < 0)
+            delta = -delta;
+        distance = delta;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return distance != 0;
+        return distance > (float)ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 7: {
+        double d = *(double *)CurrentData - *(double *)LastUpdateData;
+        if (d < 0.0)
+            d = 0.0 - d;
+        if (ThisField->UpdateSchedule.ErrorThresholdType == ThresholdEquality)
+            return d != 0.0;
+        return d > ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude;
+    }
+    case 8: {
+        int x = ((short *)CurrentData)[0] - ((short *)LastUpdateData)[0];
+        int y = ((short *)CurrentData)[1] - ((short *)LastUpdateData)[1];
+        return !(x * x + y * y <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 9: {
+        int x = ((short *)CurrentData)[0] - ((short *)LastUpdateData)[0];
+        int y = ((short *)CurrentData)[1] - ((short *)LastUpdateData)[1];
+        int z = ((short *)CurrentData)[2] - ((short *)LastUpdateData)[2];
+        return !(x * x + y * y + z * z <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 10: {
+        int x = ((int *)CurrentData)[0] - ((int *)LastUpdateData)[0];
+        int y = ((int *)CurrentData)[1] - ((int *)LastUpdateData)[1];
+        return !(x * x + y * y <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 11: {
+        int x = ((int *)CurrentData)[0] - ((int *)LastUpdateData)[0];
+        int y = ((int *)CurrentData)[1] - ((int *)LastUpdateData)[1];
+        int z = ((int *)CurrentData)[2] - ((int *)LastUpdateData)[2];
+        return !(x * x + y * y + z * z <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 12: {
+        float x = ((float *)CurrentData)[0] - ((float *)LastUpdateData)[0];
+        float y = ((float *)CurrentData)[1] - ((float *)LastUpdateData)[1];
+        return !(x * x + y * y <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 13: {
+        float x = ((float *)CurrentData)[0] - ((float *)LastUpdateData)[0];
+        float y = ((float *)CurrentData)[1] - ((float *)LastUpdateData)[1];
+        float z = ((float *)CurrentData)[2] - ((float *)LastUpdateData)[2];
+        return !(x * x + y * y + z * z <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 14: {
+        double x = ((double *)CurrentData)[0] - ((double *)LastUpdateData)[0];
+        double sum = x * x;
+        double y = ((double *)CurrentData)[1] - ((double *)LastUpdateData)[1];
+        return !(sum + y * y <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    case 15: {
+        double x = ((double *)CurrentData)[0] - ((double *)LastUpdateData)[0];
+        double sum = x * x;
+        double y = ((double *)CurrentData)[1] - ((double *)LastUpdateData)[1];
+        double two = sum + y * y;
+        double z = ((double *)CurrentData)[2] - ((double *)LastUpdateData)[2];
+        return !(two + z * z <= ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude * ThisField->UpdateSchedule.ThresholdData.ErrorThresholdMagnitude);
+    }
+    }
+    return 0;
+}
 
 typedef struct {
     int FieldIndex;
@@ -1129,52 +1516,46 @@ typedef struct {
     char *d;
 } GfArgs;
 typedef struct {
-    char pad0[4];
-    int Size;
-    int Count;
-    char padC[8];
-    int Type;
-    int Callback;
-} NetTypeFieldDesc;
-typedef struct {
-    char pad0[0x28];
-    NetTypeFieldDesc **Fields;
-    int *Offsets;
-} NetTypeStruct;
-extern int ElementErrorExceedsThreshold(NetTypeFieldDesc *, char *, char *);
+    /* 0x00 */ int TotalSize;
+    /* 0x04 */ int FieldCount;
+    /* 0x08 */ char Name[32];
+    /* 0x28 */ NetTypeField **ChildFieldType;
+    /* 0x2C */ int *ChildFieldOffset;
+} NetTypeStructure;
+extern int ElementErrorExceedsThreshold(NetTypeField *, char *, char *);
 
 int MEDIUS_OBJL_SECTION(GlobalFieldErrorExceedsThreshold) GlobalFieldErrorExceedsThreshold(NetTypeObjectData *obj, int a, unsigned char fi)
 {
     GfArgs args;
-    NetTypeStruct *st;
-    NetTypeFieldDesc *fld;
+    NetTypeStructure *st;
+    NetTypeField *fld;
     int off;
     char *p1, *p2;
     int i;
     if (!obj) return 0;
-    st = (NetTypeStruct *)(*(char **)((char *)&mediusObjectLocals + 0x16C) + obj->StructureIndex * 0x30);
+    st = (NetTypeStructure *)(*(char **)((char *)&mediusObjectLocals + 0x16C) + obj->StructureIndex * 0x30);
     if (!st) return 0;
-    fld = st->Fields[fi];
+    fld = st->ChildFieldType[fi];
     if (!fld) return 0;
-    off = st->Offsets[fi];
+    off = st->ChildFieldOffset[fi];
     p1 = obj->pData + off;
     if (!p1) return 0;
     p2 = obj->pOld + off;
     if (!p2) return 0;
-    if (fld->Type == 5) {
+    if (fld->UpdateSchedule.ErrorThresholdType == ThresholdCallback) {
         args.FieldIndex = a;
         args.Unused = fi;
         args.c = p1;
         args.d = p2;
-        args.a = fld->Size;
-        args.b = fld->Count;
-        if (fld->Callback) return ((int (*)(void *))fld->Callback)(&args);
+        args.a = fld->ElementSize;
+        args.b = fld->ElementCount;
+        if (fld->UpdateSchedule.ThresholdData.pfThresholdCallback) return fld->UpdateSchedule.ThresholdData.pfThresholdCallback(&args);
         return 0;
     }
-    for (i = 0; i < fld->Count; i++) {
+    for (i = 0; i < fld->ElementCount; i++) {
         if (ElementErrorExceedsThreshold(fld, p1, p2)) return 1;
-        p1 += fld->Size;
-        p2 += fld->Size;
+        p1 += fld->ElementSize;
+        p2 += fld->ElementSize;
     }
     return 0;
 }
@@ -1193,21 +1574,21 @@ int MEDIUS_OBJL_SECTION(NetGetDataStreamPacket) NetGetDataStreamPacket(unsigned 
     ds = NetGetStreamChannel(Channel);
     if (!ds) return 0;
     hdr.Channel = Channel;
-    hdr.b5 = ds->bFlag5;
-    hdr.b3 = ds->Type;
-    hdr.b1 = ds->Field1;
-    hdr.b2 = ds->bHasBuffer;
+    hdr.b5 = ds->SendToAll;
+    hdr.b3 = ds->StreamType;
+    hdr.b1 = ds->CircularBuffer;
+    hdr.b2 = ds->RemoteBuffer;
     hdr.Size = Size;
-    base = (int)ds->pBuffer;
-    o14 = ds->Field14;
-    o18 = ds->Field18;
+    base = (int)ds->BufferStart;
+    o14 = ds->BufferEnd;
+    o18 = ds->ReadPtr;
     hdr.Off14 = o14 - base;
     hdr.Off18 = o18 - base;
     memcpy(pOut, &hdr, 0xC);
     if (rt_circ_buf_is_wrapped(&ds->CircBuf, &wrapped)) return 0;
     if (wrapped) {
         if (rt_circ_buf_normalize(&ds->CircBuf, 1)) return 0;
-        memcpy(ds->pBuffer, ds->CircBuf.pBuf, ds->CircBuf.nSize);
+        memcpy(ds->BufferStart, ds->CircBuf.pBuf, ds->CircBuf.nSize);
     }
     if (rt_circ_buf_get_start_used_ptr(&ds->CircBuf, &start)) return 0;
     memcpy(pOut + 0xC, start, Size);
@@ -1230,7 +1611,7 @@ void MEDIUS_OBJL_SECTION(SendCloseDataStream) SendCloseDataStream(int TargetClie
     if (!ds) return;
     if (NetIGetSessionMasterClientIndex(&sm, conn)) return;
     if ((unsigned int)sm >= 0x100) return;
-    if (gObjectInterfacePtr->DataStreamCallbacks2[ds->Type]) {
+    if (gObjectInterfacePtr->gapfDataStreamFilterCallback[ds->StreamType]) {
         if (conn->MyClientIndex != sm) {
             if (TargetClient == -1) TargetClient = sm;
         }
@@ -1267,7 +1648,69 @@ int MEDIUS_OBJL_SECTION(NetIDataStreamBytesFree) NetIDataStreamBytesFree(unsigne
     return 9;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectLocal", SendClientDataStreams);
+
+extern NetConnInfo *net_stream_context_list;
+extern unsigned char net_stream_chunk_buffer[];
+extern int rt_circ_buf_get_used(RT_CIRC_BUF *pCircBuf, unsigned int *pnUsed);
+extern int rt_circ_buf_free(RT_CIRC_BUF *pCircBuf, unsigned int nBytes);
+
+void MEDIUS_OBJL_SECTION(SendClientDataStreams) SendClientDataStreams(void) {
+    NetSendMessageInParams msg;
+    unsigned char result[0x30];
+    unsigned int local_index = 256;
+    unsigned int available;
+    NetConnInfo *connection = net_stream_context_list;
+    unsigned int i;
+    NetTypeClient *group;
+
+    if (!connection || !gObjectInterfacePtr->MaxDataStreams) return;
+    group = NetIGetClient(connection, connection->MyClientIndex);
+    if (!group || group->NetDataStreamStart >= gObjectInterfacePtr->MaxDataStreams) return;
+    if (NetIGetSessionMasterClientIndex((int *)&local_index, connection) || local_index >= 256) return;
+    for (i = 0; i < group->NetDataStreamCount; i++) {
+        unsigned int stream_id = i + group->NetDataStreamStart;
+        NetTypeDataStream *stream = NetGetStreamChannel(stream_id);
+        unsigned int destination;
+        RT_CIRC_BUF *queue;
+        if (!stream || stream->Status != 2) continue;
+        destination = stream->TargetClientIndex;
+        if (gObjectInterfacePtr->gapfDataStreamFilterCallback[stream->StreamType] && connection->MyClientIndex != local_index && stream->SendToAll)
+            destination = local_index;
+        if (!&stream->CircBuf) continue;
+        queue = &stream->CircBuf;
+        available = 0;
+        if (rt_circ_buf_get_used(queue, &available)) continue;
+        if (available) {
+            int elapsed_time = gDmeGlobals->Time - stream->TimeOfLastUpdate;
+            unsigned int size;
+            int message_size;
+            available = stream->MaxPacketSize < available ? stream->MaxPacketSize : available;
+            available = available < 256 ? available : 255;
+            size = available;
+            if (size * 1000U >= stream->DataRate * elapsed_time * 1.02) continue;
+            message_size = NetGetDataStreamPacket(net_stream_chunk_buffer, stream_id, size);
+            memset(&msg, 0, sizeof(msg));
+            msg.TargetClient = destination;
+            msg.TransportFlags = 0x50;
+            msg.max_id = connection->MaxClients;
+            msg.MessageType = 14;
+            msg.MessageLength = message_size;
+            msg.ConnectionHandle = connection;
+            msg.MessageData = net_stream_chunk_buffer;
+            if (NetISendMessage(&msg, (NetSendMessageOutParams *)result, 0)) continue;
+            stream->TimeOfLastUpdate = gDmeGlobals->Time;
+            rt_circ_buf_free(queue, available);
+            rt_circ_buf_normalize(queue, 1);
+            memcpy(stream->BufferStart, stream->CircBuf.pBuf, stream->CircBuf.nSize);
+        } else if (stream->BufferComplete) {
+            DmeFree(&stream->BufferStart);
+            rt_circ_buf_destroy(queue);
+            stream->BufferStart = 0;
+            stream->Status = 1;
+            SendCloseDataStream(destination, stream_id);
+        }
+    }
+}
 
 int MEDIUS_OBJL_SECTION(NetISendFieldUpdates) NetISendFieldUpdates(int ObjectIndex)
 {
@@ -1358,8 +1801,8 @@ int MEDIUS_OBJL_SECTION(NetFreeAllDataStreams) NetFreeAllDataStreams(void)
 
     if (!mediusObjectLocals.DataStreams) return 0;
     for (i = 0; i < gObjectInterfacePtr->MaxDataStreams; i++) {
-        if (mediusObjectLocals.DataStreams[i].pBuffer) {
-            DmeFree(&mediusObjectLocals.DataStreams[i].pBuffer);
+        if (mediusObjectLocals.DataStreams[i].BufferStart) {
+            DmeFree(&mediusObjectLocals.DataStreams[i].BufferStart);
         }
         if (&mediusObjectLocals.DataStreams[i].CircBuf != 0) {
             rt_circ_buf_destroy(&mediusObjectLocals.DataStreams[i].CircBuf);
@@ -1405,10 +1848,10 @@ int MEDIUS_OBJL_SECTION(NetILeave) NetILeave(NetConnInfo *pConnInfo)
         NetConnInfo *p = NetGetConnInfo(i);
         if (p) {
             NetSetSessionMasterClientIndex(p, 0x100);
-            pConnInfo->pfCallback = 0;
-            pConnInfo->pCallbackData = 0;
-            pConnInfo->pfRequestCallback = 0;
-            pConnInfo->pRequestCallbackData = 0;
+            pConnInfo->pfOwnershipUpdateCallback = 0;
+            pConnInfo->pOwnershipUpdateCallbackData = 0;
+            pConnInfo->pfOwnershipRequestCallback = 0;
+            pConnInfo->pOwnershipRequestCallbackData = 0;
         }
     }
     InitObjectUpdateList();
@@ -1470,7 +1913,130 @@ void MEDIUS_OBJL_SECTION(ReserveNetObjectsAndDataStreamsForClient) ReserveNetObj
     }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectLocal", DmeObjectResolveInterface);
+
+
+
+extern void NetClientLeaves();
+extern int NetIRegisterDataStream();
+extern int GetFreeNetObjectBlock();
+extern void NetInitializeClients();
+extern void NetFreeAllClients();
+extern void NetFreeClients();
+extern void NetFreeClientPointers();
+extern int NetIRegisterObjectStart();
+extern int NetIObjectField();
+extern int NetIRegisterStructure();
+extern int NetIRegisterRemoteObjectCallback();
+extern int NetIRegisterObjectFilter();
+extern int NetISetMyClientObject();
+extern void ElectSessionMaster();
+extern int FieldUpdatePacketHandler();
+extern int NetObjectFullUpdatePacketHandler();
+extern int DataStreamEndPacketHandler();
+extern int AcceptClientPacketHandler();
+extern int DeleteNetObjectPacketHandler();
+extern int RequestOwnershipPacketHandler();
+extern int GrantOwnershipPacketHandler();
+extern int ReleaseOwnershipPacketHandler();
+extern int DataStreamUpdatePacketHandler();
+extern int ArbitrateJoinPacketHandler();
+extern int SMMigrateOrderPacketHandler();
+extern int StreamMediaClientInfoPacketHandler();
+extern int NetIGetClientStatus();
+extern int ClientLeavesPacketHandler();
+extern int ClientUpdatePacketHandler();
+extern int CreateGlobalObjectInfo();
+extern int DestroyGlobalObjectInfo();
+
+void MEDIUS_OBJL_SECTION(DmeObjectResolveInterface) DmeObjectResolveInterface(void) {
+    mediusObjectLocals.NetIDataStreamBytesFree = (void *)NetIDataStreamBytesFree;
+    mediusObjectLocals.NetIAddToDataStream = (void *)NetIAddToDataStream;
+    mediusObjectLocals.NetClientLeaves = (void *)NetClientLeaves;
+    mediusObjectLocals.MyClientJoins = (void *)MyClientJoins;
+    mediusObjectLocals.NetIEndDataStream = (void *)NetIEndDataStream;
+    mediusObjectLocals.NetIOpenDataStream = (void *)NetIOpenDataStream;
+    mediusObjectLocals.NetGetMyPersistantObjectCount = (void *)NetGetMyPersistantObjectCount;
+    mediusObjectLocals.NetILeave = (void *)NetILeave;
+    mediusObjectLocals.NetIRegisterDataStream = (void *)NetIRegisterDataStream;
+    mediusObjectLocals.NetClientJoins = (void *)NetClientJoins;
+    mediusObjectLocals.NetIGetObject = (void *)NetIGetObject;
+    mediusObjectLocals.NetIJoin = (void *)NetIJoin;
+    mediusObjectLocals.NetIGetDataStream = (void *)NetIGetDataStream;
+    mediusObjectLocals.NetFreeRemoteObject = (void *)NetFreeRemoteObject;
+    mediusObjectLocals.RemoteObjectUpdate = (void *)RemoteObjectUpdate;
+    mediusObjectLocals.GetFreeNetObjectBlock = (void *)GetFreeNetObjectBlock;
+    mediusObjectLocals.NetIGetSessionMasterClientIndex = (void *)NetIGetSessionMasterClientIndex;
+    mediusObjectLocals.NetSetSessionMasterClientIndex = (void *)NetSetSessionMasterClientIndex;
+    mediusObjectLocals.NetIGetClient = (void *)NetIGetClient;
+    mediusObjectLocals.NetInitializeClients = (void *)NetInitializeClients;
+    mediusObjectLocals.NetCreateClient = (void *)NetCreateClient;
+    mediusObjectLocals.NetFreeClient = (void *)NetFreeClient;
+    mediusObjectLocals.NetFreeAllClients = (void *)NetFreeAllClients;
+    mediusObjectLocals.NetFreeClients = (void *)NetFreeClients;
+    mediusObjectLocals.NetFreeClientPointers = (void *)NetFreeClientPointers;
+    mediusObjectLocals.NetIRegisterObjectStart = (void *)NetIRegisterObjectStart;
+    mediusObjectLocals.NetIObjectField = (void *)NetIObjectField;
+    mediusObjectLocals.NetIRegisterStructure = (void *)NetIRegisterStructure;
+    mediusObjectLocals.NetIRegisterRemoteObjectCallback = (void *)NetIRegisterRemoteObjectCallback;
+    mediusObjectLocals.NetIRegisterObjectFilter = (void *)NetIRegisterObjectFilter;
+    mediusObjectLocals.NetICreateObject = (void *)NetICreateObject;
+    mediusObjectLocals.NetIRequestCreateRemoteNamedObject = (void *)NetIRequestCreateRemoteNamedObject;
+    mediusObjectLocals.NetISendObjectFullUpdate = (void *)NetISendObjectFullUpdate;
+    mediusObjectLocals.NetISetMyClientObject = (void *)NetISetMyClientObject;
+    mediusObjectLocals.NetIFreeObject = (void *)NetIFreeObject;
+    mediusObjectLocals.NetIRequestObjectPrivateOwnership = (void *)NetIRequestObjectPrivateOwnership;
+    mediusObjectLocals.NetIReleaseObjectPrivateOwnership = (void *)NetIReleaseObjectPrivateOwnership;
+    mediusObjectLocals.ElectSessionMaster = (void *)ElectSessionMaster;
+    mediusObjectLocals.SendClientNetObjectUpdates = (void *)SendClientNetObjectUpdates;
+    mediusObjectLocals.SendClientDataStreams = (void *)SendClientDataStreams;
+    mediusObjectLocals.NetCompleteJoin = (void *)NetCompleteJoin;
+    mediusObjectLocals.NetIFreeAllObjects = (void *)NetIFreeAllObjects;
+    mediusObjectLocals.AcceptClientIntoGame = (void *)AcceptClientIntoGame;
+    mediusObjectLocals.FieldUpdatePacketHandler = (void *)FieldUpdatePacketHandler;
+    mediusObjectLocals.NetObjectFullUpdatePacketHandler = (void *)NetObjectFullUpdatePacketHandler;
+    mediusObjectLocals.DataStreamEndPacketHandler = (void *)DataStreamEndPacketHandler;
+    mediusObjectLocals.AcceptClientPacketHandler = (void *)AcceptClientPacketHandler;
+    mediusObjectLocals.DeleteNetObjectPacketHandler = (void *)DeleteNetObjectPacketHandler;
+    mediusObjectLocals.RequestOwnershipPacketHandler = (void *)RequestOwnershipPacketHandler;
+    mediusObjectLocals.GrantOwnershipPacketHandler = (void *)GrantOwnershipPacketHandler;
+    mediusObjectLocals.ReleaseOwnershipPacketHandler = (void *)ReleaseOwnershipPacketHandler;
+    mediusObjectLocals.DataStreamUpdatePacketHandler = (void *)DataStreamUpdatePacketHandler;
+    mediusObjectLocals.ArbitrateJoinPacketHandler = (void *)ArbitrateJoinPacketHandler;
+    mediusObjectLocals.SMMigrateOrderPacketHandler = (void *)SMMigrateOrderPacketHandler;
+    mediusObjectLocals.NetISendFieldUpdates = (void *)NetISendFieldUpdates;
+    mediusObjectLocals.NetISendMyClientUpdate = (void *)NetISendMyClientUpdate;
+    mediusObjectLocals.NetIGetClientStatus = (void *)NetIGetClientStatus;
+    mediusObjectLocals.ClientLeavesPacketHandler = (void *)ClientLeavesPacketHandler;
+    mediusObjectLocals.ClientUpdatePacketHandler = (void *)ClientUpdatePacketHandler;
+    mediusObjectLocals.nObjects = 0;
+    mediusObjectLocals.CreateGlobalObjectInfo = (void *)CreateGlobalObjectInfo;
+    mediusObjectLocals.DataStreams = 0;
+    mediusObjectLocals.DestroyGlobalObjectInfo = (void *)DestroyGlobalObjectInfo;
+    mediusObjectLocals.Field134 = 0;
+    mediusObjectLocals.pJoinCallbackData = 0;
+    mediusObjectLocals.pClientJoinCallbackData = 0;
+    mediusObjectLocals.pfSMCallback = 0;
+    mediusObjectLocals.pSMCallbackData = 0;
+    mediusObjectLocals.MaxStructures = 0x10;
+    mediusObjectLocals.MaxDataStreamTypes = 0x10;
+    mediusObjectLocals.MaxObjects = 0x1000;
+    mediusObjectLocals.bAccepted = 0;
+    mediusObjectLocals.bJoined = 0;
+    mediusObjectLocals.MaxFields = 0x40;
+    mediusObjectLocals.MaxObjectFilters = 0x40;
+    mediusObjectLocals.MaxDataStreams = 0x800;
+    mediusObjectLocals.CreationCallbacks = 0;
+    mediusObjectLocals.UpdateCallbacks = 0;
+    mediusObjectLocals.DeletionCallbacks = 0;
+    mediusObjectLocals.filter = 0;
+    mediusObjectLocals.NetFieldList = 0;
+    mediusObjectLocals.Structures = 0;
+    mediusObjectLocals.gapfDataStreamUpdateCallback = 0;
+    mediusObjectLocals.gapfDataStreamEndCallback = 0;
+    mediusObjectLocals.gapfDataStreamFilterCallback = 0;
+    mediusObjectLocals.Objects = 0;
+    gObjectInterfacePtr = &mediusObjectLocals;
+}
 
 int MEDIUS_OBJL_SECTION(NetISetMyClientObject) NetISetMyClientObject(int ObjectIndex)
 {
@@ -1497,7 +2063,7 @@ void MEDIUS_OBJL_SECTION(NetClientLeaves) NetClientLeaves(NetConnInfo *pConnInfo
     NetTypeObjectInfo *obj;
     NetTypeDataStream *ds;
     NetTypeClientJoinData jd;
-    NetTypeOwnershipData e;
+    NetTypeOwnershipUpdateData e;
     int i;
     unsigned int j;
 
@@ -1533,16 +2099,16 @@ void MEDIUS_OBJL_SECTION(NetClientLeaves) NetClientLeaves(NetConnInfo *pConnInfo
                     if (pConnInfo->MyClientIndex == obj->CreatorClientIndex) AddToObjectUpdateList(i);
                     if (obj->OwnerClientIndex == ClientIndex) {
                         obj->OwnerClientIndex = -1;
-                        if (!pConnInfo->pfCallback) {
+                        if (!pConnInfo->pfOwnershipUpdateCallback) {
                             RemoteObjectUpdate(obj->OwnerClientIndex, i, -2);
                         } else {
-                            memset(&e, 0, 0x14);
+                            memset(&e, 0, sizeof(e));
                             e.ClientIndex = obj->OwnerClientIndex;
-                            e.pUserData = pConnInfo->pCallbackData;
-                            e.pConnInfo = pConnInfo;
+                            e.pUserData = pConnInfo->pOwnershipUpdateCallbackData;
+                            e.ConnectionHandle = pConnInfo;
                             e.ObjectIndex = i;
-                            e.Status = 4;
-                            pConnInfo->pfCallback(&e);
+                            e.state = 4;
+                            pConnInfo->pfOwnershipUpdateCallback(&e);
                         }
                     }
                 } else {
@@ -1551,16 +2117,16 @@ void MEDIUS_OBJL_SECTION(NetClientLeaves) NetClientLeaves(NetConnInfo *pConnInfo
             } else if (obj->OwnerClientIndex == ClientIndex) {
                 obj->OwnerClientIndex = -1;
                 if (pConnInfo->MyClientIndex == obj->CreatorClientIndex) AddToObjectUpdateList(i);
-                if (!pConnInfo->pfCallback) {
+                if (!pConnInfo->pfOwnershipUpdateCallback) {
                     RemoteObjectUpdate(obj->OwnerClientIndex, i, -2);
                 } else {
-                    memset(&e, 0, 0x14);
+                    memset(&e, 0, sizeof(e));
                     e.ClientIndex = obj->OwnerClientIndex;
-                    e.pUserData = pConnInfo->pCallbackData;
-                    e.pConnInfo = pConnInfo;
+                    e.pUserData = pConnInfo->pOwnershipUpdateCallbackData;
+                    e.ConnectionHandle = pConnInfo;
                     e.ObjectIndex = i;
-                    e.Status = 4;
-                    pConnInfo->pfCallback(&e);
+                    e.state = 4;
+                    pConnInfo->pfOwnershipUpdateCallback(&e);
                 }
             }
         }
@@ -1569,7 +2135,7 @@ void MEDIUS_OBJL_SECTION(NetClientLeaves) NetClientLeaves(NetConnInfo *pConnInfo
         for (j = 0; j < c->NetDataStreamCount; j++) {
             ds = NetIGetDataStream(j + c->NetDataStreamStart);
             if (ds) {
-                if (ds->Status == 2 && ds->bHasBuffer) DmeFree(&ds->pBuffer);
+                if (ds->Status == 2 && ds->RemoteBuffer) DmeFree(&ds->BufferStart);
                 ds->Status = 0;
             }
         }

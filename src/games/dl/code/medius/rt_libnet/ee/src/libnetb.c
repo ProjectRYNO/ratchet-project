@@ -386,7 +386,40 @@ int MEDIUS_LIBNETB_SECTION(sceBInetSend) sceBInetSend(void *cd, unsigned int *bu
     return count;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBInetSendTo);
+
+
+int MEDIUS_LIBNETB_SECTION(sceBInetSendTo) sceBInetSendTo(void *cd, void *buf, CID_B socket, const void *data, unsigned int size, int *status, BSOCKADDR *address, unsigned int port, int unused) {
+    CID *ctx = socket;
+    CID_DATA req;
+    unsigned char message[0x36];
+    RT_DATA_VECTOR list;
+    unsigned short port_value;
+    unsigned char *p = message;
+
+    *status = 0;
+    list.nLength = 0;
+    list.nTotalSize = 0;
+    list.aData[list.nLength].pData = (void *)data;
+    list.aData[list.nLength].nSize = size;
+    list.nTotalSize += size;
+    list.nLength++;
+    memset(&req, 0, sizeof(req));
+    req.msg_type = 10;
+    req.cid_ee = ctx->cid_ee;
+    req.count = size;
+    req.addr_count = 1;
+    __builtin_memcpy(p, &req, sizeof(req));
+    p += sizeof(req);
+    __builtin_memcpy(p, address->ip.b, 4);
+    p += 4;
+    port_value = port;
+    __builtin_memcpy(p, &port_value, 2);
+    if (init_vblock_trans(message, 0x36, &list)) {
+        return 0;
+    }
+    return size;
+}
+
 
 int MEDIUS_LIBNETB_SECTION(sceBInetVSend) sceBInetVSend(void *cd, unsigned int *buf, CID_B cid_b, RT_DATA_VECTOR *p_vector, int *pflags, int ms)
 {
@@ -401,9 +434,39 @@ int MEDIUS_LIBNETB_SECTION(sceBInetVSend) sceBInetVSend(void *cd, unsigned int *
     return init_vblock_trans(&msg, sizeof(msg), p_vector) ? 0 : p_vector->nTotalSize;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBInetVSendTo);
-
 typedef struct { CID_DATA data; BIP4 ip; BPORT port; } CID_DATA_TO;
+int MEDIUS_LIBNETB_SECTION(sceBInetVSendTo) sceBInetVSendTo(void *cd, unsigned int *buf, CID_B cid_b, RT_DATA_VECTOR *p_vector, int *pflags, BSOCKADDR *addr, int port)
+{
+    CID_DATA tmp;
+    CID_DATA_TO msg;
+    short p;
+    CID_DATA_TO *m = &msg;
+    register int n __asm__("$5"); // fake match: register pinning
+    register int ten __asm__("$2"); // fake match: register pinning
+    register int sz __asm__("$5"); // fake match: register pinning
+    register int one __asm__("$6"); // fake match: register pinning
+    *pflags = 0;
+    memset(&tmp, 0, sizeof(tmp));
+    tmp.cid_ee = ((CID *)cid_b)->cid_ee;
+    n = p_vector->nTotalSize;
+    ten = 10;
+    one = 1;
+    tmp.count = n;
+    sz = 0x36;
+    __asm__(""); // fake match: scheduling
+    tmp.addr_count = one;
+    tmp.msg_type = ten;
+    m->data = tmp;
+    __builtin_memcpy(&m->ip, &addr->ip, 4);
+    p = port;
+    m->port = *(BPORT *)&p;
+    {
+    int r = init_vblock_trans(m, sz, p_vector);
+    __asm__("" :: "r"(m)); // fake match: register pinning
+    return r ? 0 : p_vector->nTotalSize;
+    }
+}
+
 int MEDIUS_LIBNETB_SECTION(sceBInetSendEcho) sceBInetSendEcho(void *cd, unsigned int *buf, CID_B cid_b, unsigned short seq, BSOCKADDR *paddr)
 {
     CID_DATA tmp;

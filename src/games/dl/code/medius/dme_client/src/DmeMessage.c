@@ -30,11 +30,56 @@ typedef struct {
 typedef struct {
     /* 0x000 */ char pad000[0x404];
     /* 0x404 */ int MyClientIndex;
-    /* 0x408 */ char pad408[0x468 - 0x408];
+    /* 0x408 */ char pad408[0x460 - 0x408];
+    /* 0x460 */ int handle;
+    /* 0x464 */ char pad464[4];
     /* 0x468 */ int ConnectionType;
     /* 0x46c */ unsigned int nDmeConnectionID;
     /* 0x470 */ unsigned int nMsgConnectionID;
 } NetTypeConnectionInfo;
+typedef struct { // 0x2c
+    /* 0x00 */ RT_LINKADDRESS IPAddress;
+    /* 0x08 */ unsigned int Port;
+    /* 0x0c */ int ClientStatus;
+    /* 0x10 */ unsigned int ObjectBufferCount;
+    /* 0x14 */ unsigned int DataStreamCount;
+    /* 0x18 */ unsigned short nPersistantObjs;
+    /* 0x1c */ unsigned int SMMigrateOrder;
+    /* 0x20 */ int bConnected;
+    /* 0x24 */ int bDoInitialUpdate;
+    /* 0x28 */ int bKickedConnectCB;
+} NetTypeClientInfo;
+typedef struct { // 0x28
+    /* 0x00 */ int bitmask[8];
+    /* 0x20 */ int base_id;
+    /* 0x24 */ int max_id;
+} NetBitMask;
+typedef struct { // 0x2c
+    /* 0x00 */ int TargetClient;
+    /* 0x04 */ NetBitMask ClientMask;
+} NetClientList;
+typedef struct { // 0x40
+    /* 0x00 */ NetTypeConnectionInfo *ConnectionHandle;
+    /* 0x04 */ char TransportFlags;
+    /* 0x08 */ int MessageType;
+    /* 0x0c */ NetClientList DestClient;
+    /* 0x38 */ int MessageLength;
+    /* 0x3c */ unsigned char *MessageData;
+} NetSendMessageInParams;
+typedef struct { // 0x30
+    /* 0x00 */ int ErrorCode;
+    /* 0x04 */ NetClientList QueuedClient;
+} NetSendMessageOutParams;
+typedef void (*NetTypePingCallback)(int, char *, int);
+typedef struct { // 0x20
+    /* 0x00 */ RT_LINKADDRESS IpBinary;
+    /* 0x08 */ unsigned int Port;
+    /* 0x0c */ unsigned int PingType;
+    /* 0x10 */ NetTypePingCallback Callback;
+    /* 0x14 */ int TimeOfPingSent;
+    /* 0x18 */ NetTypeConnectionInfo *pConnectionInfo;
+    /* 0x1c */ int ClientIndex;
+} NetTypePingInfo;
 typedef struct {
     /* 0x00 */ char pad00[0x84];
     /* 0x84 */ unsigned int Port;
@@ -198,7 +243,8 @@ int MEDIUS_DMEMSG_SECTION(ServerResponsePacketHandler) ServerResponsePacketHandl
     return 12;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_client/src/DmeMessage", PingPacketHandler);
+
+
 
 typedef enum { CS0, CS1, CS2, CS3, CS4, CS5 } UCSStatus;
 typedef struct {
@@ -255,6 +301,65 @@ extern void rt_comm_linkaddress_toext(char *, RT_LINKADDRESS);
 extern int NetClientIndexToClientIndexPacket(int);
 extern int NetISendMessage();
 extern void *memset(void *, int, unsigned int);
+
+typedef struct {
+    int time;
+    unsigned char index;
+    signed char request;
+} NetPingMessage;
+
+extern NetTypePingInfo gPingInfo[];
+extern int NetIGetLocalTime(void);
+extern int NetIGetTime(NetTypeConnectionInfo *);
+
+int MEDIUS_DMEMSG_SECTION(PingPacketHandler) PingPacketHandler(NetTypeConnectionInfo *connection, int index, int client, NetPingMessage *ping)
+{
+    if (ping->request != 0) {
+        if (connection != 0 && client != 0x100) {
+            NetTypeClientInfo *sender = (NetTypeClientInfo *)NetGetClientInfo(connection, client);
+
+            if (sender == 0) {
+                return 8;
+            }
+            if (sender->bConnected != 0) {
+                NetPingMessage answer;
+                NetSendMessageInParams request;
+                NetSendMessageOutParams response;
+                int now;
+
+                now = NetIGetTime(connection);
+                answer.index = ping->index;
+                answer.time = now;
+                answer.request = 0;
+                memset(&request, 0, sizeof(request));
+                request.ConnectionHandle = connection;
+                request.TransportFlags = -0x80;
+                request.DestClient.TargetClient = client;
+                request.DestClient.ClientMask.max_id = connection->handle;
+                request.MessageType = 1;
+                request.MessageLength = sizeof(answer);
+                request.MessageData = (unsigned char *)&answer;
+                NetISendMessage(&request, &response, 0);
+            }
+        }
+    } else {
+        void (*answered)(int, char *, int);
+        char address[0x10];
+        int elapsed;
+
+        NetIGetLocalTime();
+        answered = gPingInfo[ping->index].Callback;
+        if (answered != 0) {
+            elapsed = NetIGetLocalTime() - gPingInfo[ping->index].TimeOfPingSent;
+            rt_comm_linkaddress_toext(address, gPingInfo[ping->index].IpBinary);
+            gDmeGlobals->CurrentUDPSource = gPingInfo[ping->index].IpBinary;
+            gDmeGlobals->CurrentUDPSourcePort = gPingInfo[ping->index].Port;
+            answered(0, address, elapsed);
+            gPingInfo[ping->index].Callback = 0;
+        }
+    }
+    return 8;
+}
 
 int MEDIUS_DMEMSG_SECTION(UpdateClientStatusPacketHandler) UpdateClientStatusPacketHandler(UCSConn *conn, int WorldID, unsigned int SourceClientIndex, unsigned char *p)
 {

@@ -149,7 +149,7 @@ extern void rt_timebase_start(void);
 extern int rt_msg_get_ubyte(unsigned char *buffer, unsigned char *value);
 int FUN_01ec4898(char *c, int flag);
 int FUN_01ec7018(char *q);
-int FUN_01ec7368(char *q);
+int FUN_01ec7368();
 int FUN_01ec87e8(char *self);
 
 extern void *memset(void *dst, int c, unsigned int n);
@@ -1446,7 +1446,7 @@ int FUN_01ec6650(char *self, int unused, char *addr, unsigned int len);
 int FUN_01ec6008();
 int FUN_01ec6588(int *s, int cmd, char *p, int len);
 int FUN_01ec6728(char *a, int b, unsigned char *c, int d);
-int FUN_01ec6770(char *q, unsigned int type, unsigned char *data, unsigned int len);
+int FUN_01ec6770();
 int FUN_01ec6f00(int a, int b, char *p, unsigned len);
 int FUN_01ec6498(int a, int b, int c, int d);
 int FUN_01ec8290();
@@ -1915,7 +1915,612 @@ int MEDIUS_MSGC_SECTION(FUN_01ec6728) FUN_01ec6728(char *a, int b, unsigned char
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_msg/src/rt_msg_client/rt_msg_client", FUN_01ec6770);
+
+typedef unsigned char RT_U1BYTE;
+typedef unsigned short RT_U2BYTE;
+typedef unsigned int RT_U4BYTE;
+typedef char RT_1BYTE;
+typedef int RT_4BYTE;
+typedef unsigned char RT_BOOLEAN;
+typedef unsigned int RT_BOOL;
+typedef unsigned int RT_MSG_CLIENT_ID_CONNECTION;
+typedef unsigned int RT_MSG_CLIENT_ID_CLIENT;
+typedef unsigned int RT_MSG_CLIENT_TRANSPORT_FLAGS;
+typedef unsigned int RT_MSG_CLIENT_QOS_FLAGS;
+typedef unsigned int RT_MSG_CLIENT_PORT;
+typedef unsigned int RT_MSG_CLIENT_ID_WORLD;
+typedef void *RT_COMM_CHANNEL_ID;
+
+typedef void (*RT_MSG_CLIENT_CONNECT_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_MSG_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_CLIENT_EVENT_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_FDISCONNECT_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_SYSTEM_MESSAGE_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_TOKEN_EVENT_CALLBACK)();
+typedef void (*RT_MSG_CLIENT_METRICS_EVENT_CALLBACK)();
+
+typedef struct { // 0x8
+    /* 0x0 */ RT_U4BYTE Secs;
+    /* 0x4 */ RT_U4BYTE USecs;
+} RT_TIME_STAMP;
+
+typedef struct { // 0x18
+    /* 0x00 */ RT_U4BYTE nStartPos;
+    /* 0x04 */ RT_U4BYTE nEndPos;
+    /* 0x08 */ RT_U4BYTE nSize;
+    /* 0x0c */ RT_U4BYTE nUsed;
+    /* 0x10 */ RT_U1BYTE *pBuf;
+    /* 0x14 */ RT_U1BYTE *pScratchBuf;
+} RT_CIRC_BUF;
+
+typedef struct { // 0x8
+    /* 0x0 */ void *pAlloc;
+    /* 0x4 */ void *pUse;
+} RT_MEMORY_ALIGNED;
+
+typedef enum {
+    RT_MSG_CLIENT_CONNECT_TCP = 0,
+    RT_MSG_CLIENT_DISCONNECT = 1,
+    RT_MSG_CLIENT_APP_BROADCAST = 2,
+    RT_MSG_CLIENT_APP_SINGLE = 3,
+    RT_MSG_CLIENT_APP_LIST = 4,
+    RT_MSG_CLIENT_ECHO = 5,
+    RT_MSG_SERVER_CONNECT_REJECT = 6,
+    RT_MSG_SERVER_CONNECT_ACCEPT_TCP = 7,
+    RT_MSG_SERVER_CONNECT_NOTIFY = 8,
+    RT_MSG_SERVER_DISCONNECT_NOTIFY = 9,
+    RT_MSG_SERVER_APP = 10,
+    RT_MSG_CLIENT_APP_TOSERVER = 11,
+    RT_MSG_UDP_APP = 12,
+    RT_MSG_CLIENT_SET_RECV_FLAG = 13,
+    RT_MSG_CLIENT_SET_AGG_TIME = 14,
+    RT_MSG_CLIENT_FLUSH_ALL = 15,
+    RT_MSG_CLIENT_FLUSH_SINGLE = 16,
+    RT_MSG_SERVER_FORCED_DISCONNECT = 17,
+    RT_MSG_CLIENT_CRYPTKEY_PUBLIC = 18,
+    RT_MSG_SERVER_CRYPTKEY_PEER = 19,
+    RT_MSG_SERVER_CRYPTKEY_GAME = 20,
+    RT_MSG_CLIENT_CONNECT_TCP_AUX_UDP = 21,
+    RT_MSG_CLIENT_CONNECT_AUX_UDP = 22,
+    RT_MSG_CLIENT_CONNECT_READY_AUX_UDP = 23,
+    RT_MSG_SERVER_INFO_AUX_UDP = 24,
+    RT_MSG_SERVER_CONNECT_ACCEPT_AUX_UDP = 25,
+    RT_MSG_SERVER_CONNECT_COMPLETE = 26,
+    RT_MSG_CLIENT_CRYPTKEY_PEER = 27,
+    RT_MSG_SERVER_SYSTEM_MESSAGE = 28,
+    RT_MSG_SERVER_CHEAT_QUERY = 29,
+    RT_MSG_SERVER_MEMORY_POKE = 30,
+    RT_MSG_SERVER_ECHO = 31,
+    RT_MSG_CLIENT_DISCONNECT_WITH_REASON = 32,
+    RT_MSG_CLIENT_CONNECT_READY_TCP = 33,
+    RT_MSG_SERVER_CONNECT_REQUIRE = 34,
+    RT_MSG_CLIENT_CONNECT_READY_REQUIRE = 35,
+    RT_MSG_CLIENT_HELLO = 36,
+    RT_MSG_SERVER_HELLO = 37,
+    RT_MSG_SERVER_STARTUP_INFO_NOTIFY = 38,
+    RT_MSG_CLIENT_PEER_QUERY = 39,
+    RT_MSG_SERVER_PEER_QUERY_NOTIFY = 40,
+    RT_MSG_CLIENT_PEER_QUERY_LIST = 41,
+    RT_MSG_SERVER_PEER_QUERY_LIST_NOTIFY = 42,
+    RT_MSG_CLIENT_WALLCLOCK_QUERY = 43,
+    RT_MSG_SERVER_WALLCLOCK_QUERY_NOTIFY = 44,
+    RT_MSG_CLIENT_TIMEBASE_QUERY = 45,
+    RT_MSG_SERVER_TIMEBASE_QUERY_NOTIFY = 46,
+    RT_MSG_CLIENT_TOKEN_MESSAGE = 47,
+    RT_MSG_SERVER_TOKEN_MESSAGE = 48,
+    RT_MSG_CLIENT_SYSTEM_MESSAGE = 49,
+    RT_MSG_CLIENT_APP_BROADCAST_QOS = 50,
+    RT_MSG_CLIENT_APP_SINGLE_QOS = 51,
+    RT_MSG_CLIENT_APP_LIST_QOS = 52,
+    RT_MSG_CLIENT_MAX_MSGLEN = 53,
+    RT_MSG_SERVER_MAX_MSGLEN = 54
+} RT_MSG_TYPE;
+
+typedef enum {
+    RT_MSG_CHEAT_QUERY_RAW_MEMORY = 0,
+    RT_MSG_CHEAT_QUERY_SHA1_HASH = 1,
+    RT_MSG_CHEAT_QUERY_MD5_HASH = 2,
+    RT_MSG_CHEAT_QUERY_ACTIVE_THREAD_CNT = 3,
+    RT_MSG_CHEAT_QUERY_REMENANT_THREAD_CNT = 4,
+    RT_MSG_CHEAT_QUERY_SALTY_SHA1_HASH = 5,
+    RT_MSG_CHEAT_QUERY_SALTY_MD5_HASH = 6,
+    RT_MSG_CHEAT_QUERY_4BYTE_POKE_ADDRESS = 8,
+    RT_MSG_CHEAT_QUERY_NO_OP_FUNC_ADDRESS = 9,
+    RT_MSG_CHEAT_QUERY_INTERRUPT_CNT = 10,
+    RT_MSG_CHEAT_QUERY_THREAD_INFO = 11,
+    RT_MSG_CHEAT_QUERY_STRING_EXIST = 12,
+    RT_MSG_CHEAT_QUERY_IOP_RAW_MEMORY = 13,
+    RT_MSG_CHEAT_QUERY_IOP_SHA1_HASH = 14,
+    RT_MSG_CHEAT_QUERY_IOP_MD5_HASH = 15,
+    RT_MSG_CHEAT_QUERY_IOP_SALTY_SHA1_HASH = 16,
+    RT_MSG_CHEAT_QUERY_IOP_SALTY_MD5_HASH = 17,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_RAW = 18,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_SHA1 = 19,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_MD5 = 20,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_SALTY_SHA1 = 21,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_SALTY_MD5 = 22,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_CNT = 23,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_TEXT_ADDR = 24,
+    RT_MSG_CHEAT_QUERY_IOP_MOD_TEXT_SIZE = 25,
+    RT_MSG_CHEAT_QUERY_IOP_THREAD_CNT = 26,
+    RT_MSG_CHEAT_QUERY_IOP_MEM_FREE = 27,
+    RT_MSG_CHEAT_QUERY_IOP_MEM_USED = 28
+} RT_MSG_SERVER_CHEAT_QUERY_TYPE;
+
+typedef enum {
+    RT_MSG_CLIENT_CHANNEL_TYPE_TCP = 0,
+    RT_MSG_CLIENT_CHANNEL_TYPE_UDP = 1,
+    MAX_RT_MSG_CLIENT_CHANNEL_TYPE = 2
+} RT_MSG_CLIENT_CHANNEL_TYPE;
+
+typedef enum {
+    MODE_UNKNOWN = 0,
+    MODE_SECURED = 1,
+    MODE_UNSECURED = 2
+} SECURITY_MODE;
+
+typedef enum {
+    RT_MSG_CLIENT_CONNECT_TYPE_TCP = 0,
+    RT_MSG_CLIENT_CONNECT_TYPE_TCP_AUX_UDP = 1,
+    MAX_RT_MSG_CLIENT_CONNECT_TYPE = 2
+} RT_MSG_CLIENT_CONNECT_TYPE;
+
+typedef enum {
+    RT_MSG_CLIENT_STATE_UNSTABLE = 0,
+    RT_MSG_CLIENT_STATE_AVAIL = 1,
+    RT_MSG_CLIENT_STATE_WAIT_COMM_CONNECT = 2,
+    RT_MSG_CLIENT_STATE_WAIT_CRYPTOKEY = 3,
+    RT_MSG_CLIENT_STATE_WAIT_ACCEPT_TCP = 4,
+    RT_MSG_CLIENT_STATE_WAIT_AUX_UDP_INFO = 5,
+    RT_MSG_CLIENT_STATE_WAIT_AUX_UDP_CONNECT = 6,
+    RT_MSG_CLIENT_STATE_WAIT_CONNECT_COMPLETE = 7,
+    RT_MSG_CLIENT_STATE_READY = 8,
+    RT_MSG_CLIENT_STATE_WAIT_MSG_DISCONNECT = 9,
+    RT_MSG_CLIENT_STATE_WAIT_COMM_DISCONNECT = 10,
+    RT_MSG_CLIENT_STATE_MSG_CONNECT_FAILED = 11,
+    RT_MSG_CLIENT_STATE_WAIT_HELLO = 12,
+    MAX_RT_MSG_CLIENT_STATE = 13
+} RT_MSG_CLIENT_STATE;
+
+typedef struct { // 0x25c
+    /* 0x000 */ RT_MSG_TYPE MsgType;
+    /* 0x004 */ RT_MSG_CLIENT_ID_CLIENT TargetID;
+    /* 0x008 */ RT_MSG_CLIENT_QOS_FLAGS QoSFlags;
+    /* 0x00c */ RT_U4BYTE nMsgLen;
+    /* 0x010 */ RT_U4BYTE nAggregated;
+    /* 0x014 */ RT_U1BYTE agrBuffer[584];
+} RT_MSG_CLIENT_LAST_MSG;
+
+typedef struct { // 0x2e0
+    /* 0x000 */ RT_MSG_CLIENT_CHANNEL_TYPE Type;
+    /* 0x004 */ RT_BOOL bActive;
+    /* 0x008 */ RT_MSG_CLIENT_ID_CONNECTION ConnectionID;
+    /* 0x00c */ SECURITY_MODE eSecurityMode;
+    /* 0x010 */ RT_LINKADDRESS ServerIP;
+    /* 0x018 */ RT_MSG_CLIENT_PORT ServerPort;
+    /* 0x01c */ RT_COMM_CHANNEL_ID CommID;
+    /* 0x020 */ RT_TIME_STAMP TimeOfLastSend;
+    /* 0x028 */ RT_TIME_STAMP TimeOfLastRecv;
+    /* 0x030 */ RT_U4BYTE HeartbeatRateMSecs;
+    /* 0x034 */ RT_TIME_STAMP TimeOfLastHeartbeatSend;
+    /* 0x03c */ RT_4BYTE nEchoesPending;
+    /* 0x040 */ RT_U4BYTE SendAggregationTime;
+    /* 0x044 */ RT_BOOL bLatencyCriticalMsgInBuf;
+    /* 0x048 */ RT_MSG_CLIENT_ID_CLIENT LatencyCriticalClientID;
+    /* 0x04c */ RT_U4BYTE SendBufSize;
+    /* 0x050 */ RT_U4BYTE RecvBufSize;
+    /* 0x054 */ RT_CIRC_BUF CircBufRecv;
+    /* 0x06c */ RT_CIRC_BUF CircBufSend;
+    /* 0x084 */ RT_MSG_CLIENT_LAST_MSG LastMsgInBuf;
+} RT_MSG_CLIENT_CHANNEL_INFO;
+
+typedef struct { // 0x40
+    RT_U1BYTE bytes[0x40];
+} RSA_KEY;
+
+typedef struct { // 0x58
+    /* 0x00 */ RT_MSG_CLIENT_CONNECT_TYPE Type;
+    /* 0x04 */ RT_LINKADDRESS IP;
+    /* 0x0c */ RT_MSG_CLIENT_PORT Port;
+    /* 0x10 */ RT_MSG_CLIENT_ID_WORLD WorldID;
+    /* 0x14 */ RT_MSG_CLIENT_PORT UDPPort;
+    /* 0x18 */ RSA_KEY *pServerKey;
+    /* 0x1c */ RT_U4BYTE HeartbeatRateMSecs;
+    /* 0x20 */ RT_U4BYTE ClientSendAggregationTime;
+    /* 0x24 */ RT_U4BYTE SendBufSize;
+    /* 0x28 */ RT_U4BYTE RecvBufSize;
+    /* 0x2c */ RT_U1BYTE *pConnectData;
+    /* 0x30 */ RT_U4BYTE nConnectDataSize;
+    /* 0x34 */ RT_U1BYTE RecvFlag;
+    /* 0x35 */ RT_U1BYTE StartOpt;
+    /* 0x38 */ void *nUserCallbackData;
+    /* 0x3c */ RT_MSG_CLIENT_CONNECT_CALLBACK pfConnectCallback;
+    /* 0x40 */ RT_MSG_CLIENT_CLIENT_EVENT_CALLBACK pfClientEventCallbackFunction;
+    /* 0x44 */ RT_MSG_CLIENT_MSG_CALLBACK pfMsgCallbackFunction;
+    /* 0x48 */ RT_MSG_CLIENT_FDISCONNECT_CALLBACK pfFDisconnectCallbackFunction;
+    /* 0x4c */ RT_MSG_CLIENT_SYSTEM_MESSAGE_CALLBACK pfSystemMessageCallbackFunction;
+    /* 0x50 */ RT_MSG_CLIENT_TOKEN_EVENT_CALLBACK pfTokenEventCallbackFunction;
+    /* 0x54 */ RT_MSG_CLIENT_METRICS_EVENT_CALLBACK pfMetricsEventCallbackFunction;
+} RT_MSG_CLIENT_CONNECTION_OPTIONS;
+
+typedef struct { // 0xc0
+    /* 0x00 */ RT_MSG_CLIENT_ID_CONNECTION ConnectionID;
+    /* 0x04 */ RT_MSG_CLIENT_CONNECT_TYPE Type;
+    /* 0x08 */ RT_MSG_CLIENT_STATE CurState;
+    /* 0x0c */ RT_MSG_CLIENT_CONNECTION_OPTIONS Options;
+    /* 0x64 */ RT_MSG_CLIENT_ID_CLIENT ClientID;
+    /* 0x68 */ RT_U4BYTE OrdinalID;
+    /* 0x6c */ RT_U1BYTE RecvFlag;
+    /* 0x6d */ RT_U1BYTE StartOpt;
+    /* 0x70 */ RT_U4BYTE ServerAcceptedProtocolVersion;
+    /* 0x74 */ RT_U4BYTE ServerAccetedEncryptVersion;
+    /* 0x78 */ RT_U4BYTE ClientCountAtConnect;
+    /* 0x7c */ SECURITY_MODE eSecurityMode;
+    /* 0x80 */ RT_LINKADDRESS IP;
+    /* 0x88 */ RT_MSG_CLIENT_PORT Port;
+    /* 0x8c */ RT_TIME_STAMP TimeOfLastAuxUDPConnectSend;
+    /* 0x94 */ RT_MSG_CLIENT_CHANNEL_INFO *apChannels[2];
+    /* 0x9c */ RT_MSG_CLIENT_CHANNEL_INFO *pPrimaryChannel;
+    /* 0xa0 */ void *nUserCallbackData;
+    /* 0xa4 */ RT_MSG_CLIENT_CONNECT_CALLBACK pfConnectCallbackFunction;
+    /* 0xa8 */ RT_MSG_CLIENT_MSG_CALLBACK pfMsgCallbackFunction;
+    /* 0xac */ RT_MSG_CLIENT_CLIENT_EVENT_CALLBACK pfClientEventCallbackFunction;
+    /* 0xb0 */ RT_MSG_CLIENT_FDISCONNECT_CALLBACK pfFDisconnectCallbackFunction;
+    /* 0xb4 */ RT_MSG_CLIENT_SYSTEM_MESSAGE_CALLBACK pfSystemMessageCallbackFunction;
+    /* 0xb8 */ RT_MSG_CLIENT_TOKEN_EVENT_CALLBACK pfTokenEventCallbackFunction;
+    /* 0xbc */ RT_MSG_CLIENT_METRICS_EVENT_CALLBACK pfMetricsEventCallbackFunction;
+} RT_MSG_CLIENT_CONNECTION_INFO;
+
+typedef RT_U4BYTE (*KM_ENCRYPT_PTR)(RT_U4BYTE ConnectionID, RT_U4BYTE ClientID, RT_U1BYTE *pBuf, RT_U4BYTE nBytes);
+typedef void (*KM_SHA1_PTR)(RT_U4BYTE nAddress, RT_U4BYTE nBytes, RT_U1BYTE *pDigest, int nDigestBytes);
+typedef void (*KM_MD5_PTR)(RT_U4BYTE nAddress, RT_U4BYTE nBytes, RT_U1BYTE *pDigest);
+typedef void (*KM_SALTED_SHA1_PTR)(RT_U1BYTE *pKey, RT_U4BYTE nKeyBytes, RT_U4BYTE nAddress, RT_U4BYTE nBytes, RT_U1BYTE *pDigest, int nDigestBytes);
+typedef void (*KM_SALTED_MD5_PTR)(RT_U1BYTE *pKey, RT_U4BYTE nKeyBytes, RT_U4BYTE nAddress, RT_U4BYTE nBytes, RT_U1BYTE *pDigest);
+
+typedef struct { // 0x7c
+    /* 0x00 */ void *GetKeyMaster;
+    /* 0x04 */ void *GetKeyChain;
+    /* 0x08 */ void *KM_Encrypt2;
+    /* 0x0c */ void *KM_Decrypt2;
+    /* 0x10 */ void *KM_GetVersionStringPtr;
+    /* 0x14 */ void *KM_Create;
+    /* 0x18 */ void *KM_SetPublicKey;
+    /* 0x1c */ void *KM_GetPublicKey;
+    /* 0x20 */ void *KM_SetLocalKeyPair;
+    /* 0x24 */ void *KM_SetGameSessionKey;
+    /* 0x28 */ void *KM_GetGameSessionKey;
+    /* 0x2c */ void *KM_AddSymmetricKey;
+    /* 0x30 */ void *KM_GetSymmetricKey;
+    /* 0x34 */ void *KM_CompareSymmetricKey;
+    /* 0x38 */ void *KM_DeleteSymmetricKey;
+    /* 0x3c */ KM_ENCRYPT_PTR KM_Encrypt;
+    /* 0x40 */ void *KM_Decrypt;
+    /* 0x44 */ void *KM_CopyKeys;
+    /* 0x48 */ void *KM_DigiSign;
+    /* 0x4c */ void *KM_DigiVerify;
+    /* 0x50 */ void *KM_DeleteKeys;
+    /* 0x54 */ void *KM_CreateRandomRCKey;
+    /* 0x58 */ void *KM_SetLocalClientID;
+    /* 0x5c */ void *KM_Destroy;
+    /* 0x60 */ void *KM_Cleanup;
+    /* 0x64 */ KM_SHA1_PTR KM_SHA1;
+    /* 0x68 */ KM_MD5_PTR KM_MD5;
+    /* 0x6c */ KM_SALTED_SHA1_PTR KM_Salted_SHA1;
+    /* 0x70 */ KM_SALTED_MD5_PTR KM_Salted_MD5;
+    /* 0x74 */ void *KM_RSAAdjust;
+    /* 0x78 */ void *GetSoftwareKeyPair;
+} CRYPT_INTERFACE;
+
+// Matching alias: earlier functions pin gCryptInterfacePtr to RT_MSGC_CRYPT_IF's slot names.
+extern CRYPT_INTERFACE *gRecoveredCryptInterface __asm__("gCryptInterfacePtr");
+extern int D_169558;
+extern void func_01EC8E00(void);
+extern int rt_ac_get_total_interrupt_handlers(RT_U4BYTE *n_interrupt_handlers);
+extern int rt_ac_get_active_thread_count(RT_U4BYTE *active_threads);
+extern int rt_ac_get_remenant_thread_count(RT_U4BYTE *remenant_threads);
+extern int rt_ac_get_thread_info(RT_U4BYTE thread_id, RT_U1BYTE *buf, RT_U4BYTE buf_size, RT_U4BYTE *buf_used);
+extern int rt_ac_iop_memory_request(RT_U4BYTE addr, RT_U4BYTE size, RT_MEMORY_ALIGNED *pIOPData);
+extern int rt_ac_free_iop_data(RT_MEMORY_ALIGNED *pIOPData);
+extern int rt_ac_iop_query(RT_1BYTE *pQueryType, RT_1BYTE *pQueryArg, RT_U4BYTE *pQueryResponse);
+extern int rt_ac_iop_relocatable_tweak(RT_1BYTE *pBuf, RT_U4BYTE nBytes);
+
+static inline RT_U4BYTE MSG_REPLY_SIZE(RT_U4BYTE size)
+{
+    RT_U4BYTE count = 499;
+
+    if (size < 499) {
+        count = size;
+    }
+    return count;
+}
+
+int MEDIUS_MSGC_SECTION(FUN_01ec6770) FUN_01ec6770(RT_MSG_CLIENT_CHANNEL_INFO *pChannel, RT_MSG_TYPE MsgType, RT_U1BYTE *pMsgData, RT_U4BYTE MsgDataLen)
+{
+    RT_U1BYTE msg[512];
+    RT_MEMORY_ALIGNED align;
+    RT_U4BYTE sequence;
+    RT_U4BYTE start_address;
+    RT_U4BYTE n_bytes;
+    RT_U4BYTE count;
+    RT_U4BYTE bytes;
+    RT_U1BYTE *out;
+    RT_U1BYTE *p_msg;
+    RT_U4BYTE n_send_bytes;
+    RT_U4BYTE offset;
+    RT_BOOLEAN b_zero_jumps;
+    RT_U4BYTE query;
+    RT_U4BYTE i;
+    RT_U4BYTE j;
+    RT_U4BYTE match_address;
+
+    (void)MsgType;
+    b_zero_jumps = 0;
+    if (MsgDataLen < 13) {
+        return 0;
+    }
+    query = *pMsgData++;
+    MsgDataLen -= 13;
+    rt_msg_get_u4byte(pMsgData, &sequence);
+    pMsgData += 4;
+    rt_msg_get_u4byte(pMsgData, &start_address);
+    pMsgData += 4;
+    rt_msg_get_u4byte(pMsgData, &n_bytes);
+    pMsgData += 4;
+    /* Wire layout: 3-byte alignment prefix, 1-byte query type, sequence u4,
+       start address u4, then reply payload. */
+    p_msg = msg + 3;
+    out = msg + 12;
+    *(RT_U4BYTE *)out = 16;
+    n_send_bytes = 9;
+    offset = 0;
+    *(RT_U4BYTE *)(p_msg + 1) = sequence;
+    p_msg[0] = (RT_U1BYTE)query;
+    *(RT_U4BYTE *)(p_msg + 5) = start_address;
+    count = 0;
+    switch (query) {
+    case RT_MSG_CHEAT_QUERY_RAW_MEMORY:
+        n_bytes = MSG_REPLY_SIZE(n_bytes);
+        *(RT_U4BYTE *)out = n_bytes;
+        out += 4;
+        memcpy(out, (void *)start_address, n_bytes);
+        n_send_bytes += 4 + n_bytes;
+        break;
+    case RT_MSG_CHEAT_QUERY_SHA1_HASH:
+        out += 4;
+        gRecoveredCryptInterface->KM_SHA1(start_address, n_bytes, out, 16);
+        n_send_bytes += 20;
+        break;
+    case RT_MSG_CHEAT_QUERY_MD5_HASH:
+        out += 4;
+        gRecoveredCryptInterface->KM_MD5(start_address, n_bytes, out);
+        n_send_bytes += 20;
+        break;
+    case RT_MSG_CHEAT_QUERY_ACTIVE_THREAD_CNT:
+        rt_ac_get_active_thread_count(&count);
+        *(RT_U4BYTE *)out = count;
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_REMENANT_THREAD_CNT:
+        rt_ac_get_remenant_thread_count(&count);
+        *(RT_U4BYTE *)out = count;
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_SALTY_SHA1_HASH:
+        out += 4;
+        gRecoveredCryptInterface->KM_Salted_SHA1(pMsgData, MsgDataLen, start_address, n_bytes, out, 16);
+        n_send_bytes += 20;
+        break;
+    case RT_MSG_CHEAT_QUERY_SALTY_MD5_HASH:
+        out += 4;
+        gRecoveredCryptInterface->KM_Salted_MD5(pMsgData, MsgDataLen, start_address, n_bytes, out);
+        n_send_bytes += 20;
+        break;
+    case 7:
+    default:
+        *(RT_U4BYTE *)out = 0;
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_4BYTE_POKE_ADDRESS:
+        *(RT_U4BYTE *)out = 4;
+        out += 4;
+        *(RT_U4BYTE *)out = (RT_U4BYTE)&D_169558;
+        n_send_bytes += 8;
+        break;
+    case RT_MSG_CHEAT_QUERY_NO_OP_FUNC_ADDRESS:
+        *(RT_U4BYTE *)out = 4;
+        out += 4;
+        *(RT_U4BYTE *)out = (RT_U4BYTE)func_01EC8E00;
+        n_send_bytes += 8;
+        break;
+    case RT_MSG_CHEAT_QUERY_INTERRUPT_CNT:
+        rt_ac_get_total_interrupt_handlers(&count);
+        *(RT_U4BYTE *)out = count;
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_THREAD_INFO:
+        rt_ac_get_thread_info(start_address, out + 4, 499, &count);
+        *(RT_U4BYTE *)out = count;
+        n_send_bytes += 4 + count;
+        break;
+    case RT_MSG_CHEAT_QUERY_STRING_EXIST:
+        *(RT_U4BYTE *)out = 4;
+        out += 4;
+        match_address = 0;
+        for (i = 0, j = 0; i < n_bytes && j < MsgDataLen; i++, j++) {
+            RT_U4BYTE place = start_address + i;
+
+            if (*(RT_U1BYTE *)place != pMsgData[j]) {
+                j = 0;
+                match_address = 0;
+            } else if (match_address == 0) {
+                match_address = place;
+            }
+        }
+        *(RT_U4BYTE *)out = match_address;
+        n_send_bytes += 8;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_RAW_MEMORY:
+    copy_iop:
+        n_bytes = MSG_REPLY_SIZE(n_bytes);
+        rt_msg_set_u4byte(out, n_bytes);
+        out += 4;
+        rt_ac_iop_memory_request(start_address, n_bytes, &align);
+        bytes = (RT_U4BYTE)(unsigned int)align.pUse;
+        if (bytes != 0) {
+            if (b_zero_jumps) {
+                rt_ac_iop_relocatable_tweak((RT_1BYTE *)bytes, n_bytes);
+                bytes = (RT_U4BYTE)(unsigned int)align.pUse;
+            }
+            memcpy(out, (void *)bytes, n_bytes);
+            rt_ac_free_iop_data(&align);
+        } else {
+            memset(out, 0, n_bytes);
+        }
+        n_send_bytes += 4 + n_bytes;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_SHA1_HASH:
+    sha1_iop:
+        rt_msg_set_u4byte(out, 16);
+        out += 4;
+        rt_ac_iop_memory_request(start_address, n_bytes, &align);
+        if (align.pUse != 0) {
+            if (b_zero_jumps) {
+                rt_ac_iop_relocatable_tweak((RT_1BYTE *)align.pUse, n_bytes);
+            }
+            gRecoveredCryptInterface->KM_SHA1((RT_U4BYTE)(unsigned int)align.pUse, n_bytes, out, 16);
+            rt_ac_free_iop_data(&align);
+        } else {
+            memset(out, 0, 16);
+        }
+        n_send_bytes += 20;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MD5_HASH:
+    md5_iop:
+        rt_msg_set_u4byte(out, 16);
+        out += 4;
+        rt_ac_iop_memory_request(start_address, n_bytes, &align);
+        if (align.pUse != 0) {
+            if (b_zero_jumps) {
+                rt_ac_iop_relocatable_tweak((RT_1BYTE *)align.pUse, n_bytes);
+            }
+            gRecoveredCryptInterface->KM_MD5((RT_U4BYTE)(unsigned int)align.pUse, n_bytes, out);
+            rt_ac_free_iop_data(&align);
+        } else {
+            memset(out, 0, 16);
+        }
+        n_send_bytes += 20;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_SALTY_SHA1_HASH:
+    salted_sha1_iop:
+        rt_msg_set_u4byte(out, 16);
+        out += 4;
+        n_send_bytes += 4;
+        rt_ac_iop_memory_request(start_address, n_bytes, &align);
+        if (align.pUse != 0) {
+            if (b_zero_jumps) {
+                rt_ac_iop_relocatable_tweak((RT_1BYTE *)align.pUse, n_bytes);
+            }
+            gRecoveredCryptInterface->KM_Salted_SHA1(pMsgData + offset, MsgDataLen - offset, (RT_U4BYTE)(unsigned int)align.pUse, n_bytes, out, 16);
+            rt_ac_free_iop_data(&align);
+        } else {
+            memset(out, 0, 16);
+        }
+        n_send_bytes += 16;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_SALTY_MD5_HASH:
+    salted_md5_iop:
+        rt_msg_set_u4byte(out, 16);
+        out += 4;
+        n_send_bytes += 4;
+        rt_ac_iop_memory_request(start_address, n_bytes, &align);
+        if (align.pUse != 0) {
+            if (b_zero_jumps) {
+                rt_ac_iop_relocatable_tweak((RT_1BYTE *)align.pUse, n_bytes);
+            }
+            gRecoveredCryptInterface->KM_Salted_MD5(pMsgData + offset, MsgDataLen - offset, (RT_U4BYTE)(unsigned int)align.pUse, n_bytes, out);
+            rt_ac_free_iop_data(&align);
+        } else {
+            memset(out, 0, 16);
+        }
+        n_send_bytes += 16;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_RAW:
+        rt_ac_iop_query("4", pMsgData, &start_address);
+        b_zero_jumps = 1;
+        rt_ac_iop_query("5", pMsgData, &n_bytes);
+        goto copy_iop;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_SHA1:
+        rt_ac_iop_query("4", pMsgData, &start_address);
+        b_zero_jumps = 1;
+        rt_ac_iop_query("5", pMsgData, &n_bytes);
+        goto sha1_iop;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_MD5:
+        rt_ac_iop_query("4", pMsgData, &start_address);
+        b_zero_jumps = 1;
+        rt_ac_iop_query("5", pMsgData, &n_bytes);
+        goto md5_iop;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_SALTY_SHA1:
+        rt_ac_iop_query("4", pMsgData, &start_address);
+        rt_ac_iop_query("5", pMsgData, &n_bytes);
+        while (pMsgData[offset] != 0) {
+            offset++;
+            if (offset >= MsgDataLen) {
+                memset(out, 0, 16);
+                n_send_bytes += 16;
+                break;
+            }
+        }
+        offset++;
+        b_zero_jumps = 1;
+        goto salted_sha1_iop;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_SALTY_MD5:
+        rt_ac_iop_query("4", pMsgData, &start_address);
+        rt_ac_iop_query("5", pMsgData, &n_bytes);
+        while (pMsgData[offset] != 0) {
+            offset++;
+            if (offset >= MsgDataLen) {
+                memset(out, 0, 16);
+                n_send_bytes += 16;
+                break;
+            }
+        }
+        offset++;
+        b_zero_jumps = 1;
+        goto salted_md5_iop;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_CNT:
+        rt_ac_iop_query("3", 0, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_TEXT_ADDR:
+        rt_ac_iop_query("4", pMsgData, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MOD_TEXT_SIZE:
+        rt_ac_iop_query("5", pMsgData, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_THREAD_CNT:
+        rt_ac_iop_query("2", 0, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MEM_FREE:
+        rt_ac_iop_query("0", 0, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    case RT_MSG_CHEAT_QUERY_IOP_MEM_USED:
+        rt_ac_iop_query("1", 0, &count);
+        rt_msg_set_u4byte(out, count);
+        n_send_bytes += 4;
+        break;
+    }
+    FUN_01ec5618((int)pChannel, 29, 0xFFFF, p_msg, n_send_bytes, 0);
+    return 0;
+}
 
 int MEDIUS_MSGC_SECTION(FUN_01ec6f00) FUN_01ec6f00(int a, int b, char *p, unsigned len)
 {
@@ -2055,7 +2660,154 @@ int MEDIUS_MSGC_SECTION(FUN_01ec72e0) FUN_01ec72e0(unsigned int n)
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_msg/src/rt_msg_client/rt_msg_client", FUN_01ec7368);
+
+
+
+int MEDIUS_MSGC_SECTION(FUN_01ec7368) FUN_01ec7368(RT_MSG_CLIENT_CHANNEL_INFO *pChannel) {
+    RT_U1BYTE *pAvailBuf = 0;
+    RT_U1BYTE list_size = 0;
+    RT_MSG_CLIENT_CONNECTION_INFO *pConnection;
+    RT_CIRC_BUF *pCircBuf;
+    RT_MSG_CLIENT_LAST_MSG *pLastMsg;
+    RT_U1BYTE *pCurBuf;
+    RT_U4BYTE nMsgLen;
+    RT_MSG_TYPE msgType;
+    RT_U4BYTE nKeyID;
+    RT_BOOL bSecured;
+    RT_U4BYTE nBytesUsed;
+    RT_U1BYTE *pData;
+    int ret;
+    RT_TIME_STAMP *pTimeOfLastSend;
+
+    pConnection = (RT_MSG_CLIENT_CONNECTION_INFO *)FUN_01ec5280(pChannel->ConnectionID);
+    pCircBuf = &pChannel->CircBufSend;
+    ret = 3;
+    if (pCircBuf != 0) {
+        pLastMsg = &pChannel->LastMsgInBuf;
+        if (pLastMsg != 0) {
+            msgType = pLastMsg->MsgType & 0x7F;
+            nMsgLen = pLastMsg->nMsgLen;
+            pTimeOfLastSend = &pChannel->TimeOfLastSend;
+            if (pTimeOfLastSend != 0) {
+                ret = 0;
+                if (pLastMsg->nAggregated != 0) {
+                    ret = 2;
+                    if (nMsgLen + 0x48 < 0x249) {
+                        int err = FUN_01ec57d8((char *)pChannel, nMsgLen + 0x48);
+
+                        if (err != 0) {
+                            ret = err;
+                        } else {
+                            nKeyID = FUN_01ec7878(pChannel->ConnectionID);
+                            bSecured = nKeyID != 0;
+                            if (bSecured && pChannel->eSecurityMode != MODE_SECURED) {
+                                ret = 0xCB31;
+                            } else {
+                                int err = rt_circ_buf_get_start_avail_ptr(pCircBuf, &pAvailBuf);
+
+                                if (err != 0) {
+                                    ret = err;
+                                } else {
+    pCurBuf = pAvailBuf;
+    nBytesUsed = 0;
+    if (bSecured && nMsgLen != 0) {
+        pCurBuf += 7;
+    } else {
+        pCurBuf += 3;
+    }
+    if (msgType == RT_MSG_CLIENT_APP_SINGLE || msgType == RT_MSG_CLIENT_APP_SINGLE_QOS || msgType == RT_MSG_CLIENT_CRYPTKEY_PEER) {
+        if (msgType == RT_MSG_CLIENT_APP_SINGLE_QOS) {
+            nBytesUsed++;
+            rt_msg_set_ubyte(pCurBuf++, (RT_U1BYTE)pLastMsg->QoSFlags);
+        }
+        rt_msg_set_u2byte(pCurBuf, (RT_U2BYTE)pLastMsg->TargetID);
+        pCurBuf += 2;
+        nBytesUsed += 2;
+    }
+    if (msgType == RT_MSG_CLIENT_APP_LIST || msgType == RT_MSG_CLIENT_APP_LIST_QOS) {
+        if (pConnection->ServerAcceptedProtocolVersion >= 0x6E) {
+            if (msgType == RT_MSG_CLIENT_APP_LIST_QOS) {
+                nBytesUsed++;
+                rt_msg_set_ubyte(pCurBuf++, (RT_U1BYTE)pLastMsg->QoSFlags);
+            }
+            pData = pLastMsg->agrBuffer;
+            rt_msg_get_ubyte(pData, &list_size);
+            if (list_size & 0x80) {
+                list_size = (list_size & 0x7F) + 3;
+            } else {
+                list_size++;
+            }
+            memcpy(pCurBuf, pData, list_size);
+            nBytesUsed += list_size;
+            pCurBuf += list_size;
+        }
+    }
+    if (list_size < nMsgLen) {
+        nMsgLen -= list_size;
+        memcpy(pCurBuf, pLastMsg->agrBuffer + list_size, nMsgLen);
+        if (bSecured) {
+            if ((nKeyID & 0xE0000000) == 0xE0000000) {
+                RT_U4BYTE padded = nMsgLen + 0x3F;
+
+                padded -= padded % 0x40;
+
+                if (nMsgLen < padded) {
+                    {
+                        RT_U4BYTE extra = padded - nMsgLen;
+
+                        memset(pCurBuf + nMsgLen, 0, extra);
+                    }
+                    nMsgLen = padded;
+                }
+            }
+            if (!(D_16955C == 0 && pConnection->Type == RT_MSG_CLIENT_CONNECT_TYPE_TCP_AUX_UDP &&
+                  (msgType == RT_MSG_CLIENT_APP_BROADCAST || msgType == RT_MSG_CLIENT_APP_SINGLE || msgType == RT_MSG_CLIENT_APP_LIST || msgType == RT_MSG_CLIENT_APP_BROADCAST_QOS || msgType == RT_MSG_CLIENT_APP_SINGLE_QOS || msgType == RT_MSG_CLIENT_APP_LIST_QOS))) {
+                nKeyID = gRecoveredCryptInterface->KM_Encrypt(pChannel->ConnectionID & 0x7FFFFFFF, 0xFFFF, pCurBuf, nMsgLen);
+            }
+        }
+        pCurBuf += nMsgLen;
+        nBytesUsed += nMsgLen;
+    }
+    {
+        int plain, marked, head;
+
+        // Matching helper for retail's predicated type-byte select (movz/xori).
+        __asm__ volatile("" : "=r"(plain) : "0"(msgType));
+        marked = msgType | 0x80;
+        if (bSecured) {
+            head = marked;
+            ret = 0;
+        } else {
+            head = plain;
+        }
+        *pAvailBuf = head;
+    }
+    rt_msg_set_u2byte(pAvailBuf + 1, (RT_U2BYTE)nBytesUsed);
+    if (bSecured && nMsgLen != 0) {
+        rt_msg_set_u4byte(pAvailBuf + 3, nKeyID);
+    }
+                                    int err = rt_circ_buf_use(pCircBuf, pCurBuf - pAvailBuf);
+
+                                    if (err != 0) {
+                                        ret = err;
+                                    } else {
+                                        ret = 2;
+                                        if ((RT_U4BYTE)(pCurBuf - pAvailBuf) < 0x249) {
+                                            ret = 0;
+                                            pLastMsg->nMsgLen = 0;
+                                            pLastMsg->nAggregated = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
 
 unsigned int MEDIUS_MSGC_SECTION(FUN_01ec76f8) FUN_01ec76f8(unsigned char *buf, unsigned int max, unsigned int limit)
 {
