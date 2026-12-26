@@ -813,7 +813,7 @@ static inline s128 transitionRotate(s128 axis, s128 dir, float angle)
 	vecXFloat(value); \
 })
 
-/* Not byte-exact yet: 2945 instruction words differ from retail. */
+/* Not byte-exact yet: 2940 instruction words differ from retail. */
 GAME_SECTION(Transitions) void Transitions(Hero *hero)
 {
 	vec4 magnitude, sumScratch;
@@ -1039,7 +1039,7 @@ checkGadgets:
 		break;
 	}
 	case HERO_STATE_WAIT_FOR_RESURRECT: {
-		s32 localPlayer = hero->isLocal;
+		s32 localPlayer = ((volatile Hero *)hero)->isLocal;
 		if (!localPlayer) {
 			if (hero->anim.flags & 2)
 				hero->anim.speed = 0.0f;
@@ -1047,7 +1047,7 @@ checkGadgets:
 		}
 		if (static_cast<volatile s32 &>(g_gameType) == 1 &&
 		    (g_GameControllerData.gameIsOver || hero->timers.resurrectWait < 0 ||
-		     g_NW_GameOptions->gameFlags[36] < 0) && hero->isLocal) {
+		     g_NW_GameOptions->gameFlags[36] < 0) && localPlayer) {
 			if (GUI_IsRadarSelectActive(transitionSlot(hero)))
 				GUI_CancelRadarSelect(transitionSlot(hero));
 			return;
@@ -1606,8 +1606,13 @@ checkGadgets:
 			TransAnim(hero, 20, 0, 17.f, 0);
 		}
 		hero->desiredCam = 0;
-		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 42.f * static_cast<volatile float &>(hero->heroSpeedAdjuster);
-		hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * 29.f * hero->heroSpeedAdjuster;
+		{
+			float lateral = NtscPalAccelPerSecAdjuster * 42.f;
+			register float speed __asm__("$f3") = hero->heroSpeedAdjuster;
+			float gravity = 29.f;
+			hero->fall.xyDecel = lateral * speed;
+			hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * gravity * speed;
+		}
 		break;
 	}
 	case HERO_STATE_GRAPPLE_PULL_VEHICLE: {
@@ -1626,8 +1631,13 @@ checkGadgets:
 		if ((hero->pPad->bits & hero->gadgets[0].padButton) || hero->timers.state < 11)
 			goto finish;
 		transitionState(hero, HERO_STATE_SWING_FALL, 1, 0, 1);
-		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 7.f * static_cast<volatile float &>(hero->heroSpeedAdjuster);
-		hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * 27.f * hero->heroSpeedAdjuster;
+		{
+			float lateral = NtscPalAccelPerSecAdjuster * 7.f;
+			register float speed __asm__("$f3") = hero->heroSpeedAdjuster;
+			float gravity = 27.f;
+			hero->fall.xyDecel = lateral * speed;
+			hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * gravity * speed;
+		}
 		break;
 	case HERO_STATE_GRIND:
 	case HERO_STATE_GRIND_JUMP:
@@ -1640,7 +1650,7 @@ checkGadgets:
 			grind.damage = 0;
 		if (hero->state == HERO_STATE_GRIND_ATTACK)
 			hero->gadgets[0].unEquipTimer = 2;
-		if (hero->state != HERO_STATE_GRIND_HIT) {
+		if (static_cast<volatile __typeof__(hero->state) &>(hero->state) != HERO_STATE_GRIND_HIT) {
 			bool blocked = false;
 			if (hero->coll.contact) {
 				float offset = 0.02f;

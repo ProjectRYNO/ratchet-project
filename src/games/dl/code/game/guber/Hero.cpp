@@ -736,21 +736,27 @@ static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex, bool
 	s128 side = vecScale3(lateral, vecFromBitsV0Free(bits));
 	vecStore(pos.v, vecAdd3(base, side));
 	(vec4 &)partner->rot = (vec4 &)origin->rot;
-	s128 vertical = vecScale3(((MobyInstance *volatile &)MobyInstances)[index].rMtx.m_v2.v, height);
-	vecStore(pos.v, vecAdd3(vecLoad(pos.v), vertical));
+	MobyInstance *objects = (MobyInstance *volatile &)MobyInstances;
+	s128 position = vecLoad(pos.v);
+	s128 axis = objects[index].rMtx.m_v2.v;
+	s128 vertical = vecScale3(axis, height);
+	vecStore(pos.v, vecAdd3(position, vertical));
 	register vec4 *point __asm__("$16") = &pos;
 	s32 count = 0;
 	while (CollSphere_Fix(point, .45f, 0x24, hero->pMoby) && count < 4) {
+		s128 current = pos.v;
 		++count;
-		pos.v = vecAdd3(pos.v, vecSub3(CollOutputPush[0].v, pos.v));
+		s128 push = vecLoad(CollOutputPush[0].v);
+		pos.v = vecAdd3(current, vecSub3(push, current));
 	}
+	s128 finalPos = vecLoad(pos.v);
 	MobyInstance *placed = hero->pMoby;
-	s128 result = vecSub3(vecLoad(pos.v), vertical);
+	s128 result = vecSub3(finalPos, vertical);
 	vecStore(pos.v, result);
 	vecStore(placed->pos.v, result);
 }
 
-/* Not byte-exact yet: 343 instruction words differ from retail. */
+/* Not byte-exact yet: 318 instruction words differ from retail. */
 GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4 &pos, vec4f &rot, s32 index)
 {
 	s32 mpIndex = index;
@@ -766,15 +772,15 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	resetScratch_t work;
 	vec4 otherSquare, square, firstUp, firstTop, firstBot, secondUp, secondTop, secondBot, top, bot;
 	s128 one = vecOneFree();
-	for (s32 j = 0; j < 6; ++j)
-		gadgetIDs[j] = hero->gadgets[j].id;
+	for (s32 n = 5; n >= 0; --n)
+		gadgetIDs[5 - n] = hero->gadgets[5 - n].id;
 	((void (**)(Hero *))hero->__vtable)[10](hero);
 	hero->mpIndex = mpIndex;
 	InitTweakers(hero);
 	// Retail takes a second snapshot here. Both loops read the gadget IDs.
 	{
 		volatile s32 *ids = gadgetIDs;
-		register u32 idAddr __asm__("$4") = (u32)&hero->gadgets[0].id;
+		u32 idAddr = (u32)&hero->gadgets[0].id;
 		register s32 n __asm__("$3") = 5;
 		do {
 			*ids++ = *(const s32 *)idAddr;
@@ -880,12 +886,15 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 					low = vecZero3();
 				secondBot.v = low;
 
-				axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
-				vecStore(secondUp.v, axis);
-				length = vecSum3Self(vecSquare(axis), one);
-				work.upLengthSq.v = length;
-				qInvSqrt(length);
-				if ((s64)length)
+				s128 up = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				register s128 squared __asm__("vf2") = vecSquare(up);
+				accSum2(squared);
+				vecStore(secondUp.v, up);
+				squared = accAddZSelf(squared, one);
+				s32 valid = vecBits(squared);
+				work.upLengthSq.v = squared;
+				qInvSqrt(squared);
+				if (valid)
 					secondUp.v = (qWait(), qScale3(secondUp.v));
 				else
 					secondUp.v = vecZero3();
@@ -1010,19 +1019,19 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	hero->SpecialIdles[0].anim = anim1;
 	register s32 anim2 __asm__("$4") = 2;
 	hero->SpecialIdles[1].anim = anim2;
-	hero->SpecialIdles[1].frequency = 10.f;
-	hero->SpecialIdles[1].minRepeatTime = 5.5f;
+	hero->SpecialIdles[0].frequency = 10.f;
+	hero->SpecialIdles[0].minRepeatTime = 5.5f;
 	register s32 anim3 __asm__("$8") = 4;
 	hero->SpecialIdles[2].anim = anim3;
 	s32 anim4 = 103;
 	hero->SpecialIdles[3].anim = anim4;
-	hero->SpecialIdles[3].frequency = 8.f;
-	hero->SpecialIdles[3].minRepeatTime = 5.f;
-	hero->initialPos.v = startPos;
-	((volatile Hero *)hero)->SpecialIdles[0].frequency = 10.f;
-	((volatile Hero *)hero)->SpecialIdles[0].minRepeatTime = 5.5f;
 	hero->SpecialIdles[2].frequency = 8.f;
 	hero->SpecialIdles[2].minRepeatTime = 5.f;
+	hero->initialPos.v = startPos;
+	((volatile Hero *)hero)->SpecialIdles[1].frequency = 10.f;
+	((volatile Hero *)hero)->SpecialIdles[1].minRepeatTime = 5.5f;
+	hero->SpecialIdles[3].frequency = 8.f;
+	hero->SpecialIdles[3].minRepeatTime = 5.f;
 }
 
 GAME_SECTION(IsTired) s32 IsTired(Hero *hero)

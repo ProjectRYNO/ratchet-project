@@ -1286,7 +1286,7 @@ extern s32 resultIds[] __asm__("mpGameOverData+0x810");
 extern s32 resultTeams[] __asm__("mpGameOverData+0x500");
 extern s32 resultLocal[] __asm__("mpGameOverData+0x4b0");
 
-/* Not byte-exact yet: 26 instruction words differ from retail. */
+/* Not byte-exact yet: 25 instruction words differ from retail. */
 GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 gameIsOver)
 {
 	g_GameControllerData.gameState = 2;
@@ -1354,7 +1354,10 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 
 			teams[i] = team;
 			s32 *count = &mpGameOverData.teamStats[player->mpTeam].numPlayers;
 			s32 idx = *count;
-			mpGameOverData.teamStats[player->mpTeam].index[idx] = i;
+			// Retail adds the team and slot offsets before the 0x28 teamStats displacement.
+			const u32 teamStatsOffset = (char *)mpGameOverData.teamStats - (char *)&mpGameOverData;
+			char *entry = (char *)&mpGameOverData + (idx * sizeof(s32) + player->mpTeam * sizeof(gameOverTeamStats_t));
+			*(s32 *)(entry + teamStatsOffset) = i;
 			gameOverTeamStats_t *stats = &mpGameOverData.teamStats[player->mpTeam];
 			++stats->numPlayers;
 		} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x32])

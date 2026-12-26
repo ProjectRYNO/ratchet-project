@@ -2,6 +2,421 @@
 
 Updated 2026-12-26. Claude owns the game root.
 
+## December 26 - grapple and swing exits
+
+active3936 then active3943 recovered four linked Transitions words.
+ts3940 #8 reuses the speed read in $f3 and restores the third grind
+state read. tv3942 found no call changes. Six grind indices move
+one word earlier. Private rebuild reproduced trial3941 at 26432
+bytes, 12 spare. 3671/6611 words match. ts3946 slope/ledge variants
+tied at best. ts3948 glove attack variants gaining a word ran over
+the slot by four bytes. Neither scan was applied.
+
+399 compiled, zero INCLUDE_ASM, 388 exact and four more pass D29.
+Strict comparison remains NONMATCH with 16465 code bytes different
+and 128 table bytes across 18 tables. No gameplay validation.
+
+## December 26 - downward rays and SKID entry
+
+rv3908 both retail downward rays use the same reduction. rh3909..12
+registers and helper changes tied or lost. Direct expansion shrinks
+the frame to 416 and moves later rotations. tv3923/24 show MAGNE_ATTACK
+loads a2=1 at +0x2cec where retail calls LookmodeTransition. The
+three extra words accumulated by +0x2dac cancel when the final idle
+branch jumps to +0x6614. CROUCH starts aligned. ts3925/27 sharing
+skidIdle moved the call to +0x2ce8 or +0x2cf4. ts3928 #4 recovered
+total size but displaced grind code. No promotion. Keep active3922.
+Next inspect SWING at +0x3290 for a local fix independent of the
+common virtual call tail.
+
+## December 26 - active3922 resurrection radar check
+
+rh3909..12 first ray variants tied or lost. Inlining shortened the
+frame to 416 and shifted both later rotations. tv3913 identified
+DEATH, SKID, SWING and SLOPESLIDE as one word late. tv3914/15 show
+beginWalk branches to a different shared virtual call sequence.
+ts3916 #13 keeps the local-player snapshot for the radar check, as
+retail does. tv3918/19/21 verified no intervening calls, unchanged
+394 call sites and dispatch table vs active3895. Only +0x1088..10ec
+changed. ts3920 removing the check shifted later states. active3922
+reproduced trial3917. Transitions 3667/6611, 2944 differing, 26432
+bytes in 26444. Strict NONMATCH 16481 code bytes and 128 table bytes,
+399 compiled, 392 passing, zero retained. No runtime test.
+Next check SKID entry and the branch immediately before +0x2cec.
+
+## December 26 - ResetHero final ray pointer audit
+
+rv3897/98: retail reloads top/bottom from sp+256/260 for the last
+CollLine_Fix. Current sp+292 holds top, s8 holds bottom and sp+296
+holds square. Retail loads hero position directly at +0xbac. Current
+code reloads the pointer at +0xb98/+0xba0 and reads twice through it.
+rh3899/3900 sharing the origin tied on words and rh3907 lost bytes.
+rh3901..04 a separate direction reference needed 4112 bytes. rh3905
+inlining shifted the last rotation two words early. rh3906 a helper
+local fit but lost 43 object words. No promotion. active3895 stays
+current. Next compare the first downward ray's vf4/vf3 copy to the
+second, especially the +0x45c..+0x480 argument setup.
+
+## December 26 - active3895 ResetHero first snapshot
+
+rv3883/84 showed the gravity and input copies already match. rh3885..89
+tested the first loop together with the second snapshot. rh3892 #1
+applied a countdown and removed the second idAddr pin. rv3894 checked
+both copies start at hero+8984 and advance 80 bytes per ID, six IDs
+in ascending order. Only +0x44/4c/54/5c changed. All calls unchanged.
+active3895 reproduced trial3893, 708/1026 words, frame 432 and 4104
+bytes. D29 gained one word although raw byte matches dropped by one.
+Strict NONMATCH 16489 code bytes and 128 table bytes. 399 compiled,
+zero retained, 392 passing. rh3896 explicit pointer variants lost.
+No runtime test. Next inspect the pointer lifetimes across the
+virtual reset at +0xb0 and the final ray before changing the loop again.
+
+## December 26 - ResetHero camera scheduling
+
+rv3873 shows the player slot and targeting stores reversed at +0xe78
+and +0xe80. rh3874 reversing the source order perturbed the first
+rotation too. rh3875/77 and rh3881 distance and offset loads tied
+or lost. rh3880 shows GCC sharing the final X add across branches
+with the generic transfer, moving the extension store to +0xee8.
+rh3882 #3/7 change only +0xed0..+0xedb and tie. rh3879 shadow plane
+and timer variants tied. No source change. Keep active3872.
+Next check the initial spherical gravity setup and position pointer
+spills together, independent of camera scheduling.
+
+## December 26 - active3872 ResetHero idle stores
+
+rh3861 separate collision calls exceeded the slot by 32 bytes.
+rh3862 shared origin lost at least one word. rh3866 #64 applied
+the idle frequency and repeat-time assignment order. rv3871 verified
+the same 15 store words as retail at +0xf98..+0xfd0, identical
+surrounding instructions to active3853 and all calls unchanged.
+rh3869/70 did not improve further. active3872 reproduced trial3867,
+707/1026 equal, 319 differing, 4104 bytes and frame 432.
+Strict NONMATCH 16488 code bytes, 128 table bytes, 399 compiled,
+zero retained, 392 passing. No runtime test. Next compare the camera
+slot and special_target_func stores near +0xe74 in rv3863.
+
+## December 26 - active3853 second spawn ray
+
+rh3850 #9 split the upward axis sum around the vector store. rv3852
+verified the vf2 reduction, qmfc2, Q wait, branch to +0x928 and
+paired spills at sp+288/292. All calls unchanged. active3853 reproduced
+trial3851. ResetHero 703/1026 words equal, 323 differing, 4104 bytes
+and frame 432. Strict NONMATCH 16492 code bytes and 128 table bytes,
+399 compiled, zero retained, 392 passing. No runtime test.
+rh3856 on the first ray lost one word at best. rv3857 and rh3858/59
+show the last ray's low endpoint stores and additional axis copy
+lost matches. Next examine the shared CollLine_Fix argument setup
+between +0x930 and +0x970, including the first ray's jump to that call.
+
+## December 26 - active3843 partner position loads
+
+rh3840 #1 separates the object array read and position load from
+the vertical scale. rv3842 checked the same XYZ add and store in
+both paths. Only +0x290..29c and +0x6bc..6c8 changed. active3843
+reproduced trial3841, 697/1026 words equal, 4104 bytes, frame 432.
+Strict NONMATCH 16522 code bytes, 128 table bytes, 399 compiled,
+zero retained, 392 passing. No runtime test. rv3844/45 show s3 holds
+HeroSave rather than the object displacement. rh3846..48 pins,
+byte iteration and lateral loads did not improve. Next compare
+the second ray's vector reduction and zero branch at +0x8e4.
+
+## December 26 - active3838 ResetHero partner collision
+
+rv3827/28 identify retail sp+144 as the second partner position
+(current sp+192). rh3829..31 position parameters and later ray pointer
+assignments lost matches. rh3832 #8 applied without a pin. rv3834
+checked both loops, delay loads, four corrections and vertical offset
+removal. rv3837 confirmed identical load segments with and without the
+vf2 pin and unchanged calls. active3838 reproduced trial3836. ResetHero
+692/1026, 334 differing, 4104 bytes, frame 432. Strict NONMATCH 16549
+code bytes and 128 table bytes, 399 compiled, zero retained, 392 D29.
+No runtime test. Next check the ordering of the vertical axis and
+position loads at +0x6bc before the second collision loop.
+
+## December 26 - smart spawn and ResetHero snapshots
+
+sv3817 shows the t8 copy at +0x650 instead of +0x640. sp3818/19
+settings, ranking cursors and preceding clear loop changes tied.
+rv3820/21 localized weak ResetHero blocks at +0x400..+0x600,
++0x900 and +0xb00. rh3823 copying the second gadget loop into the
+first lost seven words. rh3824 indexed variants and rh3826 vector
+declaration order tied. rv3825 stack counts show retail uses sp+144
+seven times and the current build uses sp+192 seven times. Next
+trace these references to the second spawn ray and final rotation.
+No candidate promoted. active3791 remains current.
+
+## December 26 - draw setup and resurrection table audit
+
+eg3803/ev3804 confirm the volatile controller variant puts the nop
+at +0xe44 instead of +0xe04. The loop matches from +0xe48. ev3805
+and eg3806 checked incoming branches and compiler output. eg3807/08
+destination references and register choices tied or lost. Leave
+the hero loop alone. sp3811 first hero memcpy and roster pointers
+tied. sp3814 unsized 64-halfword mine rows lost at least one byte.
+sp3816 vector-one and rotation coefficient changes tied at best.
+No candidate promoted. active3791 remains current. Next inspect
+the +0x638 controller high-half reuse across the smart spawn branch.
+
+## December 26 - EndGame switch and count audit
+
+active3791 remains current. eg3793 using both header-relative stores
+loses one word. eg3794..97 count aliases, reloads and header pinning
+regressed. ev3798 confirmed the base for both winner loads is s8.
+eg3802 probe 1 (volatile GameData *controller, plain field accesses)
+matches +0xdec through +0xe00 but starts the local hero lookup at
++0xe04, one word early. Explicit default and fallthrough did not help.
+Keep the current code. Do not fill the gap with padding. Next check
+the local hero lookup and following loop together for an alternate
+source of the one-word size change before revisiting the switch.
+
+## December 26 - active3791 EndGame roster
+
+eg3778 local/team pointer lifetimes tied. eg3780/81 both stores
+shortened the loop. eg3782 #17 changed only the active player store.
+eg3790 computes the displacement from the header layout. active3791
+reproduced trial3790. ev3792 checked all 100 team/slot addresses
+against active3753. Only +0x340, +0x358 and +0x35c changed in EndGame.
+The sw now matches. 25/949 words differ, seven more needed for D29.
+Next try reversing the address operands at +0x358 and keeping the
+header in s7 instead of the count. eg3785 direct count increment
+shortened the loop. Strict NONMATCH 16582 code bytes, 128 table bytes,
+399 compiled, zero retained, 392 passing. No runtime test.
+
+## December 26 - shared turn and end-game layout
+
+bv3764 confirmed all five incoming Turn branches. bs3767 duplicated
+calls and bs3769 bolt-crank coefficient pins tied at best. No changes
+to active3753. ev3770 shows 26 linked EndGame differences, 20 before
++0x384 and six at +0xdec..+0xe04. eg3771 winner pair memcpy grew the
+best alternative to 953 words. ev3773/74 confirm s6=100, count offset
+120 and index offset 40. eg3775/76 separate count aliases and indexed
+header bases lost matches. No aliases added. Next look at lifetime of
+resultLocal and resultTeams pointers near +0x2ac/+0x310 independently
+of teamStats. The object scanner masks four differing relocations.
+
+## December 26 - active3753 timer and grapple audit
+
+bv3754 confirms +0x418 through +0x4a8 inclusive match. The buoyancy
+load shares the quicksand Z write at +0x44a8 rather than +0x44b0.
+bs3757 combining bit transfers and deathSink zero stores lost alignment.
+bv3758/59 show grapple shoot starts one word early and realigns at
+ApplyTaper. Pull starts four early but realigns by Delt at +0x3110.
+bs3760 gain/accel/damping and zero store variants tied at best.
+bs3763 early speed and target position variants lost alignment.
+No source changes. Next compare shared turn +0x45cc with retail
++0x45d4 across all incoming branches before splitting any paths.
+
+## December 26 - active3753 bubble velocity
+
+bs3746 gained two words. bs3749 #9 gained five and was applied.
+bv3751/52 checked the linked transform, zero path, XYZ add preserving
+actual W, rise, and particle arguments. The earlier two changed words
+at +0x340 and +0x348 are the transformed vector destination and use.
+No changes outside +0x340..+0x417. active3753 reproduced trial3750.
+DoBehavior 2962/4501, 18004 bytes, same calls and dispatch groups.
+Strict NONMATCH 16583 code bytes and 128 table bytes, 392/399 D29.
+Next inspect the timer branches and buoyancy clamp after +0x418.
+
+## December 26 - active3742 drowning movement
+
+bs3737 #0 expands the taper calculation at the drowning call site.
+bv3741 checked the vector divide and zero path. active3742 reproduced
+trial3741, 2957/4501 DoBehavior words equal, 221 calls and the same
+43 dispatch groups. 399 compiled, zero INCLUDE_ASM, 388 exact, four
+more passing D29, seven below. Strict NONMATCH 16599 code bytes and
+128 table bytes across 18 tables. No gameplay test.
+
+bs3743 and bs3745 lost alignment with alternate bubble offset packing.
+Next compare bv3744 with the earlier joint bubble path around line 1791.
+Check the zero vector W lane and velocity stores before adopting changes.
+
+## December 26 - active3735 water hit movement
+
+bv3719/20/21 traced the glove shift to two nops before teleport
+division and a shared ZeroVec store. bs3722 direct looking check
+removed six words. bs3723/24 teleport variants did not improve.
+bs3726..31 length/drag order tied or lost. bs3732 #0 applied in
+flattenAndMeasure loads motion before the zero transfer. bv3734
+checked both Z clears and stores. active3735 reproduced trial3733,
+2954/4501 words, 1547 different, +3 words and 15 bytes. Frame 624,
+18004 bytes, 221 calls, same dispatch. Private check_guber NONMATCH
+16605 code bytes, 128 table bytes, 399 compiled, zero retained,
+392 D29. Next inspect the drowning taper and joint offset at +0x23c.
+
+## December 26 - active3718 grapple shoot taper
+
+bv3705/07/09/10 traced the five applyTurn branches. Retail branches
+to +0x45d4, current code shares three entries at +0x45c0/8/c.
+Both projectile FastArcTan setups already match. bs3706/08/11/13
+explicit arguments, pins and vecStoreZero did not improve alignment.
+bs3714 #8 keeps the acceleration read after the movement clear.
+bv3717 confirmed the store and ApplyTaper argument. active3718
+reproduced trial3716, 2951/4501 (1550 different), +2 words and
+11 bytes. 18004 bytes, 624 frame, 221 calls and dispatch unchanged.
+Private check_guber NONMATCH 16620 code bytes and 128 table bytes,
+399 compiled, zero retained, 392 D29. Next inspect the glove attack
+state checks leading to +0x990 and the two ideal vector assignments.
+
+## December 26 - active3697 jump bounce
+
+bs3691 #4 keeps the spherical bounce result in vf4. bv3694 checked
+the zero fallback, scaled direction, store and ground-distance branch.
+bs3692/95/96 helper variants tied or lost. active3697 reproduced
+trial3693 at 2949/4501, 1552 different, 18004 bytes, 624 frame,
+same 221 calls and dispatch targets. Gain four words and five bytes.
+Private check_guber NONMATCH 16631 code bytes and 128 table bytes,
+399 compiled, zero retained, 392 D29. bs3699 direct planar Z store
+shortened the function by two words. bs3701 shared Turn register
+variants did not restore alignment. bs3703/04 fall-rate loads did
+not improve. FastAddRots at +0x3e68 is still two words late. Check
+the other applyTurn entries at +0x9d8, +0x2ed4 and +0x3034 together.
+
+## December 26 - active3689 vehicle grapple and ledge movement
+
+bs3677 #20 (sel3678) folded the single-use behaviorCable into
+GRAPPLE_PULL_VEHICLE. bv3680/81 checked 0.9 drag, gravity, distance
+store, zero-length fallback and final movement store. active3682
+gained seven words. bv3685 found 211 consecutive exact words at
++0x35e8 through +0x3930 including the throw cases. bs3686 #73
+computed ledge delta before travel, retaining the intermediate
+store (bv3688). active3689 reproduced trial3687, 2945/4501 words,
+1556 different, 18004 bytes, 624 frame, 221 calls and unchanged
+dispatch table. Net +9 words and +37 code bytes. Private check_guber
+NONMATCH 16636 code bytes and 128 table bytes, 399 compiled, zero
+retained, 392 D29. Next check both jump bounce paths after +0x3cbc.
+
+## December 26 - active3670 stack audit and grapple
+
+bv3646/47/3651 trace the animation spill at 436 vs 420, unit vector
+at 96 vs 512, impact 176 vs 432, grapple target 400 vs 480 and ledge
+probe 416 vs 400. bs3648..55 found 688-byte frames but lost hundreds
+of words. Keeping the target in a GPR moved the probe into place
+but shifted the grapple code. bs3658/60/63/64 tied or lost. bs3665
+behaviorScaleTaper lost six. bs3666 #2 removed the grapple valid pin.
+bv3669 checked identical 18004 bytes. active3670 reproduced trial3668,
+2936/4501, 624 frame, same calls and table. Private check_guber
+NONMATCH 16673 code bytes, 128 table bytes, zero retained, 392 D29.
+Next check the cable length and grapple vehicle branch after +0x3470.
+
+## December 26 - active3643 vehicle and bolt entries
+
+bs3633 #61 removed the sinkMotion, gain and adjust pins. bv3635
+confirmed both sinks clear behavior before CancelGravity, lava alone
+spawns parts, s1 holds the pointer and the extra copy is gone. Entries
+49 and 55 restored to retail +0x4510 and +0x4550. bs3639 #8 plus
+bs3637 #1 reordered the quicksand reads and inlined the gain constant.
+bv3642 shows four reordered instructions at +0x43f0. bs3644 moving
+the pointer computation tied. active3643 reproduced trial3641,
+2936/4501 words (1565 different), 624 frame, 221 calls, 16 differing
+dispatch entries. Net +21 words, +88 code bytes and +2 table bytes
+vs active3630. Private check_guber NONMATCH 16673 code bytes and
+128 table bytes, 399 compiled, zero retained, 392 D29. Next inspect
+the animation sequence spill at +0x4608 and the 64-byte frame gap.
+
+## December 26 - active3630 glide and sinking states
+
+bs3614/15 explicit V0 transfer disrupted earlier cases. bs3621 #60
+combined the u8 glide check, velocity load, shared sink pointer and
+bolt turn. bv3623/25 checked quicksand, SpawnLavaDeathParts, shared
+clear, gravity calls and Turn. Delt and four quicksand gravity calls
+are now aligned. Entry 104 matches +0x43dc. Entries 49/55 moved to
++0x4514/+0x4554, 122/123 to +0x44bc/+0x44c4. All reach the
+intended cases but this costs one net table byte. bs3624 tied.
+bs3627 #21 gained five more words on the depth test (bv3629).
+active3630 reproduces trial3628, 2915/4501, 1586 different, 624
+frame, 221 calls, 18 dispatch differences. Net +16 words and +53
+code bytes vs active3612. Private check_guber NONMATCH 16761 code
+bytes and 130 table bytes. 399 compiled, zero retained, 392 D29.
+Next investigate the extra move s1,s0 after SpawnLavaDeathParts
+and the delayed vehicle and bolt entries.
+
+## December 26 - active3612 shared camera height
+
+bs3598 #1 and bs3602 #47 share heightRate and heightZ between ledge
+and glide. Removed DeltAng volatile cast and direct traverse vector
+transfers. bv3605 checked both paths into +0x43c4, X/Y for FastArcTan,
+and entries 25/26 now at retail +0x3a9c. bs3608 #1 removed the glide
+current pin. bv3611 checked all 18004 bytes identical to active3606.
+active3612 reproduced trial3610, 2899/4501, 1602 different, frame
+624, 221 calls, 17 differing dispatch entries. Gain from active3591
+is 23 words, 89 code bytes and two table bytes. Private check_guber
+NONMATCH 16814 code bytes and 129 table bytes, 399 compiled, zero
+retained, 392 D29. bs3607 adjust pins gained no words. Delt is still
+one word late with a nop at +0x43c4. Next try combining a shorter
+height block with the quicksand transfer at +0x44a8.
+
+## December 26 - active3591 ledge angles
+
+bv3579 confirmed the first two gravity branches share +0x394c before
++0x44f8 while retail branches three times to +0x4500. bs3580/81
+explicit arguments and factor variants lost matches. bs3585 #8 and
+bs3588 #0 kept both ledge directions in a GPR, with the traverse
+wall load first. bv3590 confirms grab minus wall, X/Y arguments and
+the idealVec store in each FastArcTan delay slot. Entries 25 and 26
+moved from +0x3a94 to +0x3a98, the traverse wall load. Call counts
+and 19 mismatched dispatch entries unchanged. active3591 reproduced
+trial3589, 2876/4501 words, 1625 different, +12 words and +35 bytes,
+624-byte frame, 18004 bytes. Private check_guber NONMATCH 16903 code
+bytes, 131 table bytes, 399 compiled, zero retained, 392 D29.
+Next check the ledge height branch +0x43bc vs retail +0x43c4 and
+the glide path into that same Delt call.
+
+## December 26 - active3578 centering height
+
+bs3573 #10 removed the below register pin and stored pos before
+the rail test. bv3576 confirms the store and both comparisons, with
+the branch and state load at +0x21bc and +0x21c0 now exact. Other
+register differences offset those gains. active3578 reproduced
+trial3575, three more matching bytes, still 2864/4501 words, frame
+624, same calls and case targets. Private check_guber NONMATCH
+16938 code bytes and 131 table bytes. 399 compiled, zero retained.
+bs3565/66 normalization and bs3577 explicit flags tied or lost.
+bs3571 #1 using 0x3f19999a directly for the attack height shortened
+the function by six words. Follow the shared gravity tail at +0x394c
+before changing the SLOPESLIDE and FALL case boundaries.
+
+## December 26 - rail clamp and centering audit
+
+bv3540/42 confirm the rail clamp uses the incremented timer (48 to
+49 skips the clamp), with motion computed before the rise adjustment.
+bs3541 local position shortened the function. bs3543/44 restored
+size but trial3545 lost two linked words. bs3548 and bs3550..52
+combined with the non-switch branch did no better. bs3555/56 splitting
+the slope height calculation tied at best. bs3558 and bs3562 centering
+argument order did not improve. bs3559/61 sharing vecOne across the
+grind branches added two words. bs3560 pairing that with a shorter
+clamp restored size but shifted hundreds of words. Keep active3531.
+Next inspect the correction normalization after AccelDelt at +0x20c0.
+
+## December 26 - active3531 rail switch
+
+bs3528 #8 kept finish in f0. bv3530 verified the increment, both
+divisions by 48 and the f0 transfer through t0 to the second scale.
+active3531 reproduced trial3529. DoBehavior 2864/4501, 1637 different,
+18004 bytes, frame 624. Four more matching words and 17 more bytes.
+Calls and table targets unchanged. Private check_guber NONMATCH
+16941 bytes, 131 table bytes, 399 compiled, zero retained, 392 D29.
+bs3526 ramp loads and bs3532 staged switch time did not improve.
+bs3537/39 glide descending and shared height variants did not recover
+the one-word shift at +0x43cc. Next investigate the rail clamp at
++0x1b54, where retail keeps switchTime in a1 for the second test.
+
+## December 26 - active3522 grind path length
+
+bs3518 #0 prepared vecOne before subtracting the next path point.
+The default argument preserves the other behaviorLen3 callers.
+active3522 reproduced trial3519, gaining six words and 18 bytes in
+DoBehavior (2860/4501, 18004 bytes). bv3521 checked all saves and
+restores in the 624-byte frame. Calls and dispatch targets unchanged.
+Use frame 624 for subsequent scans. bs3510 forced node offsets and
+bs3513 delayed Z extraction both lost matches. eg3507 explicit roster
+bases lost matches in EndGame. No new scalar assembly.
+
+Private check_guber remains NONMATCH with 16958 differing bytes,
+131 table bytes across the 18 checked tables, 399 compiled, zero
+retained, 392 passing D29. Only Transitions is short by 12 bytes.
+
 ## December 26 - active3497 grind particle velocity
 
 bs3481..84 trig and velocity variants failed to improve linked
