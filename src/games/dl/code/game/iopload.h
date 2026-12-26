@@ -7,6 +7,17 @@ typedef struct { // 0x8
 	/* 0x4 */ int length;
 } datablock;
 
+struct bootwad { // 0x80
+	/* 0x00 */ datablock english;
+	/* 0x08 */ datablock french;
+	/* 0x10 */ datablock german;
+	/* 0x18 */ datablock spanish;
+	/* 0x20 */ datablock italian;
+	/* 0x28 */ datablock hudwad_c[6];
+	/* 0x58 */ datablock boot_plates[4];
+	/* 0x78 */ datablock sram;
+};
+
 enum IOPMODULEFUNCTIONSET {
 	IOPMODULEFUNCTIONSET_NONE = 0,
 	IOPMODULEFUNCTIONSET_SIO2MAN = 1,
