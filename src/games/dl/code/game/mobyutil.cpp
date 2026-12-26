@@ -14,6 +14,8 @@
 #include "partfunc.h"
 #include "guber/LocalHero.h"
 #include "guber/GameController.h"
+#include "guber/GadgetBox.h"
+#include "guber/Vehicle.h"
 
 
 struct MobyClass;
@@ -401,7 +403,254 @@ GAME_SECTION(MB_AddHoloshieldGadgetXP) bool MB_AddHoloshieldGadgetXP()
 	return AddGadgetXP(MyHero->pGadgetBox, 8, (int)xp);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_standardDeath);
+extern int Level __asm__("Level");
+extern int mf_activeMissionIndex __asm__("mf_activeMissionIndex");
+int MF_AllocateXPReward(moby *) __asm__("MF_AllocateXPReward");
+int MF_AllocateBoltReward(moby *) __asm__("MF_AllocateBoltReward");
+void UpgradeGadget(GadgetBox *, s32, moby *, char *, s32, bool) __asm__("UpgradeGadget");
+bool Help_QueueMessageOnce(short, short, int) __asm__("Help_QueueMessageOnce");
+moby *M6298_SpawnMobyWithoutParent(vec4 pos, int numTracers, int bigHealth) __asm__("M6298_SpawnMobyWithoutParent");
+int TN_CalculateAmmoFromEnemies(int killedHp) __asm__("TN_CalculateAmmoFromEnemies");
+void ST_RegisterEnemyKill(int) __asm__("ST_RegisterEnemyKill");
+int MB_SpawnBolts(moby *pMoby, int bolts, int mobyCountMax) __asm__("MB_SpawnBolts");
+extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
+extern float xpMultiplierPerLevel[20] __asm__("D_3DAFE0");
+extern float boltMultiplierPerLevel[20] __asm__("boltMultiplierPerLevel");
+void MB_standardDeath(MobyInstance *pMoby) __asm__("MB_standardDeath");
+
+GAME_SECTION(MB_standardDeath) void MB_standardDeath(MobyInstance *pMoby)
+{
+	TargetVars *pTargetVars;
+	int noMultiplier;
+	int xp;
+	int boltCnt;
+	int bolts;
+	float limitBreak;
+
+	if (g_gameType == 1) {
+		return;
+	}
+	MB_EndColorFlash(pMoby, 0);
+	pTargetVars = MB_getTargetVars(pMoby);
+	if (MB_GetBogeyType(pMoby) & 7) {
+		return;
+	}
+	noMultiplier = 0;
+	if (Level == 1 || Level == 21) {
+		if (mf_activeMissionIndex != 8 && mf_activeMissionIndex != 10 && mf_activeMissionIndex != 11 && mf_activeMissionIndex != 37) {
+			noMultiplier = 1;
+		}
+	}
+	xp = MF_AllocateXPReward(pMoby);
+	if (IsGameInChallengeMode() && !noMultiplier) {
+		xp = (int)(xp * xpMultiplierPerLevel[(Level - 1) % 20]);
+	}
+	if (pTargetVars != 0) {
+		int gadgetId = pTargetVars->weaponThatHurtMeLast;
+		LocalHero *pHero = GB_GetLocalHeroFromSlot(0);
+
+		if (pHero != 0) {
+			int slot;
+
+			if (gadgetId == 200 || gadgetId == -1) {
+				slot = pHero->gadgets[0].id;
+			} else {
+				slot = gadgetId;
+			}
+			xp += (int)(NumModActive(pHero->pGadgetBox, slot, 6) * 0.5f * xp);
+		}
+	}
+	HeroSave.xp += xp;
+	if (IsGameInChallengeMode()) {
+		limitBreak = xp * 1.5f;
+	} else {
+		limitBreak = xp * 0.25f;
+	}
+	if (g_Hero[0]->limitBreakFull == 0) {
+		HeroSave.limitBreak += limitBreak;
+	}
+	if (pTargetVars != 0) {
+		if (pTargetVars->bundleDamage != 0) {
+			int bundle = MB_GetXPBundle(pMoby);
+
+			if (bundle != -1) {
+				MB_AllocateXPBundle(&MB_xpBundle[bundle], xp);
+			}
+		} else if (g_gameType == 0 && g_gameRules == 0) {
+			int gadgetId = MyHero->gadgets[0].id;
+			moby *pGadgetMoby = MyHero->gadgets[0].pMoby;
+			int weapon = pTargetVars->weaponThatHurtMeLast;
+			GadgetDef *pDef;
+			int i;
+
+			if ((unsigned int)(weapon - 2) < 18) {
+				gadgetId = weapon;
+			}
+			pDef = &GadgetBox::GetGadgetDef(gadgetId, 0);
+			if (pDef != 0 && pDef->isWeapon == 0) {
+				gadgetId = MyHero->preemptedGadgets[0];
+			}
+			for (i = 0; i < 4; i++) {
+				if (HeroSave.tempWeapons[i] == gadgetId) {
+					xp = 0;
+				}
+			}
+			pDef = &GadgetBox::GetGadgetDef(gadgetId, 0);
+			if ((unsigned int)(gadgetId - 2) < 18 && pDef->isWeapon != 0 && MyHero->pVehicle == 0 &&
+				!(weapon == 0xff && g_Hero[0]->pVehicle != 0 && g_Hero[0]->pVehicle->pMoby != 0 && g_Hero[0]->pVehicle->pMoby->oClass == 0x263e)) {
+				int upgraded = 0;
+				int show;
+				int later;
+				int none;
+
+				if (gadgetId != 8) {
+					if (!IsWeaponTemp(MyHero, gadgetId)) {
+						upgraded = AddGadgetXP(MyHero->pGadgetBox, gadgetId, xp);
+					}
+				} else {
+					upgraded = MB_AddHoloshieldGadgetXP();
+				}
+				none = weapon == 0xff;
+				show = upgraded;
+				later = 0;
+				if (weapon == 200 || none || MyHero->pVehicle != 0) {
+					later = 1;
+					if (show) {
+						MB_QueueUpgradeScene(gadgetId);
+					}
+				} else {
+					int queued = MB_CheckQueuedUpgradeScene(gadgetId);
+
+					show = (show != 0) | (queued != 0);
+				}
+				if (show && !later) {
+					UpgradeGadget(MyHero->pGadgetBox, gadgetId, pGadgetMoby, (char *)&MyHero->noWeaponSwitching, 0, MyHero->pVehicle == 0);
+				}
+			}
+		} else {
+			int weapon = pTargetVars->weaponThatHurtMeLast;
+			int first = 0;
+			int none = weapon == 0xff;
+			int i;
+
+			if (g_gameType == 0 && g_gameRules == 1) {
+				int j;
+
+				for (j = 0; j < gNumLocalHeroes[0]; j++) {
+					int gadgetId = GB_GetLocalHeroFromSlot(j)->gadgets[0].id;
+					GadgetDef *pDef = &GadgetBox::GetGadgetDef(gadgetId, 0);
+
+					if (weapon == gadgetId && pDef != 0 && pDef->isWeapon != 0 && weapon >= 2 && weapon < 20) {
+						first = j;
+						break;
+					}
+				}
+			}
+			for (i = first; !none && i < gNumLocalHeroes[0]; i++) {
+				LocalHero *pHero = GB_GetLocalHeroFromSlot(i);
+				int gadgetId = pHero->gadgets[0].id;
+				moby *pGadgetMoby = pHero->gadgets[0].pMoby;
+				GadgetDef *pDef;
+				int holoshield = 8;
+
+				if ((unsigned int)(weapon - 2) < 18) {
+					gadgetId = weapon;
+				}
+				pDef = &GadgetBox::GetGadgetDef(gadgetId, 0);
+				if (pDef != 0 && pDef->isWeapon == 0) {
+					gadgetId = pHero->preemptedGadgets[0];
+				}
+				pDef = &GadgetBox::GetGadgetDef(gadgetId, 0);
+				if ((unsigned int)(gadgetId - 2) < 18 && pDef != 0 && pDef->isWeapon != 0 && !IsWeaponTemp(MyHero, gadgetId)) {
+					if (gadgetId == holoshield && MB_AddHoloshieldGadgetXP()) {
+						UpgradeGadget(pHero->pGadgetBox, 8, pGadgetMoby, (char *)&pHero->noWeaponSwitching, pHero->mpIndex, 1);
+					} else if (AddGadgetXP(pHero->pGadgetBox, gadgetId, xp)) {
+						UpgradeGadget(pHero->pGadgetBox, gadgetId, pGadgetMoby, (char *)&pHero->noWeaponSwitching, pHero->mpIndex, 1);
+					}
+				}
+			}
+		}
+	}
+	boltCnt = 4;
+	switch (pMoby->oClass) {
+	case 0x99c:
+	case 0x2051:
+	case 0x23ff:
+	case 0x253b:
+	case 0x2695:
+	case 0x26e0:
+		boltCnt = 3;
+		break;
+	case 0x246d:
+	case 0x24d3:
+	case 0x2570:
+		boltCnt = 8;
+		break;
+	case 0x20a1:
+	case 0x24f9:
+	case 0x26e1:
+		boltCnt = 9;
+		break;
+	case 0x20b5:
+	case 0x20be:
+	case 0x24ba:
+	case 0x2510:
+		boltCnt = 12;
+		break;
+	case 0x205c:
+	case 0x20c4:
+	case 0x20ec:
+		boltCnt = 10;
+		break;
+	}
+	bolts = MF_AllocateBoltReward(pMoby);
+	if (!noMultiplier && IsGameInChallengeMode()) {
+		bolts = (int)(bolts * boltMultiplierPerLevel[(Level - 1) % 20]);
+		Help_QueueMessageOnce(0x297b, 0x2f2, 2);
+	}
+	if (g_gameType != 1 && pTargetVars != 0) {
+		int weapon = pTargetVars->weaponThatHurtMeLast;
+		LocalHero *pHero = GB_GetLocalHeroFromSlot(0);
+		int luck;
+
+		bolts = (int)(bolts * ((HeroSave.boltMultLevel + 1) + NumModActive(pHero->pGadgetBox, weapon, 7) * 0.5f));
+		luck = NumModActive(pHero->pGadgetBox, weapon, 8);
+		if (MB_randRange(0.0f, 1.0f) < luck * 0.1f) {
+			M6298_SpawnMobyWithoutParent(pMoby->pos, 3, 0);
+		}
+	} else {
+		bolts = HeroSave.boltMultLevel * bolts + bolts;
+	}
+	HeroSave.boltDeficit = MB_SpawnBolts(pMoby, bolts + HeroSave.boltDeficit, boltCnt);
+	if (pTargetVars != 0) {
+		int *pInterface = MobyGetInterface(0x2102, 0x11, 0xc);
+
+		if (!(pInterface != 0 && pInterface[2] != 0 && ((int (*)())pInterface[2])())) {
+			int ammo = TN_CalculateAmmoFromEnemies(pTargetVars->maxHitPoints);
+			int i;
+			int *pAmmoInterface = MobyGetInterface(0xae0, 0, 4);
+
+			if (pAmmoInterface != 0 && pAmmoInterface[0] != 0) {
+				for (i = 0; i < ammo; i++) {
+					((void (*)(vec4 *, int, int))pAmmoInterface[0])(&pMoby->pos, -1, -1);
+				}
+			}
+		}
+	}
+	if (pMoby->oClass == 0x20ec) {
+		/* the class 0x20ec pvars hold the index of the moby whose pvars say which kill to count */
+		MobyInstance *pOther = MobyInstances + *(int *)((char *)pMoby->pVar + 0x1c0);
+
+		if (*((unsigned char *)pOther->pVar + 0x224) != 0) {
+			ST_RegisterEnemyKill(0x2722);
+		} else {
+			ST_RegisterEnemyKill(0x2039);
+		}
+	} else if (pMoby->oClass != 0x213a && pMoby->oClass != 0x213b) {
+		ST_RegisterEnemyKill(pMoby->oClass);
+	}
+	MB_HandleBoltMultiplier();
+}
 
 GAME_SECTION(MB_BundleDamage) int MB_BundleDamage(moby *pMoby, unsigned int gadgetId, float damage, int index)
 {
@@ -4791,8 +5040,6 @@ GAME_SECTION(Bot_GetGlobalComm) Bot_Communication *Bot_GetGlobalComm()
 	return &Bot_Comm_Instance;
 }
 
-extern int Level __asm__("Level");
-extern int mf_activeMissionIndex __asm__("mf_activeMissionIndex");
 void GUI_SetHudPanelVisibility(int, int, bool) __asm__("GUI_SetHudPanelVisibility");
 void Bot_ResetGlobalComm() __asm__("Bot_ResetGlobalComm");
 /* Not byte-exact yet: 29 instruction words differ from retail (register allocation/scheduling only). */
