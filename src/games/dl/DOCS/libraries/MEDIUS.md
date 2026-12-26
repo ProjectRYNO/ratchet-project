@@ -101,6 +101,31 @@ Use them for EE kernel and libcdvd calls (`kernel.h`: `ee_sema_t`, `CreateSema`,
 (`sceDevctl`, `sceScfGetLocalTimefromRTC`) are declared in `code/sdk/sce_missing.h`.
 Add new ones there rather than in individual files.
 
+## Medius batch 83 (2026-12-26)
+
+**1,375 Medius functions now compile to exact retail bytes** (1,353 after batch 82): all 22
+remaining non-padding `INCLUDE_ASM` functions are compiled, leaving only the 72 padding
+fragments. The Medius load segment has 0 differing bytes of 647,072.
+
+| Module | Added |
+| --- | --- |
+| `StreamMedia/src/codec.c` | EncodeData |
+| `dme_client/src/DmeGameFind.c` | OnReceivedLANFindReply |
+| `dme_client/src/DmeLocal.c` | NetIInitialize, NetCreateP2PInfo, NetConnect_ClientServerTCP, NetConnect_PeerToPeerUDP, NetIHostPeerToPeer |
+| `dme_client/src/DmeMessage.c` | PingPacketHandler |
+| `dme_object/src/DmeObjectLocal.c` | NetIRequestObjectPrivateOwnership, NetIReleaseObjectPrivateOwnership, ElementErrorExceedsThreshold, SendClientDataStreams, DmeObjectResolveInterface |
+| `dme_object/src/DmeObjectMessage.c` | FieldUpdatePacketHandler |
+| `dme_object/src/DmeObjectRegister.c` | NetIObjectField |
+| `rt_libnet/ee/src/libnetb.c` | sceBInetSendTo |
+| `rt_msg/src/rt_msg_client/rt_msg_client.c` | FUN_01ec6770, FUN_01ec7368 |
+| `rt_udp/src/rt_p2p.c` | rt_p2p_incoming_peer, rt_p2p_connect, rt_p2p_send_overlay |
+| `rt_udp/src/rt_udp.c` | rt_udp_send |
+
+The new jump-table and constant slots are the DmeLocal table at `0x00195E70`, the two
+rt_msg_client tables at `0x00197A98` and `0x00197AC4`, the ElementErrorExceedsThreshold table at
+`0x00197BE0`, and its double constant at `0x00197C20`. NetIReleaseObjectPrivateOwnership calls the
+existing RemoteObjectUpdate body in the same module.
+
 ## Medius batch 82 (2026-12-16)
 
 No new matches; totals stay at batch 81 (1,353 compile, 22 non-padding `INCLUDE_ASM`). Nothing
