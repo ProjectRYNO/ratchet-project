@@ -403,26 +403,6 @@ GAME_SECTION(FontClampScale) void FontClampScale(int clamp)
 	fontClampScale = clamp;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrint);
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrint___dupe2);
-
-GAME_SECTION(FontSetWindow) void FontSetWindowData(fontWindow_t *w, int a, int b, int c, int d, int e, int f, int g, int h)
-{
-	w->x = a;
-	w->y = b;
-	w->w = c;
-	w->h = d;
-	w->a = e;
-	w->b = f;
-	w->e = g;
-	w->f = h;
-	w->c = 0;
-	w->d = 0;
-	w->g = 0;
-	w->h2 = 0;
-}
-
 extern int gameMode __asm__("gameMode");
 extern SCRN Scrn __asm__("Scrn");
 unsigned char g_EnableOneToOne __asm__("D_21ECEC") GAME_GP_DATA = 0;
@@ -454,6 +434,451 @@ static inline int fpwKerning(alFontKerning *k, int next)
 		}
 	}
 	return value;
+}
+
+struct FXRegistrySystemInternal;
+void ZAddGSRegister(FXRegistrySystemInternal *, unsigned int, unsigned long, int) __asm__("ZAddGSRegister");
+/* FXReg seen as a data-less struct so its address is an la macro (lui/addiu same register) */
+struct fxRegistry { };
+extern fxRegistry FXReg __asm__("FXReg");
+unsigned long ConstructEffectTex0(int, int, int, int, int) __asm__("ConstructEffectTex0");
+bool DrawSpriteFont(float, float, float, float, int, int, int, int, unsigned long, unsigned long, int) __asm__("DrawSpriteFont");
+bool DrawSpriteFontWithShadow(float sc_x, float sc_y, float sc_w, float sc_h, float shd_x, float shd_y, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long rgba, unsigned long shd_rgba, unsigned long tex0, int one_to_one) __asm__("DrawSpriteFontWithShadow");
+extern u128 GIFtag_FontSprite __asm__("GIFtag_FontSprite");
+extern unsigned char *vu1_bufPtr __asm__("vu1_bufPtr");
+
+GAME_SECTION(FontPrint) void FontPrint(float x, float y, unsigned long rgba, char *s, int length, float scale_x, float scale_y, int alignment, bool enable_drop_shadow, unsigned long drop_shadow_color, float drop_shadow_x_offset, float drop_shadow_y_offset)
+{
+	unsigned char *text = (unsigned char *)s;
+	int character_index;
+	int next_index;
+	int i;
+	int keep_printing;
+	int first_letter;
+	int active_page;
+	int sprite_cnt;
+	int one_to_one;
+	int active_rgba;
+	int width;
+	int height;
+	unsigned long tex0;
+	float metrics_scale_x;
+	float metrics_scale_y;
+	float kern;
+	float advance;
+	unsigned char *packet;
+	unsigned int *metric;
+
+	metrics_scale_x = scale_x * 0.25f;
+	metrics_scale_y = scale_y * 0.25f;
+	active_rgba = rgba;
+	keep_printing = 1;
+	first_letter = 1;
+	kern = 0.0f;
+	active_page = -1;
+	tex0 = 0;
+	one_to_one = 0;
+	if (scale_x == 1.0f && scale_y == 1.0f && g_EnableOneToOne) {
+		one_to_one = 1;
+	} else if (fontClampScale) {
+		scale_x = (float)(int)(scale_x * 10.0f + 0.5f) / 10.0f;
+		scale_y = (float)(int)(scale_y * 10.0f + 0.5f) / 10.0f;
+	}
+	LoadFontToGS();
+	ZAddGSRegister((FXRegistrySystemInternal *)&FXReg, 0x47, 0x33001, 0);
+	if (s_FontRGBAWindow == 0) {
+		s_FontRGBATable[0] = rgba;
+	}
+	switch (alignment) {
+	case 0:
+		break;
+	case 1:
+		x -= (float)(FontStringLength(s, length, scale_x) >> 1);
+		break;
+	case 2:
+		x -= (float)FontStringLength(s, length, scale_x);
+		break;
+	case 3:
+		y -= (float)(FontStringHeight(s, length, scale_y) >> 1);
+		break;
+	case 4:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)(width >> 1);
+		y -= (float)(height >> 1);
+		break;
+	case 5:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)width;
+		y -= (float)(height >> 1);
+		break;
+	case 6:
+		y -= (float)FontStringHeight(s, length, scale_y);
+		break;
+	case 7:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		y -= (float)height;
+		x -= (float)(width >> 1);
+		break;
+	case 8:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)width;
+		y -= (float)height;
+		break;
+	}
+	packet = vu1_bufPtr;
+	sprite_cnt = 0;
+	vu1_bufPtr = packet + 0x20;
+	for (i = 0; keep_printing && i != length; i++) {
+		if (text[i] == 0) {
+			keep_printing = 0;
+		} else if (text[i] >= 8 && text[i] < 16) {
+			if (fontColorsEnabled) {
+				active_rgba = (rgba & 0xff000000) | (s_FontRGBATable[text[i] - 8] & 0xffffff);
+			}
+		} else if (text[i] == 0x20) {
+			x += (float)(((((unsigned int *)g_FontMetrics)[0x20 * 2 + 1] >> 29) + 2) & 0xfc) * metrics_scale_x
+				+ (float)((((unsigned int *)g_FontMetrics)[0x20 * 2 + 1] >> 23) & 0x3f) * scale_x;
+			kern = 0.0f;
+		} else {
+			float pre;
+			float sc_w;
+			float sc_h;
+			float drop;
+			int row;
+			int drawn;
+			int left;
+			int top;
+
+			i += GetCharacterIndex(text, i, &character_index);
+			metric = (unsigned int *)g_FontMetrics + character_index * 2;
+			if (metric[1] & 0x1f800000) {
+				if (character_index < 0x20 && fontColorsEnabled) {
+					int alpha = (unsigned int)active_rgba >> 24;
+
+					if (alpha >= 0x41) {
+						rgba = 0x80c0c0c0;
+					} else if (alpha > 0x20) {
+						alpha = (alpha - 0x20) * 3 + 0x20;
+						rgba = (alpha << 24) | 0xc0c0c0;
+					} else {
+						rgba = (active_rgba & 0xff000000) | 0xc0c0c0;
+					}
+				} else {
+					rgba = active_rgba;
+				}
+				if ((*(unsigned short *)metric & 0xf) != active_page) {
+					FontFileHeader *font;
+					int page;
+					int palette;
+
+					active_page = *(unsigned short *)metric & 0xf;
+					font = (FontFileHeader *)g_Font;
+					page = (unsigned char)font->page_palette_map[active_page][0];
+					palette = (unsigned char)font->page_palette_map[active_page][1];
+					tex0 = ConstructEffectTex0(((int *)g_FontTableAPtr)[page], ((int *)g_FontTableBPtr)[palette], font->page_sizes[page][0], font->page_sizes[page][1],
+						(unsigned char)font->page_types[page]);
+				}
+				sc_w = (float)((metric[1] >> 23) & 0x3f) * scale_x;
+				sc_h = (float)((metric[1] >> 17) & 0x3f) * scale_y;
+				pre = (float)(int)(((metric[0] >> 25) + 2) & 0xfc) * metrics_scale_x;
+				advance = (kern + (float)(((metric[1] >> 29) + 2) & 0xfc)) * metrics_scale_x + (float)((metric[1] >> 23) & 0x3f) * scale_x;
+				row = metric[1] >> 9;
+				row &= 0xff;
+				if (row < 0x80) {
+					drop = (float)row * metrics_scale_y;
+				} else {
+					drop = ((float)row - 256.0f) * metrics_scale_y;
+				}
+				if (first_letter == 0) {
+					x -= pre;
+				} else {
+					first_letter = 0;
+				}
+				top = (int)(y + drop + 0.5f);
+				left = (int)(x + kern * metrics_scale_x + 0.5f);
+				if (character_index >= 0x21 && enable_drop_shadow) {
+					drawn = DrawSpriteFontWithShadow((float)left, (float)top, sc_w, sc_h, drop_shadow_x_offset, drop_shadow_y_offset, (metric[0] >> 16) & 0x1ff, metric[1] & 0x1ff,
+						(metric[1] >> 23) & 0x3f, (metric[1] >> 17) & 0x3f, rgba, drop_shadow_color, tex0, one_to_one);
+					if (drawn) {
+						sprite_cnt += 2;
+					}
+				} else {
+					drawn = DrawSpriteFont((float)left, (float)top, sc_w, sc_h, (metric[0] >> 16) & 0x1ff, metric[1] & 0x1ff, (metric[1] >> 23) & 0x3f, (metric[1] >> 17) & 0x3f,
+						rgba, tex0, one_to_one);
+					if (drawn) {
+						sprite_cnt += 1;
+					}
+				}
+				x += advance;
+				kern = 0.0f;
+				if ((metric[0] & 0xfff0) && i != length) {
+					GetCharacterIndex(text, i + 1, &next_index);
+					if (next_index != 0) {
+						kern = (float)fpwKerning((alFontKerning *)((unsigned int)g_FontKerning + ((metric[0] >> 2) & 0x3ffc)), next_index);
+					}
+				}
+			}
+		}
+	}
+	if (sprite_cnt != 0) {
+		int size = ((vu1_bufPtr - packet) >> 4) - 1;
+
+		((unsigned int *)packet)[1] = 0;
+		((unsigned int *)packet)[2] = 0;
+		((unsigned int *)packet)[0] = size | 0x10000000;
+		((unsigned int *)packet)[3] = size | 0x50000000;
+		*(u128 *)(packet + 0x10) = GIFtag_FontSprite;
+		((unsigned int *)packet)[4] = sprite_cnt | 0x8000;
+		ZAddGSRegister((FXRegistrySystemInternal *)&FXReg, 8, 5, 1);
+	} else {
+		vu1_bufPtr -= 0x20;
+	}
+}
+
+bool DrawSpriteFontGouraud(float sc_x, float sc_y, float sc_w, float sc_h, int tx_u, int tx_v, int tx_w, int tx_h, unsigned long *rgba, unsigned long tex0, int one_to_one) __asm__("DrawSpriteFontGouraud");
+extern u128 GIFtag_FontSpriteGr __asm__("GIFtag_FontSpriteGr");
+void FontPrint(float x, float y, unsigned long *rgba, char *s, int length, float scale_x, float scale_y, int alignment, bool enable_drop_shadow, unsigned long drop_shadow_color, float drop_shadow_x_offset, float drop_shadow_y_offset) __asm__("FontPrint___dupe2");
+
+/* the four corner colours of a gradient glyph */
+typedef struct fpCorners {
+	/* 0x00 */ int rgba[4];
+} fpCorners_t;
+
+/* Not byte-exact yet: 11 instruction words differ, retail stores enable_drop_shadow to the stack before copying the corner colours */
+GAME_SECTION(FontPrint___dupe2) void FontPrint(float x, float y, unsigned long *rgba, char *s, int length, float scale_x, float scale_y, int alignment, bool enable_drop_shadow, unsigned long drop_shadow_color, float drop_shadow_x_offset, float drop_shadow_y_offset)
+{
+	unsigned char *text = (unsigned char *)s;
+	fpCorners_t active_rgba;
+	fpCorners_t base_rgba;
+	unsigned long shd_rgba[4];
+	int character_index;
+	int next_index;
+	int keep_printing;
+	int first_letter;
+	int active_page;
+	unsigned long tex0;
+	int one_to_one;
+	int width;
+	int height;
+	int i;
+	int sprite_cnt;
+	unsigned char *packet;
+	unsigned int *metric;
+	float metrics_scale_x;
+	float metrics_scale_y;
+	float kern;
+	float sc_w;
+	float sc_h;
+	float advance;
+	float pre;
+	float drop;
+
+	metrics_scale_x = scale_x * 0.25f;
+	metrics_scale_y = scale_y * 0.25f;
+	base_rgba.rgba[0] = rgba[0];
+	base_rgba.rgba[1] = rgba[1];
+	base_rgba.rgba[2] = rgba[2];
+	base_rgba.rgba[3] = rgba[3];
+	active_rgba = base_rgba;
+	keep_printing = 1;
+	first_letter = 1;
+	kern = 0.0f;
+	active_page = -1;
+	tex0 = 0;
+	shd_rgba[0] = drop_shadow_color;
+	shd_rgba[1] = drop_shadow_color;
+	shd_rgba[2] = drop_shadow_color;
+	shd_rgba[3] = drop_shadow_color;
+	one_to_one = 0;
+	if (scale_x == 1.0f && scale_y == 1.0f && g_EnableOneToOne) {
+		one_to_one = 1;
+	} else if (fontClampScale) {
+		scale_x = (float)(int)(scale_x * 10.0f + 0.5f) / 10.0f;
+		scale_y = (float)(int)(scale_y * 10.0f + 0.5f) / 10.0f;
+	}
+	LoadFontToGS();
+	ZAddGSRegister((FXRegistrySystemInternal *)&FXReg, 0x47, 0x33001, 0);
+	if (s_FontRGBAWindow == 0) {
+		s_FontRGBATable[0] = rgba[0];
+	}
+	switch (alignment) {
+	case 0:
+		break;
+	case 1:
+		x -= (float)(FontStringLength(s, length, scale_x) >> 1);
+		break;
+	case 2:
+		x -= (float)FontStringLength(s, length, scale_x);
+		break;
+	case 3:
+		y -= (float)(FontStringHeight(s, length, scale_y) >> 1);
+		break;
+	case 4:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)(width >> 1);
+		y -= (float)(height >> 1);
+		break;
+	case 5:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)width;
+		y -= (float)(height >> 1);
+		break;
+	case 6:
+		y -= (float)FontStringHeight(s, length, scale_y);
+		break;
+	case 7:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		y -= (float)height;
+		x -= (float)(width >> 1);
+		break;
+	case 8:
+		width = FontStringLength(s, length, scale_x);
+		height = FontStringHeight(s, length, scale_y);
+		x -= (float)width;
+		y -= (float)height;
+		break;
+	}
+	packet = vu1_bufPtr;
+	sprite_cnt = 0;
+	vu1_bufPtr = packet + 0x20;
+	for (i = 0; keep_printing && i != length; i++) {
+		if (text[i] == 0) {
+			keep_printing = 0;
+		} else if (text[i] >= 8 && text[i] < 16) {
+			if (fontColorsEnabled) {
+				int k;
+
+				for (k = 0; k < 4; k++) {
+					active_rgba.rgba[k] = (int)(rgba[k] & 0xff000000) | (s_FontRGBATable[text[i] - 8] & 0xffffff);
+				}
+			}
+		} else if (text[i] == 0x20) {
+			x += (float)(((((unsigned int *)g_FontMetrics)[0x20 * 2 + 1] >> 29) + 2) & 0xfc) * metrics_scale_x
+				+ (float)((((unsigned int *)g_FontMetrics)[0x20 * 2 + 1] >> 23) & 0x3f) * scale_x;
+			kern = 0.0f;
+		} else {
+			i += GetCharacterIndex(text, i, &character_index);
+			metric = (unsigned int *)g_FontMetrics + character_index * 2;
+			if (metric[1] & 0x1f800000) {
+				int row;
+				float draw_x;
+				float draw_y;
+				int left;
+				int top;
+				int shd_left;
+				int shd_top;
+
+				if (character_index < 0x20) {
+					int k;
+
+					for (k = 0; k < 4; k++) {
+						int alpha = (unsigned int)active_rgba.rgba[k] >> 24;
+
+						if (alpha >= 0x41) {
+							rgba[k] = 0x80c0c0c0;
+						} else if (alpha >= 0x21) {
+							alpha = (alpha - 0x20) * 3 + 0x20;
+							rgba[k] = (int)((alpha << 24) | 0xc0c0c0);
+						} else {
+							rgba[k] = (unsigned int)((active_rgba.rgba[k] & 0xff000000) | 0xc0c0c0);
+						}
+					}
+				} else {
+					int k;
+
+					for (k = 0; k < 4; k++) {
+						rgba[k] = active_rgba.rgba[k];
+					}
+				}
+				if ((*(unsigned short *)metric & 0xf) != active_page) {
+					FontFileHeader *font;
+					int page;
+					int palette;
+
+					active_page = *(unsigned short *)metric & 0xf;
+					font = (FontFileHeader *)g_Font;
+					page = (unsigned char)font->page_palette_map[active_page][0];
+					palette = (unsigned char)font->page_palette_map[active_page][1];
+					tex0 = ConstructEffectTex0(((int *)g_FontTableAPtr)[page], ((int *)g_FontTableBPtr)[palette], font->page_sizes[page][0], font->page_sizes[page][1],
+						(unsigned char)font->page_types[page]);
+				}
+				sc_w = (float)((metric[1] >> 23) & 0x3f) * scale_x;
+				sc_h = (float)((metric[1] >> 17) & 0x3f) * scale_y;
+				pre = (float)(int)(((metric[0] >> 25) + 2) & 0xfc) * metrics_scale_x;
+				advance = (kern + (float)(((metric[1] >> 29) + 2) & 0xfc)) * metrics_scale_x + (float)((metric[1] >> 23) & 0x3f) * scale_x;
+				row = metric[1] >> 9;
+				row &= 0xff;
+				if (row < 0x80) {
+					drop = (float)row * metrics_scale_y;
+				} else {
+					drop = ((float)row - 256.0f) * metrics_scale_y;
+				}
+				if (first_letter == 0) {
+					x -= pre;
+				} else {
+					first_letter = 0;
+				}
+				draw_x = x + kern * metrics_scale_x;
+				draw_y = y + drop;
+				left = (int)(draw_x + 0.5f);
+				top = (int)(draw_y + 0.5f);
+				shd_left = (int)(draw_x + drop_shadow_x_offset + 0.5f);
+				shd_top = (int)(draw_y + drop_shadow_y_offset + 0.5f);
+				if (character_index >= 0x21 && enable_drop_shadow) {
+					if (DrawSpriteFontGouraud((float)shd_left, (float)shd_top, sc_w, sc_h, (metric[0] >> 16) & 0x1ff, metric[1] & 0x1ff,
+							(metric[1] >> 23) & 0x3f, (metric[1] >> 17) & 0x3f, shd_rgba, tex0, one_to_one)) {
+						sprite_cnt++;
+					}
+				}
+				x += advance;
+				if (DrawSpriteFontGouraud((float)left, (float)top, sc_w, sc_h, (metric[0] >> 16) & 0x1ff, metric[1] & 0x1ff,
+						(metric[1] >> 23) & 0x3f, (metric[1] >> 17) & 0x3f, rgba, tex0, one_to_one)) {
+					sprite_cnt++;
+				}
+				kern = 0.0f;
+				if ((metric[0] & 0xfff0) && i != length) {
+					GetCharacterIndex(text, i + 1, &next_index);
+					if (next_index != 0) {
+						kern = (float)fpwKerning((alFontKerning *)((unsigned int)g_FontKerning + ((metric[0] >> 2) & 0x3ffc)), next_index);
+					}
+				}
+			}
+		}
+	}
+	if (sprite_cnt != 0) {
+		((unsigned int *)packet)[0] = (sprite_cnt * 8 + 1) | 0x10000000;
+		((unsigned int *)packet)[1] = 0;
+		((unsigned int *)packet)[2] = 0;
+		((unsigned int *)packet)[3] = (sprite_cnt * 8 + 1) | 0x50000000;
+		*(u128 *)(packet + 0x10) = GIFtag_FontSpriteGr;
+		((unsigned int *)packet)[4] = sprite_cnt | 0x8000;
+		ZAddGSRegister((FXRegistrySystemInternal *)&FXReg, 8, 5, 0);
+	} else {
+		vu1_bufPtr -= 0x20;
+	}
+}
+
+GAME_SECTION(FontSetWindow) void FontSetWindowData(fontWindow_t *w, int a, int b, int c, int d, int e, int f, int g, int h)
+{
+	w->x = a;
+	w->y = b;
+	w->w = c;
+	w->h = d;
+	w->a = e;
+	w->b = f;
+	w->e = g;
+	w->f = h;
+	w->c = 0;
+	w->d = 0;
+	w->g = 0;
+	w->h2 = 0;
 }
 
 GAME_SECTION(FontPrintWindow) void FontPrintWindow(FontWindow *window, unsigned long rgba, char *s, int length, float scale_x, float scale_y, unsigned long drop_shadow_rgba)

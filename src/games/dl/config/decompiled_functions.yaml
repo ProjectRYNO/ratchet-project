@@ -757,6 +757,8 @@ functions:
   Transition_LoadWad: 0x004F2728
   FontPrintWindow: 0x00455E78
   FontPrintWindowList: 0x00456918
+  FontPrint: 0x00454A70
+  FontPrint___dupe2: 0x004553D8
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11591,6 +11593,8 @@ rodata:
       - {object: game/move, function: MB_HandleDeath, section: .game_MB_HandleDeath.rodata, start: 0x003D0F20, end: 0x003D0F3C}
       - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata, start: 0x003D0FA0, end: 0x003D0FB4}
       - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata.1, start: 0x003D0FC0, end: 0x003D0FD4}
+      - {object: game/fonts, function: FontPrint, section: .game_FontPrint.rodata, start: 0x003D04F0, end: 0x003D0514}
+      - {object: game/fonts, function: FontPrint___dupe2, section: .game_FontPrint___dupe2.rodata, start: 0x003D0520, end: 0x003D0544}
       - {object: game/bmain, function: UpdateBoot, section: .game_UpdateBoot.rodata, start: 0x003CFAD0, end: 0x003CFAF4}
       - {object: game/draw, function: BuildOcclVisibility, section: .game_BuildOcclVisibility.rodata, start: 0x003CFFD0, end: 0x003CFFE4}
       - {object: game/music, function: music_Update, section: .game_music_Update.rodata, start: 0x003D0F40, end: 0x003D0F54}
