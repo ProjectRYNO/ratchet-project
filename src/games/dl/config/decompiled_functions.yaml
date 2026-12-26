@@ -743,6 +743,8 @@ functions:
   InitSnowParticles: 0x0046FD40
   MB_TrackMoby_OneFrame: 0x00478018
   mode_sceneUnInit: 0x004E5C10
+  mode_sceneInit: 0x004E5638
+  mode_doChange: 0x0047EFA8
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11617,6 +11619,8 @@ rodata:
       - {object: game/guber/HeroTransitions, function: Transitions, section: .game_Transitions.rodata, start: 0x003d4520, end: 0x003d4788}
       - {object: game/missionload, function: UpdateMissionLoad, section: .game_UpdateMissionLoad.rodata, start: 0x003D34E0, end: 0x003D34FC}
       - {object: game/mode_level, function: MODELEVEL_HandleOcclusionExceptions, section: .game_MODELEVEL_HandleOcclusionExceptions.rodata, start: 0x003D0E30, end: 0x003D0E7C}
+      - {object: game/mode_level, function: mode_doChange, section: .game_mode_doChange.rodata, start: 0x003D0E80, end: 0x003D0EC4}
+      - {object: game/mode_level, function: mode_doChange, section: .game_mode_doChange.rodata.1, start: 0x003D0ED0, end: 0x003D0F14}
       - {object: game/actuator, function: actuator_CalcPower, section: .game_actuator_CalcPower.rodata, start: 0x003CFF50, end: 0x003CFF68}
       - {object: game/camera, function: Camera_ActivationCheckPriority, section: .game_Camera_ActivationCheckPriority.rodata, start: 0x003CFF70, end: 0x003CFF90}
       - {object: game/pause, function: GetFormattedPlanetName, section: .game_GetFormattedPlanetName.rodata, start: 0x003D1160, end: 0x003D11C4}

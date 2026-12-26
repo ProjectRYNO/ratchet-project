@@ -1,3 +1,5 @@
+// GAME_EXTRA_FLAGS: -ffast-math
+/* retail mode_level was built with -ffast-math (OpenRAC cflags); mode_doChange uses min.s */
 #include "common.h"
 #include "game_section.h"
 #include "wad.h"
@@ -23,7 +25,8 @@ extern char *rmc_callback_flag __asm__("rmc_callback_flag");
 extern int screenMode __asm__("screenMode");
 extern int pendingScreenMode __asm__("pendingScreenMode");
 extern int *gNumLocalHeroes __asm__("gNumLocalHeroes");
-extern int LevelChunk __asm__("LevelChunk");
+/* unsized, so its address is set up apart from the load, as retail does */
+extern int LevelChunk[] __asm__("LevelChunk");
 extern unsigned char InEndgame __asm__("InEndgame");
 extern float SceneScreenFade __asm__("SceneScreenFade");
 extern float ScreenFade[2] __asm__("ScreenFade");
@@ -86,7 +89,156 @@ GAME_SECTION(MODELEVEL_HandleOcclusionExceptions) void MODELEVEL_HandleOcclusion
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mode_level", mode_doChange);
+GAME_SECTION(mode_doChange) void mode_doChange()
+{
+	int fail;
+	float fadeIdeal;
+	float fade;
+	int id;
+	int i;
+	void *masterMoby;
+
+	if (g_gameType == 0) WPN_KillAllSoundsForPendingScene(0);
+	lastGameMode = gameMode;
+	if (pendingGameMode == -2) return;
+	if (modeRequestDelayCounter > 0) {
+		modeRequestDelayCounter--;
+		return;
+	}
+	if (g_gameType == 0 && gameMode == 0) MCSTATE_GetState();
+	switch (gameMode) {
+	case 0:
+		break;
+	case 3:
+		if (pendingGameMode != 4 || rmc_arg0 == 7) Mode_PauseUnInit();
+		break;
+	case 4:
+		mode_freezeUnInit();
+		break;
+	case 1:
+		mode_movieUnInit();
+		goto reset;
+	case 2:
+		if (g_gameType != 0) break;
+		mode_sceneUnInit();
+	reset:
+		VC.xratio = 0.62f;
+		Camera_SetFov(1.11002934f, 0.005f, 0.2f, 0.0f, 0, 0, 3);
+		UpdateViewContext();
+		break;
+	case 7:
+		UnInitModeGadgetPuzzle();
+		break;
+	case 8:
+		WPN_UpgradeModeUnInit();
+		break;
+	case 10:
+		mode_lobbyUnInit();
+		break;
+	case 9:
+		mode_creditsUnInit();
+		break;
+	case 15:
+		screenMode = *gNumLocalHeroes - 1;
+		ResetTieLightingCache();
+		GUI_SetMap(Level, LevelChunk[0]);
+		break;
+	case 16:
+		break;
+	}
+	RefreshPauseModeCoolDown(10);
+	fail = 0;
+	switch (pendingGameMode) {
+	case 3:
+		if (g_gameType != 0) {
+			fail = 0;
+			break;
+		}
+		if (lastGameMode != 4 || GetLastFreezeDialogType() == 7 || (lastGameMode == 4 && GetLastFreezeDialogType() == 10) || InEndgame) Mode_PauseInit(rmc_arg0);
+	case 0:
+		fail = 0;
+		break;
+	case 4:
+		mode_freezeInit(rmc_arg0, rmc_arg1);
+		break;
+	case 1:
+		mode_movieInit(rmc_arg1);
+		fail = 0;
+		break;
+	case 2:
+		if (gameMode == 1 || gameMode == 2) goto enter;
+		if (Scene.pre_init == 0) {
+			Scene.pre_init = 1;
+			if (ScreenFade[0] > SceneScreenFade) SceneScreenFade = ScreenFade[0];
+			music_Pause(0);
+			music_Sync(0);
+			if (SceneScreenFade < 0.25f) {
+				id = GetMovieOffset(rmc_arg0);
+				if (g_wad.levelscene.scenes[id].mobyload.length > 0) {
+					if (Music.loading) music_Sync(1);
+					VU1_setBufSizeByLevel();
+					vu1_bufSize -= 0x1000;
+					LoadAsync(0, (char *)MemSlots.vu1_chain[0] + vu1_bufSize, g_wad.levelscene.scenes[id].mobyload.offset + g_wad.levelscene.sector, 1, &g_wad.levelscene.hsize, 0, 0);
+				}
+			}
+		}
+		fadeIdeal = 1.1f;
+		Delt(&SceneScreenFade, fadeIdeal, 0.050000004f);
+		{
+			/* fake match (register allocation): retail keeps the fade in $f0 and the 1.0 in $f1 */
+			register float level __asm__("$f0") = SceneScreenFade;
+			fade = level <? 1.0f;
+		}
+		ScreenFade[0] = fade;
+		ScreenFade[1] = fade;
+		for (i = 5; i >= 0; i--) gFadeVolumes[i] = (int)((1.0f - fade) * 1024.0f);
+		if (SceneScreenFade >= fadeIdeal) {
+			SceneScreenFade = 1.0f;
+			if (screenMode != 0) {
+				pendingScreenMode = 0;
+				fail = 1;
+			} else {
+				mode_sceneInit(rmc_arg0);
+				fail = 0;
+			}
+		} else {
+			fail = 1;
+		}
+		break;
+	enter:
+		mode_sceneInit(rmc_arg0);
+		break;
+	case 7:
+		{
+			void *fallback = pPuzzleMaster;
+			masterMoby = (void *)rmc_arg0;
+			if (masterMoby == 0) masterMoby = fallback;
+		}
+		InitModeGadgetPuzzle(masterMoby, rmc_arg1);
+		break;
+	case 8:
+		WPN_UpgradeModeInit(0);
+		break;
+	case 10:
+		mode_lobbyInit();
+		break;
+	case 16:
+		mpMemcardModeInit(rmc_arg0);
+		break;
+	case 9:
+		mode_creditsInit();
+		break;
+	case 15:
+		FadeToBlack(2, 0);
+		break;
+	}
+	if (!fail) {
+		if (rmc_callback_flag) *rmc_callback_flag = 1;
+		gameMode = pendingGameMode;
+		pendingGameMode = -2;
+		rmc_callback_flag = 0;
+	}
+}
 
 JUNK_ASM(func_0047F530,
 	"\tslt $2, $0, $2\n"
