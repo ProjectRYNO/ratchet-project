@@ -755,6 +755,7 @@ functions:
   MB_HandleDeath: 0x00484710
   NAVG_LoadFile: 0x0048C5C0
   Transition_LoadWad: 0x004F2728
+  FontPrintWindow: 0x00455E78
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30

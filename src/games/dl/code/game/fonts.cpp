@@ -1,9 +1,11 @@
 #include "common.h"
 #include "game_section.h"
+#include "gameglobals.h"
+#include "fonts.h"
 
 
 void FontEnableColors(int) __asm__("FontEnableColors");
-extern unsigned char fontColorsEnabled __asm__("D_21ECEE");
+unsigned char fontColorsEnabled __asm__("D_21ECEE") GAME_GP_DATA = 0;
 extern int gsFrame __asm__("gsFrame");
 int FontStringLength(const char *, int, float) __asm__("FontStringLength");
 int FontGetMaxHeight() __asm__("FontGetMaxHeight");
@@ -40,7 +42,6 @@ extern int *g_FontMetrics __asm__("g_FontMetrics");
 int GetCharacterIndex(unsigned char *s, int pos, int *out) __asm__("GetCharacterIndex");
 int FontGetCharacterCount() __asm__("FontGetCharacterCount");
 
-struct FontWindow;
 extern int g_CurrentFontName __asm__("g_CurrentFontName");
 extern unsigned int *g_FontMetricsArray[4] __asm__("D_21DEA8");
 extern char *g_FontKerningArray[4] __asm__("D_21DEB8");
@@ -420,7 +421,270 @@ GAME_SECTION(FontSetWindow) void FontSetWindowData(fontWindow_t *w, int a, int b
 	w->h2 = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrintWindow);
+extern int gameMode __asm__("gameMode");
+extern SCRN Scrn __asm__("Scrn");
+unsigned char g_EnableOneToOne __asm__("D_21ECEC") GAME_GP_DATA = 0;
+unsigned char s_FontRGBAWindow __asm__("D_21ECED") GAME_GP_DATA = 0;
+unsigned char FPW_auto_accept __asm__("FPW_auto_accept") GAME_GP_DATA = 0;
+int FPW_cache_mode __asm__("FPW_cache_mode") GAME_GP_DATA = 0;
+extern int FPW_cache_line_cnt __asm__("FPW_cache_line_cnt");
+extern short FPW_cache_line_begs[12] __asm__("FPW_cache_line_begs");
+extern short FPW_cache_line_ends[12] __asm__("FPW_cache_line_ends");
+extern short FPW_cache_line_rgbas[12] __asm__("FPW_cache_line_rgbas");
+extern short FPW_cache_line_pixels[12] __asm__("FPW_cache_line_pixels");
+extern unsigned int s_FontRGBATable[8] __asm__("D_3D7D40");
+void VU1_setScissor(int, int, int, int) __asm__("VU1_setScissor");
+
+/* the kerning adjustment list k gives for the following character, 0 when it has none */
+static inline int fpwKerning(alFontKerning *k, int next)
+{
+	int value = 0;
+	if (k) {
+		int i = 0;
+		int keep_searching = 1;
+		while (keep_searching) {
+			if (k[i].second == next) {
+				value = k[i].kern;
+				keep_searching = 0;
+			}
+			if (k[i].end) keep_searching = 0;
+			else i++;
+		}
+	}
+	return value;
+}
+
+/* Not byte-exact yet: 7 instruction words differ, retail keeps the space character in $12 and the line colour in $11 */
+GAME_SECTION(FontPrintWindow) void FontPrintWindow(FontWindow *window, unsigned long rgba, char *s, int length, float scale_x, float scale_y, unsigned long drop_shadow_rgba)
+{
+	short line_begs[504];
+	short line_ends[504];
+	short line_rgbas[504];
+	int index;
+	int next_index;
+	float metrics_scale_x;
+	float kern;
+	int line_len_max;
+	int auto_accept_format;
+	int ideal_line_cnt;
+	int line_len_orig;
+	int line_cnt;
+	int active_rgba;
+	float last_line_len;
+	int again;
+	int first_letter = 1;
+	int iline;
+	int i;
+	int j;
+	int line_pos_y;
+	unsigned long alpha;
+
+	const unsigned char *text = (const unsigned char *)s;
+
+	metrics_scale_x = scale_x * 0.25f;
+	kern = 0.0f;
+	index = 0;
+	if (gameMode != 1 && gameMode != 6 && !(window->flags & 0x10)) {
+		int x_ofs = (int)((float)Scrn.center_x - (float)Scrn.size_x * 0.5f);
+		int y_ofs = (int)((float)Scrn.center_y - (float)Scrn.size_y * 0.5f);
+		VU1_setScissor(window->win_left + x_ofs, window->win_right - 1 + x_ofs, window->win_top + y_ofs, window->win_bot - 1 + y_ofs);
+	}
+	s_FontRGBAWindow = 1;
+	if ((unsigned char)(window->flags ^ 1) & 1) {
+		line_len_max = window->win_right - window->text_x;
+	} else {
+		int left = window->text_x - window->win_left;
+		int right = window->win_right - window->text_x;
+		if (left < right) right = left;
+		line_len_max = right * 2;
+	}
+	auto_accept_format = FPW_auto_accept;
+	ideal_line_cnt = 0;
+	line_len_orig = line_len_max;
+	line_cnt = 0;
+	active_rgba = 0;
+	last_line_len = 0.0f;
+	while (FPW_cache_mode != 2) {
+		int determine_lines;
+		int pos;
+		int space;
+
+		line_cnt = 0;
+		determine_lines = 1;
+		first_letter = 1;
+		for (pos = 0; determine_lines && pos != length; pos++) {
+		/* fake match (register allocation): retail keeps the space character in a register through the line scan */
+		__asm__("" : "=r"(space) : "0"(0x20));
+			if (text[pos] == 0) {
+				determine_lines = 0;
+			} else if (line_cnt >= 499) {
+				determine_lines = 0;
+			} else {
+				float line_len;
+				int space_marker;
+				int no_carriage_return;
+				int next_line;
+
+				line_begs[line_cnt] = pos;
+				next_line = line_cnt + 1;
+				line_rgbas[line_cnt] = active_rgba;
+				line_len = 0.0f;
+				space_marker = pos;
+				no_carriage_return = 1;
+				while (line_len < (float)line_len_max) {
+					unsigned char c;
+
+					{
+						unsigned char ch = text[pos];
+
+						if (ch == space || ch < 0x10 || (gameMode == 9 && ch == 0x23)) space_marker = pos;
+					}
+					if (fontColorsEnabled && (unsigned char)(text[pos] - 8) < 8) active_rgba = text[pos] - 8;
+					c = text[pos];
+					if (c == 0) {
+						determine_lines = 0;
+						no_carriage_return = 0;
+						pos--;
+					} else if (c == 1 || (gameMode == 9 && c == 0x23)) {
+						no_carriage_return = 0;
+						pos--;
+					} else {
+						unsigned int *metric;
+
+						pos += GetCharacterIndex((unsigned char *)s, pos, &index);
+						metric = (unsigned int *)(index * 8 + (int)g_FontMetrics);
+						if (metric[1] & 0x1f800000) {
+							float pre = (float)(int)(((metric[0] >> 25) + 2) & 0xfc) * metrics_scale_x;
+							float ofs1 = (kern + (float)(((metric[1] >> 29) + 2) & 0xfc)) * metrics_scale_x + (float)((metric[1] >> 23) & 0x3f) * scale_x;
+							float ofs2 = (float)((metric[1] >> 23) & 0x3f) * scale_x;
+
+							if (first_letter) first_letter = 0;
+							else line_len -= pre;
+							if (pos != length && (GetCharacterIndex((unsigned char *)s, pos + 1, &next_index), next_index != 0)) {
+								line_len += ofs1 + kern;
+								if (metric[0] & 0xfff0) {
+									kern = (float)fpwKerning((alFontKerning *)((int)g_FontKerning + ((metric[0] >> 2) & 0x3ffc)), next_index);
+									kern = kern * metrics_scale_x;
+								} else {
+									kern = 0.0f;
+								}
+							} else {
+								line_len += ofs2;
+							}
+						}
+					}
+					pos++;
+					if (!no_carriage_return) break;
+				}
+				if (fontColorsEnabled && (float)line_len_max <= line_len) {
+					if (index >= 8) {
+						if (index <= 15) active_rgba = index - 8;
+					}
+				}
+				line_ends[line_cnt] = space_marker;
+				if (line_ends[line_cnt] == line_begs[line_cnt]) {
+					if (line_len < (float)line_len_max) line_ends[line_cnt] = pos;
+					else if (line_ends[line_cnt] + 1 < pos) line_ends[line_cnt] = pos - 2;
+					else if (line_ends[line_cnt] < pos) line_ends[line_cnt] = pos - 1;
+					else line_ends[line_cnt] = pos;
+				}
+				pos = line_ends[line_cnt];
+				{
+					unsigned char ch = text[pos];
+
+					if (ch == space || ch < 0x10 || (gameMode == 9 && ch == 0x23)) line_ends[line_cnt]--;
+				}
+				line_cnt = next_line;
+				last_line_len = line_len;
+			}
+		}
+		again = 0;
+		if (auto_accept_format == 0 && line_cnt >= 2) {
+			if (ideal_line_cnt == 0) {
+				if (last_line_len < (float)(line_len_max >> 2)) {
+					ideal_line_cnt = line_cnt;
+					again = 1;
+					line_len_max -= (line_len_max - (int)last_line_len) / (line_cnt + 1);
+				}
+			} else if (ideal_line_cnt < line_cnt) {
+				again = 1;
+				line_len_max = line_len_orig;
+				auto_accept_format = 1;
+			}
+		}
+		if (!again) break;
+	}
+	if (FPW_cache_mode) {
+		if (FPW_cache_mode == 1) {
+			FPW_cache_line_cnt = line_cnt;
+			for (i = 0; i < line_cnt && i < 12; i++) {
+				FPW_cache_line_begs[i] = line_begs[i];
+				FPW_cache_line_ends[i] = line_ends[i];
+				FPW_cache_line_rgbas[i] = line_rgbas[i];
+			}
+		} else {
+			line_cnt = FPW_cache_line_cnt;
+			for (j = 0; j < line_cnt && j < 12; j++) {
+				line_begs[j] = FPW_cache_line_begs[j];
+				line_ends[j] = FPW_cache_line_ends[j];
+				line_rgbas[j] = FPW_cache_line_rgbas[j];
+			}
+		}
+	}
+	window->max_width = 0;
+	window->max_height = line_cnt * window->line_spacing;
+	line_pos_y = window->text_y;
+	if (window->flags & 2) line_pos_y -= window->max_height >> 1;
+	for (iline = 0; iline < line_cnt; iline++, line_pos_y += window->line_spacing) {
+		int line_len;
+		int pixel_len;
+		int skip_this_line = 0;
+
+		if (line_pos_y + window->line_spacing < window->win_top) skip_this_line = 1;
+		else if (window->win_bot < line_pos_y) skip_this_line = 1;
+		line_len = line_ends[iline] - line_begs[iline] + 1;
+		if (length > 0 && length < line_len) line_len = length;
+		pixel_len = 0;
+		if (FPW_cache_mode != 2) pixel_len = FontStringLength(s + line_begs[iline], line_len, scale_x);
+		if (FPW_cache_mode) {
+			if (FPW_cache_mode == 1) FPW_cache_line_pixels[iline] = pixel_len;
+			else pixel_len = FPW_cache_line_pixels[iline];
+		}
+		if (window->max_width < pixel_len) window->max_width = pixel_len;
+		if (!skip_this_line) {
+			if (!(window->flags & 4)) {
+				float xp;
+				float yp;
+				unsigned short flags;
+				unsigned char cache_one_to_one;
+
+				s_FontRGBATable[0] = rgba;
+				yp = (float)line_pos_y;
+				flags = window->flags;
+				xp = (float)window->text_x;
+				if (flags & 1) xp -= (float)(pixel_len >> 1);
+				cache_one_to_one = g_EnableOneToOne;
+				if (flags & 8) {
+					xp += (float)window->sub_pixel_x * 0.0625f;
+					yp += (float)window->sub_pixel_y * 0.0625f;
+					g_EnableOneToOne = 0;
+				}
+				alpha = rgba & 0xff000000;
+				FontPrint(xp, yp, (s_FontRGBATable[line_rgbas[iline]] & 0xffffff) | alpha, s + line_begs[iline], line_len, scale_x, scale_y, 0, ((unsigned short)window->flags >> 5) & 1, drop_shadow_rgba, (float)window->drop_shadow_offset_x, (float)window->drop_shadow_offset_y);
+				g_EnableOneToOne = cache_one_to_one;
+			}
+			if (length > 0) {
+				length -= line_len;
+				if (length <= 0) break;
+			}
+		}
+	}
+	s_FontRGBAWindow = 0;
+	if (gameMode != 1 && gameMode != 6 && !(window->flags & 0x10)) {
+		VU1_setScissor(Scrn.center_x - (Scrn.size_x >> 1), Scrn.center_x + (Scrn.size_x >> 1), Scrn.center_y - (Scrn.size_y >> 1), Scrn.center_y + (Scrn.size_y >> 1));
+	}
+	FPW_cache_mode = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/fonts", FontPrintWindowList);
 
