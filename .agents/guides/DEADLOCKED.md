@@ -52,6 +52,14 @@ The prototype input normally contains `game_dl`, `989snd`, `dltypes.txt`,
 `dlglobals.txt`, and `dlfuncs.txt` (check the actual filenames). A previous local
 location was `D:/PS2/ISOs/deadlocked-proto-decomp`; it is an example, not a dependency.
 
+OpenRAC's `rac4-decomp` (`https://github.com/OpenRAC/rac4-decomp`, MIT) is another local
+reference input: a separate decompilation of the same NTSC-U disc, with matched C for most
+of the main image. A previous local checkout was `D:/PS2/OpenRAC-src/rac4-decomp`. Read and
+grep it, but never run its scripts or builds. The verified map
+`src/games/dl/DOCS/symbols/OPENRAC_FUNCTION_MAP.tsv` gives the OpenRAC source file for
+3,867 of our functions. [OPENRAC.md](../../src/games/dl/DOCS/symbols/OPENRAC.md) explains
+how the map is checked, how to regenerate it, and how to port a function (D30).
+
 When Ghidra is available, confirm the selected executable/revision and language
 before analysis. The established retail program was
 `/Ratchet 4/PS2/NTSC-U/Retail_scus_974.65.elf`, R5900 little-endian 32-bit.

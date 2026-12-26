@@ -16,6 +16,12 @@ publishing, deleting someone else's work, or changing unrelated tools.
   bringing up another game.
 * For Deadlocked, read [AI workflow and commands](guides/DEADLOCKED.md) for environment
   setup, validation choices, clean builds, ISO packaging, and handoff requirements.
+* For Deadlocked function recovery, check the
+  [OpenRAC function map](../src/games/dl/DOCS/symbols/OPENRAC.md) first. OpenRAC's
+  `rac4-decomp` is a separate, MIT-licensed decompilation of the same NTSC-U disc with
+  matched C for most of the game. `src/games/dl/DOCS/symbols/OPENRAC_FUNCTION_MAP.tsv`
+  pairs 3,867 of our functions with their source files, each verified by address, size
+  and bytes. Use the checkout read-only (DECISIONS.md D30).
 * Load only the relevant skills below. They are ordinary Markdown instructions;
   assistants without a skill loader should read the indicated `SKILL.md` directly.
 
@@ -83,6 +89,12 @@ For SVO3, the user explicitly authorized integrating behavior-tested C/C++ that
 fits the original retail slots even when instructions differ (2026-10-07). Track
 those replacements as unfinished matching work; retain strict comparison results
 and do not call them byte-exact. This does not permit guessed behavior or layouts.
+
+In Deadlocked game code, a function counts as finished when it keeps retail's logic
+flow and fits its original slot, and its match is at least 98% for a harder or bigger
+function, or 100% for a simple one (decided 2026-12-25, user; DECISIONS.md D29 defines
+the percentage and "simple"). Keep the "Not byte-exact yet" marker on any function that
+is not exact, and keep reporting it as nonmatching in strict comparisons.
 
 ## Reliable completion
 

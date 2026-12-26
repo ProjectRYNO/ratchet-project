@@ -16,6 +16,10 @@ pointers for assistants that look in those conventional locations.
 Assistants without skill support can read the corresponding SKILL.md directly.
 Shared technical documentation starts at [docs/README.md](../docs/README.md).
 
+For Deadlocked function recovery, the verified
+[OpenRAC function map](../src/games/dl/DOCS/symbols/OPENRAC.md) pairs our functions with
+the matched C of OpenRAC's `rac4-decomp`, a separate decompilation of the same disc.
+
 Use [templates/HANDOFF.md](templates/HANDOFF.md) for a resumable task summary.
 The [verification command](../docs/build/VERIFICATION.md) and
 [decision log](../docs/decompilation/DECISIONS.md) keep results and rationale consistent.

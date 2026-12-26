@@ -22,6 +22,15 @@ size/boundaries, callers, referenced globals, and original owning source file.
 Select the program explicitly on tool calls; qualify address spaces for overlays.
 Locate the same address/name in the split assembly and symbol/config files.
 
+For Deadlocked, look the function up in
+`src/games/dl/DOCS/symbols/OPENRAC_FUNCTION_MAP.tsv`. A row gives the OpenRAC
+`rac4-decomp` C file that builds to the same retail bytes. Read that file and its headers
+for the logic and the inline-asm idioms, then translate them to our names, types and
+headers. Rows in `OPENRAC_FUNCTION_MAP_REJECTED.tsv` are not proven to be the same
+function. See `src/games/dl/DOCS/symbols/OPENRAC.md` (DECISIONS.md D30). Integrate under
+D29: 100% for a simple function, at least 98% for a harder one, with the same logic and
+slot either way.
+
 Read decompiled output together with instructions. Check delay slots, signed and
 unsigned loads/comparisons, narrowing, 64-bit arguments/results, register-passed
 arguments, struct returns, callbacks, and observable store/call order. Recover
