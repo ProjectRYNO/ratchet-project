@@ -163,7 +163,92 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", DrawDialogText)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", UpdateModeFreeze);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", Freeze_SphereMap_OrientDown);
+void OrganicDeltSpeed(float target, float &speed, float accel, float deccel, float limit) __asm__("OrganicDeltSpeed");
+void Freeze_SphereMap_OrientDown(float &speed, int snap) __asm__("Freeze_SphereMap_OrientDown");
+extern vec4 SphericalCenter __asm__("SphericalCenter");
+extern vec3 *D_21ED80 __asm__("D_21ED80");
+
+/* (x, y, z, 0) built in GPRs. */
+static inline s128 orientRow(float x, float y, float z)
+{
+	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
+	s128 zw = wordsMergeLowNew(0, floatBits(z));
+	return wordsJoinLow(zw, xy);
+}
+
+/* m0 * v.x + m1 * v.y + m2 * v.z. */
+static inline s128 orientMul(s128 m0, s128 m1, s128 m2, s128 v)
+{
+	accMulX(m0, v);
+	accMaddY(m1, v);
+	return accMaddZEnd(m2, v);
+}
+
+/* Tilts the camera so the sphere map's rotated forward axis lines up with the view from the sphere centre;
+   snap applies it at once, otherwise speed eases toward it. */
+/* Not byte-exact yet: 253 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Freeze_SphereMap_OrientDown) void Freeze_SphereMap_OrientDown(float &speed, int snap)
+{
+	s128 one = vecOneFree();
+	s128 dir = vecSub3(Camera.pos.v, SphericalCenter.v);
+	s128 sq;
+	s128 sc;
+	s128 axis;
+	s128 q;
+	s128 r0;
+	float sx, cx, sy, cy, sz, cz;
+	float half;
+	float sa;
+	register s128 q15 __asm__("vf15");
+	register s128 m0 __asm__("vf27");
+	register s128 m1 __asm__("vf28");
+	register s128 m2 __asm__("vf29");
+	s128 row;
+
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(dir), "j"(one));
+	qInvSqrt(sq);
+	if (vecBits(sq)) {
+		qWait();
+		dir = qScale3Free(dir);
+	} else {
+		dir = vecZero3Free();
+	}
+	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->x)));
+	sx = vecXFloat(sc);
+	cx = vecYFloat(sc);
+	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->y)));
+	sy = vecXFloat(sc);
+	cy = vecYFloat(sc);
+	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->z)));
+	sz = vecXFloat(sc);
+	cz = vecYFloat(sc);
+	r0 = orientRow(cy * cz, cy * sz, -sy);
+	axis = orientMul(Camera.uMtx.m_v0.v, Camera.uMtx.m_v1.v, Camera.uMtx.m_v2.v, r0);
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(axis) : "j"(dir), "0"(axis));
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(sq) : "j"(axis), "j"(one));
+	half = fastSqrt(vecXFloat(vecToGprFree(sq))) * 0.5f;
+	if (snap) {
+		sa = -half;
+	} else {
+		OrganicDeltSpeed(half, speed, 0.000581776432f, 0.000581776432f, 0.0523598827f);
+		sa = -speed;
+	}
+	qRsqrt(vecFromBits(floatBits(sa)), sq);
+	q = vecFromBits(0);
+	if (vecBits(sq)) {
+		qWait();
+		VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(q) : "j"(axis));
+	}
+	VU0_OP("vmulx.w %0, vf0, %1x" : "+j"(q) : "j"(vecFromBits(floatBits(fastSqrt(1.0f - sa * sa)))));
+	q15 = q;
+	VU0_OP("vcallms %3\n\tvnop" : "=j"(m0), "=j"(m1), "=j"(m2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15));
+	row = Camera.uMtx.m_v0.v;
+	Camera.uMtx.m_v0.v = orientMul(m0, m1, m2, row);
+	row = Camera.uMtx.m_v1.v;
+	Camera.uMtx.m_v1.v = orientMul(m0, m1, m2, row);
+	row = Camera.uMtx.m_v2.v;
+	Camera.uMtx.m_v2.v = orientMul(m0, m1, m2, row);
+}
 
 float SPHERE_MAP_TILTSPEED __asm__("SPHERE_MAP_TILTSPEED") GAME_GP_DATA = 40.0f;
 void Freeze_SphereMap_Spin(float *input) __asm__("Freeze_SphereMap_Spin");

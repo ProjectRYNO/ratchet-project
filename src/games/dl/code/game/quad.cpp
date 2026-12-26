@@ -2,6 +2,7 @@
 #include "game_section.h"
 #include "quad.h"
 #include "mathfunc_inline.h"
+#include "camera.h"
 
 void QuadScaleQuad(QuadDef *quad_t, float scale) __asm__("QuadScaleQuad");
 
@@ -51,4 +52,87 @@ JUNK_ASM(func_004FBA50,
 	"\taddiu $29, $29, 0x170\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/quad", QuadDrawBillboard);
+u64 GetEffectTex(int, int) __asm__("GetEffectTex");
+float FastArcTan(float, float) __asm__("FastArcTan");
+void DrawQuad___dupe4(void *self, QuadDef *quad_t, mtx4 *pMat, int iSort) __asm__("DrawQuad___dupe4");
+void QuadDrawBillboard(vec4 pos, float size, int color, int alpha, float rot, int texID, int mode, float pushToCamera) __asm__("QuadDrawBillboard");
+extern int FXReg __asm__("FXReg");
+
+/* (x, y, z, 0) built in GPRs. */
+static inline s128 qdbRow(float x, float y, float z)
+{
+	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
+	s128 zw = wordsMergeLowNew(0, floatBits(z));
+	return wordsJoinLow(zw, xy);
+}
+
+/* Draws a camera-facing quad at pos, rolled by rot and pushed pushToCamera toward the camera. */
+/* Not byte-exact yet: 212 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(QuadDrawBillboard) void QuadDrawBillboard(vec4 pos, float size, int color, int alpha, float rot, int texID, int mode, float pushToCamera)
+{
+	QuadDef quad_t;
+	mtx4 mtx;
+	vec4f axisrot;
+	s128 one = vecOneFree();
+	s128 p = pos.v;
+	s128 d;
+	s128 sq;
+	s128 sc;
+	float hDist;
+	float elev;
+	float azim;
+	float sr;
+	float cr;
+	float se;
+	float ce;
+	float sa;
+	float ca;
+	int rgba;
+
+	QuadResetQuad(&quad_t);
+	quad_t.tex0 = GetEffectTex(texID, 1);
+	d = vecSub3(p, Camera.pos.v);
+	quad_t.alpha = ((u64)mode << 2) | 0x8000000040;
+	rgba = color + (alpha << 24);
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(d));
+	qSqrt(sq);
+	d = vecSub3(Camera.pos.v, p);
+	quad_t.tex1 = 0xff9000000260;
+	quad_t.rgba[0] = rgba;
+	quad_t.rgba[3] = rgba;
+	quad_t.rgba[2] = rgba;
+	quad_t.rgba[1] = rgba;
+	quad_t.clamp = 0;
+	hDist = vecXFloat(vecToGprFree(qWaitRead()));
+	elev = -FastArcTan(hDist, vecZFloat(d));
+	azim = FastArcTan(vecXFloat(d), vecYFloat(d));
+	sc = vecSinCos(vecFromBits(floatBits(rot)));
+	sr = vecXFloat(sc);
+	cr = vecYFloat(sc);
+	sc = vecSinCos(vecFromBits(floatBits(elev)));
+	se = vecXFloat(sc);
+	ce = vecYFloat(sc);
+	sc = vecSinCos(vecFromBits(floatBits(azim)));
+	sa = vecXFloat(sc);
+	ca = vecYFloat(sc);
+	mtx.m_v0.v = qdbRow(ce * ca, ce * sa, -se);
+	mtx.m_v1.v = qdbRow(ca * (sr * se) - cr * sa, cr * ca + sr * se * sa, ce * sr);
+	mtx.m_v2.v = qdbRow(cr * se * ca + sr * sa, -ca * sr + cr * se * sa, cr * ce);
+	axisrot.x = rot;
+	axisrot.y = elev;
+	axisrot.z = azim;
+	axisrot.w = 0.0f;
+	d = vecSub3(Camera.pos.v, p);
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(d), "j"(one));
+	qRsqrt(vecFromBits(floatBits(pushToCamera)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		d = qScale3Free(d);
+	} else {
+		d = vecZero3Free();
+	}
+	mtx.m_v3.v = vecAdd3(p, d);
+	((vec4f *)&mtx.m_v3)->w = 1.0f;
+	QuadScaleQuad(&quad_t, size);
+	DrawQuad___dupe4(&FXReg, &quad_t, &mtx, 0);
+}

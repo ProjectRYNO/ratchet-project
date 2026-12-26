@@ -7,6 +7,9 @@
 #include "mobyanim_c.h"
 #include "move.h"
 #include "FXSpawn.h"
+#include "globals.h"
+#include "fastfunc.h"
+#include "mathutil.h"
 
 struct COLL_DAM_OUT;
 MoveVars_V2 *MB_GetMoveVars(moby *) __asm__("MB_GetMoveVars_2");
@@ -39,7 +42,9 @@ struct ReactVars {
 	/* 0x15 */ unsigned char deathState;
 	/* 0x16 */ unsigned char deathEffectState;
 	/* 0x17 */ unsigned char deathStateType;
-	/* 0x18 */ char unk18[0x48 - 0x18];
+	/* 0x18 */ char unk18[0x2c - 0x18];
+	/* 0x2c */ float bounceDamp;
+	/* 0x30 */ char unk30[0x48 - 0x30];
 	/* 0x48 */ int deathType;
 	/* 0x4c */ char unk4c[0x60 - 0x4c];
 	/* 0x60 */ unsigned short effectTimers[1];
@@ -385,9 +390,290 @@ JUNK_ASM(func_00483648,
 	"\taddiu $29, $29, 0x170\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_GetGroundInfo2);
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+extern int worldUpdateTime __asm__("worldUpdateTime");
+int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
+int CollHotspot() __asm__("CollHotspot");
+void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V2 *pMoveVars, vec4 &pos, float checkDist) __asm__("MVE_GetGroundInfo2");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_Collision2);
+static inline s128 mveAddZ(s128 v, float f)
+{
+	VU0_OP("vaddx.z %0, %0, %1x" : "+j"(v) : "j"(vecFromBits(floatBits(f))));
+	return v;
+}
+
+static inline s128 mveSubZ(s128 v, float f)
+{
+	VU0_OP("vsubx.z %0, %0, %1x" : "+j"(v) : "j"(vecFromBits(floatBits(f))));
+	return v;
+}
+
+/* Angle of a surface normal above the horizontal plane. */
+static inline float mveSlope(s128 n)
+{
+	s128 sq;
+	s128 h;
+	float z;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(n));
+	qSqrt(sq);
+	z = vecZFloat(n);
+	qWait();
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(h));
+	return FastArcTan(z, vecXFloat(h));
+}
+
+/* How deep pos sits in a pass-through surface at height z, from 0 (clear) to 1 (fully in). */
+static inline float mvePassDepth(float z, vec4 &pos, float radius)
+{
+	return 1.0f - fastAbs(z - (((vec4f *)&pos)->z + radius)) / radius;
+}
+
+/* Casts a line down through pos to find the ground under the moby, handling pass-through surfaces
+   (water and the like) on the way. */
+/* Not byte-exact yet: 273 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V2 *pMoveVars, vec4 &pos, float checkDist)
+{
+	vec4 top;
+	vec4 btm;
+	int collFlags;
+	int restore;
+	int hs;
+	float s;
+
+	top.v = mveAddZ(pos.v, pMoveVars->maxStepUp + 0.1f);
+	if (checkDist <= 0.0f) {
+		float extra;
+		if (pMoveVars->offGround > 0 || MB_GetMoveReaction(pMoby))
+			extra = 16.0f;
+		else
+			extra = 2.0f;
+		checkDist = pMoveVars->maxStepDown + extra;
+	}
+	btm.v = mveSubZ(pos.v, checkDist);
+	collFlags = 4;
+	if (pMoveVars->reaction_state < 3) {
+		if (pMoveVars->flags & 0x2000)
+			collFlags = 0x14;
+	} else if (pMoveVars->flags & 0x4000) {
+		collFlags = 0x14;
+	}
+	if (pMoveVars->flags & 0x200)
+		collFlags |= 2;
+	restore = 0;
+	if (pMoveVars->pAttach)
+		restore = pMoveVars->pAttach->collData != 0;
+	if (restore)
+		pMoveVars->pAttach->collData = 0;
+	pMoveVars->pGroundMoby = 0;
+	pMoveVars->groundHotspot = -1;
+	pMoveVars->passThruSurface = 0.0f;
+	pMoveVars->numColl++;
+	if (!CollLine_Fix(&top, &btm, collFlags, pMoby, 0)) {
+		pMoveVars->passThruSurfaceType = -1;
+		pMoveVars->groundNormal.v = 0;
+		pMoveVars->groundZ = 0.0f;
+		pMoveVars->pGroundMoby = 0;
+		pMoveVars->groundHotspot = -1;
+		pMoveVars->groundSlope = 0.0f;
+	} else {
+		hs = CollHotspot();
+		pMoveVars->groundHotspot = hs;
+		if ((pMoveVars->flags & 0x1000) && hs >= 0 && ((pMoveVars->passThruHotspots >> hs) & 1)) {
+			pMoveVars->passThruSurfaceType = hs;
+			s = mvePassDepth(((vec4f *)&CollOutput.ip)->z, pos, pMoveVars->collRadius);
+			pMoveVars->passThruSurface = s;
+			pMoveVars->passThruNormal = CollOutput.normal;
+			pMoveVars->passThruPoint = CollOutput.ip;
+			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->numColl++;
+			if (CollLine_Fix(&top, &btm, collFlags | 0x20 | hs << 8, pMoby, 0)) {
+				pMoveVars->groundZ = ((vec4f *)&CollOutput.ip)->z;
+				pMoveVars->pGroundMoby = CollOutput.pMoby;
+				pMoveVars->groundSlope = mveSlope(CollOutput.normal.v);
+				pMoveVars->groundNormal = CollOutput.normal;
+			} else {
+				s128 up;
+				VU0_OP("vmr32.xyzw %0, vf0" : "=j"(up));
+				pMoveVars->groundSlope = 0.0f;
+				pMoveVars->groundNormal.v = up;
+				pMoveVars->pGroundMoby = 0;
+				pMoveVars->groundZ = ((vec4f *)&pMoveVars->passThruPoint)->z - 0.2f;
+			}
+			goto done;
+		}
+		pMoveVars->groundZ = ((vec4f *)&CollOutput.ip)->z;
+		pMoveVars->pGroundMoby = CollOutput.pMoby;
+		pMoveVars->groundSlope = mveSlope(CollOutput.normal.v);
+		if (pMoveVars->groundHotspot == 14) {
+			pMoveVars->groundNormal = CollOutput.normal;
+			pMoveVars->passThruSurfaceType = pMoveVars->groundHotspot;
+			s = mvePassDepth(pMoveVars->groundZ + 0.2f, pos, pMoveVars->collRadius);
+			pMoveVars->passThruSurface = s;
+			pMoveVars->passThruNormal = CollOutput.normal;
+			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->passThruPoint.v = CollOutput.ip.v;
+			pMoveVars->passThruPoint.v = mveAddZ(CollOutput.ip.v, 0.2f);
+			goto done;
+		}
+		pMoveVars->groundNormal = CollOutput.normal;
+		pMoveVars->passThruSurfaceType = -1;
+	}
+	pMoveVars->passThruSurface = 0.0f;
+done:
+	if (restore)
+		pMoveVars->pAttach->collData = (int *)pMoveVars->pAttach->pClass->collision;
+	pMoveVars->groundCheckFrame = worldUpdateTime;
+}
+
+int CollSphere_Fix(vec4 *pos, int flags, moby *pSkip, float radius) __asm__("CollSphere_Fix");
+void MB_HeroOnlyCollOn() __asm__("MB_HeroOnlyCollOn");
+void MB_HeroOnlyCollOff() __asm__("MB_HeroOnlyCollOff");
+bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMoveVars, bool bounce) __asm__("MVE_Collision2");
+
+/* x = dot3(a, b); the other lanes keep one. */
+static inline s128 mvcDot(s128 a, s128 b, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(sq) : "j"(a), "j"(b), "j"(one));
+	return sq;
+}
+
+/* n scaled by num / |n|, or zero when n has no length. */
+static inline s128 mvcScaleTo(s128 n, float num, s128 one)
+{
+	s128 sq = mvcDot(n, n, one);
+	qRsqrt(vecFromBits(floatBits(num)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		return qScale3Free(n);
+	}
+	return vecZero3Free();
+}
+
+/* Sweeps the moby's collision sphere along its velocity (up to four passes), pushing it out of what it
+   hits or bouncing off it, and noting pass-through surfaces. Returns whether it was pushed. */
+/* Not byte-exact yet: 345 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MVE_Collision2) bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMoveVars, bool bounce)
+{
+	vec4 spherePos;
+	int collFlags;
+	int coll;
+	int hit;
+	int i;
+	int hs;
+	s128 one;
+	moby *pIgnore;
+
+	pMoveVars->pBumpMoby = 0;
+	if (pMoveVars->flags & 4)
+		MB_HeroOnlyCollOn();
+	if (pMoveVars->pAttach)
+		pMoveVars->pAttach->collData = 0;
+	pIgnore = pMoveVars->pIgnoreCollMoby;
+	if (pIgnore) {
+		if (pIgnore->state == 0xfe || pIgnore->state == 0xfd)
+			pMoveVars->pIgnoreCollMoby = 0;
+		else
+			pIgnore->collData = 0;
+	}
+	collFlags = 4;
+	if (pMoveVars->reaction_state < 3) {
+		if (pMoveVars->flags & 0x2000)
+			collFlags = 0x14;
+	} else if (pMoveVars->flags & 0x4000) {
+		collFlags = 0x14;
+	}
+	one = vecOneFree();
+	if (pMoveVars->flags & 1)
+		collFlags |= 2;
+	coll = 0;
+	for (i = 0; i < 4; i++) {
+		hit = 0;
+		spherePos.v = vecAdd3(pMoveVars->vel.v, pMoby->pos.v);
+		VU0_OP("vaddx.z %0, %0, %1x" : "+j"(spherePos.v) : "j"(vecFromBits(floatBits(pMoveVars->collRadius + pMoveVars->maxStepUp))));
+		pMoveVars->numColl++;
+		if (!CollSphere_Fix(&spherePos, collFlags, pMoby, pMoveVars->collRadius))
+			break;
+		hs = CollHotspot();
+		if ((pMoveVars->flags & 0x1000) && !(collFlags & 0x20) && hs >= 0 && ((pMoveVars->passThruHotspots >> hs) & 1)) {
+			s128 d;
+			s128 nn;
+			s128 len;
+			float s;
+			pMoveVars->passThruSurfaceType = hs;
+			d = mvcDot(vecSub3(spherePos.v, CollOutput.ip.v), CollOutput.normal.v, one);
+			nn = mvcDot(CollOutput.normal.v, CollOutput.normal.v, one);
+			qSqrt(nn);
+			qWait();
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(len));
+			s = 1.0f - vecXFloat(d) / vecXFloat(len) / pMoveVars->collRadius;
+			collFlags |= 0x20 | hs << 8;
+			pMoveVars->passThruSurface = s;
+			pMoveVars->passThruNormal = CollOutput.normal;
+			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->passThruPoint = CollOutput.ip;
+		} else if (bounce) {
+			s128 n = CollOutput.normal.v;
+			s128 sq = mvcDot(n, n, one);
+			s128 vel;
+			float dot;
+			qInvSqrt(sq);
+			if (vecBits(sq)) {
+				qWait();
+				n = qScale3Free(n);
+			} else {
+				n = vecZero3Free();
+			}
+			vel = pMoveVars->vel.v;
+			dot = vecXFloat(mvcDot(vel, n, one));
+			if (dot < 0.0f) {
+				if (vecZFloat(n) >= 0.707f) {
+					pMoveVars->hitGroundSpeed = vecZFloat(vel) * 1.5f;
+					pMoveVars->vel.v = vecSub3(pMoveVars->vel.v, mvcScaleTo(n, dot, one));
+				} else {
+					ReactVars *pRVars = MB_getReactVars(pMoby);
+					float k = dot * -(pRVars->bounceDamp + 1.0f);
+					pMoveVars->vel.v = vecAdd3(pMoveVars->vel.v, mvcScaleTo(n, k, one));
+				}
+			}
+		} else {
+			pMoveVars->passThruSurface = 0.0f;
+			pMoveVars->passThruSurfaceType = -1;
+			pMoveVars->pBumpMoby = CollOutput.pMoby;
+			if (CollOutput.pMoby && CollOutput.poly < 0) {
+				s128 push = CollOutput.push.v;
+				VU0_OP("vminix.z %0, %0, %1x" : "+j"(push) : "j"(vecFromBits(floatBits(((vec4f *)&spherePos)->z))));
+				CollOutput.push.v = push;
+			}
+			pMoveVars->vel.v = vecAdd3(pMoveVars->vel.v, vecSub3(CollOutput.push.v, spherePos.v));
+			hit = 1;
+		}
+		coll |= hit;
+	}
+	if (coll) {
+		s128 sq;
+		s128 h;
+		float speed;
+		VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(pMoveVars->vel.v));
+		qSqrt(sq);
+		qWait();
+		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(h));
+		speed = vecXFloat(h);
+		if (pMoveVars->linearSpeed < speed) {
+			float f = pMoveVars->linearSpeed / speed;
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(pMoveVars->vel.v) : "j"(vecFromBits(floatBits(f))));
+		} else {
+			pMoveVars->linearSpeed = speed;
+		}
+	}
+	if (pMoveVars->pIgnoreCollMoby)
+		pMoveVars->pIgnoreCollMoby->collData = (int *)pMoveVars->pIgnoreCollMoby->pClass->collision;
+	if (pMoveVars->pAttach && pMoby->collData)
+		pMoveVars->pAttach->collData = (int *)pMoveVars->pAttach->pClass->collision;
+	if (pMoveVars->flags & 4)
+		MB_HeroOnlyCollOff();
+	return coll;
+}
 
 void MB_snapAnim(MobyInstance *, int, float) __asm__("MB_snapAnim");
 int MB_MoveSystemInit(moby *) __asm__("MB_MoveSystemInit");
@@ -686,13 +972,216 @@ GAME_SECTION(MB_MoveSystemUpdateAttach) void MB_MoveSystemUpdateAttach(MobyInsta
 		pMoveVars->pAttach->animSpeed = pMoby->animSpeed;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_SpawnWaterSplash);
+extern int Level __asm__("Level");
+s128 MB_RandomizeVectorRange(float mn, float mx) __asm__("MB_RandomizeVectorRange");
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+float MB_randRange(float, float) __asm__("MB_randRange");
+float MB_randRot() __asm__("MB_randRot");
+void *SpawnPart_045(vec4 &pos, float size, float *zHeight, int useNewRGBA, float expandSpeed) __asm__("SpawnPart_045");
+void *SpawnPart_002(vec4 &pos, vec4 &initVel, vec4 &finalVel, int initRGBA, int finalRGBA, int shootTimer, int slowTimer, int fadeTimer, int textureType) __asm__("SpawnPart_002");
+moby *SpawnMoby_775_V2(vec4 &pos, vec4f &rot, float radius, float size, int rgba) __asm__("SpawnMoby_775_V2");
+
+/* Ripple rings, splash columns and spray drops where the moby meets a pass-through surface (water). */
+/* Not byte-exact yet: 368 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MVE_SpawnWaterSplash) void MVE_SpawnWaterSplash(moby *pMoby, MoveVars_V2 *pMoveVars)
+{
+	vec4 pos;
+	vec4f rot;
+	vec4 vel0;
+	vec4 rPos;
+	vec4 vel1;
+	int ringClr;
+	int drops = 0;
+	float vz;
+	s128 sq;
+	s128 h;
+
+	ringClr = Level == 4 ? 0x18204030 : 0x18808080;
+	pos.v = pMoveVars->passThruPoint.v;
+	VU0_OP("vaddx.z %0, %0, %1x" : "+j"(pos.v) : "j"(vecFromBits(floatBits(0.04f))));
+	if ((worldUpdateTime & 0xf) == (((int)pMoby >> 8) & 0xf)) {
+		MB_RandomizeVectorRange(-pMoveVars->collRadius * 0.5f, pMoveVars->collRadius * 0.5f);
+		SpawnPart_045(pos, pMoveVars->collRadius * MB_randRange(0.4f, 0.6f), 0, ringClr, 5250.0f);
+	}
+	vz = fastAbs(((vec4f *)&pMoveVars->vel)->z);
+	if (vz > 0.016666668f) {
+		if (!(pMoveVars->internalFlags & 0x80000)) {
+			float size = pMoveVars->collRadius * 40.0f * vz;
+			if (pMoveVars->passThruSurfaceType == 14)
+				size *= 0.5f;
+			if (pMoveVars->collRadius < size) {
+				do {
+					int clr = Level == 4 ? 0x80204030 : 0x80462828;
+					*(s128 *)&rot = 0;
+					SpawnMoby_775_V2(pos, rot, pMoveVars->collRadius, size, clr);
+					size -= 2.0f;
+					SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, (size - pMoveVars->collRadius) * 210000.0f * 0.0333333f);
+					drops += (int)(fastAbs(((vec4f *)&pMoveVars->vel)->z) * 30.0f * pMoveVars->collRadius);
+				} while (pMoveVars->collRadius < size);
+			}
+		}
+		SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, MB_randRange(10500.0f, 21000.0f));
+		drops += (int)(fastAbs(((vec4f *)&pMoveVars->vel)->z) * 30.0f * pMoveVars->collRadius);
+	}
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(pMoveVars->vel.v));
+	qSqrt(sq);
+	qWait();
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(h));
+	if (vecXFloat(h) > 0.016666668f) {
+		if ((worldUpdateTime & 1) == (((int)pMoby >> 8) & 1)) {
+			MB_RandomizeVectorRange(-pMoveVars->collRadius * 0.5f, pMoveVars->collRadius * 0.5f);
+			SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, 10500.0f);
+		}
+		drops += (int)(pMoveVars->passThruSurface * 4.0f * pMoveVars->collRadius);
+	}
+	for (; drops > 0; drops--) {
+		float ang = MB_randRot();
+		float spd = MB_randRange(0.0f, pMoveVars->linearSpeed * 0.5f + 0.033333335f);
+		s128 sc = vecSinCos(vecFromBits(floatBits(ang)));
+		float s = vecXFloat(sc);
+		float c = vecYFloat(sc);
+		float up = MB_randRange(0.0f, fastAbs(((vec4f *)&pMoveVars->vel)->z) * 0.8f) + 0.033333335f;
+		float w = MB_randRange(0.1f, 0.3f);
+		int slow;
+		int fade;
+		int c0;
+		int c1;
+		{
+			s128 xy = wordsMergeLowNew(floatBits(s * spd), floatBits(c * spd));
+			s128 zw = wordsMergeLowNew(floatBits(w), floatBits(up));
+			vel0.v = wordsJoinLow(zw, xy);
+		}
+		rPos = pos;
+		VU0_OP("vaddx.x %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, c * pMoveVars->collRadius * 0.5f)))));
+		VU0_OP("vaddx.y %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, s * pMoveVars->collRadius * 0.5f)))));
+		slow = MB_randRangeInt(40, 80);
+		fade = MB_randRangeInt(10, 30);
+		vel1.v = vecScale3(vel0.v, vecFromBits(0x3e800000));
+		VU0_OP("vaddx.z %0, %0, %1x" : "+j"(vel1.v) : "j"(vecFromBits(floatBits(-(pMoveVars->gravity * 0.00027777778f) * (float)(slow + 1)))));
+		if (pMoveVars->passThruSurfaceType == 14) {
+			c0 = 0x80688040;
+			c1 = 0x80688040;
+		} else {
+			c0 = 0x80806060;
+			c1 = 0x60808080;
+		}
+		if (Level == 4) {
+			c0 = 0x80204030;
+			c1 = 0x80204030;
+		}
+		SpawnPart_002(rPos, vel0, vel1, c0, c1, 1, slow, fade, 0x23);
+	}
+}
 
 GAME_SECTION(MVE_SpawnLavaSplash) void MVE_SpawnLavaSplash(moby *pMoby, MoveVars_V2 *pMoveVars)
 {
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MVE_SpawnHitGroundDust);
+int Lerp(int, int, float) __asm__("Lerp");
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+float MB_randRange(float, float) __asm__("MB_randRange");
+float MB_randRange2(float, float) __asm__("MB_randRange2");
+float MB_randRot() __asm__("MB_randRot");
+void *SpawnPart_002(vec4 &pos, vec4 &initVel, vec4 &finalVel, int initRGBA, int finalRGBA, int shootTimer, int slowTimer, int fadeTimer, int textureType) __asm__("SpawnPart_002") GAME_SAVE_GPR128;
+extern int MVE_HG_MinPartTime[4] __asm__("MVE_HG_MinPartTime");
+extern int MVE_HG_MaxPartTime[3] __asm__("MVE_HG_MaxPartTime");
+extern int MVE_HG_Texture __asm__("MVE_HG_Texture");
+
+/* (cos, sin, 0, 0) * len, built in GPRs as the inlined vec4 constructor does; sc receives (sin, cos). */
+static inline s128 mveRadial(float ang, float len, vec2 *sc)
+{
+	s128 v = vecSinCos(vecFromBits(vecFromFloatFree(ang)));
+	float s = vecXFloat(v);
+	float c = vecXFloat(wordsYzxFree(v));
+	sc->x = s;
+	sc->y = c;
+	return wordsJoinLowFree(wordsMergeLowFree(0, 0), wordsMergeLowFree(floatBits(s * len), floatBits(c * len)));
+}
+
+/* v.z = value. */
+static inline s128 mveSetZ(s128 v, float value)
+{
+	s128 b = vecFromBits(floatBits(value));
+	VU0_ASM("vaddx.z %0, vf0, %1x" : "+j"(v) : "j"(b));
+	return v;
+}
+
+/* v.w = value. */
+static inline s128 mveSetW(s128 v, float value)
+{
+	int bits = floatBits(value);
+	long hi;
+	s128 w;
+	s128 b;
+	__asm__("dsll32 %0, %1, 0" : "=r"(hi) : "r"(bits));
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(hi));
+	b = vecFromBits(w);
+	VU0_ASM("vmove.w %0, %1" : "+j"(v) : "j"(b));
+	return v;
+}
+
+/* Not byte-exact yet: 207 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MVE_SpawnHitGroundDust) void MVE_SpawnHitGroundDust(moby *pMoby, MoveVars_V2 *pMoveVars)
+{
+	vec2 sc;
+	vec4 pos;
+	vec4 vel0;
+	vec4 vel1;
+	float speed;
+	float intensity;
+	int numParts;
+
+	speed = pMoveVars->hitGroundSpeed;
+	speed = speed <? 0.41666669f;
+	speed = speed >? 0.10000001f;
+	pMoveVars->hitGroundSpeed = speed;
+	intensity = (speed - 0.10000001f) * 60.0f * pMoveVars->collRadius;
+	numParts = Lerp(0, 6, intensity);
+	if (numParts <= 0)
+		return;
+	do {
+		int shoot;
+		int slow;
+		int fade;
+		float angle;
+		float dist;
+		float vspeed;
+		s128 v;
+		numParts--;
+		shoot = MB_randRangeInt(MVE_HG_MinPartTime[0], MVE_HG_MaxPartTime[0]);
+		slow = MB_randRangeInt(MVE_HG_MinPartTime[1], MVE_HG_MaxPartTime[1]);
+		fade = MB_randRangeInt(MVE_HG_MinPartTime[2], MVE_HG_MaxPartTime[2]);
+		angle = MB_randRot();
+		dist = MB_randRange(0.0f, pMoveVars->collRadius * 0.5f);
+		v = mveRadial(angle, dist, &sc);
+		{
+			s128 p = pos.v;
+			s128 mp = pMoby->pos.v;
+			VU0_ASM("vmove.xyz %0, %1" : "+j"(p) : "j"(v));
+			VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(p) : "j"(mp));
+			pos.v = p;
+		}
+		pos.v = mveSetZ(pos.v, pMoveVars->groundZ);
+		vspeed = (MB_randRange2(-0.15f, 0.15f) + 0.5f) * (1.0f / 60.0f) * intensity;
+		v = mveRadial(angle, vspeed, &sc);
+		{
+			s128 p = vel0.v;
+			VU0_ASM("vmove.xyz %0, %1" : "+j"(p) : "j"(v));
+			vel0.v = p;
+		}
+		vel0.v = mveSetZ(vel0.v, MB_randRange(0.0f, pMoveVars->hitGroundSpeed * 0.1f));
+		vel0.v = mveSetW(vel0.v, MB_randRange(-0.05f, 0.05f) + 0.1f);
+		{
+			s128 p = vel0.v;
+			s128 k = vecFromBits(floatBits(0.1f));
+			VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(p) : "j"(k));
+			vel1.v = p;
+		}
+		vel1.v = mveSetZ(vel1.v, 0.0f);
+		vel1.v = mveSetW(vel1.v, MB_randRange(-0.05f, 0.05f) + 0.35f);
+		SpawnPart_002(pos, vel0, vel1, 0x80505860, 0x20708080, shoot, slow, fade, MVE_HG_Texture);
+	} while (numParts);
+}
 
 GAME_SECTION(MB_UpdateMoveEffects) void MB_UpdateMoveEffects(moby *pMoby)
 {
@@ -718,7 +1207,139 @@ GAME_SECTION(MB_UpdateMoveEffects) void MB_UpdateMoveEffects(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_MoveSystemUpdate);
+extern MathUtilities MU __asm__("D_222010");
+void *MB_GetMoveVars_2(moby *) __asm__("MB_GetMoveVars_2");
+void MB_SetMoveAnim(moby *pMoby, MoveVars_V2 *pMoveVars, moby *pAnimMoby) __asm__("MB_SetMoveAnim");
+s128 MB_GetLocalSpaceVector(moby *pMoby, s128 vector, mtx4 *pInvMtx) __asm__("MB_GetLocalSpaceVector");
+void NormalizeColumns(mtx3 *self) __asm__("NormalizeColumns");
+void *MB_GetNavigationVars(moby *) __asm__("MB_GetNavigationVars");
+void NAVG_ResetNavigationVars(void *navVars, vec4 &pos) __asm__("NAVG_ResetNavigationVars");
+void NAVG_WpSetPos(vec4 &wp, vec4 &iPos) __asm__("NAVG_WpSetPos");
+int NAVG_UpdateNavigationWpEasy(void *navVars, vec4 &myPos, vec4 &targetWp) __asm__("NAVG_UpdateNavigationWpEasy");
+int MB_MoveSystemUpdate(moby *pMoby) __asm__("MB_MoveSystemUpdate");
+
+/* Action id of the animation pMoby is playing. */
+static inline unsigned char mmsuSeqAction(moby *pMoby)
+{
+	MobySeq *pSeq = pMoby->pClass->seqs[pMoby->animSeqId];
+	return ((unsigned char *)((void **)pSeq->animInfo)[1])[5];
+}
+
+/* (x, y, z, 0) built in GPRs. */
+static inline s128 mmsuRow(float x, float y, float z)
+{
+	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
+	s128 zw = wordsMergeLowNew(0, floatBits(z));
+	return wordsJoinLow(zw, xy);
+}
+
+/* Once-a-frame move system step: actions, reactions, ground info, animation, facing and orientation,
+   attachment and navigation upkeep. Returns 0 when there is nothing to update this frame. */
+/* Not byte-exact yet: 316 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(MB_MoveSystemUpdate) int MB_MoveSystemUpdate(moby *pMoby)
+{
+	MoveVars_V2 *pMoveVars = (MoveVars_V2 *)MB_GetMoveVars_2(pMoby);
+
+	if (!pMoveVars)
+		return 0;
+	if (!(pMoveVars->lastUpdateFrame < worldUpdateTime))
+		return 0;
+	if (pMoveVars->action_state && !(pMoveVars->internalFlags & 0x100))
+		MB_MoveSystemUpdateAction(pMoby, pMoveVars);
+	if ((pMoveVars->internalFlags & 0x30) && (pMoby->animFlags & 2))
+		pMoveVars->dirty = 1;
+	if (pMoveVars->reaction_state && !(pMoveVars->internalFlags & 0x100))
+		MB_MoveSystemUpdateReaction(pMoby);
+	if (pMoveVars->groundCheckFrame < worldUpdateTime)
+		MVE_GetGroundInfo2(pMoby, pMoveVars, pMoby->pos, 0.0f);
+	if (pMoveVars->passThruSurface > 0.0f || pMoveVars->hitGroundSpeed > 0.0f || (pMoveVars->internalFlags & 0x80000))
+		MB_UpdateMoveEffects(pMoby);
+	if (pMoveVars->dirty && !(pMoveVars->internalFlags & 0x100) && !pMoveVars->lockAnim) {
+		unsigned char action;
+		MB_SetMoveAnim(pMoby, pMoveVars, pMoby);
+		action = pMoveVars->action_state;
+		if (action) {
+			unsigned char cur = mmsuSeqAction(pMoby);
+			if (cur != action) {
+				if (pMoveVars->pAttach)
+					cur = mmsuSeqAction(pMoveVars->pAttach);
+				if (cur != action)
+					MB_StopAction_2(pMoby, pMoveVars->action_state, 1);
+			}
+		}
+	}
+	if (!(pMoveVars->flags & 0x20000)) {
+		if (pMoveVars->pAttach) {
+			pMoby->rot.z = pMoveVars->legFacing;
+			pMoveVars->pAttach->rot.z = pMoveVars->bodyFacing;
+		} else {
+			pMoby->rot.z = pMoveVars->bodyFacing;
+		}
+	}
+	if (!MB_GetMoveElevation(pMoby) && (pMoveVars->flags & 0x40000) && !(pMoveVars->internalFlags & 0x100) && pMoby->drawn) {
+		s128 lv = MB_GetLocalSpaceVector(pMoby, pMoveVars->vel.v, 0);
+		float pitch = -(vecXFloat(lv) / pMoveVars->flySpeed) * pMoveVars->maxFlightAngle;
+		s128 fwd = MU.GetVectorSphere(1.0f, pMoby->rot.z, pitch);
+		s128 up;
+		s128 left;
+		s128 top;
+		VU0_OP("vmr32.xyzw %0, vf0" : "=j"(up));
+		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(left) : "j"(up), "j"(fwd));
+		pMoby->rMtx.m_v0.v = fwd;
+		pMoby->rMtx.m_v1.v = left;
+		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(top) : "j"(fwd), "j"(left));
+		pMoby->rMtx.m_v2.v = top;
+		NormalizeColumns(&pMoby->rMtx);
+	} else {
+		s128 sc;
+		float sx, cx, sy, cy, sz, cz;
+		pMoby->rot.x = 0.0f;
+		pMoby->rot.y = 0.0f;
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.x)));
+		sx = vecXFloat(sc);
+		cx = vecYFloat(sc);
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.y)));
+		sy = vecXFloat(sc);
+		cy = vecYFloat(sc);
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.z)));
+		sz = vecXFloat(sc);
+		cz = vecYFloat(sc);
+		pMoby->rMtx.m_v2.v = mmsuRow(sy, -cy * sx, cx * cy);
+		pMoby->rMtx.m_v0.v = mmsuRow(cy * cz, cz * (sx * sy) + cx * sz, -(cx * sy) * cz + sx * sz);
+		pMoby->rMtx.m_v1.v = mmsuRow(-cy * sz, cx * cz - sx * sy * sz, cz * sx + cx * sy * sz);
+	}
+	if (pMoby->modeBits & 0x8000)
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(pMoby->rMtx.m_v1.v) : "j"(vecFromBits(0xbf800000)));
+	if (pMoveVars->pAttach)
+		MB_MoveSystemUpdateAttach(pMoby, pMoveVars);
+	if ((pMoveVars->flags & 8) && (pMoveVars->internalFlags & 0xc00)) {
+		void *pNav = MB_GetNavigationVars(pMoby);
+		if (pNav) {
+			vec4 &wp = *(vec4 *)&pMoveVars->waypoint;
+			NAVG_ResetNavigationVars(pNav, pMoby->pos);
+			NAVG_WpSetPos(wp, wp);
+			NAVG_UpdateNavigationWpEasy(pNav, pMoby->pos, wp);
+		} else {
+			pMoveVars->flags &= ~8;
+		}
+		pMoveVars->internalFlags &= ~0x800;
+	}
+	if (pMoveVars->moveDamperTimer > 0) {
+		if (--pMoveVars->moveDamperTimer == 0) {
+			pMoveVars->dirty = 1;
+			pMoveVars->moveDamper = 1.0f;
+		}
+	}
+	pMoveVars->internalFlags &= ~0x100000;
+	pMoveVars->lastUpdateFrame = worldUpdateTime;
+	if (pMoveVars->lockAnim)
+		pMoveVars->lockAnim--;
+	if (pMoveVars->passThruSurface > 0.0f)
+		pMoveVars->internalFlags |= 0x80000;
+	else
+		pMoveVars->internalFlags &= ~0x80000;
+	return 1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_SetMoveAnim);
 

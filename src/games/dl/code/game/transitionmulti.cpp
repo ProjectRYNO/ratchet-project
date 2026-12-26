@@ -866,7 +866,79 @@ GAME_SECTION(TransitionMP_DrawTitleText) void TransitionMP_DrawTitleText()
 	FontPrintScaled(g_xMapName, g_yMapName, g_Map_Color, g_GameControllerData.mapName, -1, 1.0f);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transitionmulti", TransitionMP_DrawWeaponsAndVehicleIcons);
+extern int D_3D4E78[8] __asm__("D_3D4E78");
+extern float D_221048 __asm__("D_221048");
+extern int D_221050[4] __asm__("D_221050");
+
+/* Lays out the enabled-weapon (4x2) and enabled-vehicle (2x2) icon grids under their captions on the multiplayer loading screen. */
+/* Not byte-exact yet: 245 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(TransitionMP_DrawWeaponsAndVehicleIcons) void TransitionMP_DrawWeaponsAndVehicleIcons()
+{
+	float scrW = (float)Scrn.size_x;
+	float scrH = (float)Scrn.size_y;
+	float iconW;
+	float iconH;
+	float gapX;
+	float stepX;
+	float stepY;
+	float y;
+	float x0;
+	int weaponTex[8];
+	int vehicleTex[4];
+	bool weaponOn[8];
+	bool vehicleOn[4];
+	int row;
+	int col;
+
+	incX = fScreenBlock * scrW;
+	incY = fScreenBlock * scrH;
+	iconW = scrW * 0.045f;
+	iconH = scrH * 0.045f;
+	y = incY * 5.75f;
+	for (col = 0; col < 8; col++)
+		weaponTex[col] = D_3D4E78[col];
+	weaponOn[0] = mpIsWeaponEnabled(2);
+	weaponOn[1] = mpIsWeaponEnabled(3);
+	weaponOn[2] = mpIsWeaponEnabled(4);
+	weaponOn[3] = mpIsWeaponEnabled(5);
+	weaponOn[4] = mpIsWeaponEnabled(6);
+	weaponOn[5] = mpIsWeaponEnabled(7);
+	weaponOn[6] = mpIsWeaponEnabled(8);
+	weaponOn[7] = mpIsWeaponEnabled(15);
+	FontPrintScaled(100.0f, y, 0x80808080, g_TransitionData_Multiplayer.m_sWeaponsLbl, -1, D_221048);
+	y += iconH;
+	gapX = incX * 0.125f;
+	stepY = incY * 0.125f + iconH;
+	stepX = gapX + iconW;
+	for (row = 0; row < 2; row++) {
+		float x = 100.0f;
+		float rowY = y + (float)row * stepY;
+		for (col = 0; col < 4; col++) {
+			if (weaponOn[row * 4 + col])
+				DrawSprite(x, rowY, iconW, iconH, 0, 0, 0x20, 0x20, 0x80d6cbbe, GetEffectTex(weaponTex[row * 4 + col], 1));
+			x += stepX;
+		}
+	}
+	for (col = 0; col < 4; col++)
+		vehicleTex[col] = D_221050[col];
+	vehicleOn[0] = g_LocalGameOptions.gameFlags[2] > 0;
+	vehicleOn[1] = g_LocalGameOptions.gameFlags[0] > 0;
+	vehicleOn[2] = g_LocalGameOptions.gameFlags[1] > 0;
+	vehicleOn[3] = g_LocalGameOptions.gameFlags[3] > 0;
+	y = incY * 5.75f;
+	x0 = incX * 4.75f;
+	FontPrintScaled(x0, y, 0x80808080, g_TransitionData_Multiplayer.m_sVehiclesLbl, -1, D_221048);
+	y += iconH;
+	for (row = 0; row < 2; row++) {
+		float x = x0 + gapX;
+		float rowY = y + (float)row * stepY;
+		for (col = 0; col < 2; col++) {
+			if (vehicleOn[row * 2 + col])
+				DrawSprite(x, rowY, iconW, iconH, 0, 0, 0x20, 0x20, 0x80d6cbbe, GetEffectTex(vehicleTex[row * 2 + col], 1));
+			x += stepX;
+		}
+	}
+}
 
 
 void Moby2dReset() __asm__("Moby2dReset");

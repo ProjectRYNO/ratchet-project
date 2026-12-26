@@ -1538,7 +1538,153 @@ JUNK_ASM(func_00493BD0,
 	"\taddiu $29, $29, 0xb0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/partupd", UpdatePart_089);
+struct Part089 {
+	/* 0x00 */ MobyInstance *pMoby;
+	/* 0x04 */ int jointIdx;
+	/* 0x08 */ float pushOfs;
+	/* 0x0c */ u8 iUseNormal;
+	/* 0x0d */ u8 rotSp;
+	/* 0x0e */ u8 rotWithCam;
+	/* 0x0f */ u8 useSetAlpha;
+	/* 0x10 */ vec4 posOfs;
+};
+void GetMobyJointMatrix(MobyInstance *pMoby, int index, mtx4 &mtx) __asm__("GetMobyJointMatrix");
+extern int screenMode __asm__("screenMode");
+void UpdatePart_089(part *pPart_) __asm__("UpdatePart_089");
+
+/* x = dot3(a, b); the other lanes keep one. */
+static inline s128 p089Dot(s128 a, s128 b, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(sq) : "j"(a), "j"(b), "j"(one));
+	return sq;
+}
+
+/* v / |v|, or zero when v has no length. */
+static inline s128 p089Normalize(s128 v, s128 one)
+{
+	s128 sq = p089Dot(v, v, one);
+	qInvSqrt(sq);
+	if (vecBits(sq)) {
+		qWait();
+		return qScale3Free(v);
+	}
+	return vecZero3Free();
+}
+
+static inline s128 p089Neg(s128 v)
+{
+	VU0_OP("vsub.xyz %0, vf0, %0" : "+j"(v));
+	return v;
+}
+
+/* Particle stuck to a moby (or one of its joints) at a local offset; optionally fades by how edge-on its
+   normal is to the camera, then is pushed toward the camera by pushOfs. */
+/* Not byte-exact yet: 277 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(UpdatePart_089) void UpdatePart_089(part *pPart_)
+{
+	Part *pPart = (Part *)pPart_;
+	Part089 *pVar = (Part089 *)pPart->update;
+	MobyInstance *pMoby;
+
+	if (pPart->timer >= 0 && FastDecTimer(pPart->timer)) {
+		DeletePart(pPart_);
+		return;
+	}
+	pMoby = pVar->pMoby;
+	if (pMoby == 0) {
+		pPart->pos = pVar->posOfs.v;
+	} else if ((signed char)pMoby->state < 0) {
+		DeletePart(pPart_);
+		return;
+	} else if (pVar->jointIdx >= 0) {
+		mtx4 mat;
+		s128 ofs;
+		s128 p;
+		GetMobyJointMatrix(pMoby, pVar->jointIdx, mat);
+		ofs = pVar->posOfs.v;
+		accMulX(mat.m_v0.v, ofs);
+		accMaddY(mat.m_v1.v, ofs);
+		accMaddZ(mat.m_v2.v, ofs);
+		p = accAddW(ofs);
+		p = vecAdd3(p, mat.m_v3.v);
+		pPart->pos = p;
+		p = vecCopyWFree(p, vecFromBits(0));
+		pPart->pos = p;
+	} else {
+		s128 mpos = pMoby->pos.v;
+		s128 ofs;
+		int mode;
+		pPart->pos = mpos;
+		ofs = pVar->posOfs.v;
+		accMulX(pMoby->rMtx.m_v0.v, ofs);
+		accMaddY(pMoby->rMtx.m_v1.v, ofs);
+		accMaddZ(pMoby->rMtx.m_v2.v, ofs);
+		mpos = vecAdd3(mpos, accAddW(ofs));
+		pPart->pos = mpos;
+		if (pVar->rotWithCam) {
+			s128 one = vecOneFree();
+			s128 d = p089Dot(vecSub3(mpos, Camera.pos.v), Camera.uMtx.m_v0.v, one);
+			pPart->rot = (int)(vecXFloat(d) * 6.0f);
+		}
+		mode = pVar->iUseNormal;
+		if (mode) {
+			s128 one = vecOneFree();
+			s128 normal;
+			float f;
+			switch (mode) {
+			case 1:
+				normal = p089Normalize(vecSub3(pPart->pos, pMoby->pos.v), one);
+				break;
+			case 2:
+				normal = pMoby->rMtx.m_v0.v;
+				break;
+			case 3:
+				normal = p089Neg(pMoby->rMtx.m_v0.v);
+				break;
+			case 4:
+				normal = pMoby->rMtx.m_v1.v;
+				break;
+			case 5:
+				normal = p089Neg(pMoby->rMtx.m_v1.v);
+				break;
+			case 6:
+				normal = pMoby->rMtx.m_v2.v;
+				break;
+			case 7:
+				normal = p089Neg(pMoby->rMtx.m_v2.v);
+				break;
+			}
+			normal = p089Dot(p089Normalize(vecSub3(pPart->pos, Camera.pos.v), one), normal, one);
+			f = -vecXFloat(normal) * 1.25f + 0.05f;
+			if (f < 0.0f) {
+				pPart->rgba &= 0x5ffffff;
+			} else {
+				if (f > 1.0f)
+					f = 1.0f;
+				if (pVar->useSetAlpha)
+					pPart->rgba = (pPart->rgba & 0xffffff) | ((int)((float)((u32)pPart->rgba >> 24) * f) << 24);
+				else
+					pPart->rgba = (pPart->rgba & 0xffffff) | ((int)(f * 255.0f) << 24);
+			}
+		}
+	}
+	pPart->scale *= ((vec4f *)&pVar->posOfs)->w;
+	pPart->rot += pVar->rotSp;
+	if (screenMode == 0) {
+		s128 one = vecOneFree();
+		s128 toCam = vecSub3(Camera.pos.v, pPart->pos);
+		s128 sq = p089Dot(toCam, toCam, one);
+		qRsqrt(vecFromBits(floatBits(pVar->pushOfs)), sq);
+		if (vecBits(sq)) {
+			qWait();
+			toCam = qScale3Free(toCam);
+		} else {
+			toCam = vecZero3Free();
+		}
+		pPart->pos = vecAdd3(pPart->pos, toCam);
+	}
+}
 
 struct Part091 {
 	/* 0x00 */ s128 vel;

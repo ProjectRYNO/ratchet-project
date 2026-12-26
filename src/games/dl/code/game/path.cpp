@@ -79,9 +79,157 @@ GAME_SECTION(DistBetweenPoints) float DistBetweenPoints(vec4 a, vec4 b, float us
 	return dist;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", ClosestPointOnSegment2D);
+float ClosestPointOnSegment2D(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1) __asm__("ClosestPointOnSegment2D");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", ClosestPointOnSegment);
+/* VU0 square root of x (vsqrt Q). */
+static inline float cpsSqrt(float x)
+{
+	qSqrt(vecFromBits(floatBits(x)));
+	return vecXFloat(vecToGprFree(qWaitRead()));
+}
+
+/* VU0 reciprocal square root of x (vrsqrt Q, vf0w). */
+static inline float cpsInvSqrt(float x)
+{
+	qInvSqrt(vecFromBits(floatBits(x)));
+	return vecXFloat(vecToGprFree(qWaitRead()));
+}
+
+/* Projects P onto the 2D line p0-p1 (z cleared); off the segment, Q snaps to the nearer end. Returns |P - Q| in xy. */
+/* Not byte-exact yet: 207 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(ClosestPointOnSegment2D) float ClosestPointOnSegment2D(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1)
+{
+	vec4f &q = *(vec4f *)&Q;
+	vec4f &p = *(vec4f *)&P;
+	vec4f &a = *(vec4f *)&p0;
+	vec4f &b = *(vec4f *)&p1;
+	float nx = -(a.y - b.y);
+	float ny = a.x - b.x;
+	float lenSq = nx * nx + ny * ny;
+	float t;
+	float dx;
+	float dy;
+	int i;
+
+	if (lenSq != 0.0f) {
+		float inv = cpsInvSqrt(lenSq);
+		nx *= inv;
+		ny *= inv;
+	} else {
+		nx = 0.0f;
+		ny = 0.0f;
+	}
+	t = (nx * p.x + ny * p.y) - (nx * a.x + ny * a.y);
+	*(s128 *)&q = *(s128 *)&p;
+	q.x = p.x - nx * t;
+	q.y = p.y - ny * t;
+	q.z = 0.0f;
+	for (i = 0; i < 2; i++) {
+		float qi = (&q.x)[i];
+		if ((&a.x)[i] + 0.001f < qi && (&b.x)[i] + 0.001f < qi)
+			break;
+		if (qi < (&a.x)[i] - 0.001f && qi < (&b.x)[i] - 0.001f)
+			break;
+	}
+	if (i < 2) {
+		float d0;
+		float d1;
+		dx = q.x - a.x;
+		dy = q.y - a.y;
+		d0 = cpsSqrt(dx * dx + dy * dy);
+		dx = q.x - b.x;
+		dy = q.y - b.y;
+		d1 = cpsSqrt(dx * dx + dy * dy);
+		if (d0 < d1)
+			*(s128 *)&q = *(s128 *)&a;
+		else
+			*(s128 *)&q = *(s128 *)&b;
+		q.z = 0.0f;
+	}
+	dx = p.x - q.x;
+	dy = p.y - q.y;
+	return cpsSqrt(dx * dx + dy * dy);
+}
+
+/* Projects P onto the segment p0-p1. When both ends sit within zTol of P in z the 2D projection is used and z is
+   interpolated along the segment; otherwise Q is the 3D projection, snapped to the nearer end when off the segment. */
+/* Not byte-exact yet: 258 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(ClosestPointOnSegment) float ClosestPointOnSegment(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1, float zTol)
+{
+	vec4f &q = *(vec4f *)&Q;
+	vec4f &p = *(vec4f *)&P;
+	vec4f &a = *(vec4f *)&p0;
+	vec4f &b = *(vec4f *)&p1;
+	float dx;
+	float dy;
+	float dz;
+	float t;
+	int i;
+
+	if (zTol > 0.0f) {
+		if (fabsf(p.z - a.z) < zTol && fabsf(p.z - b.z) < zTol) {
+			float ret = ClosestPointOnSegment2D(Q, P, p0, p1);
+			float d0;
+			float len;
+			dx = a.x - q.x;
+			dy = a.y - q.y;
+			d0 = cpsSqrt(dx * dx + dy * dy);
+			dx = a.x - b.x;
+			dy = a.y - b.y;
+			len = cpsSqrt(dx * dx + dy * dy);
+			t = d0 / len;
+			q.x = a.x + (b.x - a.x) * t;
+			q.y = a.y + (b.y - a.y) * t;
+			q.z = a.z + (b.z - a.z) * t;
+			q.w = a.w;
+			return ret;
+		}
+	}
+	{
+		float nx = b.x - a.x;
+		float ny = b.y - a.y;
+		float nz = b.z - a.z;
+		float lenSq = nx * nx + ny * ny + nz * nz;
+		if (lenSq != 0.0f) {
+			float inv = cpsInvSqrt(lenSq);
+			nx *= inv;
+			ny *= inv;
+			nz *= inv;
+		} else {
+			nx = 0.0f;
+			ny = 0.0f;
+			nz = 0.0f;
+		}
+		t = ((nx * p.x + ny * p.y + nz * p.z) - (nx * a.x + ny * a.y + nz * a.z)) / (nx * nx + ny * ny + nz * nz);
+		q.x = a.x + nx * t;
+		q.y = a.y + ny * t;
+		q.z = a.z + nz * t;
+	}
+	for (i = 0; i < 3; i++) {
+		float qi = (&q.x)[i];
+		float ai = (&a.x)[i];
+		float bi = (&b.x)[i];
+		if ((ai < qi && bi < qi) || (qi < ai && qi < bi))
+			break;
+	}
+	if (i < 3) {
+		float d0;
+		float d1;
+		dx = q.x - a.x;
+		dy = q.y - a.y;
+		dz = q.z - a.z;
+		d0 = cpsSqrt(dx * dx + dy * dy + dz * dz);
+		dx = q.x - b.x;
+		dy = q.y - b.y;
+		dz = q.z - b.z;
+		d1 = cpsSqrt(dx * dx + dy * dy + dz * dz);
+		if (d0 < d1)
+			*(s128 *)&q = *(s128 *)&a;
+		else
+			*(s128 *)&q = *(s128 *)&b;
+	}
+	return DistBetweenPoints(P, Q, 0.0f);
+}
 
 GAME_SECTION(NearestPointOnPath) int NearestPointOnPath(Path *pPath, vec4 &target, vec4 &closestPoint, int &closestNode, float &closestNodeSegLen, float ignoreThresh, int wrap, float stepLen, float use2Dthresh)
 {

@@ -1,3 +1,5 @@
+// GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf12
+/* retail draw code was built with VU0 allocation limited to vf0-vf12 (OpenRAC cflags; FadeToBlack matches only with it) */
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
@@ -135,7 +137,7 @@ extern int g_BloomTexOffset __asm__("g_BloomTexOffset");
 unsigned long PostEffects_GetFbTex(int) __asm__("PostEffects_GetFbTex");
 unsigned long GetEffectTex(int, int) __asm__("GetEffectTex");
 extern char reset_gs_regs_fixed[] __asm__("reset_gs_regs_fixed");
-extern char reset_gs_regs_draw[] __asm__("reset_gs_regs_draw");
+extern u64 reset_gs_regs_draw[] __asm__("reset_gs_regs_draw");
 extern unsigned long reset_gs_regs_scis[] __asm__("reset_gs_regs_scis");
 void VU1_addGSregister(unsigned int, unsigned long, bool) __asm__("VU1_addGSregister");
 void ResetGsRegisters() __asm__("ResetGsRegisters");
@@ -192,7 +194,181 @@ JUNK_ASM(func_00446C78,
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", SetupUVMatrix);
+static inline s128 uvClearXyz()
+{
+	s128 zero;
+	__asm__("vsub.xyz %0, $vf0, $vf0" : "=j"(zero));
+	return zero;
+}
+static inline s128 uvRotate(s128 v)
+{
+	s128 r;
+	__asm__("vmr32.xyzw %0, %1" : "=j"(r) : "j"(v));
+	return r;
+}
+static inline s128 uvSetW(s128 v, s128 other)
+{
+	__asm__("vmove.w %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+static inline s128 uvWConst(u16 high)
+{
+	u64 zw;
+	u32 bits;
+	s128 v;
+	__asm__("lui %0, %2\n\tdsll32 %1, %0, 0" : "=r"(bits), "=r"(zw) : "i"((u32)high));
+	__asm__("pcpyld %0, %1, $0" : "=r"(v) : "r"(zw));
+	return v;
+}
+static inline void uvStoreAxis(s128 *p)
+{
+	__asm__("sqc2 $vf0, %0" : "=m"(*p));
+}
+#define uvTurnRow(out, v, x, y, z, w, acc) { s128 r_; __asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v)); __asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v)); __asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(z), "j"(v)); __asm__("vmaddw.xyzw %0, %2, %3w" : "=j"(r_) : "l"(acc), "j"(w), "j"(v)); out = r_; }
+static inline s128 uvMul(s128 a, s128 b)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
+	return product;
+}
+static inline s128 uvAddXyz(s128 a, s128 b)
+{
+	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 uvNegXyz(s128 v)
+{
+	__asm__("vsub.xyz %0, $vf0, %0" : "+j"(v));
+	return v;
+}
+static inline s128 uvScaleXyz(s128 v, s128 scale)
+{
+	__asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(scale));
+	return v;
+}
+static inline s128 uvFloatX(float value)
+{
+	s128 x;
+	__asm__("move %0, %1" : "=r"(x) : "r"(value));
+	return x;
+}
+static inline s128 uvLoadX(float &value)
+{
+	s128 x;
+	__asm__("lw %0, %1" : "=r"(x) : "m"(value));
+	return x;
+}
+static inline s128 uvConstX(int word)
+{
+	s128 x;
+	__asm__("li %0, %1" : "=r"(x) : "i"(word));
+	return x;
+}
+static inline u64 uvPairConst(int loWord, int hiWord)
+{
+	u64 pair;
+	int hi, lo;
+	__asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %0, %1" : "=r"(hi), "=r"(lo), "=r"(pair) : "i"(hiWord), "i"(loWord));
+	return pair;
+}
+static inline s128 uvLoadPair(float &lo, float &hi)
+{
+	s128 pair;
+	int h, l;
+	__asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair), "=&r"(h), "=&r"(l) : "m"(lo), "m"(hi));
+	return pair;
+}
+static inline s128 uvQuadFloats(float lo, float hi)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
+	return pair;
+}
+static inline s128 uvJoin(s128 xy, u64 zw)
+{
+	s128 v;
+	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+	return v;
+}
+static inline float uvVecX(s128 v)
+{
+	float r;
+	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
+	return r;
+}
+static inline float uvVecY(s128 v)
+{
+	float r;
+	s128 t;
+	__asm__("prot3w %1, %2\n\tmtc1 %1, %0" : "=f"(r), "=&r"(t) : "r"(v));
+	return r;
+}
+static inline void uvScaleRows(s128 *out, const s128 *m, s128 scale)
+{
+	out[0] = uvMul(m[0], scale);
+	out[1] = uvMul(m[1], scale);
+	out[2] = uvMul(m[2], scale);
+	out[3] = uvMul(m[3], scale);
+}
+static inline void uvTransformRows(s128 *out, const s128 *a, const s128 *b)
+{
+	s128 x, y, z, w, r0, r1, r2, r3;
+	int acc;
+
+	x = b[0];
+	y = b[1];
+	z = b[2];
+	w = b[3];
+	r0 = a[0];
+	r1 = a[1];
+	r2 = a[2];
+	r3 = a[3];
+	uvTurnRow(out[0], r0, x, y, z, w, acc);
+	uvTurnRow(out[1], r1, x, y, z, w, acc);
+	uvTurnRow(out[2], r2, x, y, z, w, acc);
+	uvTurnRow(out[3], r3, x, y, z, w, acc);
+}
+static inline void uvMoveRows(s128 *m, s128 move)
+{
+	m[0] = uvAddXyz(m[0], uvScaleXyz(move, uvFloatX(((float *)&m[0])[3])));
+	m[1] = uvAddXyz(m[1], uvScaleXyz(move, uvLoadX(((float *)&m[1])[3])));
+	m[2] = uvAddXyz(m[2], uvScaleXyz(move, uvLoadX(((float *)&m[2])[3])));
+	m[3] = uvAddXyz(m[3], uvScaleXyz(move, uvLoadX(((float *)&m[3])[3])));
+}
+static inline void uvScaleUniform(s128 *m)
+{
+	s128 base[1], zero;
+
+	zero = uvClearXyz();
+	base[0] = zero;
+	m[2] = uvRotate(uvSetW(zero, uvWConst(0x4480)));
+	m[1] = uvRotate(m[2]);
+	m[0] = uvRotate(m[1]);
+	uvStoreAxis(&m[3]);
+}
+/* retail reaches Scrn.vHalfSize and Scrn.vOneOverSize through their own label at Scrn + 0x30 */
+extern vec4 ScrnTransform[2] __asm__("D_1D3F70");
+/* the camera matrix rows sit 0x100 bytes before the Camera label; the screen matrix is written at Camera + 0x50 */
+extern s128 uvCameraRows[] __asm__("Camera");
+void SetupUVMatrix() __asm__("SetupUVMatrix");
+GAME_SECTION(SetupUVMatrix) void SetupUVMatrix()
+{
+	s128 m[4];
+	s128 middle, size;
+	u64 zwPair;
+
+	uvScaleUniform(m);
+	m[3] = uvScaleXyz(uvNegXyz(uvCameraRows[0]), uvConstX(0x44800000));
+	((float *)&m[3])[3] = 1.0f;
+	uvTransformRows(m, m, uvCameraRows - 16);
+	zwPair = uvPairConst(0, 0x3f800000);
+	uvScaleRows(m, m, uvJoin(uvLoadPair(VC.fog0, VC.fog0), zwPair));
+	middle = ScrnTransform[0].v;
+	uvMoveRows(m, uvJoin(uvQuadFloats(uvVecX(middle), uvVecY(middle)), uvPairConst(0, 0)));
+	size = ScrnTransform[1].v;
+	uvScaleRows(&uvCameraRows[5], m, uvJoin(uvQuadFloats(uvVecX(size), uvVecY(size)), zwPair));
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ComposeCameraMatrix);
 
@@ -437,7 +613,100 @@ JUNK_ASM(func_00448340,
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", SetPalMode);
+void SetupFS_AA_buffer(int, int, int, int, int, int) __asm__("SetupFS_AA_buffer");
+void PostEffects_Init() __asm__("PostEffects_Init");
+void PutDispBuffer() __asm__("PutDispBuffer");
+void PutDrawBufferLarge() __asm__("PutDrawBufferLarge");
+void ClearDrawBufferLarge(int) __asm__("ClearDrawBufferLarge");
+extern "C" int sceGsSetDefLoadImage(void *, short, short, short, short, short, short, short);
+extern "C" int sceGsExecLoadImage(void *, void *);
+extern "C" int sceGsSyncPath(int, unsigned short);
+extern u64 zbufMaskGifPacket2[] __asm__("D_171760");
+extern u64 zbufMaskGifPacket[] __asm__("D_1716F0");
+/* retail reaches GeneralScratchBuffer through the D_0023AB10 label (MemSlots + 0x10); the depth-mask GIF packets are D_1716F0 and D_171760 */
+extern char memSlotsUpperBytes[] __asm__("D_0023AB10");
+void SetPalMode(int clear) __asm__("SetPalMode");
+GAME_SECTION(SetPalMode) void SetPalMode(int clear)
+{
+	int w, h, i, count;
+	u64 image[12];
+
+	FlushCache(0);
+	if (bootSettings.PalMode == 1) {
+		GSmem.display = 0;
+		GSmem.zbuf = 0x100000;
+		GSmem.draw = 0x1e0000;
+		GSmem.base = 0x2c0000;
+		SetupFS_AA_buffer(512, 448, 512, 512, 4, 0);
+	} else if (progressiveScan) {
+		GSmem.display = 0;
+		GSmem.zbuf = 0x118000;
+		GSmem.draw = 0x1e8000;
+		GSmem.base = 0x2c0000;
+		SetupFS_AA_buffer(512, 416, 640, 448, 0, 0);
+	} else {
+		GSmem.display = 0;
+		GSmem.zbuf = 0x118000;
+		GSmem.draw = 0x1e8000;
+		GSmem.base = 0x2c0000;
+		SetupFS_AA_buffer(512, 416, 512, 448, 0, 0);
+	}
+
+	GSmem.perm_grey_tex = GSmem.base;
+	GSmem.perm_debug_font = GSmem.base + 0x100;
+	GSmem.perm_armor = GSmem.base + 0x500;
+	GSmem.perm_armor2 = GSmem.base + 0xd00;
+	GSmem.perm_bots = GSmem.base + 0x1500;
+	GSmem.perm_landstalker = GSmem.base + 0x1d00;
+	GSmem.perm_dropship = GSmem.base + 0x2500;
+	GSmem.perm_bank = GSmem.base + 0x3100;
+
+	w = aaBuff.drawW;
+	h = aaBuff.drawH;
+	Scrn.size_x = w;
+	Scrn.size_y = h;
+	Scrn.center_x = w >> 1;
+	Scrn.center_y = h >> 1;
+	Scrn.ofs_x = (2048 - Scrn.center_x) << 4;
+	Scrn.ofs_y = (2048 - Scrn.center_y) << 4;
+	Scrn.lim_x = (2048 + Scrn.center_x) << 4;
+	Scrn.lim_y = (2048 + Scrn.center_y) << 4;
+
+	CalcAdditionalScrnInfo();
+	VC.scis_l = 0;
+	VC.scis_r = Scrn.size_x - 1;
+	VC.scis_t = 0;
+	VC.scis_b = Scrn.size_y - 1;
+
+	reset_gs_regs_draw[4] = reset_gs_regs_draw[2] = ((s64)GSmem.draw >> 13) | ((u64)(Scrn.size_x >> 6) << 16);
+	reset_gs_regs_draw[8] = reset_gs_regs_draw[6] = (GSmem.zbuf >> 13) | 0x1000000;
+	reset_gs_regs_draw[10] = (u64)Scrn.ofs_x | ((u64)Scrn.ofs_y << 32);
+	reset_gs_regs_draw[12] = (u64)Scrn.ofs_x | ((u64)Scrn.ofs_y << 32);
+	reset_gs_regs_scis[2] = ((u64)VC.scis_r << 16) | ((u64)VC.scis_b << 48);
+	reset_gs_regs_scis[4] = ((u64)VC.scis_r << 16) | ((u64)VC.scis_b << 48);
+	zbufMaskGifPacket2[0] = zbufMaskGifPacket[0] = reset_gs_regs_draw[6] | ((u64)1 << 32);
+
+	if (clear) {
+		GSbase = GSloc = GSmem.perm_bank;
+		FlushCache(0);
+		sceGsSyncPath(0, 0);
+		FlushCache(0);
+		PutDrawBufferLarge();
+		ClearDrawBufferLarge(0);
+		FlushCache(0);
+		sceGsSyncPath(0, 0);
+		PutDispBuffer();
+		FastMemSet(memSlotsUpperBytes + 0xf0, 0, 0x1000);
+		count = (aaBuff.dispW * aaBuff.dispH) >> 10;
+		for (i = 0; i < count; i++) {
+			sceGsSetDefLoadImage(image, i << 4, 1, 0, 0, 0, 32, 32);
+			FlushCache(0);
+			sceGsExecLoadImage(image, memSlotsUpperBytes + 0xf0);
+			sceGsSyncPath(0, 0);
+		}
+	}
+	PostEffects_Init();
+}
 
 GAME_SECTION(ResetDrawGlobals) void ResetDrawGlobals()
 {
@@ -842,7 +1111,6 @@ void ClearDrawBufferLarge(int) __asm__("ClearDrawBufferLarge");
 void PutDrawBufferSmall() __asm__("PutDrawBufferSmall");
 
 void FadeToBlack(int frames, unsigned int b_sound) __asm__("FadeToBlack");
-/* Not byte-exact yet: 26 instruction words differ from retail (register allocation: retail hoists the gif_clear_frame_buf address out of the loop instead of 0x50000014). */
 GAME_SECTION(FadeToBlack) void FadeToBlack(int frames, unsigned int b_sound)
 {
 	int i;

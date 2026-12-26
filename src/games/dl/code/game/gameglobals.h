@@ -32,8 +32,8 @@ typedef struct { // 0x110
 
 typedef struct { // 0xc4
 	/* 0x00 */ int PalMode;
-	/* 0x04 */ char HelpVoiceOn;
-	/* 0x05 */ char HelpTextOn;
+	/* 0x04 */ unsigned char HelpVoiceOn; /* retail reads it and HelpTextOn with lbu (dltypes: char) */
+	/* 0x05 */ unsigned char HelpTextOn;
 	/* 0x06 */ char SubtitlesActive;
 	/* 0x08 */ int Stereo;
 	/* 0x0c */ int MusicVolume;

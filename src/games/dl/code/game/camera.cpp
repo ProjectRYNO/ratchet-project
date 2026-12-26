@@ -614,7 +614,92 @@ GAME_SECTION(UpdateAllCameras) int UpdateAllCameras(int cameraIndex)
 	return -1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_Pos2Polar3d);
+float FastArcSin(float) __asm__("FastArcSin");
+
+/* x = a.xyz . b.xyz. */
+static inline s128 polDot3(s128 a, s128 b, s128 one)
+{
+	s128 t;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
+	return t;
+}
+
+/* sqrt(v.x) as a float. */
+static inline float polSqrt(s128 v)
+{
+	qSqrt(v);
+	return vecXFloat(vecToGprFree(qWaitRead()));
+}
+
+/* v.xyz normalized, or zeroed when v has no length. */
+static inline s128 polNormalize(s128 v, s128 one)
+{
+	s128 sq = polDot3(v, v, one);
+	qInvSqrt(sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* Angle between unit dir and v (of length len, 0.0001 when zero), signed by sideDir . v. */
+static inline float polAngle(s128 dir, s128 v, s128 side, s128 one)
+{
+	float dot = vecXFloat(vecToGprFree(polDot3(dir, v, one)));
+	float len = polSqrt(polDot3(v, v, one));
+	float ang;
+	if (len == 0.0f)
+		len = 0.0001f;
+	ang = 1.5707964f - FastArcSin(dot / len);
+	if (vecXFloat(vecToGprFree(polDot3(side, polNormalize(v, one), one))) < 0.0f)
+		ang = -ang;
+	return ang;
+}
+
+/* Polar coordinates of pos about center in the camera frame fwd/side/up: azimuth about up, elevation off the rotated forward, radius. */
+/* Not byte-exact yet: 257 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Camera_Pos2Polar3d) void Camera_Pos2Polar3d(PolarSm &pol, vec4 &pos, vec4 &center, vec4 &fwd, vec4 &side, vec4 &up)
+{
+	s128 one = vecOneFree();
+	s128 d = vecSub3(pos.v, center.v);
+	s128 u = up.v;
+	s128 h;
+	s128 sq;
+	s128 q;
+	s128 f;
+	s128 t;
+	s128 sc;
+	s128 zero;
+	float azim;
+	float elev;
+
+	sq = polDot3(u, u, one);
+	qRsqrt(polDot3(d, u, one), sq);
+	if (vecBits(sq)) {
+		qWait();
+		u = qScale3Free(u);
+	} else {
+		u = vecZero3Free();
+	}
+	h = vecSub3(d, u);
+	azim = polAngle(fwd.v, h, side.v, one);
+	pol.azimuth = azim;
+	q = polNormalize(up.v, one);
+	f = fwd.v;
+	VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(zero));
+	sc = vecSinCos(vecFromBits(floatBits(azim * 0.5f)));
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(q) : "j"(sc));
+	VU0_OP("vsuby.w %0, %1, %2y" : "+j"(q) : "j"(zero), "j"(sc));
+	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(vecFromBitsFree(0x3fb504f3)));
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmsubaw.xyz ACC, %2, %1w\n\tvopmsub.xyz %0, %2, %1" : "=&j"(t) : "j"(q), "j"(f));
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %0, vf0w\n\tvopmsub.xyz %0, %2, %1" : "+j"(f) : "j"(q), "j"(t));
+	elev = -polAngle(f, d, up.v, one);
+	pol.elevation = elev;
+	pol.radius = polSqrt(polDot3(d, d, one));
+}
 
 GAME_SECTION(Camera_InitBlenderPolarHero) void Camera_InitBlenderPolarHero(int cameraIndex)
 {
@@ -886,9 +971,202 @@ GAME_SECTION(Camera_BlendCams) void Camera_BlendCams(UpdateCam *pCurr)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", HandleCameraShake);
+float FastWrapRot(float) __asm__("FastWrapRot");
+extern float CAM_SHAKE_TILT_SPEED __asm__("CAM_SHAKE_TILT_SPEED");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_UpdateHeroInfo);
+/* v.xyz scaled to length len, or zeroed when v.xyz has no length. */
+static inline s128 shakeScaleTo(s128 v, float len)
+{
+	s128 one = vecOneFree();
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qRsqrt(vecFromBits(floatBits(len)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+void HandleCameraShake(int, CameraShake *, int) __asm__("HandleCameraShake");
+
+/* Runs one shake timer of camera cameraIndex: type 0 bobs along uMtx row 2, type 1 along row 0, type 2 tilts about row 0. */
+/* Not byte-exact yet: 193 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(HandleCameraShake) void HandleCameraShake(int cameraIndex, CameraShake *pShake, int type)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	float fTime;
+	float ratio;
+
+	if (gameCam->pCurrentUpdCam && gameCam->pCurrentUpdCam->type == 6) {
+		pShake->div = 0;
+		pShake->time = 0;
+		return;
+	}
+	if (pShake->time == 0) {
+		pShake->div = 0;
+		return;
+	}
+	if (pShake->div < pShake->time)
+		pShake->div = pShake->time;
+	FastDecTimer(pShake->time);
+	fTime = (float)pShake->time;
+	ratio = fTime / (float)pShake->div;
+	if (type == 0 || type == 1) {
+		float c = FastCos(FastWrapRot(fTime + fTime));
+		float adjust = pShake->strength * c * ratio * ratio;
+		s128 row;
+		pShake->adjust = adjust;
+		if (type == 0)
+			row = gameCam->uMtx.m_v2.v;
+		else
+			row = gameCam->uMtx.m_v0.v;
+		row = shakeScaleTo(row, adjust);
+		gameCam->pos.v = vecAdd3(gameCam->pos.v, row);
+	} else if (type == 2) {
+		float elapsed = (float)(pShake->div - pShake->time) / 60.0f;
+		float speed = CAM_SHAKE_TILT_SPEED * 0.017453292f;
+		float cube = ratio * ratio * ratio;
+		float ramp = (elapsed * 6.0f) <? 1.0f;
+		float s = FastSin(FastWrapRot(elapsed * speed - speed * 10.0f));
+		float adjust = pShake->strength * s * cube * ramp;
+		s128 axis = gameCam->uMtx.m_v0.v;
+		s128 one = vecOneFree();
+		s128 sq;
+		s128 q;
+		register s128 q15 __asm__("vf15");
+		register s128 r0 __asm__("vf27");
+		register s128 r1 __asm__("vf28");
+		register s128 r2 __asm__("vf29");
+		s128 row;
+		pShake->adjust = adjust;
+		VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(sq) : "j"(axis), "j"(one));
+		qRsqrt(vecFromBits(floatBits(adjust)), sq);
+		q = vecFromBits(0);
+		if (vecBits(sq)) {
+			qWait();
+			VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(q) : "j"(axis));
+		}
+		VU0_OP("vmulx.w %0, vf0, %1x" : "+j"(q) : "j"(vecFromBits(floatBits(fastSqrt(1.0f - adjust * adjust)))));
+		q15 = q;
+		VU0_OP("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15));
+		row = gameCam->uMtx.m_v0.v;
+		accMulX(r0, row);
+		accMaddY(r1, row);
+		gameCam->uMtx.m_v0.v = accMaddZEnd(r2, row);
+		row = gameCam->uMtx.m_v1.v;
+		accMulX(r0, row);
+		accMaddY(r1, row);
+		gameCam->uMtx.m_v1.v = accMaddZEnd(r2, row);
+		row = gameCam->uMtx.m_v2.v;
+		accMulX(r0, row);
+		accMaddY(r1, row);
+		gameCam->uMtx.m_v2.v = accMaddZEnd(r2, row);
+	}
+}
+
+extern float D_21EA58 __asm__("D_21EA58");
+extern float D_21EA54 __asm__("D_21EA54");
+extern float CAM_USER_HEROUP_FPS_GAIN __asm__("CAM_USER_HEROUP_FPS_GAIN");
+
+/* x = a.xyz . b.xyz. */
+static inline s128 heroDot3(s128 a, s128 b, s128 one)
+{
+	s128 t;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
+	return t;
+}
+
+/* v.xyz scaled to length num.x, or zeroed when v has no length. */
+static inline s128 heroScaleTo(s128 v, s128 num, s128 one)
+{
+	s128 sq = heroDot3(v, v, one);
+	qRsqrt(num, sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* sqrt(v.x) as a float. */
+static inline float heroSqrt(s128 v)
+{
+	qSqrt(v);
+	return vecXFloat(vecToGprFree(qWaitRead()));
+}
+
+/* Refreshes the camera's view of its hero: smoothed up vector, movement split into up and planar parts, the
+   jump-filtered position and the recent z rotations. reset snaps the up vector instead of easing it. */
+/* Not byte-exact yet: 223 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Camera_UpdateHeroInfo) void Camera_UpdateHeroInfo(int cameraIndex, bool reset)
+{
+	GAMECAMERA *gameCam = &GameCamera[cameraIndex];
+	CameraHeroData *hd = &gameCam->camHeroData;
+	CameraStatics *cs = &gameCam->camStatics;
+	s128 one = vecOneFree();
+	s128 up;
+	s128 move;
+	s128 moveUp;
+	float dot;
+	float len;
+	int i;
+
+	up = heroScaleTo(hd->groundGravity.v, vecFromBits(floatBits(-1.0f)), one);
+	cs->heroUpLast = cs->heroUpActual;
+	cs->heroUpActual.v = up;
+	if (reset) {
+		cs->heroUp.v = up;
+		cs->heroUpSpeed.v = 0;
+	} else {
+		float gain;
+		float damp;
+		vec4 tmp;
+		if (vecXFloat(vecToGprFree(heroDot3(cs->heroUp.v, up, one))) < -0.98f)
+			VU0_OP("vaddx.xyz %0, %0, %1x" : "+j"(up) : "j"(vecFromBits(floatBits(0.2f))));
+		gain = D_21EA58;
+		damp = D_21EA54;
+		if (gameCam->pCurrentUpdCam->type == 0x20) {
+			damp = CAM_USER_HEROUP_FPS_GAIN;
+			gain = damp;
+		}
+		tmp.v = up;
+		cs->heroUp = Cam_InterpVecs(cs->heroUp, tmp, cs->heroUpSpeed, gain, damp, 0.0f);
+		cs->heroUp.v = heroScaleTo(cs->heroUp.v, vecFromBits(floatBits(1.0f)), one);
+	}
+	move = vecSub3(hd->pos.v, cs->heroLastPos.v);
+	cs->heroMoveVec.v = move;
+	cs->heroSpeed = heroSqrt(heroDot3(move, move, one));
+	dot = vecXFloat(vecToGprFree(heroDot3(move, up, one)));
+	cs->heroSpeedUp = dot;
+	moveUp = heroScaleTo(up, vecFromBits(floatBits(dot)), one);
+	cs->heroMoveVecUp.v = moveUp;
+	move = vecSub3(move, moveUp);
+	cs->heroMoveVec2D.v = move;
+	len = heroSqrt(heroDot3(move, move, one));
+	cs->heroSpeed2D = len;
+	cs->heroMoveVec2D.v = vecScale3(move, vecFromBits(floatBits(1.0f / len)));
+	cs->heroLastPos = hd->pos;
+	if (hd->desiredCam == 0x50 || hd->state == 0x11) {
+		vec4f &p = *(vec4f *)&hd->pos;
+		float z = Cam_InterpValues(cs->heroNoJump.z, p.z, &cs->heroLastZSpeed, 0.0075f, 0.175f, 0.0f);
+		cs->heroNoJump.x = p.x;
+		cs->heroNoJump.y = p.y;
+		cs->heroNoJump.z = z;
+		cs->heroLastZ = p.z;
+	} else {
+		vec4f &p = *(vec4f *)&hd->pos;
+		cs->heroNoJump.x = p.x;
+		cs->heroNoJump.y = p.y;
+	}
+	for (i = 0; i < 4; i++)
+		cs->heroLastRotZ[i] = cs->heroLastRotZ[i + 1];
+	cs->heroLastRotZ[i] = hd->rot.z;
+}
 
 GAME_SECTION(HandleCameraUnderWaterOverlay) void HandleCameraUnderWaterOverlay(int cameraIndex)
 {
@@ -1031,7 +1309,6 @@ extern int *gNumLocalBots __asm__("gNumLocalBots");
 extern int screenMode __asm__("screenMode");
 void Cam_HandleHotspots(int) __asm__("Cam_HandleHotspots");
 void DecomposeMtx4ToAng(mtx3 &, vec4f &) __asm__("DecomposeMtx4ToAng");
-void HandleCameraShake(int, CameraShake *, int) __asm__("HandleCameraShake");
 void UpdateCamera() __asm__("UpdateCamera");
 /* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(UpdateCamera) void UpdateCamera()

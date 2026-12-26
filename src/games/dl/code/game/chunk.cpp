@@ -3,6 +3,7 @@
 #include "mobyfunc.h"
 #include "game_vu0.h"
 #include "mathfunc_inline.h"
+#include "fastfunc.h"
 #include "mobyutil.h"
 #include "globals.h"
 
@@ -74,7 +75,102 @@ int CS_UnPackCollData(moby *pMoby, vec4 *collVerts, int maxCollVerts) __asm__("C
 
 int CS_ReflectVector(vec4 &vec, vec4 &normal, vec4 &grav, float damp, float drag) __asm__("CS_ReflectVector");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_SpawnChunk);
+extern MobyClass *MobyClasses[] __asm__("MobyClassPtrs");
+extern unsigned char MobyClassLookup[] __asm__("MobyClassLookup");
+extern int MobyJointCacheNumAvailableJoints __asm__("MobyJointCacheNumAvailableJoints");
+MobyInstance *CreateMoby(int mClass, int var_size) __asm__("CreateMoby");
+void MB_SpawnInit(moby *pMoby, moby *pParent) __asm__("MB_SpawnInit");
+void GetMobyBangleStats(MobyInstance *pMoby, int &bangle_bits, int &bangle_cnt) __asm__("GetMobyBangleStats");
+int MobyCornExists(MobyInstance *, int) __asm__("MobyCornExists");
+void PostUpdateMobyBsphere(moby *) __asm__("PostUpdateMobyBsphere");
+void MB_randVector(vec4 &, float, float) __asm__("MB_randVector");
+float FastSin(float) __asm__("FastSin");
+void UpdateMoby_357(moby *) __asm__("UpdateMoby_357");
+moby *CS_SpawnChunk(moby *pParent, int type, int oClass, int bangle_num, vec4 pos, vec4f rot, vec4 vel, float rotSpeed_dps, float gravity_mps, char sound, int chunkTimer, bool ignoreCPU, int pvarSize, int flags) __asm__("CS_SpawnChunk") GAME_SAVE_GPR128;
+
+/* (x, y, z, 0) built in GPRs. */
+static inline s128 csscRow(float x, float y, float z)
+{
+	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
+	s128 zw = wordsMergeLowNew(0, floatBits(z));
+	return wordsJoinLow(zw, xy);
+}
+
+/* Spawns a chunk moby of class oClass broken off pParent (one of its bangles or corns for types 1
+   and 2), oriented by the Euler angles rot and tumbling at rotSpeed_dps. */
+/* Not byte-exact yet: 250 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_SpawnChunk) moby *CS_SpawnChunk(moby *pParent, int type, int oClass, int bangle_num, vec4 pos, vec4f rot, vec4 vel, float rotSpeed_dps, float gravity_mps, char sound, int chunkTimer, bool ignoreCPU, int pvarSize, int flags)
+{
+	moby *pMoby;
+	int bangle_bits;
+	int bangle_cnt;
+	vec4 rotQuat;
+	unsigned char snd = sound;
+
+	if (oClass != 0xcdb && (unsigned int)(type - 1) < 2) {
+		GetMobyBangleStats(pParent, bangle_bits, bangle_cnt);
+		if (!((bangle_bits >> bangle_num) & 1))
+			return 0;
+		if (type == 2 && !MobyCornExists(pParent, bangle_num))
+			return 0;
+	}
+	pMoby = 0;
+	if (MobyClasses[MobyClassLookup[oClass]]->joint_cnt < MobyJointCacheNumAvailableJoints)
+		pMoby = CreateMoby(oClass, pvarSize);
+	if (pMoby) {
+		s128 sc;
+		float sx, cx, sy, cy, sz, cz;
+		float s;
+		unsigned short m;
+		MB_SpawnInit(pMoby, pParent);
+		pMoby->pos.v = pos.v;
+		pMoby->updateDist = 0xff;
+		pMoby->rot = rot;
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.x)));
+		sx = vecXFloat(sc);
+		cx = vecYFloat(sc);
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.y)));
+		sy = vecXFloat(sc);
+		cy = vecYFloat(sc);
+		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.z)));
+		sz = vecXFloat(sc);
+		cz = vecYFloat(sc);
+		pMoby->rMtx.m_v1.v = csscRow(cz * (sx * sy) - cx * sz, cx * cz + sx * sy * sz, cy * sx);
+		pMoby->rMtx.m_v2.v = csscRow(cx * sy * cz + sx * sz, -cz * sx + cx * sy * sz, cx * cy);
+		pMoby->rMtx.m_v0.v = csscRow(cy * cz, cy * sz, -sy);
+		if (pParent)
+			pMoby->scale = pMoby->pClass->gScale * (pParent->scale / pParent->pClass->gScale);
+		PostUpdateMobyBsphere(pMoby);
+		m = pMoby->modeBits & 0xabdb;
+		pMoby->modeBits = m | 0x140;
+		if (pParent) {
+			if (pParent->modeBits & 0x800)
+				pMoby->modeBits = m | 0x940;
+			if (pParent->modeBits2 & 0x8000) {
+				pMoby->modeBits2 = (pMoby->modeBits2 | 0x8000) & 0x87ff;
+				pMoby->modeBits2 |= pParent->modeBits2 & 0x7800;
+			}
+		}
+		pMoby->collData = 0;
+		((ChunkVars *)pMoby->pVar)->pIgnore = pParent;
+		s = FastSin(rotSpeed_dps * 0.017453292f * 0.016666668f * 0.5f);
+		MB_randVector(rotQuat, s, s);
+		((vec4f *)&rotQuat)->w = fastSqrt(1.0f - s * s);
+		if (type == 1) {
+			if (pParent) {
+				pMoby->animSeqId = pParent->animSeqId;
+				pMoby->animSeq = pMoby->pClass->seqs[pMoby->animSeqId];
+			}
+			pMoby->animSeqT = 0.0f;
+			pMoby->animSpeed = 0.0f;
+			pMoby->animIScale = 0;
+		}
+		CS_InitChunk(pMoby, type, bangle_num, vel, rotQuat, gravity_mps, snd, chunkTimer, flags);
+		pMoby->pUpdate = (void *)UpdateMoby_357;
+		pMoby->modeBits &= ~2;
+	}
+	return pMoby;
+}
 
 static inline s128 chunkCMFromBSphere(moby *pMoby, ChunkVars *pVar)
 {
@@ -280,7 +376,103 @@ GAME_SECTION(CS_BlockType_Move) int CS_BlockType_Move(moby *pMoby)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_SphereType_Move);
+float Delt(float &, float, float) __asm__("Delt");
+quat QuatSlerp(quat, quat, float) __asm__("QuatSlerp");
+s128 VecReflect3(s128 v, s128 n) __asm__("VecReflect3");
+
+/* x = a.xyz . b.xyz. */
+static inline float sphDot3(s128 a, s128 b, s128 one)
+{
+	s128 t;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
+	return vecXFloat(vecToGprFree(t));
+}
+
+/* v.xyz scaled to length len, or zeroed when v has no length. */
+static inline s128 sphScaleTo(s128 v, float len, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qRsqrt(vecFromBits(floatBits(len)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* Moves a sphere chunk and, on contact, spins it from the impact; on ground it bounces, rolls with friction and plays
+   its impact sound, while on steep surfaces it reflects. */
+/* Not byte-exact yet: 252 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_SphereType_Move) int CS_SphereType_Move(moby *pMoby)
+{
+	ChunkVars *pVar = (ChunkVars *)pMoby->pVar;
+	s128 one;
+	s128 n;
+	s128 g;
+	vec4 rotVel;
+	float d;
+	float bounce;
+
+	CS_MoveFree_Sphere(pMoby);
+	if (!CS_DoCollision_Sphere(pMoby))
+		return 0;
+	one = vecOneFree();
+	n = sphScaleTo(CollOutput.normal.v, 1.0f, one);
+	CollOutput.normal.v = n;
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(rotVel.v) : "j"(pVar->vel), "j"(n));
+	CS_AddRotationVel(pMoby, &pVar->rotQuat, &rotVel);
+	g = MB_FindGravity(pMoby->pos, 1);
+	n = CollOutput.normal.v;
+	if (0.7f < sphDot3(g, n, one)) {
+		d = sphDot3(pVar->vel, n, one);
+		bounce = d * 0.5f;
+		if (fastAbs(bounce) < 0.033333335f)
+			bounce = 0.0f;
+		pVar->vel = vecSub3(pVar->vel, sphScaleTo(n, d + bounce, one));
+		if (bounce == 0.0f) {
+			s128 v = pVar->vel;
+			s128 axis;
+			s128 sq;
+			s128 q;
+			float speed;
+			float sa;
+			quat from;
+			quat to;
+			VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+			qSqrt(sq);
+			speed = vecXFloat(vecToGprFree(qWaitRead()));
+			Delt(speed, 0.033333335f, 0.00194444449f);
+			v = sphScaleTo(pVar->vel, speed, one);
+			pVar->vel = v;
+			VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(axis) : "j"(n), "j"(v));
+			VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(sq) : "j"(axis), "j"(one));
+			sa = fastSqrt(vecXFloat(vecToGprFree(sq))) * -0.5f / ((float *)&pVar->CM)[3];
+			qRsqrt(vecFromBits(floatBits(sa)), sq);
+			q = vecFromBits(0);
+			if (vecBits(sq)) {
+				qWait();
+				VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(q) : "j"(axis));
+			}
+			VU0_OP("vmulx.w %0, vf0, %1x" : "+j"(q) : "j"(vecFromBits(floatBits(fastSqrt(1.0f - sa * sa)))));
+			from.q = pVar->rotQuat;
+			to.q = q;
+			pVar->rotQuat = QuatSlerp(from, to, 0.1f).q;
+		}
+		if (0.033333335f <= fastAbs(d)) {
+			int channel = -1;
+			if ((unsigned char)pVar->sound != 0xff)
+				channel = sound_MobyPlay((unsigned char)pVar->sound, 0, pMoby);
+			if (channel != -1)
+				sound_SetOffset(channel, &pVar->CM);
+		}
+	} else {
+		pVar->vel = VecReflect3(pVar->vel, n);
+	}
+	return 0;
+}
 
 GAME_SECTION(CS_RodType_Move) int CS_RodType_Move(moby *pMoby) { return 1; }
 
@@ -446,7 +638,113 @@ GAME_SECTION(CS_MoveFree_Sphere) void CS_MoveFree_Sphere(moby *pMoby)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_MovePivot);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_DoCollision);
+int MB_rand(int max) __asm__("MB_rand");
+int CollLineList(s128 *start, s128 *end, int numPolys, int flags) __asm__("CollLineList");
+void VU1_syncChain(int) __asm__("VU1_syncChain");
+extern vec4 *CollPolyList __asm__("CollPolyList");
+extern char *vu1_DmaBuffers[2] __asm__("vu1_DmaBuffers");
+extern char *vu1_bufPtr __asm__("vu1_bufPtr");
+extern int vu1_bufSize __asm__("vu1_bufSize");
+extern int vu1_bufId __asm__("vu1_bufId");
+
+/* rMtx applied to v.xyz (v.w kept), then offset by pos. */
+static inline s128 collToWorld(moby *pMoby, s128 v)
+{
+	s128 *m = (s128 *)&pMoby->rMtx;
+	s128 r;
+	VU0_OP("vmulax.xyzw ACC, %1, %4x\n\tvmadday.xyzw ACC, %2, %4y\n\tvmaddaz.xyzw ACC, %3, %4z\n\tvmaddw.xyzw %0, vf0, %4w" : "=j"(r) : "j"(m[0]), "j"(m[1]), "j"(m[2]), "j"(v));
+	return vecAdd3(r, pMoby->pos.v);
+}
+
+/* v.xyz scaled to length len, or zeroed when v has no length. */
+static inline s128 collScaleTo(s128 v, s128 num, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qRsqrt(num, sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* Tests the chunk's non-pivot vertices against the world around its centre of mass; on the first hit pushes the chunk
+   out along the hit normal and returns that vertex, else -1. Flags may skip the test (rising, or by chance). */
+/* Not byte-exact yet: 247 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_DoCollision) int CS_DoCollision(moby *pMoby)
+{
+	ChunkVars *pVar = (ChunkVars *)pMoby->pVar;
+	bool skip = false;
+	s128 cm;
+	s128 v;
+	int numPolys;
+	int type;
+	int i;
+
+	if (pVar->flags & 1) {
+		skip = true;
+	} else {
+		if (pVar->flags & 2) {
+			s128 one = vecOneFree();
+			s128 up;
+			s128 t;
+			VU0_OP("vmr32.xyzw %0, vf0" : "=j"(up));
+			VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(pVar->vel), "j"(up), "j"(one));
+			if (0.0f < vecXFloat(vecToGprFree(t)))
+				skip = true;
+		}
+		if (!skip && (pVar->flags & 8) && MB_rand(3))
+			skip = true;
+		else if (!skip && (pVar->flags & 4) && MB_rand(2))
+			skip = true;
+	}
+	if (skip)
+		return -1;
+	cm = collToWorld(pMoby, pVar->CM);
+	CollPolyList = (vec4 *)(vu1_DmaBuffers[vu1_bufId] + vu1_bufSize - 0x8000);
+	if ((char *)CollPolyList < vu1_bufPtr) {
+		VU1_syncChain(1);
+		CollPolyList = (vec4 *)(vu1_DmaBuffers[1 - vu1_bufId] + vu1_bufSize - 0x8000);
+	}
+	if (Level == 0x2a || Level == 0x2d)
+		type = 0xb20;
+	else if (Level == 0x29)
+		type = 0xd20;
+	else
+		type = 0x20;
+	numPolys = CollSphere_Fix(&cm, type | 0x42, (int)pVar->pIgnore, ((float *)&pVar->CM)[3]);
+	if (!numPolys) {
+		pVar->numPivots = 0;
+		return -1;
+	}
+	for (i = 0; i < pVar->numVerts; i++) {
+		int j;
+		for (j = 0; j < pVar->numPivots; j++) {
+			if (pVar->pivots[j] == i)
+				break;
+		}
+		if (j < pVar->numPivots)
+			continue;
+		v = collToWorld(pMoby, pVar->vertList[i]);
+		if (CollLineList(&cm, &v, numPolys, 0)) {
+			s128 one = vecOneFree();
+			s128 n;
+			s128 d;
+			float dot;
+			n = collScaleTo(CollOutput.normal.v, vecFromBits(floatBits(1.0f)), one);
+			CollOutput.normal.v = n;
+			d = vecSub3(v, CollOutput.ip.v);
+			VU0_OP("vmul.xyzw %0, %0, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "+j"(d) : "j"(n), "j"(one));
+			dot = vecXFloat(vecToGprFree(d));
+			pMoby->pos.v = vecAdd3(pMoby->pos.v, collScaleTo(n, vecFromBits(floatBits(-dot)), one));
+			return i;
+		}
+	}
+	return -1;
+}
 
 GAME_SECTION(CS_DoCollision_Sphere) int CS_DoCollision_Sphere(moby *pMoby)
 {
@@ -513,9 +811,277 @@ GAME_SECTION(CS_AttachPivot) int CS_AttachPivot(moby *pMoby, int pivot, s128 &gr
 	return pVar->numPivots;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_RemoveUnusedPivots);
+/* x = a.xyz . b.xyz. */
+static inline float crDot3(s128 a, s128 b, s128 one)
+{
+	s128 t;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
+	return vecXFloat(vecToGprFree(t));
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_AddRotationVel);
+/* rMtx rows applied to v.xyz, keeping v.w. */
+static inline s128 crRotate(s128 *m, s128 v)
+{
+	s128 r;
+	VU0_OP("vmulax.xyzw ACC, %1, %4x\n\tvmadday.xyzw ACC, %2, %4y\n\tvmaddaz.xyzw ACC, %3, %4z\n\tvmaddw.xyzw %0, vf0, %4w" : "=j"(r) : "j"(m[0]), "j"(m[1]), "j"(m[2]), "j"(v));
+	return r;
+}
+
+/* v minus grav scaled to length (grav . v). */
+static inline s128 crRemoveGrav(s128 v, s128 grav, s128 one)
+{
+	s128 sq;
+	s128 g = grav;
+	float dot = crDot3(grav, v, one);
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(grav), "j"(one));
+	qRsqrt(vecFromBits(floatBits(dot)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		g = qScale3Free(g);
+	} else {
+		g = vecZero3Free();
+	}
+	return vecSub3(v, g);
+}
+
+/* a x b. */
+static inline s128 crCross(s128 a, s128 b)
+{
+	s128 r;
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(r) : "j"(a), "j"(b));
+	return r;
+}
+
+/* Drops the pivots that lie on the far side of the new pivot from the centre of mass (gravity component removed);
+   with three left, drops the one between the other two. */
+/* Not byte-exact yet: 220 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(CS_RemoveUnusedPivots) void CS_RemoveUnusedPivots(moby *pMoby, int pivot, s128 &grav)
+{
+	ChunkVars *pVar = (ChunkVars *)pMoby->pVar;
+	s128 *m = (s128 *)&pMoby->rMtx;
+	s128 one = vecOneFree();
+	s128 pivotOfs[3];
+	s128 cmOfs;
+	int i;
+
+	cmOfs = crRemoveGrav(crRotate(m, pVar->vertList[pVar->pivots[pivot]]), grav, one);
+	for (i = 0; i < pVar->numPivots; i++) {
+		if (pVar->pivots[i] == pivot) {
+			pivotOfs[i] = cmOfs;
+		} else {
+			s128 v = vecSub3(pVar->vertList[pVar->pivots[i]], pVar->vertList[pVar->pivots[pivot]]);
+			v = crRemoveGrav(crRotate(m, v), grav, one);
+			pivotOfs[i] = v;
+			if (0.0f < crDot3(v, cmOfs, one)) {
+				pVar->pivots[i] = pVar->pivots[pVar->numPivots - 1];
+				pVar->numPivots--;
+			}
+		}
+	}
+	if (pVar->numPivots == 3) {
+		s128 a = pivotOfs[0];
+		s128 b = pivotOfs[1];
+		s128 c = pivotOfs[2];
+		if (crDot3(crCross(c, a), crCross(b, a), one) < 0.0f) {
+			pVar->numPivots--;
+			pVar->pivots[1] = pVar->pivots[2];
+		} else if (crDot3(crCross(c, b), crCross(a, b), one) < 0.0f) {
+			pVar->numPivots--;
+			pVar->pivots[0] = pVar->pivots[2];
+		}
+	}
+}
+
+void FastMulQuatsPtr(s128 *ret, const vec4 *a, const vec4 *b) __asm__("FastMulQuats");
+
+/* VU0 steps written one asm per instruction so the scheduler can interleave them as retail does
+   (after OpenRAC rac4-decomp's vu0.h, MIT). */
+static inline s128 rotSum4Acc(s128 v, s128 weight)
+{
+	s128 sum;
+	int acc;
+	__asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v));
+	__asm__("vmaddaz.x ACC, %1, %2z" : "+l"(acc) : "j"(weight), "j"(v));
+	__asm__("vmaddw.x %0, %1, %2w" : "=j"(sum) : "j"(weight), "j"(v), "l"(acc));
+	return sum;
+}
+
+/* rotSum4Acc with an empty step before the last one: it ties scale, word and high to that point,
+   which keeps the qmtc2 of the length and the dsll32 of w where retail has them. */
+#define rotSum4After(sum, v, weight, word, scale, high) { s128 v_ = (v), weight_ = (weight); int acc_; __asm__("vadday.x ACC, %1, %1y" : "=l"(acc_) : "j"(v_)); __asm__("vmaddaz.x ACC, %1, %2z" : "+l"(acc_) : "j"(weight_), "j"(v_)); __asm__("" : "+l"(acc_), "+r"(high) : "j"(scale), "r"(word)); __asm__("vmaddw.x %0, %1, %2w" : "=j"(sum) : "j"(weight_), "j"(v_), "l"(acc_)); }
+
+/* high = the float's word in the upper half of 64 bits. */
+#define rotWHigh(high, w) { int a_; __asm__("dsll32 %1, %2, 0" : "=&r"(a_), "=r"(high) : "r"(w)); }
+
+static inline s128 rotSquare(s128 v)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %1" : "=j"(product) : "j"(v));
+	return product;
+}
+
+static inline s128 rotMul(s128 a, s128 b)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
+	return product;
+}
+
+static inline s128 rotOnes()
+{
+	s128 v;
+	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(v));
+	return v;
+}
+
+static inline float rotReadX(s128 v)
+{
+	float x;
+	s128 bits;
+	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
+	return x;
+}
+
+static inline float rotSqrt(float x)
+{
+	float r;
+	__asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
+	return r;
+}
+
+static inline int rotWord(float value)
+{
+	int bits;
+	__asm__("mfc1 %0, %1" : "=r"(bits) : "f"(value));
+	return bits;
+}
+
+static inline s128 rotWordX(int word)
+{
+	s128 v;
+	__asm__("qmtc2 %1, %0" : "=j"(v) : "r"(word));
+	return v;
+}
+
+static inline s128 rotUpper(u64 zw)
+{
+	s128 v;
+	__asm__("pcpyld %0, %1, $0" : "=r"(v) : "r"(zw));
+	return v;
+}
+
+static inline s128 rotWFloat(float w)
+{
+	u64 zw;
+	int a;
+	__asm__("dsll32 %1, %2, 0" : "=&r"(a), "=r"(zw) : "r"(w));
+	return rotUpper(zw);
+}
+
+/* w through general registers: pcpyud, prot3w, then a move. */
+static inline float rotReadW(s128 v)
+{
+	s128 upper;
+	s128 bits;
+	float w;
+	__asm__("pcpyud %1, %3, %3\n\tprot3w %0, %1\n\tmove %2, %0" : "=&r"(bits), "=r"(upper), "=r"(w) : "r"(v));
+	return w;
+}
+
+static inline s128 rotSetW(s128 v, s128 other)
+{
+	__asm__("vmove.w %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+
+static inline s128 rotZeroR()
+{
+	register s128 zero __asm__("$0");
+	return zero;
+}
+
+/* v * scale / sqrt(sum), or zero when sum is zero. */
+static inline s128 rotResize4By(s128 v, s128 scale, s128 sum)
+{
+	s128 r;
+	s128 saved[2];
+	int q;
+	int bits;
+
+	__asm__("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	__asm__("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sum));
+	if (bits) {
+		__asm__("vwaitq" : : "h"(q));
+		__asm__("vmulq.xyzw %0, %1, Q" : "=j"(r) : "j"(v));
+	} else {
+		r = rotZeroR();
+	}
+	return r;
+}
+
+/* The length of a vector over all four lanes. */
+static inline float rotLength4(vec4 v)
+{
+	s128 ones;
+	s128 *at = &v.v;
+
+	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(ones));
+	return rotSqrt(rotReadX(rotSum4Acc(rotSquare(*at), ones)));
+}
+
+/* The quaternion of a turn about axis, given the sine of half the angle: the axis at that length,
+   the cosine in w. */
+static inline s128 rotQuatOfSine(vec4 axis, float sine)
+{
+	int word = rotWord(sine);
+	s128 scale = rotWordX(word);
+	s128 sum;
+	s128 cosine;
+	u64 high;
+
+	rotWHigh(high, rotSqrt(1.0f - sine * sine));
+	rotSum4After(sum, rotMul(axis.v, axis.v), rotOnes(), word, scale, high);
+	cosine = rotUpper(high);
+	return rotSetW(rotResize4By(axis.v, scale, sum), rotWFloat(rotReadW(cosine)));
+}
+
+static inline s128 rotProduct(const vec4 *a, const vec4 *b)
+{
+	s128 out;
+
+	FastMulQuatsPtr(&out, a, b);
+	return out;
+}
+
+/* Adds the spin rotVel to the chunk's turn rotQuat, at most 0.75 degrees a step and 1.5 degrees in
+   all (half-angle sines). */
+GAME_SECTION(CS_AddRotationVel) void CS_AddRotationVel(moby *pMoby, s128 *rotQuat, vec4 *rotVel)
+{
+	vec4 *turn = (vec4 *)rotQuat;
+	vec4 v = *rotVel;
+	vec4 now;
+	float half = rotLength4(v) * 0.5f;
+	float step = FastSin(0.013089971f);
+	float most = FastSin(0.026179941f);
+
+	if (step < half)
+		half = step;
+	{
+		vec4 part;
+		vec4 old;
+
+		part.v = rotQuatOfSine(v, half);
+		old = *turn;
+		now.v = rotProduct(&old, &part);
+	}
+	*turn = now;
+	{
+		float len = rotLength4(now);
+		if (most < len)
+			turn->v = rotQuatOfSine(*turn, most);
+	}
+}
 
 GAME_SECTION(CS_RemoveRotationAroundAxis) void CS_RemoveRotationAroundAxis(moby *pMoby, s128 *rotVel, s128 *axis)
 {

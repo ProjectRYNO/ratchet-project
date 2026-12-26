@@ -8,6 +8,7 @@
 #include "mobyutil.h"
 #include "vector.h"
 #include "gameglobals.h"
+#include "globals.h"
 #include "guber/LocalHero.h"
 #include "guber/GadgetBox.h"
 
@@ -117,9 +118,15 @@ void WPN_TurnOnHoloShields(int) __asm__("WPN_TurnOnHoloShields");
 
 /* FXRegistrySystemInterface has no data members so &FXReg is emitted as an la macro (lui/addiu same reg, not delay-slot fillable) */
 struct FXRegistrySystemInterface {
+	void SetTexture(int) __asm__("SetTexture");
 	void SetBlendMode(int, int, int) __asm__("SetBlendMode");
+	void DrawQuad(int) __asm__("DrawQuad___dupe3");
 };
 extern FXRegistrySystemInterface FXReg __asm__("FXReg");
+/* The registry's current strip buffers: positions, colours and (s, t) pairs. */
+extern vec4 *FXRegStripXYZ __asm__("FXReg");
+extern int *FXRegStripRGBA __asm__("D_221274");
+extern float *FXRegStripST __asm__("D_221278");
 int GetIconFrame(int, int) __asm__("GetIconFrame");
 unsigned long GetFrameTex(int) __asm__("GetFrameTex");
 void DrawQuadTex(vec2 *, unsigned int, unsigned long) __asm__("DrawQuad___dupe2");
@@ -214,7 +221,103 @@ JUNK_ASM(func_004E9490,
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_MP_CalcProjectileVelocity);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_CalculateTrajectory);
+int WPN_CalculateTrajectory(vec4 &startPos, vec4 &vel, float gravity, vec4 &collPos, vec4 &collNorm, moby *pIgnoreMoby, moby **pCollMoby, int *hotspot, Hero *pHero, vec4 *pvReticuleNorms, int iNumNorms, int *iReticuleNormTimer) __asm__("WPN_CalculateTrajectory") GAME_SAVE_GPR128;
+void WPN_VelOrientExternal(int index, vec4 &vel, vec4 *pos, Hero *pHero) __asm__("WPN_VelOrientExternal");
+void WPN_AddGravity(vec4 &pos, vec4 &vel, float gmag) __asm__("WPN_AddGravity");
+int WPN_AttachVelOrientExternal(moby *pParent, vec4 *pPos, Hero *pHero, float sphericalAccuracy, float cylindricalAccuracy, float magneticAccuracy) __asm__("WPN_AttachVelOrientExternal");
+extern int D_3DB540[] __asm__("D_3DB540");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+
+/* v.xyz normalized, or zeroed when v has no length. */
+static inline s128 trajNormalize(s128 v, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qInvSqrt(sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* Simulates a lobbed shot from startPos for up to 300 steps of ten substeps; on a hit returns 1 with the collision point
+   (nudged off the surface) and normal. The reticule normal is averaged over the last iNumNorms results. */
+/* Not byte-exact yet: 236 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_CalculateTrajectory) int WPN_CalculateTrajectory(vec4 &startPos, vec4 &vel, float gravity, vec4 &collPos, vec4 &collNorm, moby *pIgnoreMoby, moby **pCollMoby, int *hotspot, Hero *pHero, vec4 *pvReticuleNorms, int iNumNorms, int *iReticuleNormTimer)
+{
+	moby fakeMoby;
+	vec4 simVel;
+	vec4 simPos;
+	vec4 oldPos;
+	int timer;
+	int didCollide;
+	int oIndex;
+	int playerNum;
+	s128 one;
+	s128 sum;
+	int i;
+
+	if (!pHero)
+		pHero = (Hero *)GB_GetLocalHeroFromSlot(0);
+	didCollide = 0;
+	if (pHero->state == 0x71 || gameMode)
+		return 0;
+	fakeMoby.pos = startPos;
+	oIndex = WPN_AttachVelOrientExternal(&fakeMoby, 0, 0, 1.0f, 1.0f, 1.0f);
+	simVel = vel;
+	simPos = startPos;
+	timer = 300;
+	oldPos = startPos;
+	one = vecOneFree();
+	while (!FastDecTimer(timer)) {
+		oldPos = simPos;
+		for (i = 9; i >= 0; i--) {
+			WPN_VelOrientExternal(oIndex, simVel, 0, 0);
+			simPos.v = vecAdd3(simPos.v, simVel.v);
+			WPN_AddGravity(simPos, simVel, gravity);
+		}
+		if (CollLine_Fix(&oldPos, &simPos, 0x1002, pIgnoreMoby, 0)) {
+			int collHotspot = CollHotspot();
+			if (CollOutput.poly > 0 || collHotspot != -1) {
+				if (hotspot)
+					*hotspot = collHotspot;
+				collPos = CollOutput.ip;
+				break;
+			}
+		}
+		if (!SphericalWorld && !SphericalCageMatch && !pHero->ground.magnetic) {
+			if (fastAbs(((vec4f *)&startPos)->z - ((vec4f *)&simPos)->z) > 20.0f) {
+				timer = 0;
+				break;
+			}
+		}
+	}
+	if (timer) {
+		collNorm.v = trajNormalize(vecScale3(CollOutput.normal.v, vecFromBits(floatBits(0.0009765625f))), one);
+		if (pCollMoby)
+			*pCollMoby = (moby *)CollOutput.pMoby;
+		collPos.v = vecAdd3(collPos.v, vecScale3(collNorm.v, vecFromBits(floatBits(0.2f))));
+		didCollide = 1;
+	}
+	playerNum = pHero->mpIndex;
+	if (!pvReticuleNorms)
+		pvReticuleNorms = (vec4 *)((char *)&_WPN_umv + 0xe0 + playerNum * 0xf0);
+	if (!iNumNorms)
+		iNumNorms = 15;
+	if (!iReticuleNormTimer)
+		iReticuleNormTimer = &D_3DB540[playerNum];
+	(*iReticuleNormTimer)++;
+	pvReticuleNorms[*iReticuleNormTimer % iNumNorms] = collNorm;
+	VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(sum));
+	for (i = 0; i < iNumNorms; i++)
+		sum = vecAdd3(sum, pvReticuleNorms[i].v);
+	collNorm.v = trajNormalize(sum, one);
+	WPN_RemoveVelOrientExternal(oIndex);
+	return didCollide;
+}
 
 void WPN_AddGravity(vec4 &pos, vec4 &vel, float gmag) __asm__("WPN_AddGravity");
 /* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
@@ -951,7 +1054,85 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpgradeMod
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_PostFX_Showcase);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_PostFX_Screen);
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+float MB_randRange(float, float) __asm__("MB_randRange");
+int FastTweenColor(int, int, float) __asm__("FastTweenColor");
+extern int g_BloomFlag __asm__("g_BloomFlag");
+extern char D_3D0030[] __asm__("D_3D0030");
+void WPN_PostFX_Screen(moby *pMoby) __asm__("WPN_PostFX_Screen");
+
+/* Fills the strip with a camera-facing quad at center, half-size scale.x along the camera's up and
+   right axes. */
+static inline void wpnScreenQuad(s128 center, s128 scale)
+{
+	FXRegStripXYZ[0].v = vecSub3(vecAdd3(center, vecScale3(Camera.uMtx.m_v1.v, scale)), vecScale3(Camera.uMtx.m_v2.v, scale));
+	FXRegStripXYZ[1].v = vecAdd3(vecAdd3(center, vecScale3(Camera.uMtx.m_v1.v, scale)), vecScale3(Camera.uMtx.m_v2.v, scale));
+	FXRegStripXYZ[2].v = vecSub3(vecSub3(center, vecScale3(Camera.uMtx.m_v1.v, scale)), vecScale3(Camera.uMtx.m_v2.v, scale));
+	FXRegStripXYZ[3].v = vecAdd3(vecSub3(center, vecScale3(Camera.uMtx.m_v1.v, scale)), vecScale3(Camera.uMtx.m_v2.v, scale));
+}
+
+static inline void wpnStripRGBA(int rgba)
+{
+	FXRegStripRGBA[0] = rgba;
+	FXRegStripRGBA[1] = rgba;
+	FXRegStripRGBA[2] = rgba;
+	FXRegStripRGBA[3] = rgba;
+}
+
+/* Screen overlay behind the upgrade showcase: darkens the view when no gadget is shown, then draws a
+   dark backdrop, a scrolling bloomed haze and a fine scanline pass over it. */
+/* Not byte-exact yet: 434 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_PostFX_Screen) void WPN_PostFX_Screen(moby *pMoby)
+{
+	s128 half = vecFromBits(0x3f000000);
+	s128 one = vecFromBits(0x3f800000);
+	s128 center;
+
+	if (((unsigned char *)&WPN_UpdateCountDown)[4]) {
+		wpnScreenQuad(vecAdd3(Camera.pos.v, vecScale3(Camera.uMtx.m_v0.v, half)), one);
+		FastMemCopy(FXRegStripST, D_3D0030 + 0x60, 0x20);
+		wpnStripRGBA(0);
+		FXReg.SetTexture(0x16);
+		FXReg.SetBlendMode(1, 1, 1);
+		FXReg.DrawQuad(1);
+	}
+	wpnScreenQuad(vecAdd3(Camera.pos.v, vecScale3(Camera.uMtx.m_v0.v, vecFromBits(0x41200000))), vecFromBits(0x40e00000));
+	FastMemCopy(FXRegStripST, D_3D0030 + 0x60, 0x20);
+	wpnStripRGBA(0x80000000);
+	FXReg.SetTexture(0x16);
+	FXReg.SetBlendMode(4, 1, 1);
+	FXReg.DrawQuad(1);
+	center = vecAdd3(Camera.pos.v, vecScale3(Camera.uMtx.m_v0.v, half));
+	g_BloomFlag |= 1;
+	wpnScreenQuad(center, one);
+	FastMemCopy(FXRegStripST, D_3D0030 + 0x60, 0x20);
+	FXRegStripST[0] = FXRegStripST[0] * 0.5f + (float)(worldUpdateTime % 500) / 500.0f;
+	FXRegStripST[2] = FXRegStripST[2] * 0.5f + (float)(worldUpdateTime % 500) / 500.0f;
+	FXRegStripST[4] = FXRegStripST[4] * 0.5f + (float)(worldUpdateTime % 500) / 500.0f;
+	FXRegStripST[6] = FXRegStripST[6] * 0.5f + (float)(worldUpdateTime % 500) / 500.0f;
+	FXRegStripST[1] = FXRegStripST[1] * 0.5f;
+	FXRegStripST[3] = FXRegStripST[3] * 0.5f;
+	FXRegStripST[5] = FXRegStripST[5] * 0.5f;
+	FXRegStripST[7] = FXRegStripST[7] * 0.5f;
+	wpnStripRGBA(FastTweenColor(0x25103940, 0, MB_randRange(0.3f, 0.4f)));
+	FXReg.SetTexture(0x1f);
+	FXReg.SetBlendMode(9, 1, 1);
+	FXReg.DrawQuad(1);
+	FastMemCopy(FXRegStripST, D_3D0030 + 0x60, 0x20);
+	FastMemCopy(FXRegStripST, D_3D0030 + 0x60, 0x20);
+	FXRegStripST[0] = FXRegStripST[0] * 40.0f;
+	FXRegStripST[2] = FXRegStripST[2] * 40.0f;
+	FXRegStripST[4] = FXRegStripST[4] * 40.0f;
+	FXRegStripST[6] = FXRegStripST[6] * 40.0f;
+	FXRegStripST[1] = FXRegStripST[1] * 40.0f;
+	FXRegStripST[3] = FXRegStripST[3] * 40.0f;
+	FXRegStripST[5] = FXRegStripST[5] * 40.0f;
+	FXRegStripST[7] = FXRegStripST[7] * 40.0f;
+	wpnStripRGBA(0x40000000);
+	FXReg.SetTexture(0x1c);
+	FXReg.SetBlendMode(5, 1, 1);
+	FXReg.DrawQuad(1);
+}
 
 GAME_SECTION(WPN_FontTicker) int WPN_FontTicker(int index, int x, int y, u8 digit, int loops)
 {
@@ -1109,7 +1290,73 @@ JUNK_ASM(func_004ED7F0,
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_ShowcaseGadget);
+void WPN_ShowcaseGadgetRaw(moby *pMoby, s128 vOffset) __asm__("WPN_ShowcaseGadget");
+
+/* v.xyz normalized, or zeroed when v has no length. */
+static inline s128 wsgNormalize(s128 v, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qInvSqrt(sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* a x b. */
+static inline s128 wsgCross(s128 a, s128 b)
+{
+	s128 r;
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(r) : "j"(a), "j"(b));
+	return r;
+}
+
+/* Spins a showcased gadget slowly about z and holds it in front of the camera, shifted by vOffset. */
+/* Not byte-exact yet: 145 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(WPN_ShowcaseGadget) void WPN_ShowcaseGadgetRaw(moby *pMoby, s128 vOffset)
+{
+	s128 one;
+	s128 camOfs;
+	s128 axis;
+	s128 q;
+	s128 sc;
+	s128 zero;
+	s128 t;
+	s128 row1;
+	s128 row2;
+	s128 target;
+
+	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd)
+		return;
+	if (pMoby->oClass == 0x24f2)
+		camOfs = vecScale3(Camera.uMtx.m_v0.v, vecFromBits(floatBits(2.5f)));
+	else
+		camOfs = vecScale3(Camera.uMtx.m_v0.v, vecFromBits(floatBits(3.0f)));
+	axis = wordsJoinLow(wordsMergeLowNew(0, 0x3f800000), wordsMergeLowNew(0, 0));
+	VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(zero));
+	sc = vecSinCos(vecFromBits(floatBits(0.013962634f)));
+	q = axis;
+	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(q) : "j"(sc));
+	VU0_OP("vsuby.w %0, %1, %2y" : "+j"(q) : "j"(zero), "j"(sc));
+	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(vecFromBitsFree(0x3fb504f3)));
+	row1 = pMoby->rMtx.m_v1.v;
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmsubaw.xyz ACC, %2, %1w\n\tvopmsub.xyz %0, %2, %1" : "=&j"(t) : "j"(q), "j"(row1));
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %0, vf0w\n\tvopmsub.xyz %0, %2, %1" : "+j"(row1) : "j"(q), "j"(t));
+	one = vecOneFree();
+	target = vecAdd3(vecAdd3(Camera.pos.v, camOfs), vOffset);
+	target = vecAdd3(target, vecScale3(pMoby->rMtx.m_v0.v, vecFromBits(floatBits(WPN_Profiles_Main[_WPN_umv.weaponId][1]))));
+	pMoby->rMtx.m_v1.v = row1;
+	row2 = wsgNormalize(wsgCross(axis, row1), one);
+	pMoby->rMtx.m_v2.v = row2;
+	pMoby->rMtx.m_v0.v = wsgNormalize(wsgCross(pMoby->rMtx.m_v1.v, pMoby->rMtx.m_v2.v), one);
+	target = vecSub3(target, vecScale3(*(s128 *)&pMoby->bSphere, vecFromBits(floatBits(0.0009765625f))));
+	pMoby->pos.v = vecAdd3(pMoby->pos.v, target);
+	PostUpdateMoby(pMoby);
+}
 
 extern float WPN_Profiles_Side[][3] __asm__("WPN_Profiles_Side");
 void WPN_Showcase_Side(moby *pMoby) __asm__("WPN_Showcase_Side");

@@ -896,7 +896,108 @@ JUNK_ASM(func_00451530,
 	"\tsqc2 $vf1, 0x0($4)\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", FXU_BuildCubicLineGeometry);
+extern "C" int rand(void);
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+int FXU_BuildCubicLineGeometry(vec4 *vLinePoints, FXU_CubicPoint *pEndPoints, int iNumEndPoints, FXU_CubicLineStatic_t *pStyle) __asm__("FXU_BuildCubicLineGeometry");
+extern char *D_221278[2] __asm__("D_221278");
+extern char D_3D0130[] __asm__("D_3D0130");
+extern char D_3D0238[] __asm__("D_3D0238");
+
+/* Tessellates the cubic segments between consecutive end points into vLinePoints, jittered by the style's random offset,
+   with one extrapolated point closing an unskipped end; returns the point count less one. */
+/* Not byte-exact yet: 249 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(FXU_BuildCubicLineGeometry) int FXU_BuildCubicLineGeometry(vec4 *vLinePoints, FXU_CubicPoint *pEndPoints, int iNumEndPoints, FXU_CubicLineStatic_t *pStyle)
+{
+	float *pfCircleCos = (float *)(D_221278[1] + 0x410);
+	float *pfCircleSin = (float *)(D_221278[1] + 0x514);
+	vec4 *pvLinePoint = vLinePoints;
+	FXU_CubicPoint *pCurr = pEndPoints;
+	int iNumPoints = 0;
+	int iCurrSegment;
+
+	FastMemCopy(pfCircleCos, D_3D0130, 0x104);
+	FastMemCopy(pfCircleSin, D_3D0238, 0x104);
+	if (pCurr->iNumSkipPoints == 0) {
+		*pvLinePoint++ = pCurr->pos;
+		iNumPoints = 1;
+	}
+	for (iCurrSegment = 0; iCurrSegment < iNumEndPoints - 1; iCurrSegment++) {
+		FXU_CubicPoint *pNext = pCurr + 1;
+		int iNumSegmentPoints;
+		int iStartPoint;
+		int iEndPoint;
+		int iSegmentPoint;
+		float fLerpStep;
+		s128 c0;
+		s128 k1;
+		s128 k2;
+		s128 k3;
+		s128 jitter;
+
+		if (pCurr->style)
+			pStyle = CubicLineStylesTable[pCurr->style];
+		iNumSegmentPoints = pStyle->iNumPoints;
+		if (iNumSegmentPoints < 0) {
+			s128 d = vecSub3(pNext->pos.v, pCurr->pos.v);
+			s128 one = vecOneFree();
+			float len;
+			VU0_OP("vmul.xyzw %0, %0, %0\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(d) : "j"(one));
+			qSqrt(d);
+			len = vecXFloat(vecToGprFree(qWaitRead()));
+			iNumSegmentPoints = (int)(len / ((float)iNumSegmentPoints * -0.1f));
+			if (iNumSegmentPoints > 64)
+				iNumSegmentPoints = 64;
+			if (iNumSegmentPoints <= 2)
+				iNumSegmentPoints = 3;
+		}
+		if (iCurrSegment == 0)
+			c0 = vecSub3(pCurr->pos.v, pCurr->vTangent.v);
+		else
+			c0 = vecAdd3(pCurr->pos.v, pCurr->vTangent.v);
+		jitter = vecFromBits(floatBits(pStyle->fPointRandomOfs));
+		k1 = vecSub3(pNext->pos.v, c0);
+		k2 = vecSub3(c0, pCurr->pos.v);
+		k3 = vecSub3(vecSub3(vecSub3(pNext->pos.v, pNext->vTangent.v), pNext->pos.v), k2);
+		k2 = vecSub3(k2, k3);
+		iStartPoint = pCurr->iNumSkipPoints ? pCurr->iNumSkipPoints : 1;
+		if (pNext->iNumSkipPoints)
+			iEndPoint = iNumSegmentPoints - pNext->iNumSkipPoints + 1;
+		else
+			iEndPoint = iNumSegmentPoints - 1;
+		fLerpStep = 1.0f / (float)(iNumSegmentPoints - 1);
+		for (iSegmentPoint = iStartPoint; iSegmentPoint < iEndPoint; iSegmentPoint++) {
+			float t = (float)iSegmentPoint * fLerpStep;
+			float t2 = t * t;
+			s128 p = vecScale3(k3, vecFromBits(floatBits(t2 * t)));
+			p = vecAdd3(p, vecScale3(k2, vecFromBits(floatBits(t2))));
+			p = vecAdd3(p, vecScale3(k1, vecFromBits(floatBits(t))));
+			p = vecAdd3(p, pCurr->pos.v);
+			if (0.0f < pStyle->fPointRandomOfs) {
+				int a = rand() & 0x3f;
+				int b = rand() & 0x3f;
+				float ca = pfCircleCos[a];
+				s128 xy = wordsMergeLowNew(floatBits(pfCircleSin[b] * ca), floatBits(pfCircleCos[b] * ca));
+				s128 zw = wordsMergeLowNew(0, floatBits(pfCircleSin[a]));
+				s128 r = vecScale3(wordsJoinLow(zw, xy), jitter);
+				p = vecAdd3(p, r);
+			}
+			pvLinePoint->v = p;
+			pvLinePoint++;
+			iNumPoints++;
+		}
+		if (pNext->iNumSkipPoints == 0) {
+			*pvLinePoint++ = pNext->pos;
+			iNumPoints++;
+		}
+		pCurr = pNext;
+	}
+	if (pCurr->iNumSkipPoints == 0) {
+		iNumPoints++;
+		pvLinePoint->v = vecSub3(pvLinePoint[-1].v, pvLinePoint[-2].v);
+		pvLinePoint->v = vecAdd3(pvLinePoint->v, pvLinePoint[-1].v);
+	}
+	return iNumPoints - 1;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", CubicLine_Draw);
 

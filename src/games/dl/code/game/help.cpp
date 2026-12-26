@@ -135,7 +135,138 @@ GAME_SECTION(Help_Reset) void Help_Reset()
 	HelpQueue.count = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/help", Help_Update);
+extern int gameMode __asm__("gameMode");
+extern int g_gameType __asm__("g_gameType");
+extern int g_gameRules __asm__("g_gameRules");
+void MB_SetTmode(int, int, int) __asm__("MB_SetTmode");
+extern "C" unsigned int strlen(const char *);
+void Help_Update() __asm__("Help_Update");
+
+/* One more showing of help message flag: count, last time shown and the level it was shown in. */
+static inline void helpMarkShown(int flag)
+{
+	HelpDatum *base = HelpDataMessages;
+	HelpDatum *pData = base + flag;
+	unsigned int now;
+
+	if (pData->timesUsed <= 0xfffe)
+		pData->timesUsed++;
+	now = TotalPlayTime;
+	if (pData->lastTime < now)
+		pData->lastTime = now;
+	pData->level_die = pData->level_die | (1 << ((Level - 1) % 20)) | 0x80000000;
+}
+
+/* Runs the help message player: waits until it is ready, then takes the next queued message, picks
+   the text variant for the current view and game, starts its voice stream and counts it in the help
+   log; while one shows, waits for it to finish or be cancelled. */
+/* Not byte-exact yet: 319 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Help_Update) void Help_Update()
+{
+	if (!Help.ready) {
+		if (FastDecTimer(Help.ready_timer))
+			Help.ready = 1;
+		return;
+	}
+	if (gameMode != 0 && gameMode != 4)
+		return;
+	if (!bootSettings.HelpVoiceOn)
+		Help_StopVoice();
+	Help.counter++;
+	switch (Help.state) {
+	case 0:
+		if (Help.suspend) {
+			Help_SetState(2);
+			return;
+		}
+		while (!HelpQueue_IsEmpty()) {
+			int index = HelpQueue_GetNextIndex();
+			if (HelpQueue.queue[index].id == -1 || (Help.message_index = Help_FindIndex(HelpQueue.queue[index].id)) == -1) {
+				HelpQueue_Advance();
+				continue;
+			}
+			Help.message_id = HelpQueue.queue[index].id;
+			Help.message_flg = HelpQueue.queue[index].flag;
+			Help.display_index = -1;
+			if (!*bootSettings.FirstPersonModeOn && HelpMsgs[Help.message_index].thirdpersonid != -1) {
+				Help.display_index = Help_FindIndex(HelpMsgs[Help.message_index].thirdpersonid);
+				if (Help_DoAddToHelpLogException(HelpQueue.queue[index].id))
+					Help_AddToLog(HelpQueue.queue[index].id);
+				else if (Help.display_index != -1)
+					Help_AddToLog(HelpMsgs[Help.message_index].thirdpersonid);
+			}
+			if (Help.display_index == -1 && g_gameType == 0 && g_gameRules == 1 && HelpMsgs[Help.message_index].coopid != -1) {
+				Help.display_index = Help_FindIndex(HelpMsgs[Help.message_index].coopid);
+				if (Help_DoAddToHelpLogException(HelpQueue.queue[index].id))
+					Help_AddToLog(HelpQueue.queue[index].id);
+				else if (Help.display_index != -1)
+					Help_AddToLog(HelpMsgs[Help.message_index].coopid);
+			}
+			if (Help.display_index == -1 && HelpMsgs[Help.message_index].shortid != -1) {
+				Help.display_index = Help_FindIndex(HelpMsgs[Help.message_index].shortid);
+				if (Help_DoAddToHelpLogException(HelpQueue.queue[index].id))
+					Help_AddToLog(HelpQueue.queue[index].id);
+				else if (Help.display_index != -1)
+					Help_AddToLog(HelpMsgs[Help.message_index].shortid);
+			}
+			if (Help.display_index != -1) {
+				int i;
+				Hero *pHero;
+				for (i = 0, pHero = g_Hero[0]; i < 10; pHero = g_Hero[++i]) {
+					if (pHero) {
+						int mode = tri_mode[pHero->mpIndex].mode;
+						if (mode && mode != 0x11)
+							break;
+					}
+				}
+			}
+			Help_StopVoice();
+			if (bootSettings.HelpVoiceOn) {
+				unsigned short vag = HelpMsgs[Help.message_index].vag;
+				if ((short)vag != -1 && (HelpMsgs[Help.message_index].id != 0x3337 || *bootSettings.FirstPersonModeOn)) {
+					int id = vag & 0x7fff;
+					unsigned int flag = ((unsigned int)vag << 16) >> 31;
+					void *pMoby = HelpQueue.queue[index].pMoby;
+					int available;
+					int size;
+
+					StreamSys.GetLocs(id, 2, &available, &size, 0);
+					if (available) {
+						Help.streamHandle = StreamSys.Play(id, 2, (MobyInstance *)pMoby, flag);
+						if ((int)Help.streamHandle != -1 && pMoby) {
+							StreamSys.SetMinMaxVolume(Help.streamHandle, HelpQueue.queue[index].min_volume, HelpQueue.queue[index].max_volume);
+							StreamSys.SetMinMaxRange(Help.streamHandle, HelpQueue.queue[index].min_range, HelpQueue.queue[index].max_range);
+						}
+					}
+				}
+			}
+			if (Help.message_flg >= 0)
+				helpMarkShown(Help.message_flg);
+			HelpQueue_Advance();
+			if ((bootSettings.HelpTextOn && Help.display_index != -1) || (int)Help.streamHandle != -1) {
+				if (Help.display_index != -1) {
+					unsigned int length = strlen(HelpMsgs[Help.display_index].text);
+					Help.text_time = length << 3;
+				}
+				Help_SetState(1);
+				return;
+			}
+		}
+		break;
+	case 1:
+		if (Help.display_index != -1)
+			MB_SetTmode(0, 0x11, 0);
+		if (Help_MessageCancelled() || Help_MessageCompleted())
+			Help_ShutDown();
+		break;
+	case 2:
+		if (!Help.suspend || FastDecTimer(Help.suspend_timer)) {
+			Help_SetState(0);
+			Help_Resume();
+		}
+		break;
+	}
+}
 
 JUNK_ASM(func_0045D7A8,
 	"\taddiu $29, $29, 0x10\n"

@@ -13,6 +13,7 @@ struct StreamInterface { // 0x1
 	unsigned int SetGain(unsigned int, float) __asm__("SetGain");
 	void SetGain(Stream *) __asm__("SetGain___dupe2");
 	unsigned int StopAll(unsigned int, int, void (*)(void *), void *) __asm__("StopAll___dupe2");
+	unsigned int SetMinMaxVolume(unsigned int, float, float) __asm__("SetMinMaxVolume");
 	unsigned int SetMinMaxRange(unsigned int, float, float) __asm__("SetMinMaxRange");
 	unsigned int StreamsStopped(Stream **) __asm__("StreamsStopped");
 	unsigned int CreateHandle(Stream *) __asm__("CreateHandle");

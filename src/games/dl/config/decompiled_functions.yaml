@@ -696,6 +696,44 @@ functions:
   MB_GetBestAnimFast: 0x00487FA0
   InitOnce: 0x0045FA18
   UpdateBoot: 0x00438688
+  MVE_SpawnHitGroundDust: 0x004869E0
+  ClosestPointOnSegment2D: 0x00495840
+  ClosestPointOnSegment: 0x00495B90
+  VecSlerp: 0x004FE4E8
+  HandleCameraShake: 0x0043C838
+  QuadDrawBillboard: 0x004FBA58
+  CS_RemoveUnusedPivots: 0x0043F308
+  Camera_Pos2Polar3d: 0x0043B0A0
+  CollMovingSphere: 0x00474818
+  WPN_ShowcaseGadget: 0x004ED7F8
+  FXS_DrawFrozen: 0x0044E1D0
+  Freeze_SphereMap_OrientDown: 0x0045BFA0
+  Camera_UpdateHeroInfo: 0x0043CB90
+  FXU_BuildCubicLineGeometry: 0x00451538
+  WPN_CalculateTrajectory: 0x004E9D60
+  CS_SphereType_Move: 0x0043E500
+  CS_DoCollision: 0x0043EDB0
+  TransitionMP_DrawWeaponsAndVehicleIcons: 0x0054CEE8
+  navg_FindBestInterClusterPath: 0x0048D330
+  NAVL_ProcessEffectors: 0x0048F008
+  UpdatePart_089: 0x00493BF8
+  MVE_GetGroundInfo2: 0x00483650
+  ShadowVolume_Electric: 0x0044E7C8
+  NAVG_UpdateMe: 0x0048DEC0
+  MB_MistDeathEffect: 0x00476710
+  CS_SpawnChunk: 0x0043DAF0
+  MVE_Collision2: 0x00483B08
+  MB_MoveSystemUpdate: 0x00486E68
+  MVE_SpawnWaterSplash: 0x004863F0
+  MB_GetRandomShadowSurfacePoint: 0x0047DED8
+  Transition_Pre: 0x004F3DA8
+  MB_GetRandomShadowPoints: 0x0047D850
+  MB_GetRandomShadowSurfacePoints: 0x0047E4C8
+  WPN_PostFX_Screen: 0x004EC3F0
+  CS_AddRotationVel: 0x0043F680
+  Help_Update: 0x0045D168
+  SetPalMode: 0x00448350
+  SetupUVMatrix: 0x00446C88
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11568,6 +11606,7 @@ rodata:
       - {object: game/stats, function: ST_CalculateExterminatorCardVisibility, section: .game_ST_CalculateExterminatorCardVisibility.rodata, start: 0x003D3350, end: 0x003D33C4}
       - {object: game/mobyutil, function: MB_UpdateColorFlash, section: .game_MB_UpdateColorFlash.rodata, start: 0x003D0DA0, end: 0x003D0DBC}
       - {object: game/pad, function: UpdatePad, section: .game_UpdatePad.rodata, start: 0x003D1000, end: 0x003D113C}
+      - {object: game/partupd, function: UpdatePart_089, section: .game_UpdatePart_089.rodata, start: 0x003D1140, end: 0x003D115C}
   asm/build/core.data/091E80.rodata:
     slots:
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}

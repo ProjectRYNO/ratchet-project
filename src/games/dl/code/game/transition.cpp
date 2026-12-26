@@ -9,6 +9,8 @@
 #include "sound.h"
 #include "mathfunc_inline.h"
 #include "tables.h"
+#include "guber/LevelBox.h"
+#include "guber/RemoteHero.h"
 struct FXRegistrySystemInternal;
 
 
@@ -723,7 +725,218 @@ GAME_SECTION(Transition_SetupForFrontend) void Transition_SetupForFrontend()
 	DMAC_VIF1_Disable();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_Pre);
+struct TransitionLookup { // 0x10
+	/* 0x00 */ short levelFrom;
+	/* 0x02 */ short levelTo;
+	/* 0x04 */ int type;
+	/* 0x08 */ int arg0;
+	/* 0x0c */ int arg1;
+};
+typedef void (*fnTransition_Init)(int, int);
+struct TransitionType { // 0x18
+	/* 0x00 */ int wadIndex;
+	/* 0x04 */ fnTransition_Init pInit;
+	/* 0x08 */ fnTransition_Update pUpdate;
+	/* 0x0c */ fnTransition_PostUpdate pPostUpdate;
+	/* 0x10 */ fnTransition_Draw pDraw;
+	/* 0x14 */ fnTransition_Post pPost;
+};
+extern TransitionLookup TransitionLookups[0x66] __asm__("D_3DB8B0");
+extern TransitionType TransitionTypes[] __asm__("D_3DB820");
+fnTransition_Init g_fnTransitionInit __asm__("D_220934") GAME_GP_DATA = 0;
+int g_TransitionInitArg0 __asm__("D_220948") GAME_GP_DATA = 0;
+int g_TransitionInitArg1 __asm__("D_22094C") GAME_GP_DATA = 0;
+extern unsigned char g_bTransitionMoviePlayed __asm__("D_2209B4");
+extern char g_TransitionLevelName[0x40] __asm__("D_3DB7E0");
+extern int pendingGameMode __asm__("pendingGameMode");
+extern ArmorLoadDef ArmorLoad __asm__("ArmorLoad");
+extern unsigned char g_BotTexIndex __asm__("D_171BA4");
+extern int g_preload_landstalker_texture __asm__("g_preload_landstalker_texture");
+extern int g_preload_dropship_texture __asm__("D_21DD5C");
+extern unsigned char LevelFogR __asm__("LevelFogR");
+extern unsigned char LevelFogG __asm__("LevelFogG");
+extern unsigned char LevelFogB __asm__("LevelFogB");
+extern float LevelFogNearDist __asm__("LevelFogNearDist");
+extern float LevelFogFarDist __asm__("LevelFogFarDist");
+extern float LevelFogNearIntensity __asm__("LevelFogNearIntensity");
+extern float LevelFogFarIntensity __asm__("LevelFogFarIntensity");
+extern vec4 g_TransitionGroundGravity __asm__("D_220990");
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
+extern "C" char *strncpy(char *, const char *, unsigned int);
+void InitMemSlots() __asm__("InitMemSlots");
+void LoadArmor(int, int) __asm__("LoadArmor");
+void LoadBotTextures(int) __asm__("LoadBotTextures");
+void LoadLandStalkerTextures(int) __asm__("LoadLandStalkerTextures");
+void LoadDropshipTextures(int) __asm__("LoadDropshipTextures");
+void FlushCache(int) __asm__("FlushCache");
+char *msg_string(int) __asm__("msg_string");
+void SetBackgroundColor(int, int, int) __asm__("SetBackgroundColor");
+void wad_GetLevelHeaders(int, char *) __asm__("wad_GetLevelHeaders");
+
+/* Before a level transition: plays the opening movie when due, preloads the armor and vehicle
+   textures for the new level, shuts down sound, picks the transition for this level pair and
+   resets fog and camera for it. */
+/* Not byte-exact yet: 335 instruction words differ from retail (register allocation/scheduling only). */
+GAME_SECTION(Transition_Pre) bool Transition_Pre()
+{
+	int lvl;
+	int i;
+	int type;
+	int reserve;
+	TransitionLookup *pLookup;
+	TransitionType *pType;
+
+	FastMemSet(OcclVisibility, -1, 0x80);
+	if (g_gameType == 1) {
+		mode_requestChange(6, 2, 0, 0, 0);
+		mode_doChange();
+	} else {
+		gameMode = 6;
+		g_bTransitionMoviePlayed = 0;
+		if ((g_newlevelnum == 1 || g_newlevelnum == 0x15) && (MoviesPlayedRecord[0] & 4) == 0) {
+			strncpy(g_TransitionLevelName, msg_string(GetLevelDef(ConvertLevelIndex(Transition_GetLevelTo()))->name_tag), 0x40);
+			pendingGameMode = 6;
+			g_SpaceScene = 2;
+			Transition_DoMovieMpeg();
+			g_bTransitionMoviePlayed = 1;
+			pendingGameMode = -2;
+			g_SpaceScene = 0;
+		}
+		lvl = g_newlevelnum;
+		if ((unsigned int)(lvl - 1) < 0x27) {
+			int oldLevel = Level;
+			int tex;
+			Level = lvl;
+			InitMemSlots();
+			Level = oldLevel;
+			ArmorLoad.armor_ram_base = (int *)MemSlots.perm_armor;
+			if (ArmorLoad.armor_index != HeroSave.ArmorLevel)
+				LoadArmor(HeroSave.ArmorLevel, 0);
+			if (g_newlevelnum >= 0x14) {
+				ArmorLoad.armor2_ram_base = (int *)MemSlots.perm_armor2;
+				if (ArmorLoad.armor2_index != 5)
+					LoadArmor(HeroSave.ArmorLevel2, 1);
+			} else {
+				ArmorLoad.armor2_index = -1;
+				MemSlots.perm_base = MemSlots.perm_armor;
+				ArmorLoad.armor2_ram_base = 0;
+			}
+			if (ArmorLoad.bot_tex_index != g_BotTexIndex)
+				LoadBotTextures(g_BotTexIndex);
+			tex = Transition_GetLandStalkerTexture(g_newlevelnum);
+			g_preload_landstalker_texture = tex;
+			if (ArmorLoad.landstalker_tex_index != tex)
+				LoadLandStalkerTextures(tex);
+			tex = Transition_GetDropshipTexture(g_newlevelnum);
+			g_preload_dropship_texture = tex;
+			if (ArmorLoad.dropship_tex_index != tex)
+				LoadDropshipTextures(tex);
+		} else {
+			ArmorLoad.armor_index = -1;
+			ArmorLoad.armor2_index = -1;
+			ArmorLoad.armor2_ram_base = 0;
+			ArmorLoad.armor_ram_base = 0;
+		}
+	}
+	CollOutput.call_cnt |= 0x80000000;
+	if (!g_gameType)
+		MobyResetAnimLayerCache();
+	FlushCache(0);
+	snd_SetReverbEx(2, 0, 0, 0, 0);
+	snd_SendCache();
+	snd_FlushSoundCommands();
+	sound_StopAllSounds();
+	NetUpdate();
+	music_Stop();
+	Music.off = 1;
+	for (i = 0; i < 0x84; i++) {
+		if (Sound.handles[i]) {
+			snd_UnloadBank((void *)Sound.handles[i]);
+			snd_ResolveBankXREFS();
+			LevelSounds = 0;
+			Sound.handles[i] = 0;
+		}
+	}
+	Space.timer = -1;
+	Space.movie_index = -1;
+	Space.wad_index = -1;
+	Space.ship_trans = 0;
+	Space.state = 0;
+	g_SpaceScene = 0;
+	{
+		int from = Level;
+		int to = g_newlevelnum;
+		g_LevelTransitions_LevelFrom = from;
+		g_LevelTransitions_LevelTo = to;
+		pLookup = TransitionLookups;
+		for (i = 0; i < 0x66; i++, pLookup++) {
+			if (pLookup->levelFrom == -1 && pLookup->levelTo == to)
+				break;
+			if (pLookup->levelFrom == from && (pLookup->levelTo == -1 || pLookup->levelTo == to))
+				break;
+		}
+	}
+	type = 0;
+	g_TransitionInitArg1 = 0;
+	g_TransitionInitArg0 = 0;
+	if (i < 0x66) {
+		g_TransitionInitArg1 = pLookup->arg1;
+		g_TransitionInitArg0 = pLookup->arg0;
+		type = pLookup->type;
+	}
+	pType = &TransitionTypes[type];
+	g_fnTransitionInit = 0;
+	g_fnTransitionUpdate = 0;
+	g_fnTransitionPostUpdate = 0;
+	g_fnTransitionDraw = (fnTransition_Draw)Transition_DefaultDraw;
+	g_fnTransitionPost = 0;
+	if (pType->pInit)
+		g_fnTransitionInit = pType->pInit;
+	if (pType->pUpdate)
+		g_fnTransitionUpdate = pType->pUpdate;
+	if (pType->pPostUpdate)
+		g_fnTransitionPostUpdate = pType->pPostUpdate;
+	if (pType->pDraw)
+		g_fnTransitionDraw = pType->pDraw;
+	if (pType->pPost)
+		g_fnTransitionPost = pType->pPost;
+	VC.fogB = 0x10;
+	VC.fogR = 0;
+	VC.fogG = 0;
+	VC.fogNearDist = 0.0f;
+	Space.wad_index = pType->wadIndex;
+	LevelFogR = VC.fogR;
+	LevelFogG = VC.fogG;
+	LevelFogB = VC.fogB;
+	LevelFogNearDist = VC.fogNearDist;
+	LevelFogFarDist = 524288.0f;
+	LevelFogNearIntensity = 255.0f;
+	LevelFogFarIntensity = 128.0f;
+	VC.fogFarDist = 524288.0f;
+	VC.fogNearIntensity = 255.0f;
+	VC.fogFarIntensity = 128.0f;
+	SetBackgroundColor(0, 0, 0);
+	{
+		s128 g = g_TransitionGroundGravity.v;
+		GameCamera[0].camHeroData.groundGravity.v = 0;
+		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(g) : "j"(vecFromBits(0xbf800000)));
+		GameCamera[0].camHeroData.groundGravity.v = g;
+	}
+	reserve = 0;
+	if (g_newlevelnum == 0 || (g_gameType == 1 && g_newlevelnum != -1))
+		reserve = 0x200000;
+	MemSlots.perm_base = (void *)(((int)MemSlots.perm_base - reserve) & ~0x3f);
+	CollOutput.call_cnt |= 0x80000000;
+	MemSlots.perm_skin = MemSlots.perm_base;
+	Level = g_newlevelnum;
+	LevelLoadState = 0;
+	wad_GetLevelHeaders(g_newlevelnum, MemSlotsUpperView.GeneralScratchBuffer);
+	NetUpdate();
+	Transition_SetupMidSceneOrMovie();
+	if (g_fnTransitionInit)
+		g_fnTransitionInit(g_TransitionInitArg0, g_TransitionInitArg1);
+	return 1;
+}
 
 GAME_SECTION(Transition_Post) void Transition_Post()
 {
