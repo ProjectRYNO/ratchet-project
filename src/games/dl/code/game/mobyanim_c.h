@@ -3,8 +3,27 @@
 
 #include "vector.h"
 
-struct MobyAnimInfo;
+struct MoveAnimData;
 struct MobyInstance;
+
+struct MobyReactAnim { // 0x20
+	/* 0x00 */ unsigned char animType;
+	/* 0x01 */ unsigned char startFrame;
+	/* 0x02 */ unsigned char endFrame;
+	/* 0x03 */ unsigned char cpad;
+	/* 0x04 */ float drag_mps;
+	/* 0x08 */ float xySpeed_mps;
+	/* 0x0c */ float zSpeed_mps;
+	/* 0x10 */ float upGrav_mps;
+	/* 0x14 */ float downGrav_mps;
+	/* 0x18 */ float peakFrame;
+	/* 0x1c */ float landFrame;
+};
+
+struct MobyAnimInfo { // 0x8
+	/* 0x0 */ MobyReactAnim *reactData;
+	/* 0x4 */ MoveAnimData *auxData;
+};
 
 struct MobySeq { // 0x20
 	/* 0x00 */ BSphere bSphere;

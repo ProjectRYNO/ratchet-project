@@ -1209,7 +1209,12 @@ GAME_SECTION(MB_UpdateMoveEffects) void MB_UpdateMoveEffects(moby *pMoby)
 
 extern MathUtilities MU __asm__("D_222010");
 void *MB_GetMoveVars_2(moby *) __asm__("MB_GetMoveVars_2");
-void MB_SetMoveAnim(moby *pMoby, MoveVars_V2 *pMoveVars, moby *pAnimMoby) __asm__("MB_SetMoveAnim");
+int MB_SetMoveAnim(moby *pMoby, MoveVars_V2 *pMoveVars, moby *pBaseMoby) __asm__("MB_SetMoveAnim");
+int MB_GetBestAnimFast(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn) __asm__("MB_GetBestAnimFast");
+float FastDiffRots(float, float) __asm__("FastDiffRots");
+float FastMod(float, float) __asm__("FastMod");
+int MB_rand(int) __asm__("MB_rand");
+void MB_transAnim(moby *pMoby, int seq, float frm, int steps) __asm__("MB_transAnim");
 s128 MB_GetLocalSpaceVector(moby *pMoby, s128 vector, mtx4 *pInvMtx) __asm__("MB_GetLocalSpaceVector");
 void NormalizeColumns(mtx3 *self) __asm__("NormalizeColumns");
 void *MB_GetNavigationVars(moby *) __asm__("MB_GetNavigationVars");
@@ -1341,7 +1346,224 @@ GAME_SECTION(MB_MoveSystemUpdate) int MB_MoveSystemUpdate(moby *pMoby)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_SetMoveAnim);
+/* the square root of the summed lanes in x, by Q; the sum and the root are both stored, as retail does */
+static inline s128 animSqrtX(s128 sum, s128 *saved)
+{
+	s128 root;
+	int q;
+	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
+	return root;
+}
+
+static inline s128 animMul(s128 a, s128 b)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
+	return product;
+}
+
+static inline s128 animSumXy(s128 v)
+{
+	s128 sum;
+	__asm__("vaddy.x %0, %1, %1y" : "=j"(sum) : "j"(v));
+	return sum;
+}
+
+static inline s128 animOnes()
+{
+	s128 ones;
+	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(ones));
+	return ones;
+}
+
+static inline s128 animSumXyz(s128 v, s128 weight)
+{
+	__asm__("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z" : "+j"(weight) : "j"(v));
+	return weight;
+}
+
+static inline float animReadX(s128 v)
+{
+	float x;
+	s128 bits;
+	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
+	return x;
+}
+
+static inline float animLengthXy(s128 v)
+{
+	s128 saved[2];
+
+	return animReadX(animSqrtX(animSumXy(animMul(v, v)), saved));
+}
+
+static inline float animDot(s128 a, s128 b)
+{
+	s128 saved[1];
+
+	saved[0] = animSumXyz(animMul(a, b), animOnes());
+	return animReadX(saved[0]);
+}
+
+static inline int animFacesOn(MoveVars_V2 *pMoveVars, int desired_mot, float angle)
+{
+	int on = 0;
+
+	if (desired_mot == 0 || animLengthXy(pMoveVars->vel.v) <= 0.0f || angle < 1.2217305f) {
+		on = 1;
+	}
+	return on;
+}
+
+static inline int animMotDir(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, float angle)
+{
+	if ((unsigned char)animFacesOn(pMoveVars, desired_mot, angle)) {
+		return 0;
+	}
+	if (angle < 2.3561945f) {
+		return 0.0f < animDot(pMoby->rMtx.m_v1.v, pMoveVars->vel.v) ? 2 : 3;
+	}
+	return 1;
+}
+
+static inline float animFacing(moby *pMoby, MoveVars_V2 *pMoveVars)
+{
+	if (pMoveVars->pAttach != 0 && pMoby != pMoveVars->pAttach) {
+		return pMoveVars->legFacing;
+	}
+	return pMoveVars->desiredFacing;
+}
+
+static inline float animSamePart(float t, float from, float to)
+{
+	float frameFactor = t / from;
+
+	return FastMod(frameFactor * to, to);
+}
+
+GAME_SECTION(MB_SetMoveAnim) int MB_SetMoveAnim(moby *pMoby, MoveVars_V2 *pMoveVars, moby *pBaseMoby)
+{
+	float desired_speed;
+	float speed;
+	float desired_turn;
+	float desiredAnimSpeed;
+	float angle;
+	float velAng;
+	int desired_mot;
+	int bestAnimIndex;
+	MoveAnimData *pBestAnim;
+
+	if (pMoveVars == 0) {
+		return -1;
+	}
+	speed = animLengthXy(pMoveVars->vel.v);
+	desired_speed = speed;
+	if (!(pMoveVars->internalFlags & 0x200)) {
+		desired_speed = fastMax(speed, pMoveVars->linearLimit);
+	}
+	if (desired_speed < 0.0016666668f || (pMoveVars->elv_state == 0 && !(pMoveVars->internalFlags & 0x10000)) || speed < 0.00016666667f) {
+		desired_speed = 0.0f;
+	}
+	desired_turn = pMoveVars->legAngularSpeed;
+	if (fastAbs(desired_turn) < pMoveVars->angularAccel || pMoveVars->elv_state == 0) {
+		desired_turn = 0.0f;
+	}
+	desired_mot = 0;
+	if (!(pMoveVars->internalFlags & 0x1000)) {
+		desired_mot = 0.0f < desired_speed;
+		if (pMoveVars->elv_state != 0 && pMoveVars->offGround >= 8) {
+			desired_mot = 2;
+		}
+	}
+	velAng = FastArcTan(vecXFloat(pMoveVars->vel.v), vecYFloat(pMoveVars->vel.v));
+	angle = FastDiffRots(animFacing(pMoby, pMoveVars), velAng);
+	bestAnimIndex = MB_GetBestAnimFast(pMoby, pMoveVars, desired_mot, animMotDir(pMoby, pMoveVars, desired_mot, angle), desired_speed, desired_turn);
+	if ((unsigned int)bestAnimIndex >= 0xff) {
+		return -1;
+	}
+	pBestAnim = pMoby->pClass->seqs[bestAnimIndex]->animInfo->auxData;
+	if (pBestAnim == 0) {
+		return -1;
+	}
+	if (bestAnimIndex != pMoby->animSeqId) {
+		MoveAnimData *pOldAnim = pMoby->pClass->seqs[pMoby->animSeqId]->animInfo->auxData;
+		float frame = 0.0f;
+		int blend = pMoveVars->blend;
+		int flags = 0;
+		MobyReactAnim *pReactData;
+
+		/* as an int, so the mask is the signed addiu -0x31 that retail loads */
+		*(int *)&pMoveVars->internalFlags &= ~0x30;
+		if (pBestAnim->flags & 1) {
+			frame = MB_rand(pMoby->pClass->seqs[bestAnimIndex]->frameCnt);
+		}
+		if (pBestAnim->flags & 8) {
+			blend = 0;
+		}
+		if (pMoby->drawn == 0) {
+			blend = 0;
+		}
+		pReactData = pMoby->pClass->seqs[bestAnimIndex]->animInfo->reactData;
+		if (pReactData != 0 && pReactData->animType != 0) {
+			frame = pReactData->startFrame;
+		}
+		if (pBestAnim->flags & 0x20) {
+			if (pMoveVars->pAttach == pMoby) {
+				MoveAnimData *pOtherAnim = pBaseMoby->pClass->seqs[pBaseMoby->animSeqId]->animInfo->auxData;
+
+				if (pOtherAnim != 0 && (pOtherAnim->flags & 0x20)) {
+					float t = MobyMayaFrame(pBaseMoby);
+
+					frame = animSamePart(t, pBaseMoby->pClass->seqs[pBaseMoby->animSeqId]->frameCnt, pMoby->pClass->seqs[bestAnimIndex]->frameCnt);
+					if (pBaseMoby != 0 && pBaseMoby->animLayers != 0) {
+						blend = 1.0f / pBaseMoby->animLayers->blendFade;
+					}
+				}
+			} else if (pOldAnim != 0 && (pOldAnim->flags & 0x20)) {
+				frame = animSamePart(pMoby->animSeqT + 1.0f, pMoby->pClass->seqs[pMoby->animSeqId]->frameCnt, pMoby->pClass->seqs[bestAnimIndex]->frameCnt);
+			} else if (desired_turn < 0.0f) {
+				frame = (pMoby->pClass->seqs[bestAnimIndex]->frameCnt >> 1) + (pMoby->pClass->seqs[bestAnimIndex]->frameCnt + 1) * 0.125f;
+			} else {
+				frame = (pMoby->pClass->seqs[bestAnimIndex]->frameCnt + 1) * 0.125f;
+			}
+		}
+		if (pBestAnim->act != 0 && 0.0f < pMoveVars->actionStartFrame) {
+			frame = pMoveVars->actionStartFrame;
+			pMoveVars->actionStartFrame = 0.0f;
+		}
+		if (pBestAnim->react >= 2 || (pBestAnim->act != 0 && !(pBestAnim->flags & 4))) {
+			flags = 0x10;
+		}
+		pMoveVars->lockAnim = pMoveVars->lockAnim < blend ? blend : pMoveVars->lockAnim;
+		MB_transAnim(pMoby, bestAnimIndex, frame, blend);
+		pMoby->animFlags |= flags;
+	}
+	if (pMoveVars->reaction_state == 0) {
+		if (!(pBestAnim->flags & 0x10) && pBestAnim->elv != 0) {
+			if (pBestAnim->speed != 0.0f) {
+				if (speed != 0.0f) {
+					desiredAnimSpeed = speed / (pBestAnim->speed * (pMoby->scale / pMoby->pClass->gScale));
+				} else {
+					desiredAnimSpeed = fastAbs(desired_turn) * pMoveVars->walkTurnFactor / (pBestAnim->speed * (pMoby->scale / pMoby->pClass->gScale));
+				}
+			} else if (pBestAnim->turnSpeed != 0.0f) {
+				desiredAnimSpeed = fastAbs(desired_turn / pBestAnim->turnSpeed);
+			} else {
+				desiredAnimSpeed = pMoveVars->moveDamper;
+			}
+		} else {
+			desiredAnimSpeed = pMoveVars->moveDamper;
+		}
+		desiredAnimSpeed = desiredAnimSpeed <? 10.0f;
+		desiredAnimSpeed = desiredAnimSpeed >? 0.0f;
+		pMoby->animSpeed = desiredAnimSpeed;
+	}
+	if (pMoveVars->pAttach != 0 && pMoveVars->pAttach != pMoby) {
+		MB_SetMoveAnim(pMoveVars->pAttach, pMoveVars, pMoby);
+	}
+	pMoveVars->dirty = 0;
+	return pMoby->animSeqId;
+}
 
 void MB_GetBestAnimSlow(void) __asm__("MB_GetBestAnimSlow");
 GAME_SECTION(MB_GetBestAnimSlow) void MB_GetBestAnimSlow(void)
@@ -1652,7 +1874,6 @@ GAME_SECTION(MB_UseLinearAnim) int MB_UseLinearAnim(float desiredSpeed, float co
 }
 
 int MB_GetBestAnimSlow(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn) __asm__("MB_GetBestAnimSlow");
-int MB_GetBestAnimFast(moby *pMoby, MoveVars_V2 *pMoveVars, int desired_mot, int desired_mot_dir, float desired_speed, float desired_turn) __asm__("MB_GetBestAnimFast");
 
 /* cache[index], widened to the neighbouring entries (clamped to 0..max) until it overlaps animSelect or range steps are done. */
 static inline AnimCacheBitField gbaWiden(unsigned long *cache, int index, int max, int range, AnimCacheBitField animSelect)
