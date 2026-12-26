@@ -1,9 +1,13 @@
+// GAME_EXTRA_FLAGS: -G16 -mvu0-use-vf0-vf5
+/* retail freeze was built with -G16 and VU0 allocation limited to vf0-vf5 (OpenRAC cflags); DrawDialogText needs both to match */
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"
 #include "camera.h"
 #include "mathfunc_inline.h"
 #include "fastfunc.h"
+#include "fonts.h"
+#include "gameglobals.h"
 
 int lastFreezeDialogType __asm__("D_21ED20") GAME_GP_DATA = 0;
 int GetLastFreezeDialogType() __asm__("GetLastFreezeDialogType");
@@ -42,7 +46,6 @@ extern "C" {
 struct PAD;
 void Freeze_ClearLastUserResponse() __asm__("Freeze_ClearLastUserResponse");
 void Freeze_SetFreezeOcclusion(int) __asm__("Freeze_SetFreezeOcclusion");
-extern int progressiveScan __asm__("progressiveScan");
 void VU1_syncChain(int) __asm__("VU1_syncChain");
 void SetVideoMode() __asm__("SetVideoMode");
 void SetupFS_AA_buffer(int, int, int, int, int, int) __asm__("SetupFS_AA_buffer");
@@ -159,7 +162,379 @@ GAME_SECTION(mode_freezeInit) void mode_freezeInit(int dialog, int restorePage)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", DrawDialogText);
+void DrawScreenOverlay(int r, int g, int b, int a) __asm__("DrawScreenOverlay");
+void SetupGifPaging(int) __asm__("SetupGifPaging");
+void VU1_addGSregister(unsigned int, u64, int) __asm__("VU1_addGSregister");
+char *msg_string_mtap(int) __asm__("msg_string_mtap");
+void FontSet(int) __asm__("FontSet");
+void Boot_ResetTimeOutCounter() __asm__("Boot_ResetTimeOutCounter");
+void DrawTextShadow(int, int, int, int, int, int) __asm__("DrawTextShadow");
+int FastTweenColor(int, int, float) __asm__("FastTweenColor");
+int FontPrintCenter(int, int, unsigned long, char *, int) __asm__("FontPrintCenter");
+void SetFontWindow(FontWindow *window, int win_top, int win_bot, int win_left, int win_right, int text_x, int text_y, int line_spacing, int flags) __asm__("SetFontWindow");
+void Gui_DrawDecoratedWindow(FontWindow &, int, char *, int, bool, int, bool, char *, char *, int) __asm__("Gui_DrawDecoratedWindow");
+void DoGifPaging() __asm__("DoGifPaging");
+int MCSTATE_GetState() __asm__("MCSTATE_GetState");
+extern "C" char *strncpy(char *, const char *, unsigned int);
+extern "C" void *memset(void *, int, unsigned int);
+extern "C" int sprintf(char *, const char *, ...);
+extern int screenMode __asm__("screenMode");
+extern SCRN Scrn __asm__("Scrn");
+extern int g_gameType __asm__("g_gameType");
+extern unsigned char InFrontEnd __asm__("InFrontEnd");
+extern unsigned char InEndgame __asm__("InEndgame");
+extern unsigned char MCSTATE_lastOpLoad __asm__("MCSTATE_lastOpLoad");
+extern unsigned char mp_memcard_control_deleting_profile __asm__("mp_memcard_control_deleting_profile");
+/* the progress box's own two prompts and message text (0 for the defaults) and its flag */
+char *freezeFirstPrompt __asm__("D_21ED10") GAME_GP_DATA = 0;
+char *freezeSecondPrompt __asm__("D_21ED14") GAME_GP_DATA = 0;
+char *freezeMessageText __asm__("D_21ED18") GAME_GP_DATA = 0;
+unsigned char freezeNoAnswers __asm__("D_21ED1C") GAME_GP_DATA = 0;
+/* the save progress fraction and its mode, kept behind WPN_UpdateCountDown */
+extern int freezeProgressMode __asm__("D_221E9C");
+extern float freezeProgress __asm__("D_221EA0");
+/* the function's string literals: "", "%s%c%c%s" and "%s %s %d %s" */
+extern char freezeEmptyText[] __asm__("D_21ED40");
+extern char freezeTwoLineFormat[] __asm__("D_21ED48");
+extern char freezeCountdownFormat[] __asm__("D_21ED58");
+void DrawDialogText() __asm__("DrawDialogText");
+
+GAME_SECTION(DrawDialogText) void DrawDialogText()
+{
+	char text_buffer[0x200];
+	FontWindow box;
+	FontWindow message_box;
+	FontWindow choice_box;
+	char progress_text[0x100];
+	FontWindow *box_ptr;
+
+	if (Freeze.noOverlay == 0 && screenMode == 0) {
+		DrawScreenOverlay(0, 0, 0, 0x30);
+	}
+	if (Freeze.nodraw != 0) {
+		return;
+	}
+	SetupGifPaging(0);
+	VU1_addGSregister(0x42, 0x8000000044UL, 0);
+	VU1_addGSregister(0x47, 0x5360b, 0);
+	switch (Freeze.mode) {
+	case 4: {
+		unsigned char *s = (unsigned char *)0x70000000;
+		unsigned char *p;
+		int id;
+		char *prompt;
+		if (Freeze.updTimers[0] <= 0) break;
+		strncpy((char *)s, msg_string_mtap(0x194), 0x400);
+		p = s;
+		while (*p >= 2) p++;
+		while (*p == 1) { *p = 0; p++; }
+		id = Freeze.countdown ? 0 : 0x2f12;
+		memset(&message_box, 0, 0x1c);
+		message_box.win_bot = Scrn.size_y;
+		message_box.win_left = 0x4c;
+		message_box.win_right = 0x1b4;
+		message_box.text_x = 0x100;
+		message_box.text_y = 0x68;
+		message_box.line_spacing = 0x10;
+		message_box.flags = 1;
+		box = message_box;
+		prompt = id ? msg_string_mtap(id) : 0;
+		FontSet(0);
+		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, (char *)p, 1, 1, -1, 0, prompt, 0, 0);
+		break;
+	}
+	case 5: {
+		char *t;
+		int id;
+		char *prompt;
+		if (Freeze.updTimers[0] <= 0) break;
+		t = msg_string_mtap(Freeze.data0 ? 0x1b3 : 0x1b2);
+		id = Freeze.countdown ? 0 : 0x2f12;
+		memset(&choice_box, 0, 0x1c);
+		choice_box.win_bot = Scrn.size_y;
+		choice_box.win_left = 0x4c;
+		choice_box.win_right = 0x1b4;
+		choice_box.text_x = 0x100;
+		choice_box.text_y = 0x68;
+		choice_box.line_spacing = 0x10;
+		choice_box.flags = 1;
+		box = choice_box;
+		prompt = id ? msg_string_mtap(id) : 0;
+		FontSet(0);
+		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, t, 1, 1, -1, 0, prompt, 0, 0);
+		break;
+	}
+	case 1: {
+		int ok, prompt_id, second_prompt_id;
+		char *text;
+		char *first_prompt;
+		char *second_prompt;
+		ok = 1;
+		if (Freeze.updTimers[0] <= 0) break;
+		prompt_id = 0;
+		second_prompt_id = 0;
+		text = freezeEmptyText;
+		Boot_ResetTimeOutCounter();
+		switch (MCSTATE_GetState()) {
+		case 8:
+			prompt_id = 0x8e3;
+			second_prompt_id = 0x8df;
+			text = msg_string_mtap(0x1a3);
+			break;
+		case 14:
+			if (MCSTATE_lastOpLoad) {
+				if (g_gameType == 0) {
+					text = msg_string_mtap(0x195);
+				}
+				prompt_id = g_gameType == 1 ? 0x11e8 : 0x197;
+				break;
+			}
+		case 15:
+			prompt_id = 0x8e3;
+			second_prompt_id = 0x8df;
+			text = msg_string_mtap(0x19f);
+			break;
+		case 31:
+			prompt_id = 0x8e3;
+			second_prompt_id = 0x8df;
+			if (g_gameType == 1) {
+				text = msg_string_mtap(0x11e9);
+			} else {
+				text = msg_string_mtap(0x1a8);
+			}
+			break;
+		case 12:
+			text = msg_string_mtap(0x1af);
+			break;
+		case 9: case 10:
+			text = msg_string_mtap(0x1ad);
+			break;
+		case 16: case 17:
+			text = msg_string_mtap(0x1ae);
+			break;
+		case 25: case 29:
+			if (g_gameType == 0) {
+				text = msg_string_mtap(0x1ab);
+			}
+			if (mp_memcard_control_deleting_profile) {
+				text = msg_string(0x1ebb);
+			} else {
+				text = msg_string_mtap(0x1ab);
+			}
+			break;
+		case 23: case 30:
+			text = msg_string_mtap(0x1ac);
+			break;
+		case 19:
+			prompt_id = 0x2f12;
+			text = msg_string_mtap(0x1b0);
+			break;
+		case 20:
+			prompt_id = 0x2f12;
+			text = msg_string_mtap(0x1b2);
+			break;
+		case 3:
+			text = msg_string_mtap(0x194);
+			prompt_id = Freeze.countdown ? 0 : 0x2f12;
+			break;
+		case 21:
+			if (MCSTATE_lastOpLoad) {
+				text = msg_string_mtap(0x195);
+				prompt_id = 0x11e8;
+				if (g_gameType == 0) prompt_id = 0x197;
+				break;
+			}
+			if (InFrontEnd) {
+				char *fmt = freezeTwoLineFormat;
+				text = msg_string_mtap(0x198);
+				prompt_id = 0x8e2;
+				second_prompt_id = 0x8df;
+				sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x19a));
+				text = text_buffer;
+				break;
+			} else if (g_gameType == 0) {
+				char *fmt = freezeTwoLineFormat;
+				text = msg_string_mtap(0x198);
+				prompt_id = 0x8e2;
+				sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x19a));
+				text = text_buffer;
+				break;
+			} else {
+				text = msg_string_mtap(0x198);
+				prompt_id = 0x11e8;
+				break;
+			}
+		case 24:
+			if (g_gameType == 0) {
+				text = msg_string_mtap(0x1b3);
+			} else if (mp_memcard_control_deleting_profile) {
+				text = msg_string_mtap(0x2ee4);
+			} else {
+				text = msg_string_mtap(0x1b2);
+			}
+			prompt_id = 0x2f12;
+			break;
+		case 22:
+			prompt_id = 0x2f12;
+			text = msg_string_mtap(0x1b1);
+			break;
+		case 27: {
+			char *fmt = freezeTwoLineFormat;
+			text = msg_string_mtap(0x1a1);
+			prompt_id = 0x8e2;
+			second_prompt_id = 0x8df;
+			sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x11e8));
+			text = text_buffer;
+			break;
+		}
+		case 26:
+			prompt_id = 0x8e2;
+			second_prompt_id = 0x8df;
+			text = msg_string_mtap(0x1a5);
+			break;
+		case 4: case 5: case 6:
+			if (InFrontEnd && !MCSTATE_lastOpLoad) {
+				prompt_id = 0x8e2;
+				second_prompt_id = 0x8df;
+				text = msg_string_mtap(0x19b);
+				break;
+			}
+			if (InEndgame) {
+				prompt_id = 0x8e2;
+				text = msg_string_mtap(0x19b);
+				break;
+			}
+			if (MCSTATE_lastOpLoad) {
+				text = msg_string_mtap(0x195);
+				prompt_id = 0x11e8;
+				if (g_gameType == 0) prompt_id = 0x197;
+				break;
+			}
+			prompt_id = 0x197;
+			text = msg_string_mtap(0x19d);
+			if (g_gameType) {
+				prompt_id = 0x254;
+				second_prompt_id = 0x194a;
+			}
+			break;
+		case 7:
+			text = msg_string_mtap(0x195);
+			prompt_id = 0x11e8;
+			if (g_gameType == 0) prompt_id = 0x197;
+			break;
+		default:
+			ok = 0;
+			break;
+		}
+		if (!ok) break;
+		memset(&message_box, 0, 0x1c);
+		message_box.win_bot = Scrn.size_y;
+		message_box.win_left = 0x4c;
+		message_box.win_right = 0x1b4;
+		message_box.text_x = 0x100;
+		message_box.text_y = 0x68;
+		message_box.line_spacing = 0x10;
+		message_box.flags = 1;
+		box = message_box;
+		first_prompt = prompt_id ? msg_string_mtap(prompt_id) : 0;
+		second_prompt = second_prompt_id ? msg_string_mtap(second_prompt_id) : 0;
+		FontSet(0);
+		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, text, 1, 1, -1, 0, first_prompt, second_prompt, 0);
+		break;
+	}
+	case 3: {
+		float t;
+		int col;
+		int color;
+		t = 1.0f - (float)Freeze.countdown / 30.0f;
+		DrawTextShadow(0x64, 0x12c, 0x60, 0x1a0, (int)(t * 80.0f), 0x40404);
+		color = FastTweenColor(0x20ffff, 0x8020ffff, t);
+		switch (Freeze.state) {
+		case 0:
+		case 1:
+			col = color;
+			FontPrintCenter(0xca, 0x118, col, msg_string_mtap(0x8e2), -1);
+			FontPrintCenter(0x135, 0x118, col, msg_string_mtap(0x8df), -1);
+			break;
+		case 2:
+			col = color;
+			FontPrintCenter(0xca, 0x118, col, msg_string_mtap(0x8e2), -1);
+			FontPrintCenter(0x135, 0x118, col, msg_string_mtap(0x8df), -1);
+			break;
+		case 3:
+			col = color;
+			FontPrintCenter(0x100, 0x118, col, msg_string_mtap(0x2f12), -1);
+			break;
+		}
+		break;
+	}
+	case 8: {
+		int v;
+		FontWindow *screen_box;
+		char *a, *b, *c;
+		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		screen_box = &box;
+		SetFontWindow(screen_box, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
+		if ((a = freezeFirstPrompt) == 0) a = msg_string_mtap(0x8e2);
+		if ((b = freezeSecondPrompt) == 0) b = msg_string_mtap(0x8df);
+		if ((c = freezeMessageText) == 0) c = msg_string_mtap(0x17c);
+		FontSet(0);
+		Gui_DrawDecoratedWindow(*screen_box, 0x80f0f0f0, c, 1, 1, -1, 0, a, b, freezeNoAnswers);
+		break;
+	}
+	case 9: {
+		int v;
+		char *a, *c;
+		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		box_ptr = &box;
+		SetFontWindow(box_ptr, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
+		if ((a = freezeFirstPrompt) == 0) a = msg_string_mtap(0x8e2);
+		if ((c = freezeMessageText) == 0) c = msg_string_mtap(0x17c);
+		FontSet(0);
+		Gui_DrawDecoratedWindow(*box_ptr, 0x80f0f0f0, c, 1, 1, -1, 0, a, 0, freezeNoAnswers);
+		break;
+	}
+	case 10: {
+		int v;
+		char *left, *right;
+		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		SetFontWindow(&box, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
+		switch (Freeze.state) {
+		case 0:
+			break;
+		case 1: {
+			left = msg_string_mtap(0x2f12);
+			right = msg_string_mtap(0x8c1);
+			sprintf(progress_text, msg_string_mtap(0x50a), 0xf);
+			FontSet(0);
+			Gui_DrawDecoratedWindow(box, 0x80d6cbbe, progress_text, 1, 1, -1, 0, left, right, 0);
+			break;
+		}
+		case 2:
+			break;
+		case 3: {
+			char *t1, *first_prompt, *second_prompt;
+			char *fmt = freezeCountdownFormat;
+			char *text = progress_text;
+			Freeze.updTimers[1] = Freeze.updTimers[0] / 60 + 1;
+			t1 = msg_string_mtap(0x511);
+			first_prompt = msg_string_mtap(0x512);
+			second_prompt = msg_string_mtap(0x513);
+			sprintf(text, fmt, t1, first_prompt, Freeze.updTimers[1], second_prompt);
+			left = msg_string_mtap(0x8e3);
+			right = msg_string_mtap(0x8df);
+			FontSet(0);
+			Gui_DrawDecoratedWindow(box, 0x80d6cbbe, text, 1, 1, -1, 0, left, right, 0);
+			break;
+		}
+		}
+		break;
+	}
+	case 2: case 6: case 7:
+		break;
+	}
+	DoGifPaging();
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/freeze", UpdateModeFreeze);
 
@@ -186,7 +561,7 @@ static inline s128 orientMul(s128 m0, s128 m1, s128 m2, s128 v)
 
 /* Tilts the camera so the sphere map's rotated forward axis lines up with the view from the sphere centre;
    snap applies it at once, otherwise speed eases toward it. */
-/* Not byte-exact yet: 253 instruction words differ from retail (register allocation/scheduling only). */
+/* Not byte-exact yet: 250 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(Freeze_SphereMap_OrientDown) void Freeze_SphereMap_OrientDown(float &speed, int snap)
 {
 	s128 one = vecOneFree();

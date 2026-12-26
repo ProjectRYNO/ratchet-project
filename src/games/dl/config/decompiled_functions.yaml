@@ -762,6 +762,7 @@ functions:
   MB_standardDeath: 0x004729D8
   Vendor_GetAvailableItems: 0x004E6048
   memcard_Update: 0x00466310
+  DrawDialogText: 0x00459C00
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11607,6 +11608,8 @@ rodata:
       - {object: game/memcard, function: memcard_Update, section: .game_memcard_Update.rodata.6, start: 0x003D0CE0, end: 0x003D0D10}
       - {object: game/memcard, function: memcard_Update, section: .game_memcard_Update.rodata.7, start: 0x003D0D10, end: 0x003D0D40}
       - {object: game/memcard, function: memcard_Update, section: .game_memcard_Update.rodata.8, start: 0x003D0D40, end: 0x003D0D60}
+      - {object: game/freeze, function: DrawDialogText, section: .game_DrawDialogText.rodata, start: 0x003D0570, end: 0x003D05A0}
+      - {object: game/freeze, function: DrawDialogText, section: .game_DrawDialogText.rodata.1, start: 0x003D05A0, end: 0x003D0620}
       - {object: game/fonts, function: FontPrint, section: .game_FontPrint.rodata, start: 0x003D04F0, end: 0x003D0514}
       - {object: game/fonts, function: FontPrint___dupe2, section: .game_FontPrint___dupe2.rodata, start: 0x003D0520, end: 0x003D0544}
       - {object: game/bmain, function: UpdateBoot, section: .game_UpdateBoot.rodata, start: 0x003CFAD0, end: 0x003CFAF4}
