@@ -138,7 +138,10 @@ def externalize_sdata_constants(data):
         target = headers[h[7]]
         tname = name_of(target)
         relocs = [struct.unpack_from('<II', data, at) + (at,) for at in range(h[4], h[4] + h[5], h[9])]
-        hi = None
+        # Several %hi can share one %lo when the scheduler copies a lui into a branch delay slot, and
+        # one %hi group can serve several %lo.
+        his = []
+        fresh = False
         for where, info, at in relocs:
             if info >> 8 not in section_syms or info & 0xff not in (R_MIPS_HI16, R_MIPS_LO16):
                 continue
@@ -148,12 +151,17 @@ def externalize_sdata_constants(data):
             if words is None or where // 4 >= len(words):
                 raise SystemExit('no retail instruction for .sdata relocation in %s' % tname.decode())
             if info & 0xff == R_MIPS_HI16:
-                hi = (where, at, words[where // 4] & 0xffff)
+                if not fresh:
+                    his = []
+                    fresh = True
+                his.append((where, at, words[where // 4] & 0xffff))
                 continue
-            if hi is None:
+            if not his:
                 raise SystemExit('.sdata %lo without %hi in ' + tname.decode())
-            address = (hi[2] << 16) + sext16(words[where // 4] & 0xffff)
-            edits.append((label_at(address), target[4], hi[0], hi[1], where, at))
+            fresh = False
+            for hi in his:
+                address = (hi[2] << 16) + sext16(words[where // 4] & 0xffff)
+                edits.append((label_at(address), target[4], hi[0], hi[1], where, at))
     if not edits:
         return data
     # append the new undefined global symbols (after every existing one) and their names
