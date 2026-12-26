@@ -652,94 +652,20 @@ void mpFPSCam_NetTargeting(FpsCamVars &) __asm__("mpFPSCam_NetTargeting");
 void CleanTemporaryWeapons(Hero *) __asm__("CleanTemporaryWeapons");
 void ResetHero(Hero *, MobyInstance *, vec4 &, vec4f &, s32) __asm__("ResetHero");
 
-static inline void resetMobyRotation(MobyInstance *moby, vec4f &trig)
-{
-	register MobyInstance *out __asm__("$9") = moby;
-	s32 zero = 0;
-	vec4f *rotation = &out->rot;
-	register s128 angle __asm__("$4") = vecFromFloat(rotation->x);
-	register s128 x __asm__("$4") = vecSinCos(angle);
-	s128 xCos = wordsYzx(x);
-	register float sx __asm__("$f9");
-	VEC_LOW_ORDERED(sx, x);
-	register float cx __asm__("$f4");
-	VEC_LOW_ORDERED(cx, xCos);
-	trig.x = sx;
-	trig.y = cx;
-	angle = vecFromFloat(rotation->y);
-	register s128 y __asm__("$4") = vecSinCos(angle);
-	s128 yCos = wordsYzx(y);
-	register float sy __asm__("$f0");
-	VEC_LOW_ORDERED(sy, y);
-	register float cy __asm__("$f6");
-	VEC_LOW_ORDERED(cy, yCos);
-	trig.x = sy;
-	trig.y = cy;
-	register float sxsy __asm__("$f3") = sx * sy;
-	register float cxsy __asm__("$f5") = cx * sy;
-	register s32 padding __asm__("$2") = 0;
-	register float minusSy __asm__("$f0") = -sy;
-	register s128 zAngle __asm__("$5") = vecFromFloat(rotation->z);
-	register float z1 __asm__("$f2") = cy * sx;
-	register float z2 __asm__("$f8") = cx * cy;
-	register s32 z0Bits __asm__("$6");
-	FLOAT_BITS_REG(z0Bits, minusSy);
-	register s128 z __asm__("$5") = vecSinCos(zAngle);
-	register s128 row0 __asm__("$8");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(row0) : "r"(padding), "r"(z0Bits));
-	float sz;
-	VEC_LOW_ORDERED(sz, z);
-	s128 zCos = wordsYzx(z);
-	register s32 z1Bits __asm__("$4");
-	FLOAT_BITS_ORDERED(z1Bits, z1);
-	register float cz __asm__("$f0");
-	VEC_LOW_ORDERED(cz, zCos);
-	register float cross1 __asm__("$f10") = sxsy * sz;
-	register float neg __asm__("$f1") = -cz;
-	register s128 row1 __asm__("$7") = wordsMergeLowNew(zero, z1Bits);
-	float cross2 = cx * sz;
-	trig.y = cz;
-	sxsy = cz * sxsy;
-	trig.x = sz;
-	cx = cx * cz;
-	float cross3 = cxsy * sz;
-	neg = neg * sx;
-	cxsy = cxsy * cz;
-	sx = sx * sz;
-	sxsy -= cross2;
-	cx += cross1;
-	register s32 z2Bits __asm__("$5");
-	FLOAT_BITS_ORDERED(z2Bits, z2);
-	register s128 row2 __asm__("$6") = wordsMergeLowNew(zero, z2Bits);
-	cxsy += sx;
-	neg += cross3;
-	register s32 y1Bits __asm__("$10");
-	FLOAT_BITS_ORDERED(y1Bits, cx);
-	register s32 x1Bits __asm__("$5");
-	FLOAT_BITS_ORDERED(x1Bits, sxsy);
-	register s128 xy1 __asm__("$2");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy1) : "r"(y1Bits), "r"(x1Bits));
-	cz = cy * cz;
-	row1 = wordsJoinLow(row1, xy1);
-	register s32 y2Bits __asm__("$10");
-	FLOAT_BITS_ORDERED(y2Bits, neg);
-	register s32 x2Bits __asm__("$5");
-	FLOAT_BITS_ORDERED(x2Bits, cxsy);
-	cy = cy * sz;
-	register s128 xy2 __asm__("$2");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy2) : "r"(y2Bits), "r"(x2Bits));
-	row2 = wordsJoinLow(row2, xy2);
-	out->rMtx.m_v1.v = row1;
-	register s32 x0Bits __asm__("$2");
-	FLOAT_BITS_ORDERED(x0Bits, cz);
-	register s32 y0Bits __asm__("$10");
-	FLOAT_BITS_ORDERED(y0Bits, cy);
-	register s128 xy0 __asm__("$3");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy0) : "r"(y0Bits), "r"(x0Bits));
-	out->rMtx.m_v2.v = row2;
-	row0 = wordsJoinLow(row0, xy0);
-	out->rMtx.m_v0.v = row0;
-}
+#define RESET_ROTATION resetMobyRotation
+#define RESET_REG(spawn, final) spawn
+#include "HeroResetRotation.inl"
+#undef RESET_REG
+#undef RESET_ROTATION
+
+#define RESET_FINAL
+#define RESET_ROTATION resetFinalRotation
+#define RESET_REG(spawn, final) final
+#include "HeroResetRotation.inl"
+#undef RESET_REG
+#undef RESET_ROTATION
+#undef RESET_FINAL
+
 static inline void resetFinalRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &square)
 {
 	register s128 axis __asm__("vf4") = hero->pMoby->rMtx.m_v2.v;
@@ -783,7 +709,7 @@ static inline void resetSpawnRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s
 	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
 }
 
-static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex)
+static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex, bool existingArmor)
 {
 	vec4 pos;
 	// Retail applies the vertical offset before collision and removes it afterwards.
@@ -798,24 +724,33 @@ static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex)
 	MobyInstance *origin = start;
 	register s128 base __asm__("vf1");
 	VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(base) : "r"(origin), "m"(origin->pos.v));
-	register s32 offsetBits __asm__("$10");
-	FLOAT_BITS_ORDERED(offsetBits, offset + offset);
-	s128 side = vecScale3(lateral, vecFromBitsV0Free(offsetBits));
+	// The converted spawn passes the lateral offset through t2.
+	float lateralOffset = offset + offset;
+	s32 bits;
+	if (existingArmor) {
+		bits = floatBits(lateralOffset);
+	} else {
+		register s32 offsetBits __asm__("$10") = floatBits(lateralOffset);
+		bits = offsetBits;
+	}
+	s128 side = vecScale3(lateral, vecFromBitsV0Free(bits));
 	vecStore(pos.v, vecAdd3(base, side));
 	(vec4 &)partner->rot = (vec4 &)origin->rot;
 	s128 vertical = vecScale3(((MobyInstance *volatile &)MobyInstances)[index].rMtx.m_v2.v, height);
 	vecStore(pos.v, vecAdd3(vecLoad(pos.v), vertical));
 	register vec4 *point __asm__("$16") = &pos;
 	s32 count = 0;
-	while (CollSphere_Fix(point, .45f, 0x24, hero->pMoby) && count++ < 4) {
+	while (CollSphere_Fix(point, .45f, 0x24, hero->pMoby) && count < 4) {
+		++count;
 		pos.v = vecAdd3(pos.v, vecSub3(CollOutputPush[0].v, pos.v));
 	}
+	MobyInstance *placed = hero->pMoby;
 	s128 result = vecSub3(vecLoad(pos.v), vertical);
 	vecStore(pos.v, result);
-	vecStore(hero->pMoby->pos.v, result);
+	vecStore(placed->pos.v, result);
 }
 
-/* Not byte-exact yet: 405 instruction words differ from retail. */
+/* Not byte-exact yet: 343 instruction words differ from retail. */
 GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4 &pos, vec4f &rot, s32 index)
 {
 	s32 mpIndex = index;
@@ -838,17 +773,18 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	InitTweakers(hero);
 	// Retail takes a second snapshot here. Both loops read the gadget IDs.
 	{
-		register u32 idAddr __asm__("$4") = (u32)&hero->gadgets[0].id;
 		volatile s32 *ids = gadgetIDs;
+		register u32 idAddr __asm__("$4") = (u32)&hero->gadgets[0].id;
 		register s32 n __asm__("$3") = 5;
 		do {
 			*ids++ = *(const s32 *)idAddr;
 			idAddr += sizeof(Gadget);
 		} while (--n >= 0);
 	}
+	register s32 sphericalGravity __asm__("$4") = 2;
 	if (SphericalWorld) {
 		s128 center = SphericalCenter.v;
-		hero->gravityType = 2;
+		hero->gravityType = sphericalGravity;
 		hero->sphereCenter.v = center;
 	}
 	if (inputMoby) {
@@ -866,8 +802,8 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 			if (start->oClass == 0x171c) {
 				if (!mpIndex) {
 					MB_SetOClass(start, 0x23f7);
-					register u16 mask __asm__("$3") = D_220C10;
 					hero->pMoby = MobyInstances + i;
+					register u16 mask __asm__("$3") = static_cast<volatile u16 &>(D_220C10);
 					hero->pMoby->bangles |= mask;
 					hero->mpTeam = 1;
 					MB_SetMobyTeamTex(hero->pMoby, 1);
@@ -878,10 +814,10 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 					partner->bangles |= D_220C10;
 					SwitchMobyToCoOpArmor(partner);
 					SwitchArmor2(HeroSave.ArmorLevel2);
-					resetPartnerPosition(hero, i, mpIndex);
+					resetPartnerPosition(hero, i, mpIndex, false);
 					hero->pos = hero->pMoby->pos;
 				}
-				register s128 down __asm__("vf2") = vecFromFloatStrict(-3.f);
+				register s128 down __asm__("vf2") = vecFromFloatFree(-3.f);
 				resetMobyRotation(hero->pMoby, work.trig);
 				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
 				rayTop = &firstTop;
@@ -890,7 +826,7 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 			} else if (start->oClass == 0x23f7) {
 				if (!mpIndex) {
 					hero->pMoby = start;
-					hero->pMoby->bangles |= D_220C10;
+					hero->pMoby->bangles |= static_cast<volatile u16 &>(D_220C10);
 					register s32 team __asm__("$2") = 1;
 					hero->mpTeam = team;
 					MB_SetMobyTeamTex(hero->pMoby, 1);
@@ -911,24 +847,27 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 						register s32 y __asm__("$5") = 0x44084000, x __asm__("$4") = 0x44080000;
 						register s128 xy __asm__("$3");
 						MMI_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(y), "r"(x));
-						register s32 w __asm__("$7") = 0, z __asm__("$6") = 0x42c80000;
+						register s32 w __asm__("$7") = fastZero(), z __asm__("$6") = 0x42c80000;
 						register s128 zw __asm__("$2");
 						MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
 						register float yaw __asm__("$f0") = 2.6f;
-						s128 xyz = vecFromBits(wordsJoinLow(zw, xy));
-						spawn->pos.v = vecCopyXyzFree(spawn->pos.v, xyz);
+						s128 packed = wordsJoinLow(zw, xy);
+						s128 position = vecLoad(spawn->pos.v);
+						s128 xyz = vecFromBitsFree(packed);
+						spawn->pos.v = vecCopyXyzFree(position, xyz);
 						spawn->rot.z = yaw;
 						rayBot = &secondBot;
 						rayTop = &secondTop;
 					} else {
 						rayBot = &secondBot;
 						rayTop = &secondTop;
-						resetPartnerPosition(hero, i, mpIndex);
+						resetPartnerPosition(hero, i, mpIndex, true);
 					}
 					hero->pos = hero->pMoby->pos;
 				}
+				register MobyInstance *target __asm__("$9") = hero->pMoby;
 				s128 down = vecFromFloatStrict(-3.f);
-				resetMobyRotation(hero->pMoby, work.trig);
+				resetMobyRotation(target, work.trig);
 				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
 				register s128 axis __asm__("vf4") = vecLoad(hero->pMoby->rMtx.m_v2.v);
 				s128 length = vecSum3Self(vecSquare(vecCopy(axis)), one);
@@ -968,7 +907,7 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	hero->pMoby->modeBits |= 8;
 	SetMobyObjectPtrToMe(hero, hero->pMoby);
 	s128 down = vecFromFloatFree(-3.f);
-	resetMobyRotation(hero->pMoby, work.trig);
+	resetFinalRotation(hero->pMoby, work.trig);
 	resetFinalRay(hero, top, bot, hero->pos, down, one, square);
 	if (CollLine_Fix(&top, &bot, 2, hero->pMoby, 0))
 		hero->pos = CollOutput.ip;

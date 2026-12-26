@@ -746,9 +746,9 @@ static inline vec4 transitionGrindProbe(Hero *hero, float height)
 	trig.y = vecYFloat(yaw);
 	float sz = trig.x, cz = trig.y;
 	s128 x = transitionXYZ(cy * cz, cy * sz, -sy);
-	s128 y = transitionXYZ(cz * (sx * sy) - cx * sz, cx * cz + sx * sy * sz, cy * sx);
+	register s128 y __asm__("vf5") = transitionXYZ(cz * (sx * sy) - cx * sz, cx * cz + sx * sy * sz, cy * sx);
 	s128 z = transitionXYZ(cx * sy * cz + sx * sz, -cz * sx + cx * sy * sz, cx * cy);
-	s128 offset = transitionXYZ(0.25f, 0.f, height);
+	register s128 offset __asm__("vf2") = transitionXYZ(0.25f, 0.f, height);
 	accMulX(x, offset);
 	accMaddY(y, offset);
 	accMaddZ(z, offset);
@@ -813,7 +813,7 @@ static inline s128 transitionRotate(s128 axis, s128 dir, float angle)
 	vecXFloat(value); \
 })
 
-/* Not byte-exact yet: 2961 instruction words differ from retail. */
+/* Not byte-exact yet: 2960 instruction words differ from retail. */
 GAME_SECTION(Transitions) void Transitions(Hero *hero)
 {
 	vec4 magnitude, sumScratch;
@@ -1653,7 +1653,7 @@ checkGadgets:
 					blocked = true;
 				}
 			}
-			if (blocked || grind.damage) {
+			if (blocked || hero->grind.damage) {
 				grind.damage = 0;
 				transitionState(hero, HERO_STATE_GRIND_HIT, 1, 0, 1);
 				goto finish;
@@ -1663,7 +1663,7 @@ checkGadgets:
 		if (hero->state == HERO_STATE_GRIND) {
 			if (PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), 7, 0, hero->pPad)) {
 				if (grind.onRamp)
-					grind.rampJumpQueued = 1;
+					hero->grind.rampJumpQueued = 1;
 				else if (g_gameType != 1)
 				grindJump:
 					transitionState(hero, HERO_STATE_GRIND_JUMP, 1, 0, 1);
@@ -1714,7 +1714,8 @@ checkGadgets:
 			    hero->anim.mayaFrm >= PlayerAttackDefs[hero->attack.id].jumpTransFrm) {
 				goto grindJump;
 			}
-			if (!grind.EOPtime && !grind.noGroundTime)
+			bool grounded = !grind.EOPtime && !grind.noGroundTime;
+			if (grounded)
 				PadRingBitsOn(0x80, 10, 0, hero->pPad);
 			if (hero->anim.mayaFrm > PlayerAttackDefs[hero->attack.id].etcTransFrm) {
 				transitionState(hero, HERO_STATE_GRIND, 1, 0, 1);

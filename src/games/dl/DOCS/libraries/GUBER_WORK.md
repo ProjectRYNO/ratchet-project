@@ -2,6 +2,180 @@
 
 Updated 2026-12-26. Claude owns the game root.
 
+## December 26 - active3033 ResetHero
+
+Trial3025 / active3027 recovered 12 words with the spawn row 2
+pextlw zero register and retry increment inside the partner loop.
+Both loops still call CollSphere_Fix before testing the retry limit.
+Trial3032 / active3033 recovered seven more by reading the placed
+moby before the vector subtraction, relaxing the first down vector
+load and pinning the second rotation target to $9. ResetHero now
+differs in 343/1026 words. Size 4104 and 27 calls unchanged.
+
+Private link reproduced the trial. All 399 fit, zero INCLUDE_ASM,
+388 exact and four more pass D29. Strict NONMATCH remains at
+17518 code bytes plus 131 table bytes across 18 tables. Seven below
+threshold. No gameplay testing. Next inspect the two rotation paths
+at +0x388 and +0x7b0.
+
+## December 26 - active3018 mission spawn vector
+
+rh3006..09 moving ray pointers shifted the second rotation or lost
+matches elsewhere. rh3012 #4 used the existing fastZero for retail's
+addiu at +0x60c. active3014 reproduced trial3013. rh3015 #21 split
+the packed coordinates from the vector transfer and loaded the old
+position first. active3018 reproduced trial3016. Only +0x628/62c/630/638
+changed in that second link. ResetHero 664/1026 words, 4104 bytes,
+all 27 calls in order and no outside LOAD changes. Strict NONMATCH
+17580 code bytes plus 131 table bytes across 18 tables, zero retained,
+392/399 pass D29. No gameplay test. Next compare the setup before
+the first rotation (+0x328) and its second counterpart (+0x750).
+
+## December 26 - active3002 partner position
+
+rh2992 isolated the second offset transfer. rh2997 uses floatBits
+and keeps t2 only for the converted spawn. rh3001 unpinning both
+shortened the function by eight bytes. Trial2998 changed only
++0x694..0x6e4, retaining the first path, slot and all 27 call targets.
+live3002 reproduced the linked load segments. ResetHero 661/1026 words
+(365 different), 4104 bytes. Strict NONMATCH 17592 code and 131 table
+bytes, 18 tables, zero retained, 392/399 pass D29. No gameplay test.
+
+rh3003/04 retry count variants tied or lost. Next inspect whether
+the two mission-specific ray assignments at +0x690/698 can be moved
+to the retail position just after the second vertical offset store.
+
+## December 26 - active2975 armor reads
+
+rh2971 #6 and rh2972 #18 place both primary spawn mask reads after
+the moby assignment. rv2974 confirmed both still read u16 at 0x220c10.
+live2975 reproduced trial2973. ResetHero 656/1026 words, 370 differing,
+4104 bytes, all 27 calls in order. Only +0x1a8..1bc and +0x564..56c
+changed. Strict NONMATCH 17615 code and 131 table bytes, 18 tables,
+399 compiled, zero retained, 392 pass D29. No gameplay test.
+
+rh2979 shared push and ip pointers tied or lost. rv2981 shows retail
+increments the retry count in the body. rh2982 loop(8) moved all
+three rotations one word early. rh2985 setup(91) recovered the first
+and rh2986 fix(10) recovered the last. rh2987..89 spawn and mission
+variants could not align the middle. Next inspect the second partner
+offset transfer at +0x694 (a2 vs t2), separately from the retry loop.
+
+## December 26 - active2963 gadget snapshot and gravity
+
+rh2955/56 isolated the second snapshot declaration order. active2958
+reproduced trial2957, changing only +0xc4/c8. rh2959 first loop variants
+lost matches. rh2961 #16 set spherical gravity in retail a0 before
+the branch. active2963 reproduced trial2962, changing only +0xf4/f8.
+ResetHero now 652/1026 words (374 different), 4104 bytes, 27 calls
+in order. No other LOAD changes. Strict NONMATCH 17631 code bytes
+and 131 table bytes, 18 tables, 399 compiled, zero retained, 392
+pass D29. No gameplay test.
+
+rv2965 confirms all four mask reads use 0x220c10, retail gp 0x22597f
+minus 19823. rh2966..68 found assembler HI16/LO16 for the four lhu
+in reorder mode despite .extern size 2. The g_gameType reads in this
+object use GPREL16 only in noreorder regions. Next compare branch
+delay scheduling around the armor calls. Leave assembler flags alone.
+
+## December 26 - ResetHero final ray and camera
+
+rv2940 compared the final ray against active2934. rh2941 copying
+the axis before squaring grew the function by eight bytes alone.
+rh2952 combining that change with down-vector transfers and shared
+origin loads tied or lost. rh2944/45 idle assignments and rh2947/48
+camera transfers did not improve the 649-word object baseline.
+rh2949 showed that pinning the final SphericalCenter pointer to v1
+moves its lui into the branch delay at +0xf24, shifting the following
+code. rh2950 alternate conditions did not fix this. Keep active2934.
+Next compare the early hero field address spills at +0x8c..0xb4
+with the setup of the gadget ID snapshots.
+
+## December 26 - active2934 final rotation
+
+ResetHero now matches 648/1026 linked words (378 different, 27 recovered).
+HeroResetRotation.inl shares the arithmetic and selects retail register
+bindings and matrix row store order for the two spawn sites versus
+the final site. Include this new file with Hero.cpp when committing.
+rh2931/32 tested the final layout and dropping groups of pins. lr2933
+verified 4104 bytes, 27 calls in order and no LOAD changes outside
+ResetHero. live2934 reproduced trial2933 using the working sources.
+Strict NONMATCH 17645 code bytes and 131 table bytes across 18 tables,
+399 compiled, zero retained, 392 meet D29. No gameplay test.
+
+Use the expanded rotation setup from rh2937.py for future scratch scans.
+rv2935 shows +0xa54 through +0xaf8 exact. rh2937 down vector and
+rh2939 trig reordering tied or lost. Next inspect the final ray starting
+at +0xb00, especially the copy of the vertical axis before squaring.
+
+## December 26 - home lookup and ResetHero ray storage
+
+sp2915/16 controller, team and offset locals and sp2917 shared
+selectedPoint exits tied at 34 differences. rv2921/22/26 confirmed
+the three retail ray groups at sp+0x60/0xa0/0xd0 and partner positions
+at +0x50/0x90. rh2920 stores, rh2924 declaration order and rh2925
+grouped rays did not improve active2891. rh2927 passing both partner
+positions by reference grew the function by eight bytes in the best
+alternative. rh2928 using a local for the first and passing only the
+second position by reference produced the same overrun. Next inspect
+the rotation code at +0xa80 separately from the ray layout.
+
+## December 26 - roster and resurrection matrix checks
+
+Prototype dltypes.txt confirms tGameOverData.teamStats +0x28,
+tTeamStats stride 0x64, numPlayers +0x50. eg2907/08 member pointers,
+local header bases and separate count reads tied or lost. sv2909
+against active2891 still shows 34 words. sp2910/12 trig ordering
+and float pins tied at best. sp2913 vecOneFree lost at least 11.
+Keep the ordered vecOne. Next inspect +0xbb8..0xbfc, where controller
+loads compete with team and node indexing, separately from afterSelect.
+
+## December 26 - EndGame draw call alignment
+
+ev2895/2900 and eg2899 variant 100 (i=99) isolate the winner issue.
+A volatile GameData pointer in v0 inside cases 2..9 matches the loads
+and stores through +0xe00. eg2903/04 show GCC puts the alignment nop
+at +0xe44 before the final loop instead of +0xe04 before the draw
+setup. This shifts 16 words and changes three earlier branch offsets.
+eg2897 and eg2901/02/06 pointer scope, switch exits and store variants
+did not improve the full function. No padding added. Keep active2891.
+Next target the roster count base at +0x140 and +0x27c.
+
+## December 26 - active2891 grind damage and ramp
+
+ts2886/87 additional probe stores shifted later cases. ts2888 #73
+used direct Hero fields for the damage check and queued ramp jump.
+select2889 kept the helper intact. active2891 reproduced trial2890,
+three more matching bytes, 3651/6611 words, no changed switch targets.
+Strict NONMATCH 17690 code bytes and 131 table bytes, 18 tables,
+399 compiled, zero retained, 392 pass D29.
+
+ev2892 confirmed the EndGame roster and winner blocks still differ
+by 20 and 6 words. eg2893/94 base pointer and combined byte index
+variants lost one word in size or tied. Next inspect winner access
+through the existing game controller instance rather than field aliases.
+
+## December 26 - active2884 grind probe
+
+ts2871-73 jump bailout, landing and bounce variants tied or lost.
+tv2880 verified retail vf5 for the Y basis and vf2 for the offset.
+ts2882 #5 retained just those two pins. active2884 reproduced trial2883,
+3651/6611 words, 0x6740 bytes, 592-byte frame, unchanged case targets.
+Strict NONMATCH 17693 code and 131 table bytes across 18 tables.
+399 compiled, zero retained, 392 pass D29. Next inspect the probe
+stores at +0x34e8..0x3520 in combination with GRIND_HIT alignment.
+
+## December 26 - active2867 grind attack
+
+ts2857 skid and ts2859 crouch tied or lost. Both blocks branch to
+the shared transition exit discussed below. ts2862 register packing
+of ramp velocity shrank the frame to 576 and disrupted later cases.
+ts2863 #65 (attack(64), explicitly selected by select2865) named
+the grounded test. active2867 reproduced trial2866 with three more
+matching bytes, unchanged 3650/6611 words and unchanged case targets.
+Strict NONMATCH 17697 code bytes, 131 table bytes, 18 tables checked.
+399 compiled, zero retained, 392 pass D29. Next inspect +0x5380.
+
 ## December 26 - active2835 checkpoint
 
 399 compiled, zero INCLUDE_ASM, 388 exact and 392 passing D29.
@@ -17,7 +191,19 @@ Remaining differing words / total in the isolated link
 
 ts2838 local player reuse improved a resurrection block but shifted
 later code. ts2839 taunt exit and camera variants gave no net gain.
-Keep active2835. Next check the one-word lead near +0x4500.
+Keep active2835. tv2840 traced the lead to both preceding ledge
+probes. ts2841 traversal alone tied at best. ts2842 #15 and ts2843
+#2 swapped the offset helpers between idle and traverse, gaining
+29 words at +0x44cc..0x45df but losing 158 overall. Slope checks
+and ledge jump exits did not restore alignment.
+
+tv2845/2850 traced +0x3260 to the common transition call. Retail
+branches to +0x6680 before loading a2=1. Our Walloper path passes
+a2=0 and shares the call at +0x6620 after argument setup. ts2848/49
+vehicle and grind edits lost alignment. ts2851 shared idle exits tied.
+ts2853 #33 (Glove maps button 8 then jumps to ordinaryJump) gained
+one object word but overflowed by four bytes. ts2854 adjacent checks
+did not preserve the gain inside the slot. Next inspect +0x2ce0.
 This is an isolated link, with no in-game tests.
 
 ## December 26 - walk and idle checks
