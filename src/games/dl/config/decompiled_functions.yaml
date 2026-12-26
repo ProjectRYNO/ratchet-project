@@ -756,6 +756,7 @@ functions:
   NAVG_LoadFile: 0x0048C5C0
   Transition_LoadWad: 0x004F2728
   FontPrintWindow: 0x00455E78
+  FontPrintWindowList: 0x00456918
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
