@@ -78,6 +78,7 @@ extern WaterTile *WaterTiles __asm__("WaterTiles");
 extern WaterTileBox *WaterTileBoxes __asm__("WaterTileBoxes");
 extern int WaterTileCnt __asm__("WaterTileCnt");
 extern WaterTileConst WaterTileConsts __asm__("D_3DB380");
+extern unsigned int watertile_blockvif_head[20] __asm__("D_3DB460");
 
 int WaterTile_LookupTile(float x, float y, float z) __asm__("WaterTile_LookupTile");
 

@@ -225,6 +225,13 @@ static inline s128 vecCopyZFree(s128 v, s128 other)
 	return v;
 }
 
+/* v.zw = other.zw. */
+static inline s128 vecCopyZwFree(s128 v, s128 other)
+{
+	VU0_OP("vmove.zw %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+
 /* v.w = other.w. */
 static inline s128 vecCopyW(s128 v, s128 other)
 {

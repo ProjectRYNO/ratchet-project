@@ -17,4 +17,10 @@ struct vec4a { // 0x10
 	/* 0xc */ float w;
 } __attribute__((aligned(16)));
 
+extern int tfrag_setup_consts[68] __asm__("tfrag_setup_consts");
+extern int shrub_setup_consts[20] __asm__("shrub_setup_consts");
+extern int shrub_near_setup_consts[32] __asm__("D_3DA2E0");
+extern float part_constants[4] __asm__("part_constants");
+extern unsigned int stripvif_head[20] __asm__("stripvif_head");
+
 #endif

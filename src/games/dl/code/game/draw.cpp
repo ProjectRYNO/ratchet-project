@@ -10,6 +10,9 @@
 #include "fonts.h"
 #include "mathfunc_inline.h"
 #include "camera.h"
+#include "tables.h"
+#include "water.h"
+#include "tfragfunc.h"
 
 
 struct RegisteredDrawRoutine_t {
@@ -110,6 +113,12 @@ extern float WaterFogNearIntensity __asm__("WaterFogNearIntensity");
 extern float WaterFogFarIntensity __asm__("WaterFogFarIntensity");
 extern int PartClipDist __asm__("PartClipDist");
 void UpdateViewContext() __asm__("UpdateViewContext");
+/* RenderConsts1.x (proto tables.h: vec4a RenderConsts1); a store through the vec4a schedules the fog math differently from retail */
+extern float RenderConsts1X __asm__("D_2202B0");
+extern int gameMode __asm__("gameMode");
+/* FastFrustum[4..7] (proto draw.h: vec4 FastFrustum[8]); retail addresses this half directly */
+extern vec4 FastFrustumClip[4] __asm__("D_237500");
+float FastArcTan(float, float) __asm__("FastArcTan");
 void UpdateFog(int) __asm__("UpdateFog");
 extern alQword *gif_page_markerA __asm__("gif_page_markerA");
 extern alQword *gif_page_markerB __asm__("gif_page_markerB");
@@ -605,7 +614,220 @@ GAME_SECTION(InitViewContext) void InitViewContext()
 	VC.scis_t = 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", UpdateViewContext);
+
+static inline float uvcTwice(float x)
+{
+	return x * -2.0f;
+}
+
+static inline void uvcSetProjection(float *m, float w, float h, float hfov, float vfov, float n, float f, float zs, float fogMul)
+{
+	m[0] = w / (hfov * n);
+	m[1] = 0.0f;
+	m[2] = 0.0f;
+	m[3] = 0.0f;
+	m[4] = 0.0f;
+	m[5] = h / (vfov * n);
+	m[6] = 0.0f;
+	m[7] = 0.0f;
+	m[8] = 0.0f;
+	m[9] = 0.0f;
+	m[10] = (f + n) / (n * (f - n)) * zs;
+	m[11] = 1.0f / n * fogMul;
+	m[12] = 0.0f;
+	m[13] = 0.0f;
+	m[14] = uvcTwice(n) * f / (n * (f - n)) * zs;
+	m[15] = 0.0f;
+}
+
+#define UVC_BITS(f) (*(int *)&(f))
+/* the bits of a float field, for the GIF tags and VU constants */
+
+GAME_SECTION(UpdateViewContext) void UpdateViewContext()
+{
+	ViewContext *view;
+	ViewContext *vc;
+	float *fm, *nfm, *hm;
+	float zscale;
+	float zoffset;
+	float xclip_radpad;
+	float yclip_radpad;
+	float fogRange;
+	float clip_pad;
+	float a_;
+	float fogIntRange;
+	float fogSlope;
+	float D;
+	float F;
+	float fogMul;
+	float fog0;
+	float xratio;
+	float yratio;
+	float xpix;
+	float ypix;
+	int nearBits;
+	int farBits;
+	int mulBits;
+	s128 hvdf;
+
+	zscale = -8388080.0f;
+	zoffset = 8388112.0f;
+	if (bootSettings.PalMode != 0) {
+		VC.yratio = VC.xratio * 0.756f;
+	} else {
+		VC.yratio = VC.xratio * 0.775f;
+	}
+	if (bootSettings.Wide & 0xff) {
+		{ float k = 1.3333333f; VC.yratio = VC.yratio / k; }
+	}
+	if (screenMode == 1 && VC.splitScreenMode != 0) {
+		{ float k = 1.66666f; VC.yratio = VC.yratio / k; }
+	}
+	view = &VC;
+	view->xclipratio = view->xclip / view->xpix;
+	view->yclipratio = view->yclip / view->ypix;
+	view->xradpad = 1.0f / FastCos(FastArcTan(1.0f, view->xratio));
+	view->yradpad = 1.0f / FastCos(FastArcTan(1.0f, view->yratio));
+	xclip_radpad = 1.0f / FastCos(FastArcTan(1.0f, view->xratio * view->xclipratio));
+	yclip_radpad = 1.0f / FastCos(FastArcTan(1.0f, view->yratio * view->yclipratio));
+	xclip_radpad /= view->xradpad;
+	yclip_radpad /= view->yradpad;
+	clip_pad = xclip_radpad + yclip_radpad;
+	clip_pad *= 0.5f;
+	if (gameMode == 2 && view->xratio < 0.62f)
+		clip_pad *= 1.15f;
+	vc = &VC;
+	fm = (float *)&vc->fMtx;
+	nfm = (float *)&vc->nfMtx;
+	hm = (float *)&vc->hMtx;
+	vc->sphereCheckA.z = 1.0f / vc->xclipratio;
+	vc->sphereCheckA.w = 1.0f / vc->yclipratio;
+	vc->sphereCheckB.x = vc->xradpad;
+	vc->sphereCheckB.y = vc->yradpad;
+	vc->sphereCheckB.z = clip_pad;
+	vc->sphereCheckC.x = vc->F;
+	vc->sphereCheckC.y = vc->D;
+	vc->sphereCheckA.x = vc->xclipratio;
+	vc->sphereCheckA.y = vc->yclipratio;
+	FastFrustumClip[0].v = *(s128 *)&vc->xratio;
+	FastFrustumClip[1].v = *(s128 *)&vc->sphereCheckA;
+	FastFrustumClip[2].v = *(s128 *)&vc->sphereCheckB;
+	FastFrustumClip[3].v = *(s128 *)&vc->sphereCheckC;
+
+	vc->fogFarDist = vc->fogFarDist >? vc->fogNearDist + 1024.0f;
+	fogRange = vc->fogFarDist - vc->fogNearDist;
+	fogIntRange = vc->fogFarIntensity - vc->fogNearIntensity;
+	vc->fog1 = (vc->fogNearIntensity * vc->fogFarDist - vc->fogFarIntensity * vc->fogNearDist) / fogRange;
+	fogMul = fogIntRange * vc->D;
+	fogMul /= fogRange;
+	vc->fog0 = fogMul;
+	fogSlope = fogIntRange / (fogRange / 1024.0f);
+	vc->fogMult = fogSlope;
+	a_ = vc->fogNearDist / 1024.0f;
+	a_ *= fogSlope;
+	vc->fogAdd = vc->fogNearIntensity - a_;
+	RenderConsts1X = fogMul;
+	*(float *)&stripvif_head[0xc] = fogMul;
+	*(float *)&watertile_blockvif_head[0xc] = fogMul;
+	mulBits = UVC_BITS(vc->fog0);
+	farBits = UVC_BITS(vc->fogFarIntensity);
+	nearBits = UVC_BITS(vc->fogNearIntensity);
+	tfrag_setup_consts[4] = mulBits;
+	tfrag_setup_consts[5] = farBits;
+	tfrag_setup_consts[6] = nearBits;
+	shrub_setup_consts[10] = mulBits;
+	shrub_setup_consts[12] = farBits;
+	shrub_setup_consts[13] = nearBits;
+	shrub_near_setup_consts[10] = mulBits;
+	shrub_near_setup_consts[12] = farBits;
+	shrub_near_setup_consts[13] = nearBits;
+	shrub_setup_consts[11] = 0x437effff;
+	shrub_near_setup_consts[11] = 0x437effff;
+	SetTfragDists();
+
+	D = vc->D;
+	F = vc->F;
+	xratio = vc->xratio;
+	yratio = vc->yratio;
+	xpix = vc->xpix;
+	ypix = vc->ypix;
+	fog0 = vc->fog0;
+	part_constants[0] = 0.5f / 210000.0f;
+	part_constants[1] = -0.5f / 210000.0f;
+	part_constants[2] = 0.5f;
+	part_constants[3] = xpix / (xratio * 210000.0f);
+	uvcSetProjection(fm, xpix, ypix, xratio, yratio, D, F, zscale, fog0);
+	FastMemCopy(nfm, fm, 0x40);
+	nfm[11] = 1.0f / vc->D;
+	FastMemCopy(hm, nfm, 0x40);
+	hm[0] /= vc->xclip;
+	hm[5] /= vc->yclip;
+	hm[10] /= zscale;
+	hm[14] /= zscale;
+	vc->hmgScale.x = 1.0f / vc->xclip;
+	vc->hmgScale.y = 1.0f / vc->yclip;
+	vc->hmgScale.z = 1.0f / zscale;
+	vc->hmgScale.w = 1.0f / vc->fog0;
+	vc->ihmgScale.x = vc->xclip;
+	vc->ihmgScale.y = vc->yclip;
+	vc->ihmgScale.z = zscale;
+	vc->ihmgScale.w = vc->fog0;
+	vc->unSquish.x = vc->xclip / fm[0];
+	vc->unSquish.y = vc->yclip / fm[5];
+	vc->unSquish.z = zscale / fm[10];
+	vc->unSquish.w = vc->fog0;
+	{
+		int _tmp1, _tmp2, _tmp3, _tmp4;
+		s128 _xy, _zw, tmp;
+
+		MMI_OP("li %0, 0\n\tli %1, 0\n\tpextlw %2, %0, %1" : "=r"(_tmp2), "=r"(_tmp1), "=r"(_xy));
+		MMI_OP("pextlw %2, %3, %4" : "=r"(_tmp4), "=r"(_tmp3), "=r"(_zw) : "r#iFm"(vc->fog1), "r#iFm"(zoffset));
+		MMI_OP("pcpyld %0, %1, %2" : "=r"(tmp) : "r"(_zw), "r"(_xy));
+		hvdf = vecCopyZwFree(vc->hvdf.v, tmp);
+		vc->hvdf.v = hvdf;
+	}
+	vc->guard.x = vc->xclip / vc->xpix;
+	vc->guard.y = vc->yclip / vc->ypix;
+	vc->guard.z = 1.0f;
+	vc->guard.w = 1.0f;
+	vc->iguard.x = 1.0f / vc->guard.x;
+	vc->iguard.y = 1.0f / vc->guard.y;
+	vc->iguard.z = 1.0f;
+	vc->iguard.w = 1.0f;
+	vc->headerBase[0][0] = UVC_BITS(vc->fogFarIntensity);
+	vc->headerBase[0][1] = 0x103e4000;
+	vc->headerBase[0][2] = 0xe;
+	vc->headerBase[0][3] = 0;
+
+	((int *)&vc->headerTex)[0] = UVC_BITS(vc->fog0);
+	((int *)&vc->headerTex)[1] = 0x303e4000;
+	((int *)&vc->headerTex)[2] = 0x412;
+	((int *)&vc->headerTex)[3] = 0x303ec000;
+	((int *)&vc->headerTexNoFog)[0] = UVC_BITS(vc->fog0);
+	((int *)&vc->headerTexNoFog)[1] = 0x302e4000;
+	((int *)&vc->headerTexNoFog)[2] = 0x412;
+	((int *)&vc->headerTexNoFog)[3] = 0x302ec000;
+	((int *)&vc->headerGr)[0] = UVC_BITS(vc->fog0);
+	((int *)&vc->headerGr)[1] = 0x20364000;
+	((int *)&vc->headerGr)[2] = 0x41;
+	((int *)&vc->headerGr)[3] = 0;
+	((int *)&vc->headerGrNoFog)[0] = UVC_BITS(vc->fog0);
+	((int *)&vc->headerGrNoFog)[1] = 0x20264000;
+	((int *)&vc->headerGrNoFog)[2] = 0x41;
+	((int *)&vc->headerGrNoFog)[3] = 0;
+	*(s128 *)vc->headerBase[1] = *(s128 *)&vc->headerTex;
+	*(s128 *)vc->headerBase[2] = *(s128 *)&vc->guard;
+	*(s128 *)vc->headerBase[3] = *(s128 *)&vc->hmgScale;
+	*(s128 *)vc->headerBase[4] = *(s128 *)&vc->ihmgScale;
+	*(s128 *)vc->headerBase[5] = hvdf;
+	*(s128 *)&tfrag_setup_consts[0x18] = hvdf;
+	*(s128 *)&tfrag_setup_consts[0x1c] = *(s128 *)&vc->hmgScale;
+	*(s128 *)&tfrag_setup_consts[0x20] = *(s128 *)&vc->ihmgScale;
+	tfrag_setup_consts[0x28] = UVC_BITS(vc->guard.x);
+	tfrag_setup_consts[0x29] = UVC_BITS(vc->guard.y);
+	*(s128 *)&shrub_near_setup_consts[0x10] = *(s128 *)&vc->ihmgScale;
+	*(s128 *)&shrub_near_setup_consts[0x14] = hvdf;
+}
 
 JUNK_ASM(func_00448340,
 	"\taddiu $29, $29, 0x10\n"
