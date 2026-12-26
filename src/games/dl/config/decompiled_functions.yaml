@@ -8054,6 +8054,43 @@ objects:
     text_end: 0x0048F7E0
     slots:
       - {object: game/npc, section: .game_UpdateNPCState, start: 0x0048F4C0, end: 0x0048F7E0}
+  game/gui/behaviors:
+    text_start: 0x004EE6E8
+    text_end: 0x004EED78
+    slots:
+      - {object: game/gui/behaviors, section: .game__iBehavior, start: 0x004EE6E8, end: 0x004EE718}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel, start: 0x004EE718, end: 0x004EE790}
+      - {object: game/gui/behaviors, section: .game_func_004EE790, start: 0x004EE790, end: 0x004EE7B0}
+      - {object: game/gui/behaviors, section: .game__KeyFrameDataParser, start: 0x004EE7B0, end: 0x004EE7D8}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel___dupe2, start: 0x004EE7D8, end: 0x004EE940}
+      - {object: game/gui/behaviors, section: .game_func_004EE940, start: 0x004EE940, end: 0x004EE948}
+      - {object: game/gui/behaviors, section: .game__iInterpolator3f, start: 0x004EE948, end: 0x004EE978}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel___dupe3, start: 0x004EE978, end: 0x004EE9E8}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel___dupe4, start: 0x004EE9E8, end: 0x004EEA78}
+      - {object: game/gui/behaviors, section: .game_func_004EEA78, start: 0x004EEA78, end: 0x004EEA88}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel___dupe5, start: 0x004EEA88, end: 0x004EEAC8}
+      - {object: game/gui/behaviors, section: .game_func_004EEAC8, start: 0x004EEAC8, end: 0x004EEAD8}
+      - {object: game/gui/behaviors, section: .game__SimpleKeyFramer, start: 0x004EEAD8, end: 0x004EEB28}
+      - {object: game/gui/behaviors, section: .game_UpdateChannel___dupe6, start: 0x004EEB28, end: 0x004EEB98}
+      - {object: game/gui/behaviors, section: .game_func_004EEB98, start: 0x004EEB98, end: 0x004EEBA8}
+      - {object: game/gui/behaviors, section: .game__TestKeyFramer, start: 0x004EEBA8, end: 0x004EEBC8}
+      - {object: game/gui/behaviors, section: .game__HermiteTimeEnvelope, start: 0x004EEBC8, end: 0x004EEBE8}
+      - {object: game/gui/behaviors, section: .game_func_004EEBE8, start: 0x004EEBE8, end: 0x004EEBF0}
+      - {object: game/gui/behaviors, section: .game__LinearInterpolator3f, start: 0x004EEBF0, end: 0x004EEC18}
+      - {object: game/gui/behaviors, section: .game_func_004EEC18, start: 0x004EEC18, end: 0x004EEC20}
+      - {object: game/gui/behaviors, section: .game__LinearColorInterpolator3f, start: 0x004EEC20, end: 0x004EEC48}
+      - {object: game/gui/behaviors, section: .game_func_004EEC48, start: 0x004EEC48, end: 0x004EED78}
+  game/gui/mathUtil:
+    text_start: 0x004EEDC8
+    text_end: 0x004EEEAC
+    slots:
+      - {object: game/gui/mathUtil, section: .game_Hermite1f, start: 0x004EEDC8, end: 0x004EEEAC}
+  game/gui/memoryManagement:
+    text_start: 0x004EED78
+    text_end: 0x004EEDC8
+    slots:
+      - {object: game/gui/memoryManagement, section: .game_Free___dupe2, start: 0x004EED78, end: 0x004EED98}
+      - {object: game/gui/memoryManagement, section: .game_func_004EED98, start: 0x004EED98, end: 0x004EEDC8}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
