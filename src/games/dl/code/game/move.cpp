@@ -37,18 +37,6 @@ int MB_SetMoveDistanceThresholds(moby *, float, float, float, float) __asm__("MB
 int MB_SetMoveSpeedLimits(moby *, float, float, float, float, float, float, float) __asm__("MB_SetMoveSpeedLimits");
 void MB_MoveSystemUpdateReaction(moby *) __asm__("MB_MoveSystemUpdateReaction");
 
-struct ReactVars {
-	/* 0x00 */ char unk00[0x15];
-	/* 0x15 */ unsigned char deathState;
-	/* 0x16 */ unsigned char deathEffectState;
-	/* 0x17 */ unsigned char deathStateType;
-	/* 0x18 */ char unk18[0x2c - 0x18];
-	/* 0x2c */ float bounceDamp;
-	/* 0x30 */ char unk30[0x48 - 0x30];
-	/* 0x48 */ int deathType;
-	/* 0x4c */ char unk4c[0x60 - 0x4c];
-	/* 0x60 */ unsigned short effectTimers[1];
-};
 struct GroupSpawnData {
 	/* 0x00 */ char unk00[0x38];
 	/* 0x38 */ int boundArea;
@@ -59,6 +47,16 @@ ReactVars *MB_getReactVars(moby *) __asm__("MB_getReactVars");
 void MB_setState(moby *, int, int) __asm__("MB_setState");
 int MVE_GetBoundArea(moby *, MoveVars_V2 *) __asm__("MVE_GetBoundArea");
 void MB_SwitchToDeathState(moby *) __asm__("MB_SwitchToDeathState");
+/* proto globals.h: vec4 ZeroVec; through an 8-byte alias GCC loads its address as one small-data la, as retail does */
+extern int ZeroVecWords[2] __asm__("ZeroVec");
+void MB_standardDeath(moby *pMoby) __asm__("MB_standardDeath");
+void MB_UpdateReactionEffects(moby *pMoby) __asm__("MB_UpdateReactionEffects");
+void MB_RegisterOrganicDeathEffect(moby *pMoby, int type, void *FuncHook, float interp) __asm__("MB_RegisterOrganicDeathEffect");
+void MB_BlowCorn(moby *pMoby, int cornMask, vec4 momentum, float minXY_mps, float maxXY_mps, float minZ_mps, float maxZ_mps, unsigned char sound, float gravity, float rotSpeed, int chunkTimer, bool ignoreCPU, int flameMode, int flamePercent, float flameScale, int lightningMode, int lightningStrands, float strandWidthScale, moby *pParent, int flags) __asm__("MB_BlowCorn");
+moby *SpawnMoby_5025(vec4 pos, float exploScale, int bCameraShake, int numMoonRock, int numSliver, int numMoltenRock, int numCloud, short numLines, short numPlumes, int bDistort, int bShell, int bScreenFlash1, int bScreenFlash2, int bGroundRing, int bRandomRing, float pointLightRadius, float damageHp, float damageRadius, int damageFlags, moby *pPlatform, int colorCenterCore1, int colorCenterCore2, int colorMoonRock, int colorMoonRockGlow, int colorSliver, int colorMoltenRock, int colorCloud, int colorShell, int colorRing, int bDirtyRing, moby *pDamager, moby *pIgnore, vec4 externalVel) __asm__("SpawnMoby_5025");
+s128 VecLimitLen3(s128 v, float len) __asm__("VecLimitLen3");
+short sound_MobyPlay(unsigned int sound, unsigned int flags, moby *pMoby) __asm__("sound_MobyPlay");
+
 int MB_UseLinearAnim(float, float, float) __asm__("MB_UseLinearAnim");
 
 typedef GroupSpawnData *(*getSpawnData_t)(moby *);
@@ -814,7 +812,164 @@ GAME_SECTION(MB_SwitchToDeathState) void MB_SwitchToDeathState(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/move", MB_HandleDeath);
+static inline s128 deathFloatX(float value)
+{
+	s128 x;
+	__asm__("move %0, %1" : "=r"(x) : "r"(value));
+	return x;
+}
+
+#define DEATH_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
+/* a constant float word as the x lane of a quadword */
+
+static inline s128 deathSetX(s128 v, s128 x) { __asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x)); return v; }
+static inline s128 deathSetY(s128 v, s128 y) { __asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y)); return v; }
+static inline s128 deathSetZ(s128 v, s128 z) { __asm__("vaddx.z %0, $vf0, %1x" : "+j"(v) : "j"(z)); return v; }
+static inline s128 deathAddX(s128 v, s128 x) { __asm__("vaddx.x %0, %0, %1x" : "+j"(v) : "j"(x)); return v; }
+static inline s128 deathAddY(s128 v, s128 y) { __asm__("vaddx.y %0, %0, %1x" : "+j"(v) : "j"(y)); return v; }
+static inline s128 deathAddZ(s128 v, s128 z) { __asm__("vaddx.z %0, %0, %1x" : "+j"(v) : "j"(z)); return v; }
+static inline s128 deathScaleXyz(s128 v, s128 s) { __asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(s)); return v; }
+
+static inline float deathLarger(float a, float b)
+{
+	return a >? b;
+}
+
+/* the middle of a moby, or of it and its attached one, and the larger radius */
+static inline float deathBounds(moby *pMoby, moby *pOther, vec4 *pos)
+{
+	float scale;
+
+	pos->v = deathSetX(pos->v, deathFloatX(pMoby->bSphere.x * 0.0009765625f));
+	pos->v = deathSetY(pos->v, deathFloatX(pMoby->bSphere.y * 0.0009765625f));
+	pos->v = deathSetZ(pos->v, deathFloatX(pMoby->bSphere.z * 0.0009765625f));
+	scale = pMoby->bSphere.rad * 0.0009765625f;
+	if (pOther != 0) {
+		pos->v = deathAddX(pos->v, deathFloatX(pOther->bSphere.x * 0.0009765625f));
+		pos->v = deathAddY(pos->v, deathFloatX(pOther->bSphere.y * 0.0009765625f));
+		pos->v = deathAddZ(pos->v, deathFloatX(pOther->bSphere.z * 0.0009765625f));
+		scale = deathLarger(scale, pOther->bSphere.rad * 0.0009765625f);
+		pos->v = deathScaleXyz(pos->v, DEATH_CONST_X(0x3f000000));
+	}
+	return scale;
+}
+
+GAME_SECTION(MB_HandleDeath) void MB_HandleDeath(moby *pMoby, int deathTypeOverride, int explode)
+{
+	ReactVars *rVars = MB_getReactVars(pMoby);
+	MoveVars_V2 *mVars;
+	int deathType;
+
+	if (rVars == 0) {
+		return;
+	}
+	mVars = MB_GetMoveVars(pMoby);
+	if (mVars == 0) {
+		return;
+	}
+	if (MB_getTargetVars(pMoby) == 0) {
+		return;
+	}
+	mVars->internalFlags |= 0x100;
+	deathType = rVars->deathType;
+	if (deathTypeOverride >= 0) {
+		deathType = deathTypeOverride;
+	} else if (rVars->effectTimers[0] != 0 && deathType != 6) {
+		deathType = 3;
+	} else if ((rVars->effectStates & 0x100) && deathType != 6) {
+		deathType = 1;
+	}
+	pMoby->collData = 0;
+	if (mVars->pAttach != 0) {
+		mVars->pAttach->collData = 0;
+	}
+	MB_UpdateReactionEffects(pMoby);
+	switch (deathType) {
+	case 1: {
+		int color;
+
+		MB_standardDeath(pMoby);
+		color = rVars->effectTimers[5] != 0 ? 7 : 0;
+		if (rVars->effectStates & 0x100) {
+			color = 4;
+		}
+		MB_RegisterOrganicDeathEffect(pMoby, color, (void *)MB_SwitchToDeathState, 1.0f);
+		if (mVars->pAttach != 0) {
+			MB_RegisterOrganicDeathEffect(mVars->pAttach, color, (void *)MB_SwitchToDeathState, 1.0f);
+		}
+		break;
+	}
+	case 4:
+		MB_standardDeath(pMoby);
+		MB_RegisterOrganicDeathEffect(pMoby, 7, (void *)MB_SwitchToDeathState, 1.0f);
+		if (mVars->pAttach != 0) {
+			MB_RegisterOrganicDeathEffect(mVars->pAttach, 7, (void *)MB_SwitchToDeathState, 1.0f);
+		}
+		break;
+	case 2: {
+		vec4 pos;
+		float scale;
+
+		MB_standardDeath(pMoby);
+		scale = deathBounds(pMoby, mVars->pAttach, &pos) * 0.3f;
+		if (explode) {
+			vec4 momentum;
+
+			if (scale < 0.5f) {
+				SpawnMoby_5025(pos, scale, 0, 10, 5, 10, 15, 0, 0, 0, 1, 0, 0, 0, 0, 0.0f, 0.0f, 2.0f, 0x80800, 0,
+					0x388ef7, 0x63f7, 0x407fff, 0x20ff, 0x8fff, 0x3064ff, 0x7f60a0ff, 0x280000ff, 0x3064ff, 0, 0, 0, *(vec4 *)ZeroVecWords);
+			} else if (scale >= 0.5f && scale <= 0.75f) {
+				SpawnMoby_5025(pos, scale, 0, 15, 10, 15, 20, 5, 2, 0, 1, 0, 0, 0, 0, 0.0f, 0.0f, 2.0f, 0x80800, 0,
+					0x388ef7, 0x63f7, 0x407fff, 0x20ff, 0x8fff, 0x3064ff, 0x7f60a0ff, 0x280000ff, 0x3064ff, 0, 0, 0, *(vec4 *)ZeroVecWords);
+			} else {
+				SpawnMoby_5025(pos, scale, 0, 25, 20, 20, 20, 20, 3, 0, 1, 0, 0, 0, 0, 0.0f, 0.0f, 2.0f, 0x80800, 0,
+					0x388ef7, 0x63f7, 0x407fff, 0x20ff, 0x8fff, 0x3064ff, 0x7f60a0ff, 0x280000ff, 0x3064ff, 0, 0, 0, *(vec4 *)ZeroVecWords);
+			}
+			momentum.v = VecLimitLen3(mVars->vel.v, 0.06666667f);
+			MB_BlowCorn(pMoby, *(unsigned short *)&rVars->deathCorn, momentum, 3.0f, 6.0f, 3.0f, 6.0f, 0xff, -1.0f, -1.0f, 0xb4, 0, 0, 0x23, 1.0f, 0, 3, 1.0f, 0, 0);
+			if (mVars->pAttach != 0) {
+				MB_BlowCorn(mVars->pAttach, ((short *)&rVars->deathCorn)[1], momentum, 3.0f, 6.0f, 3.0f, 6.0f, 0xff, -1.0f, -1.0f, 0xb4, 0, 0, 0x23, 1.0f, 0, 3, 1.0f, 0, 0);
+			}
+		}
+		pMoby->modeBits |= 0x41;
+		if (mVars->pAttach != 0) {
+			mVars->pAttach->modeBits |= 0x41;
+		}
+		MB_SwitchToDeathState(pMoby);
+		break;
+	}
+	case 3: {
+		vec4 pos;
+		float scale;
+
+		MB_standardDeath(pMoby);
+		scale = deathBounds(pMoby, mVars->pAttach, &pos);
+		SpawnMoby_5025(pos, scale * 0.3f, 0, 10, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0, 0,
+			0x60806040, 0x60800000, 0x80806040, 0x80804020, 0x80806040, 0, -1, 0, 0, 0, 0, 0, *(vec4 *)ZeroVecWords);
+		if (rVars->deathSound >= 0) {
+			sound_MobyPlay(rVars->deathSound, 0, pMoby);
+		}
+		pMoby->modeBits |= 0x41;
+		if (mVars->pAttach != 0) {
+			mVars->pAttach->modeBits |= 0x41;
+		}
+		MB_SwitchToDeathState(pMoby);
+		break;
+	}
+	case 0:
+	case 5:
+	case 6:
+		MB_standardDeath(pMoby);
+		MB_SwitchToDeathState(pMoby);
+		break;
+	}
+	if (rVars->deathSound >= 0) {
+		sound_MobyPlay(rVars->deathSound, 0, pMoby);
+	}
+	if (rVars->deathSound2 >= 0) {
+		sound_MobyPlay(rVars->deathSound2, 0, pMoby);
+	}
+}
 
 GAME_SECTION(MB_MoveSystemUpdateAction) void MB_MoveSystemUpdateAction(moby *pMoby, MoveVars_V2 *pMoveVars)
 {

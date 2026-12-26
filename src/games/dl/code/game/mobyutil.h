@@ -151,6 +151,48 @@ struct TargetVars { // 0x90
 	/* 0x8c */ float lastDamage;
 };
 
+struct ReactVars { // 0x80
+	/* 0x00 */ int flags;
+	/* 0x04 */ int lastReactFrame;
+	/* 0x08 */ moby *pInfectionMoby;
+	/* 0x0c */ float acidDamage;
+	/* 0x10 */ unsigned char eternalDeathCount;
+	/* 0x11 */ unsigned char doHotSpotChecks;
+	/* 0x12 */ unsigned char unchainable;
+	/* 0x13 */ unsigned char isShielded;
+	/* 0x14 */ unsigned char state;
+	/* 0x15 */ unsigned char deathState;
+	/* 0x16 */ unsigned char deathEffectState;
+	/* 0x17 */ unsigned char deathStateType;
+	/* 0x18 */ signed char knockbackRes;
+	/* 0x19 */ unsigned char padC;
+	/* 0x1a */ unsigned char padD;
+	/* 0x1b */ unsigned char padE;
+	/* 0x1c */ unsigned char padF;
+	/* 0x1d */ unsigned char padG;
+	/* 0x1e */ unsigned char padH;
+	/* 0x1f */ unsigned char padI;
+	/* 0x20 */ float minorReactPercentage;
+	/* 0x24 */ float majorReactPercentage;
+	/* 0x28 */ float deathHeight;
+	/* 0x2c */ float bounceDamp;
+	/* 0x30 */ int deadlyHotSpots;
+	/* 0x34 */ float curUpGravity;
+	/* 0x38 */ float curDownGravity;
+	/* 0x3c */ float shieldDamageReduction;
+	/* 0x40 */ float damageReductionSameOClass;
+	/* 0x44 */ int deathCorn;
+	/* 0x48 */ int deathType;
+	/* 0x4c */ short deathSound;
+	/* 0x4e */ short deathSound2;
+	/* 0x50 */ float peakFrame;
+	/* 0x54 */ float landFrame;
+	/* 0x58 */ float drag;
+	/* 0x5c */ unsigned short effectStates;
+	/* 0x5e */ unsigned short effectPrimMask;
+	/* 0x60 */ unsigned short effectTimers[16];
+};
+
 typedef int arealink;
 
 struct FlashVars { // 0x10
