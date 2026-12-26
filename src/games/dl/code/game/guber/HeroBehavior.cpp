@@ -2045,13 +2045,18 @@ s16 sound_MobyPlay(u32, u32, MobyInstance *, s32) __asm__("sound_MobyPlay___dupe
 int MB_isMorph(MobyInstance *) __asm__("MB_isMorph");
 float DeltAng(float &, float, float, int) __asm__("DeltAng");
 
+static inline void behaviorStoreWork(s128 value)
+{
+	volatile vec4 work;
+	work.v = value;
+}
 static inline float behaviorLen2(s128 a)
 {
 	s128 sq = vecSum2(vecSquare(a));
 	qSqrt(sq);
 	volatile vec4 work[2];
 	work[0].v = sq;
-	s128 len = qWaitRead();
+	register s128 len __asm__("vf1") = qWaitRead();
 	float result = vecLowFloat(vecToGpr(len));
 	work[1].v = len;
 	return result;
@@ -2062,7 +2067,7 @@ static inline float behaviorLen3(s128 a)
 	qSqrt(sq);
 	volatile vec4 work[2];
 	work[0].v = sq;
-	s128 len = qWaitRead();
+	register s128 len __asm__("vf1") = qWaitRead();
 	float result = vecLowFloat(vecToGpr(len));
 	work[1].v = len;
 	return result;
@@ -2073,7 +2078,7 @@ static inline float behaviorStoredLength(s128 a)
 	qSqrt(sq);
 	volatile vec4 work[2];
 	work[0].v = sq;
-	s128 len = qWaitRead();
+	register s128 len __asm__("vf1") = qWaitRead();
 	union {
 		s32 bits;
 		float value;
@@ -2087,10 +2092,10 @@ static inline s128 behaviorScaleTaper(s128 a, s128 length, s128 unit)
 	s128 input = vecCopy(a);
 	s128 square = vecSquare(input);
 	register s128 sq __asm__("vf1") = vecSum3(unit, square);
-	qRsqrt(length, sq);
+	s128 magnitude = length;
+	qRsqrt(magnitude, sq);
 	register s32 valid __asm__("$2") = vecBits(sq);
-	volatile vec4 work;
-	work.v = sq;
+	behaviorStoreWork(sq);
 	return valid ? qWaitScale3(a) : vecZero3();
 }
 static inline s128 behaviorCable(s128 a, float length)
@@ -2198,12 +2203,12 @@ static inline float flattenAndMeasure(vec4 &motion)
 	motion.v = flat;
 	return planarLengthFromSquares(sq);
 }
-/* Not byte-exact yet: 1793 instruction words differ from retail. */
+/* Not byte-exact yet: 1647 instruction words differ from retail. */
 GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 {
 	register Hero *h __asm__("$19") = self;
 	MobyInstance *pMoby = h->pMoby;
-	register s32 subState __asm__("$30") = h->subState;
+	register s32 subState __asm__("$30") = static_cast<volatile s32 &>(h->subState);
 	s32 seqState = pMoby->animSeqId;
 	vec4 ones;
 	float *height;
@@ -2326,8 +2331,19 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			ThrustModeAccel(h, NtscPalAccelPerSecAdjuster * 4.f * h->heroSpeedAdjuster,
 			                NtscPalAccelPerSecAdjuster * 5.f * h->heroSpeedAdjuster);
 			float scale = GetAnimScaledVal(h, swimAnim, 30);
-			s128 motion = behaviorGrindVector(h->rot.z, h->thrust.actual * scale * 5.5f, wordsMergeLow(0, 0));
-			vecStore(h->move.behavior.v, vecCopyXyzFree(vecLoad(h->move.behavior.v), motion));
+			float actual = h->thrust.actual;
+			s128 zw = wordsMergeLow(fastZeroOrdered(), fastZeroOrdered());
+			float speed = actual * scale;
+			s128 pair = vecSinCos(vecFromFloatStrict(h->rot.z));
+			s128 current = vecLoad(h->move.behavior.v);
+			speed *= 5.5f;
+			register float cosine __asm__("$f1") = vecYFloat(pair);
+			float sine = vecXFloat(pair);
+			volatile float trig[2];
+			trig[0] = sine;
+			trig[1] = cosine;
+			s128 motion = vecFromBits(wordsJoinLow(zw, wordsMergeLow(floatBits(sine * speed), floatBits(cosine * speed))));
+			h->move.behavior.v = vecCopyXyzFree(current, motion);
 		} else {
 			h->move.behavior.v = 0;
 			h->thrust.actual = 0.f;
@@ -2428,7 +2444,7 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		vec4 center;
 		register float radius __asm__("$f12") = 0.57f;
 		register s128 advance __asm__("vf1") = vecScale3Free(h->move.actual.v, vecFromBitsFree(0x40400000)); // 3.0f
-		((volatile vec4 &)center).v = advance;
+		vecStore(center.v, advance);
 		center.v = vecAdd3Free(advance, h->cg.v);
 		s32 n = CollMobysSphere_Fix(&center, radius, 0, h->pMoby, 0);
 		if (n) {
@@ -2440,23 +2456,25 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 				MobyInstance *&m = *entry;
 				if (MB_isCrate(m) || MB_isMorph(m) || m->oClass == 0x1080 || m->oClass == 0x10aa ||
 				    m->oClass == 0x10ad || m->oClass == 0x10ae)
-					CollDamageMobyDirect(m, h->pMoby, 0x800, 1.f, h->pos.v, impact.v);
+					CollDamageMobyDirect(m, h->pMoby, 0x800, 1.f, vecLoad(h->pos.v), impact.v);
 			}
 		}
 		if (h->fps.active == 1)
 			h->timers.noFpsCamTimer = 2;
+		register float damp3 __asm__("$f6") = 0.27f;
+		register float gain3 __asm__("$f9") = 0.03f;
 		float lean = (angle * 27.f <? 1.7f) >? - 1.7f;
 		h->tweaker[0].damp = NtscPalAccelAdjuster * 0.3f * h->heroSpeedAdjuster;
 		h->tweaker[0].gain = NtscPalAccelAdjuster * 0.017f * h->heroSpeedAdjuster;
 		float accel2 = *(volatile float *)&NtscPalAccelAdjuster;
-		h->tweaker[2].damp = accel2 * 0.3f * h->heroSpeedAdjuster;
-		h->tweaker[2].gain = accel2 * 0.025f * h->heroSpeedAdjuster;
+		*(volatile float *)&h->tweaker[2].damp = accel2 * 0.3f * h->heroSpeedAdjuster;
+		*(volatile float *)&h->tweaker[2].gain = accel2 * 0.025f * h->heroSpeedAdjuster;
+		float accel3 = *(volatile float *)&NtscPalAccelAdjuster;
 		h->tweaker[0].target.x = -lean;
 		h->tweaker[2].target.z = h->tweaker[3].target.z = lean * 0.5f;
-		float accel3 = *(volatile float *)&NtscPalAccelAdjuster;
-		h->tweaker[3].damp = accel3 * 0.27f * h->heroSpeedAdjuster;
-		h->tweaker[3].gain = accel3 * 0.03f * h->heroSpeedAdjuster;
-		if (g_gameType != 1 && h->mpIndex < 2)
+		*(volatile float *)&h->tweaker[3].damp = accel3 * damp3 * h->heroSpeedAdjuster;
+		*(volatile float *)&h->tweaker[3].gain = accel3 * gain3 * h->heroSpeedAdjuster;
+		if (static_cast<volatile s32 &>(g_gameType) != 1 && h->mpIndex < 2)
 			++ST_PlayerStatistics[h->mpIndex].timeChargeBooting;
 	} break;
 	case HERO_STATE_GRIND:
@@ -2466,9 +2484,10 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 	case HERO_STATE_GRIND_HIT:
 	case HERO_STATE_GRIND_JUMP_TURN: {
 		if (!(h->state == HERO_STATE_GRIND_JUMP || h->state == HERO_STATE_GRIND_JUMP_TURN ||
-		      h->state == HERO_STATE_GRIND_SWITCH_JUMP || h->state == HERO_STATE_GRIND_HIT))
-			PlayLoopSound(h, 0, h->pMoby, 0);
-		else {
+		      h->state == HERO_STATE_GRIND_SWITCH_JUMP || h->state == HERO_STATE_GRIND_HIT)) {
+			MobyInstance *source = h->pMoby;
+			PlayLoopSound(h, 0, source, 0);
+		} else {
 			MobyInstance *m = h->pMoby;
 			SoundData *sound = sound_GetChannelFromHandle(h->loopingSounds[0]);
 			if (sound && m == sound->pMoby && sound->status) {
@@ -2491,12 +2510,16 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			s128 xyz = behaviorGrindVector(angle, speed, wordsMergeLow(0, (s64)0));
 			velocity->v = vecCopyXyzFree(velocity->v, xyz);
 			float up = MB_randRange(minUp, maxUp);
-			s128 raised = vecSetZ(velocity->v, vecFromFloat(up));
+			register s32 upBits __asm__("$3");
+			FLOAT_BITS_ORDERED(upBits, up);
+			s128 raised = vecSetZ(velocity->v, vecFromBitsV0Free(upBits));
 			velocity->v = raised;
-			float gravity = -(NtscPalAccelPerSecAdjuster * 30.f * h->heroSpeedAdjuster);
+			register float gravity __asm__("$f1") = -(NtscPalAccelPerSecAdjuster * 30.f * h->heroSpeedAdjuster);
+			s32 gBits;
+			FLOAT_BITS_ORDERED(gBits, gravity);
 			s128 gravityBits;
-			MMI_ASM("pcpyld %0, %1, $0" : "=r"(gravityBits) : "r"(((u64)(u32)floatBits(gravity) << 32)));
-			velocity->v = vecCopyW(vecLoad(velocity->v), vecFromBits(gravityBits));
+			MMI_ASM("pcpyld %0, %1, $0" : "=r"(gravityBits) : "r"(((u64)(u32)gBits << 32)));
+			velocity->v = vecCopyW(raised, vecFromBits(gravityBits));
 			SpawnPart_025(*source, *velocity, 0, -1.f, 0.f);
 		}
 		bool hand = GadgetBox::GetGadgetDef(h->gadgets[0].id, 0).handGadgetType != 0;
@@ -2597,18 +2620,18 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		register s32 upcoming __asm__("$16") = StepPathNode(h->grind.pPath, h->grind.curNode, h->grind.pathDir, h->grind.wrap);
 		s128 ahead = vecSub3(h->grind.pPath->nodes[upcoming].v, next.v);
 		if (behaviorLen3(ahead) < 0.001f) {
-			bool linked = false;
+			register s32 linked __asm__("$9") = false;
 			for (s32 i = 0; i < GrindPathCnt; i++) {
 				GrindPath &candidate = GrindPaths[i];
 				if (candidate.inactive)
 					continue;
-				s128 endPoint = vecLoad(h->grind.pPath->nodes[upcoming].v);
+				s128 endPoint = vecLoadFree(h->grind.pPath->nodes[upcoming].v);
 				s128 delta = vecSub3(candidate.pPath->nodes[0].v, endPoint);
 				s128 squared = vecSum3(vecOne(), vecSquare(delta));
-				volatile vec4 work;
-				work.v = squared;
+				behaviorStoreWork(squared);
+				register float heroZ __asm__("$f1") = ((vec4f *)&h->pos)->z;
 				if (vecLowFloat(vecToGpr(squared)) < 0.25f &&
-				    ((vec4f *)&h->pos)->z - ((vec4f *)candidate.pPath->nodes)->z < 0.9f) {
+				    heroZ - ((vec4f *)candidate.pPath->nodes)->z < 0.9f) {
 					h->grind.pPath = candidate.pPath;
 					((void (**)(Hero *, s32, s32, s32, s32))h->__vtable)[15](h, HERO_STATE_GRIND, 1, 0, 1);
 					linked = true;
@@ -2721,11 +2744,12 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			else
 				Delt(h->grind.slopeSpeed, boost,
 				     (NtscPalAccelPerSecAdjuster + NtscPalAccelPerSecAdjuster) * h->heroSpeedAdjuster);
+			register float stopped __asm__("$f5") = 0.f;
 			float userSpeed = h->grind.userSpeed;
 			h->grind.slopeSpeed = (h->grind.slopeSpeed <? NtscPalSpeedPerSecAdjuster * 14.f * h->heroSpeedAdjuster) >?
 								  NtscPalSpeedPerSecAdjuster * (-2.5f) * h->heroSpeedAdjuster;
-			h->move.behavior.v = vecSub3(next.v, h->grind.closestPoint.v);
-			h->grind.speed = (userSpeed + h->grind.slopeSpeed) >? 0.f;
+			h->move.behavior.v = vecSub3Free(next.v, h->grind.closestPoint.v);
+			h->grind.speed = (userSpeed + h->grind.slopeSpeed) >? stopped;
 			s128 delta = vecToGpr(vecSub3(h->grind.closestPoint.v, h->pos.v));
 			s128 correction = vecFromBits(delta);
 			float distance = -behaviorStoredLength(correction);
@@ -2744,10 +2768,13 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			s128 pos = vecAdd3(h->pos.v, correction);
 			float railZ = ((vec4f *)&h->grind.closestPoint)->z;
 			s128 bits = vecToGpr(pos);
-			s32 below = vecZFloat(bits) < railZ && h->ground.dist < 1.f;
+			register s32 below __asm__("$3") = vecZFloat(bits) < railZ && h->ground.dist < 1.f;
 			h->pos.v = pos;
-			if ((u8)below)
-				h->pos.v = vecMaxZ(vecLoad(h->pos.v), vecFromBits((s64)vecFromFloat(((vec4f *)&h->grind.closestPoint)->z)));
+			if ((u8)below) {
+				register s32 height __asm__("$5");
+				FLOAT_BITS_ORDERED(height, ((vec4f *)&h->grind.closestPoint)->z);
+				h->pos.v = vecMaxZ(vecLoad(h->pos.v), vecFromBitsV0Free(height));
+			}
 		}
 		if (h->state == HERO_STATE_GRIND_ATTACK && h->timers.state < 20) {
 			float attackUnit = 1.f;
@@ -2808,9 +2835,9 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			Delt(h->fall.yRotSpeed, h->fall.yRotSpeedIdeal,
 			     NtscPalAccelPerSecAdjuster * 8.726646f * h->heroSpeedAdjuster);
 			RotateAroundCG(h, h->fall.xRotSpeed, h->fall.yRotSpeed, 0.f);
-			h->move.behavior.v = VecLimitLen2(h->move.behavior.v, behaviorLen2(h->move.behavior.v) * 0.9f);
 			fallMotion = &h->move.behavior;
-			AddGravity(h, *fallMotion, *fallMotion, h->fall.gravity);
+			fallMotion->v = VecLimitLen2(fallMotion->v, behaviorLen2(vecLoad(fallMotion->v)) * 0.9f);
+			AddGravity(h, *fallMotion, *fallMotion, *(volatile float *)&h->fall.gravity);
 			fallSpeed = RelativeZComponent(h, *fallMotion);
 			maxFallSpeed = 50.f;
 			goto limitFallSpeed;
@@ -2895,8 +2922,7 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		s128 delta = vecSub3(goal, pos);
 		float zeroSpeed = 0.f;
 		register s128 dot __asm__("vf3") = vecSum3(unit, vecMul4(delta, taper));
-		volatile vec4 work;
-		work.v = dot;
+		behaviorStoreWork(dot);
 		if (vecLowFloat(vecToGpr(dot)) < zeroSpeed)
 			vecStoreZero(h->move.taper.v);
 		register vec4 *motion __asm__("$16") = &h->move.behavior;
@@ -2930,19 +2956,20 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			if (h->walkToPos.walkToTeleport && !h->walkToPos.teleportWaitTime) {
 				h->mtxFxScale.x = h->mtxFxScale.y = 0.f;
 				vec4 dest;
-				s128 unit = vecOne();
+				s128 unit = vecOneFree();
 				s128 delta = vecSub3(h->walkToPos.idealPos.v, h->pMoby->pos.v);
 				s128 zero = vecFromBits((s64)0);
-				s128 magnitude = vecFromFloat(0.3f);
+				s128 magnitude = vecFromFloatStrict(0.3f);
 				s128 flat = vecSetZ(delta, zero);
 				dest.v = flat;
 				s128 step = behaviorScaleTaper(flat, magnitude, unit);
-				s128 offset = vecAdd3(vecLoad(dest.v), h->walkToPos.pTeleTarget->pos.v);
+				s128 lift = vecFromBits(0x3e4ccccd);
+				s128 offset = vecAdd3Free(vecLoad(dest.v), h->walkToPos.pTeleTarget->pos.v);
 				vecStore(dest.v, offset);
-				dest.v = vecAddZ(offset, vecFromBits(0x3e4ccccd));
+				dest.v = vecAddZ(offset, lift);
 				if (CollMobysSphere_Fix(&dest, 0.5f, 1, h->walkToPos.pTeleTarget, 0)) {
 					for (s32 i = 0; i < 8; i++) {
-						dest.v = vecAdd3(dest.v, step);
+						dest.v = vecAdd3Free(dest.v, step);
 						if (!CollMobysSphere_Fix(&dest, 0.5f, 1, h->walkToPos.pTeleTarget, 0))
 							break;
 					}
@@ -3010,9 +3037,12 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		HeroGrapple &g = h->grapple;
 		vec4 dest = g.pTarget->pos;
 		vecStore(ones.v, vecOne());
-		g.distToTarget = behaviorLen3(vecSub3(h->pos.v, vecFromBits(dest.v)));
+		h->grapple.distToTarget = behaviorLen3(vecSub3(h->pos.v, vecFromBits(dest.v)));
 		register float stopped __asm__("$f12") = 0.f;
-		g.timeToTarget = g.speed > stopped ? g.distToTarget / h->move.speed : 60.f;
+		register float timeout __asm__("$f1") = 60.f;
+		h->grapple.timeToTarget = timeout;
+		if (g.speed > stopped)
+			h->grapple.timeToTarget = h->grapple.distToTarget / h->move.speed;
 		if (!h->subState) {
 			Delt(g.speed, NtscPalSpeedPerSecAdjuster * 27.f * h->heroSpeedAdjuster,
 			     NtscPalAccelPerSecAdjuster * 80.f * h->heroSpeedAdjuster);
@@ -3050,12 +3080,20 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		s128 displacement = vecCopyXyzFree(vecZero3(), offset);
 		s128 pull = vecSub3(h->grapple.pTarget->pos.v, vecAdd3(displacement, h->pos.v));
 		register s128 magnitude __asm__("vf2") = vecFromFloat(h->grapple.speed);
-		s128 scaled = behaviorScaleTaper(pull, magnitude, vecLoad(ones.v));
+		s128 unit = vecLoad(ones.v);
+		s128 input = vecCopy(pull);
+		s128 square = vecSquare(input);
+		register s128 sq __asm__("vf1") = vecSum3(unit, square);
+		qRsqrt(magnitude, sq);
+		register s32 valid __asm__("$2") = vecBits(sq);
+		behaviorStoreWork(sq);
+		register s128 scaled __asm__("vf3") = valid ? qWaitScale3(pull) : vecZero3();
 		h->move.behavior.v = scaled;
 		if (h->grapple.timeToTarget < 30.f) {
-			s64 gravityBits = vecFromFloat(NtscPalAccelPerSecAdjuster * 29.f * h->heroSpeedAdjuster *
+			register s32 gravityBits __asm__("$3");
+			FLOAT_BITS_ORDERED(gravityBits, NtscPalAccelPerSecAdjuster * 29.f * h->heroSpeedAdjuster *
 			                               (30.f - h->grapple.timeToTarget));
-			h->move.behavior.v = vecSubZ(h->move.behavior.v, vecFromBits(gravityBits));
+			h->move.behavior.v = vecSubZ(h->move.behavior.v, vecFromBitsV0Free(gravityBits));
 		}
 	} break;
 	case HERO_STATE_GRAPPLE_PULL_VEHICLE: {
@@ -3190,10 +3228,11 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 			h->turn.idealVec.v = vecScale3(vecLoad(h->attack.bounceVec.v), vecFromBits(0xbf800000));
 		} else {
 			float angle = h->attack.bounceAng;
+			float distance = h->ground.dist;
 			s128 bounce = behaviorGrindVector(angle, h->thrust.actual, wordsMergeLow(fastZeroOrdered(), fastZeroOrdered()));
 			s128 motion = vecCopyXy(vecLoad(h->move.behavior.v), bounce);
 			h->move.behavior.v = motion;
-			if (h->ground.dist > 0.f) {
+			if (distance > 0.f) {
 				float vz = ((vec4f *)&h->move.actualFromBehavior)->z -
 				           NtscPalAccelPerSecAdjuster * 25.f * h->heroSpeedAdjuster;
 				vecStore(h->move.behavior.v, vecSetZ(motion, vecFromBits((s64)vecFromFloat(vz))));
@@ -3219,9 +3258,11 @@ GAME_SECTION(DoBehavior) void DoBehavior(Hero *self)
 		JumpTranslation(h, NtscPalAccelPerSecAdjuster * 15.f * h->heroSpeedAdjuster);
 		float twist = (h->turn.diff * 0.7f <? 1.2f) >? - 1.2f;
 		h->tweaker[3].gain = 0.008f;
-		h->tweaker[0].target.x = (-twist * 0.52f <? 0.28f) >? - 0.28f;
+		register float factor __asm__("$f8") = 0.52f;
+		h->tweaker[0].target.x = (-twist * factor <? 0.28f) >? - 0.28f;
 		h->tweaker[3].target.z = (twist * 1.2f <? 0.6f) >? - 0.6f;
-		h->tweaker[0].gain = 0.017f;
+		register float gain __asm__("$f8") = 0.017f;
+		h->tweaker[0].gain = gain;
 		h->tweaker[0].damp = 0.33f;
 		h->tweaker[2].gain = h->tweaker[1].gain = 0.015f;
 		h->tweaker[3].damp = h->tweaker[2].damp = h->tweaker[1].damp = 0.25f;
@@ -3282,8 +3323,9 @@ limitFallSpeed: {
 		Delt(*height, ((vec4f *)&h->pos)->z, NtscPalSpeedPerSecAdjuster * heightSpeed * h->heroSpeedAdjuster);
 	} break;
 	case HERO_STATE_QUICKSAND_SINK: {
+		float adjust;
 		vec4 *motion = &h->move.behavior;
-		motion->v = 0;
+		vecStoreZero(motion->v);
 		float vz;
 		float depth = h->quicksand.timesFallen * 0.5f;
 		if (h->ground.quicksandHeight - ((vec4f *)&h->pos)->z > depth) {
@@ -3291,12 +3333,14 @@ limitFallSpeed: {
 			AddGravity(h, *motion, *motion,
 			           NtscPalSpeedPerSecAdjuster * 0.25f * h->heroSpeedAdjuster);
 			vz = NtscPalSpeedPerSecAdjuster * 0.25f;
+			adjust = h->heroSpeedAdjuster;
 		} else {
 			CancelGravity(h, *motion, *motion);
 			AddGravity(h, *motion, *motion, NtscPalSpeedPerSecAdjuster * h->heroSpeedAdjuster);
 			vz = NtscPalSpeedPerSecAdjuster;
+			adjust = h->heroSpeedAdjuster;
 		}
-		h->move.behavior.v = vecSetZ(vecLoad(h->move.behavior.v), vecFromFloat(-(vz * h->heroSpeedAdjuster)));
+		h->move.behavior.v = vecSetZ(vecLoadFree(h->move.behavior.v), vecFromFloat(-(vz * adjust)));
 	} break;
 	case HERO_STATE_DEATHSAND_SINK:
 		goto deathSink;

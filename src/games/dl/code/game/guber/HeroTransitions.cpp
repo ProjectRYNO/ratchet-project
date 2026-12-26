@@ -813,7 +813,7 @@ static inline s128 transitionRotate(s128 axis, s128 dir, float angle)
 	vecXFloat(value); \
 })
 
-/* Not byte-exact yet: 2960 instruction words differ from retail. */
+/* Not byte-exact yet: 2945 instruction words differ from retail. */
 GAME_SECTION(Transitions) void Transitions(Hero *hero)
 {
 	vec4 magnitude, sumScratch;
@@ -854,10 +854,10 @@ checkGadgets:
 	if (((hero->pPad->bitsOn & Pad_MappedPad(16, 0)) ||
 	     (hero->pPad->hudBitsOn & Pad_MappedPad(16, 0))) &&
 	    hero->gadgets[0].unEquipStatus != 2 && !tri_mode[hero->mpIndex].mode && gameModeTimer >= 8) {
-		register u8 looking __asm__("$4") =
+		s32 looking =
 		    hero->state == HERO_STATE_LOOK || hero->state == HERO_STATE_TARGETING ||
 		    hero->lookAndThrowWrench || hero->lookAndGetHit;
-		if (!looking && hero->stateType != HERO_TYPE_DEATH && !hero->forceSwingSwitch &&
+		if (!(u8)looking && hero->stateType != HERO_TYPE_DEATH && !hero->forceSwingSwitch &&
 		    (!hero->gadgetsOff || hero->timers.allowQuickSelect) &&
 		    (!hero->wrenchOnly || hero->timers.allowQuickSelect))
 			hero->hudHealthTimer = 360;
@@ -1683,8 +1683,8 @@ checkGadgets:
 			FastDiffRots(hero->camera->rot.z, FastAddRots(hero->grind.ang, hero->grind.heroAngOfs));
 			if (FastDiffRots(hero->camera->rot.z, FastAddRots(hero->grind.ang, hero->grind.heroAngOfs)) > 2.0943952f) {
 				float delta = FastSubRots(hero->turn.ideal, FastAddRots(hero->rot.z, hero->tweaker[2].rot.z));
-				grind.turnDir = delta > 0.f ? -1 : 1;
-				grind.heroAngOfs = FastAddRots(grind.heroAngOfs, 3.1415927f);
+				hero->grind.turnDir = delta > 0.f ? -1 : 1;
+				grind.heroAngOfs = FastAddRots(hero->grind.heroAngOfs, 3.1415927f);
 				transitionState(hero, HERO_STATE_GRIND_JUMP_TURN, 1, 0, 1);
 				goto finish;
 			}
@@ -1739,17 +1739,17 @@ checkGadgets:
 			goto finish;
 		}
 		if (hero->state == HERO_STATE_GRIND_JUMP && hero->timers.state < 10 && !hero->jump.descend &&
-		    hero->stickStrength > 0.5f && !grind.switching) {
+		    hero->stickStrength > 0.5f && !hero->grind.switching) {
 			GetIdealThrustFromPad(hero, 1.f, 0);
-			if (FastDiffRots(FastDiffRots(hero->turn.ideal, grind.ang), 1.5707964f) < 1.2217305f) {
-				float angle = FastAddRots(grind.ang, 1.5707964f);
+			if (FastDiffRots(FastDiffRots(hero->turn.ideal, hero->grind.ang), 1.5707964f) < 1.2217305f) {
+				float angle = FastAddRots(hero->grind.ang, 1.5707964f);
 				if (FastDiffRots(hero->turn.ideal, angle) > 1.5707964f)
-					angle = FastAddRots(grind.ang, -1.5707964f);
+					angle = FastAddRots(hero->grind.ang, -1.5707964f);
 				register float maxDistance __asm__("$f22") = 4.5f;
 				for (float distance = 2.f; distance <= maxDistance; distance += 0.75f) {
 					vec4 probe = hero->pos, closest;
-					s32 node = grind.curNode, switchNode, wrap;
-					float length = grind.curSegLen, switchLength;
+					s32 node = hero->grind.curNode, switchNode, wrap;
+					float length = hero->grind.curSegLen, switchLength;
 					Path *path;
 					if (GetPathPoint(grind.pPath, probe, node, length, hero->move.speed * 0.f, grind.wrap))
 						probe.v = vecAdd3(hero->pos.v, vecScale3(hero->move.actual.v, vecFromFloat(48.f)));
@@ -1763,7 +1763,7 @@ checkGadgets:
 					hero->grind.closestPointSwitch = hero->grind.closestPoint;
 					hero->grind.pPath = path;
 					hero->grind.wrap = wrap;
-					NearestPointOnPath(path, hero->pos, grind.closestPoint, grind.curNode, grind.curSegLen, 999.f, wrap,
+					NearestPointOnPath(path, hero->pos, grind.closestPoint, hero->grind.curNode, hero->grind.curSegLen, 999.f, wrap,
 					                   2.f, 0.f);
 					hero->grind.switching = 1;
 					hero->grind.switchTime = 0;
@@ -1984,6 +1984,7 @@ checkGadgets:
 			if (JumpOrSnapJumpCheck(hero, hero->timers.noJumpLookBack ? 1 : 6, 0))
 				goto finish;
 			if (hero->isLocal) {
+				magnitude.v = vecZero3();
 				for (s32 i = 0; i < 10; ++i) {
 					srand(((LocalHero *)hero)->curPadMsgSequenceNum);
 					float angle;
@@ -1999,10 +2000,9 @@ checkGadgets:
 					vecStore(square.v, len);
 					qInvSqrt(len);
 					if ((s64)len)
-						sumScratch.v = qWaitScale3(vecLoad(sumScratch.v));
+						sumScratch.v = (qWait(), qScale3(sumScratch.v));
 					else {
-						magnitude.v = vecZero3();
-						sumScratch.v = magnitude.v;
+						vecStore(sumScratch.v, vecLoad(magnitude.v));
 					}
 					axis = vecLoad(sumScratch.v);
 					vec4 direction;
@@ -2017,10 +2017,10 @@ checkGadgets:
 					len = vecSum3Self(vecSquare(vecCopy(step)), one);
 					qRsqrt(vecFromFloat(.75f), len);
 					vecStore(square.v, len);
-					s128 probe = (s64)len ? qWaitScale3(vecLoad(direction.v)) : vecZero3();
+					register s128 probe __asm__("vf3") = (s64)len ? qWaitScale3(vecLoad(direction.v)) : vecZero3();
 					vec4 test;
-					vecStore(test.v, probe);
-					test.v = vecAdd3Free(vecLoad(test.v), vecLoadFree(hero->cg.v));
+					test.v = probe;
+					test.v = vecAdd3Free(test.v, vecLoad(hero->cg.v));
 					if (!CollLine_Fix(&hero->cg, &test, 2, 0, 0)) {
 						s128 minusOne = vecFromBits(0xbf800000);
 						s128 wind = vecScale3(vecLoad(direction.v), minusOne);
