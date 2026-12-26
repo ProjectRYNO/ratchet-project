@@ -76,7 +76,7 @@ typedef struct nwPlayerData { // 0xc0, PS2 ABI
 	/* 0x64 */ s32 cameraAzimuthSettings[3];
 	/* 0x70 */ s32 cameraRotationSettings[3];
 	/* 0x7c */ s32 rank[6];
-	/* 0x94 */ char cGadgetLevel[32];
+	/* 0x94 */ unsigned char cGadgetLevel[32];
 	/* 0xb4 */ u32 updated;
 	/* 0xb8 */ u16 gadgetsWithAmmo;
 	/* 0xba */ u16 fpsMode;
@@ -102,19 +102,86 @@ struct tNW_Player { // 0xad0, PS2 ABI
 	/* 0x018 */ char accountName[32];
 	/* 0x038 */ nwPlayerWarpMessage_t warpMessage;
 	/* 0x058 */ nwPlayerPadInputMessageListElem_t padMessageElems[16];
-	/* 0xa98 */ char padMessageCurDecodePos;
-	/* 0xa99 */ char activePadFrame;
+	/* 0xa98 */ unsigned char padMessageCurDecodePos;
+	/* 0xa99 */ unsigned char activePadFrame;
 	/* 0xa9c */ s32 lastActiveSeqNum;
 	/* 0xaa0 */ s32 numBufferedPadMessageElems;
 	/* 0xaa4 */ s32 receivedActivePadMsgFrame;
-	/* 0xaa8 */ char pullBack;
+	/* 0xaa8 */ unsigned char pullBack;
 	/* 0xaa9 */ signed char jitterThrottleFrames;
-	/* 0xaaa */ char numConseqSkips;
+	/* 0xaaa */ unsigned char numConseqSkips;
 	/* 0xaac */ nwPlayerPadInputMessageListElem_t *pActivePadMsg;
 	/* 0xab0 */ nwPlayerPadInputMessageListElem_t *pPadMsgListTail;
 	/* 0xab4 */ u8 padFrame[20];
 	/* 0xac8 */ s32 homeBaseIndex;
 	/* 0xacc */ s32 homeNodeIndex;
 };
+
+// Recovered network object/message types from dltypes.txt.
+typedef struct { // 0x10
+    /* 0x0 */ unsigned int MinUpdateInterval;
+    /* 0x4 */ int ErrorThresholdType;
+    /* 0x8 */ union {
+        /* 0x8 */ float ErrorThresholdMagnitude;
+        /* 0x8 */ int (*pfThresholdCallback)(void);
+    } ThresholdData;
+    /* 0xc */ char TransportFlags;
+} NetTypeBroadcastSchedule;
+
+typedef struct { // 0x44
+    /* 0x00 */ unsigned char StructureIndex;
+    /* 0x01 */ unsigned char FilterType;
+    /* 0x02 */ unsigned char LifespanType;
+    /* 0x03 */ unsigned char LatencyCritical;
+    /* 0x04 */ int OwnerClientIndex;
+    /* 0x08 */ int CreatorClientIndex;
+    /* 0x0c */ char Name[16];
+    /* 0x1c */ char *CurrentObjectData;
+    /* 0x20 */ char *LastGlobalObjectDataUpdate;
+    /* 0x24 */ unsigned int HiFieldChangeSet;
+    /* 0x28 */ unsigned int LoFieldChangeSet;
+    /* 0x2c */ unsigned int TimeOfExpiration;
+    /* 0x30 */ unsigned int MaxUpdateInterval;
+    /* 0x34 */ unsigned int TimeOfLastGlobalUpdate;
+    /* 0x38 */ unsigned int *TimeOfLastClientUpdate;
+    /* 0x3c */ unsigned int *TimeOfLastClientFieldUpdate;
+    /* 0x40 */ void *LocalUserData;
+} NetTypeObject;
+
+typedef struct { // 0x58
+    /* 0x00 */ int numPlayers;
+    /* 0x04 */ int accountID;
+    /* 0x08 */ int partyID;
+    /* 0x0c */ int extraPartySlots;
+    /* 0x10 */ int rank[6];
+    /* 0x28 */ short int team[2];
+    /* 0x2c */ union { short int skin[2]; unsigned char skinBytes[2][2]; }; // byte view used by the join handler
+    /* 0x30 */ char name[2][16];
+    /* 0x50 */ char clanTag[8];
+} tNW_ClientJoinMessage;
+
+typedef struct { // 0x20
+    /* 0x00 */ int playerIndex;
+    /* 0x04 */ unsigned char team;
+    /* 0x05 */ unsigned char skin;
+    /* 0x06 */ unsigned char state;
+    /* 0x07 */ char name[16];
+    /* 0x17 */ char clanTag[8];
+} tNW_PlayerSetupMessage;
+
+typedef struct { // 0xf8
+    /* 0x00 */ int status;
+    /* 0x04 */ unsigned char joiningClient;
+    /* 0x05 */ char name[10][16];
+    /* 0xa5 */ char clanTag[10][8];
+} tNW_JoinResponseMessage;
+
+typedef struct { // 0x10
+    /* 0x0 */ int gameRules;
+    /* 0x4 */ int gameType;
+    /* 0x8 */ int gameTimeEnd;
+    /* 0xc */ int playerNamesOn;
+} mpGameInitSettings;
+
 
 #endif
