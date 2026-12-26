@@ -745,6 +745,8 @@ functions:
   mode_sceneUnInit: 0x004E5C10
   mode_sceneInit: 0x004E5638
   mode_doChange: 0x0047EFA8
+  ST_RegisterStatKill: 0x004FC6F0
+  ConfigUtil_ParseLine: 0x004FD268
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -4745,6 +4747,7 @@ objects:
     text_start: 0x005274a0
     text_end: 0x005301f8
     slots:
+      - {object: game/config_util, function: ConfigUtil_ParseLine, section: .game_ConfigUtil_ParseLine.rodata, start: 0x003D33D0, end: 0x003D33E4}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior, start: 0x005274a0, end: 0x0052baf8}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_NonMoving, start: 0x0052baf8, end: 0x0052c240}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Walk, start: 0x0052c240, end: 0x0052cba8}
