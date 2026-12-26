@@ -580,9 +580,12 @@ static inline bool walkCameraAllowsMovement(Hero *hero, bool fromIdle = false)
 	    hero->timers.state < 24 && hero->ground.magnetic != 1) {
 		GetIdealThrustFromPad(hero, 1.0f, 0);
 		if (FastDiffRots(hero->turn.ideal, hero->camRot.z) > 1.2217305f) {
-			s128 diff = vecSub3Free(hero->pos.v, hero->camPos.v);
+			s128 camera = hero->camPos.v;
+			s128 unit = vecOneFree();
+			s128 position = hero->pos.v;
+			s128 diff = vecSub3Free(position, camera);
 			diff = vecSquareSelfFree(diff);
-			s128 len = vecSum3Free(vecOneFree(), diff);
+			s128 len = vecSum3Free(unit, diff);
 			qSqrt(len);
 			float distance = vecLowFloat(qWaitRead());
 			// IDLE assigns the flag directly. Taunts only clear it on a close camera.
@@ -621,14 +624,9 @@ bool GUI_IsRadarSelectActive(s32) __asm__("GUI_IsRadarSelectActive");
 extern u8 ScreenColorEffect[];
 
 
-static inline bool transitionSunk(Hero *hero, s32 timeout)
-{
-	return vecZFloat(hero->pos.v) < hero->ground.quicksandHeight - 1.2f || hero->timers.state > timeout;
-}
-
 static inline void transitionResetFps(Hero *hero, s128 up)
 {
-	s128 squared = vecSquareFree(up);
+	s128 squared = vecSquareFree(vecCopy(up));
 	s128 length = vecSum3Free(vecOneFree(), squared);
 	qRsqrt(vecFromBitsFree(floatBits(hero->fps.camHeroOfs)), length);
 	vec4 pos;
@@ -804,7 +802,8 @@ static inline s128 transitionRotate(s128 axis, s128 dir, float angle)
 })
 
 #define walkTargetDistance(hero, spherical, sumScratch, magnitude) ({ \
-	s128 diff = vecSub3Free((hero)->pos.v, vecLoad((hero)->walkToPos.idealPos.v)); \
+	s128 diff = vecSub3Free((hero)->pos.v, \
+		(spherical) ? (hero)->walkToPos.idealPos.v : vecLoad((hero)->walkToPos.idealPos.v)); \
 	s128 square = vecSquareFree(diff); \
 	s128 sum = (spherical) ? vecSum3Free(vecOneFree(), square) : vecSum2Free(square); \
 	qSqrt(sum); \
@@ -814,28 +813,22 @@ static inline s128 transitionRotate(s128 axis, s128 dir, float angle)
 	vecXFloat(value); \
 })
 
-#define transitionLength3(axis, magnitude) ({ \
-	s128 sum = vecSum3Self(vecSquare((axis)), vecOne()); \
-	qSqrt(sum); \
-	s128 value = qWaitRead(); \
-	vecStore((magnitude).v, value); \
-	vecLowFloatOrdered(value); \
-})
-
+/* Not byte-exact yet: 2961 instruction words differ from retail. */
 GAME_SECTION(Transitions) void Transitions(Hero *hero)
 {
 	vec4 magnitude, sumScratch;
-	s128 one = vecOne();
 	MobyInstance *pMoby = hero->pMoby;
+	s128 one = vecOne();
 	s32 stateType = hero->stateType;
 	s32 subState = hero->subState;
 	s32 seqState = pMoby->animSeqId;
-	bool belowDeathHeight, healthPressed;
+	bool outOfHealth;
 
 	if (HandleDamage(hero, 1))
 		goto finish;
 	HandleLockon(hero);
-	if (hero->hitPoints <= 0.0f) {
+	outOfHealth = hero->hitPoints <= 0.0f;
+	if (outOfHealth) {
 		if (!hero->isLocal) {
 			if (hero->state != HERO_STATE_DROPPED && hero->pNetPlayer &&
 			    hero->pNetPlayer->pNetPlayerData &&
@@ -858,27 +851,31 @@ checkGadgets:
 		goto finish;
 	if (g_gameType != 1 && (SwimSurfTransition(hero) || UnderwaterTransitions(hero)))
 		goto finish;
-	healthPressed = (hero->pPad->bitsOn & Pad_MappedPad(16, 0)) ||
-	                (hero->pPad->hudBitsOn & Pad_MappedPad(16, 0));
-	if (healthPressed && hero->gadgets[0].unEquipStatus != 2 && !tri_mode[hero->mpIndex].mode && gameModeTimer >= 8) {
-		bool looking = hero->state == HERO_STATE_LOOK || hero->state == HERO_STATE_TARGETING ||
-		               hero->lookAndThrowWrench || hero->lookAndGetHit;
-		bool allowed = !looking && hero->stateType != HERO_TYPE_DEATH && !hero->forceSwingSwitch &&
+	if (((hero->pPad->bitsOn & Pad_MappedPad(16, 0)) ||
+	     (hero->pPad->hudBitsOn & Pad_MappedPad(16, 0))) &&
+	    hero->gadgets[0].unEquipStatus != 2 && !tri_mode[hero->mpIndex].mode && gameModeTimer >= 8) {
+		register u8 looking __asm__("$4") =
+		    hero->state == HERO_STATE_LOOK || hero->state == HERO_STATE_TARGETING ||
+		    hero->lookAndThrowWrench || hero->lookAndGetHit;
+		if (!looking && hero->stateType != HERO_TYPE_DEATH && !hero->forceSwingSwitch &&
 		    (!hero->gadgetsOff || hero->timers.allowQuickSelect) &&
-		    (!hero->wrenchOnly || hero->timers.allowQuickSelect);
-		if (allowed)
+		    (!hero->wrenchOnly || hero->timers.allowQuickSelect))
 			hero->hudHealthTimer = 360;
 	}
-	belowDeathHeight = vecZFloat(hero->pos.v) < HeroDeathHeight && hero->ground.dist > 2.0f && !hero->inBaseHack &&
-	                   hero->state != HERO_STATE_DEATH_FALL && hero->state != HERO_STATE_WAIT_FOR_RESURRECT &&
-	                   hero->state != HERO_STATE_ICEWATER_FREEZE && hero->state != HERO_STATE_DEATHSAND_SINK &&
-	                   hero->state != HERO_STATE_VEHICLE;
-	if (belowDeathHeight) {
-		if (Level % 20 == 5)
-			transitionState(hero, HERO_STATE_DEATHSAND_SINK, 1, 0, 1);
-		else
-			transitionState(hero, HERO_STATE_DEATH_FALL, 1, 0, 1);
-		goto finish;
+	{
+		register bool belowDeathHeight __asm__("$4") = false;
+		if (vecZFloat(hero->pos.v) < HeroDeathHeight && hero->ground.dist > 2.0f && !hero->inBaseHack &&
+		    hero->state != HERO_STATE_DEATH_FALL && hero->state != HERO_STATE_WAIT_FOR_RESURRECT &&
+		    hero->state != HERO_STATE_ICEWATER_FREEZE && hero->state != HERO_STATE_DEATHSAND_SINK &&
+		    hero->state != HERO_STATE_VEHICLE)
+			belowDeathHeight = true;
+		if (belowDeathHeight) {
+			if (Level % 20 == 5)
+				transitionState(hero, HERO_STATE_DEATHSAND_SINK, 1, 0, 1);
+			else
+				transitionState(hero, HERO_STATE_DEATH_FALL, 1, 0, 1);
+			goto finish;
+		}
 	}
 
 	switch (hero->state) {
@@ -944,38 +941,33 @@ checkGadgets:
 			break;
 		}
 		if (hero->ground.offGood >= 5 && hero->ground.dist > 0.4f) {
-			if (hero->previousState != HERO_STATE_GLIDE || hero->timers.state >= 15)
+			if (hero->timers.state >= 15 || hero->previousState != HERO_STATE_GLIDE)
 				goto leaveGround;
 			break;
 		}
 		if (hero->timers.noInput)
 			break;
-		if (g_gameType == 1) {
+		bool multiplayer = g_gameType == 1;
+		if (multiplayer) {
 			u32 button = bootSettings.FirstPersonModeOn[hero->mpIndex] ? 1 : 4;
 			if ((Pad_NonLaggedBits(hero->pPad) & button) && hero->state != HERO_STATE_LOOK &&
 			    hero->state != HERO_STATE_TARGETING) {
-				s32 taunt;
 				if (Pad_NonLaggedBits(hero->pPad) & 0x20) {
-					prepareTransitionTaunt(hero, true);
-					taunt = HERO_STATE_TAUNT_SQUAT;
+					startTransitionTaunt(hero, true, HERO_STATE_TAUNT_SQUAT);
+					goto finish;
 				} else if (Pad_NonLaggedBits(hero->pPad) & 0x10) {
-					prepareTransitionTaunt(hero, true);
-					taunt = HERO_STATE_TAUNT_ASSPOINT;
+					startTransitionTaunt(hero, true, HERO_STATE_TAUNT_ASSPOINT);
+					goto finish;
 				} else if (Pad_NonLaggedBits(hero->pPad) & 0x40) {
-					prepareTransitionTaunt(hero, true);
-					taunt = HERO_STATE_TAUNT_ASSRUB;
-				} else
-					goto checkJump;
-				transitionState(hero, taunt, 1, 0, 1);
-				goto finish;
+					startTransitionTaunt(hero, true, HERO_STATE_TAUNT_ASSRUB);
+					goto finish;
+				}
 			}
 		}
-		checkJump:
-		s32 jumpOk = 1;
-		if ((hero->previousState == HERO_STATE_LOOK || hero->previousState == HERO_STATE_TARGETING) &&
-		    hero->timers.state < 5)
-			jumpOk = 0;
-		if (jumpOk && hero->ground.magnetic != 1 && JumpOrSnapJumpCheck(hero, hero->timers.noJumpLookBack ? 1 : 7, 0))
+		if (hero->ground.magnetic != 1 &&
+		    ((hero->previousState != HERO_STATE_LOOK && hero->previousState != HERO_STATE_TARGETING) ||
+		     hero->timers.state >= 5) &&
+		    JumpOrSnapJumpCheck(hero, hero->timers.noJumpLookBack ? 1 : 7, 0))
 			break;
 		if (hero->ground.magnetic == 1 && !SphericalCageMatch &&
 		    PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), 7, 0, hero->pPad)) {
@@ -984,9 +976,8 @@ checkGadgets:
 		}
 		Pad_MappedPad(8, hero->mpIndex);
 		if (hero->grind.valid)
-			transitionState(hero, HERO_STATE_GRIND, 1, 0, 1);
-		else
-			prepareTransitionWalk(hero, true);
+			goto enterGrind;
+		prepareTransitionWalk(hero, true);
 		break;
 	}
 	case HERO_STATE_TAUNT_SQUAT:
@@ -1125,13 +1116,15 @@ checkGadgets:
 			if (!hero->isLocal)
 				return;
 			s32 slot = transitionSlot(hero);
-			bool ready = GUI_GetState(slot) != 2 && (hero->pPad->bitsOn & 64);
+			bool ready = false;
+			if (GUI_GetState(slot) != 2)
+				ready = ((hero->pPad->bitsOn >> 6) & 1);
 			if (g_gameType == 1) {
 				LocalHero *local = GB_GetLocalHeroFromSlot(slot);
 				if (local && local->pRespawnDest)
 					ready = true;
 			}
-			if (!ready || hero->timers.resurrectWait)
+			if (hero->timers.resurrectWait || !ready)
 				return;
 			if (GUI_IsRadarSelectActive(slot)) {
 				if (!GUI_IsRadarNodeSelected(slot))
@@ -1152,15 +1145,18 @@ checkGadgets:
 			}
 			register s32 waiting __asm__("$20") = HERO_STATE_WAIT_FOR_RESURRECT;
 			register s32 reset __asm__("$18") = 1;
-			for (Hero **player = g_Hero; player != g_Hero + 10;) {
-				Hero *other = *player++;
+			register Hero **player __asm__("$17") = g_Hero;
+			Hero **end = g_Hero + 10;
+			do {
+				register Hero *other __asm__("$3") = *player;
 				if (other && other != hero && other->state == waiting) {
 					++mf_deathsInMission;
 					FadeToBlack(16, 0);
 					TheGame.m_ResetWorld = reset;
 					D_1711A8[0x11] = reset;
 				}
-			}
+				++player;
+			} while (player != end);
 		} else {
 			QueueRespawnHelpMess(hero);
 			Resurrect(hero);
@@ -1178,7 +1174,7 @@ checkGadgets:
 		if (hero->inShallowWater && hero->waterDepth < 0.4f &&
 		    ((s32(**)(Hero *, s32, s32, s32, s32))hero->__vtable)[15](hero, HERO_STATE_IDLE, 0, 0, 1))
 			TransAnim(hero, CoreIdle(hero, 0), 0, 18.0f, 0);
-		if (hero->stickStrength > 0.2f && hero->timers.state > 10)
+		if (hero->timers.state > 10 && hero->stickStrength > 0.2f)
 			transitionState(hero, HERO_STATE_SWIMSURF, 1, 0, 1);
 		break;
 	case HERO_STATE_SWIMSURF:
@@ -1202,19 +1198,21 @@ checkGadgets:
 		break;
 	case HERO_STATE_JUMP_ATTACK: {
 		if (hero->state == HERO_STATE_JUMP_ATTACK) {
-			s32 frames =
-			    (s32)PredictLand(hero, 60.0f, NtscPalAccelPerSecAdjuster * 130.0f * hero->heroSpeedAdjuster, -1.0f);
-			s32 landFrame = 26;
+			float predicted =
+			    PredictLand(hero, 60.0f, NtscPalAccelPerSecAdjuster * 130.0f * hero->heroSpeedAdjuster, -1.0f);
 			s16 offGood = hero->ground.offGood;
+			register s32 frames __asm__("$3") = (s32)predicted;
+			s32 landFrame = 26;
 			if (offGood && frames >= 16)
 				hero->anim.speed = 0.01f;
-			else if (!hero->attack.descend)
+			else if (hero->attack.descend == 0.0f)
 				hero->anim.speed = 0.33f;
-			else if (offGood && frames && (float)landFrame - hero->anim.mayaFrm > 1.0f) {
+			else if (hero->attack.descend != 0.0f && hero->ground.offGood && frames &&
+			         (float)landFrame - hero->anim.mayaFrm > 1.0f) {
 				ScaleAnim(hero, (float)landFrame, (float)frames, 0.5f, -1.0f);
 				if (hero->ground.dist < 0.7f)
 					hero->anim.speed = hero->anim.speed >? 0.75f;
-			} else if (!offGood && hero->anim.mayaFrm < (float)landFrame)
+			} else if (!hero->ground.offGood && hero->anim.mayaFrm < (float)landFrame)
 				hero->anim.speed = 2.f;
 			else
 				hero->anim.speed = 1.f;
@@ -1227,8 +1225,7 @@ checkGadgets:
 			if (PadRingBitsOn(Pad_MappedPad(64, hero->mpIndex), window, 0, hero->pPad))
 				goto attackJump;
 		}
-		bool done = hero->anim.mayaFrm > def->etcTransFrm && !hero->anim.interping;
-		if (done)
+		if (hero->anim.mayaFrm > def->etcTransFrm && !hero->anim.interping)
 			transitionState(hero, HERO_STATE_IDLE, 0, 0, 1);
 		break;
 	}
@@ -1302,20 +1299,21 @@ checkGadgets:
 	case HERO_STATE_WALK:
 	case HERO_STATE_ICE_WALK:
 	case HERO_STATE_WADE: {
+		s32 lookBack;
 		if (g_gameType != 1)
 			LookmodeTransition(hero);
 		if (hero->walk.long_trans)
 			hero->walk.long_trans = 0;
-		if (hero->hotspots.noStand && !hero->ground.offAny) {
-		slide:
+		bool slide = hero->hotspots.noStand && !hero->ground.offAny;
+		if (slide) {
 			transitionState(hero, HERO_STATE_SLOPESLIDE, 1, 0, 1);
 			break;
 		}
-		if (hero->ground.offGood >= 7 && !(hero->previousType == HERO_TYPE_SURF && hero->inShallowWater) &&
+		if (hero->ground.offGood >= 7 && !(hero->inShallowWater && hero->previousType == HERO_TYPE_SURF) &&
 		    hero->ground.dist > 1.35f && !CheckFloorOkAhead(hero)) {
 			goto leaveGround;
 		}
-		s32 lookBack = hero->timers.noJumpLookBack ? 1 : 9;
+		lookBack = hero->timers.noJumpLookBack ? 1 : 9;
 		if (PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), lookBack, 0, hero->pPad) &&
 		    (hero->ground.offGood < 8 || hero->timers.stuck)) {
 			GetIdealThrustFromPad(hero, 1.0f, 0);
@@ -1326,8 +1324,8 @@ checkGadgets:
 			                                HandGadgetID(hero) != 1 && HandGadgetID(hero) != 15)) &&
 			     hero->state != HERO_STATE_CHARGE_JUMP))
 				goto ordinaryJump;
-			else
-				transitionState(hero, HERO_STATE_RUN_JUMP, 1, 0, 1);
+		runJump:
+			transitionState(hero, HERO_STATE_RUN_JUMP, 1, 0, 1);
 			break;
 		}
 		if (hero->ground.offGood)
@@ -1336,7 +1334,7 @@ checkGadgets:
 		if (hero->state == HERO_STATE_WALK) {
 			if (hero->inShallowWater)
 				transitionState(hero, HERO_STATE_WADE, 1, 0, 1);
-		} else if (hero->state == HERO_STATE_WADE && !hero->inShallowWater)
+		} else if (!hero->inShallowWater && hero->state == HERO_STATE_WADE)
 			transitionState(hero, HERO_STATE_WALK, 1, 0, 1);
 		if (hero->grind.valid) {
 			transitionState(hero, HERO_STATE_GRIND, 1, 0, 1);
@@ -1367,20 +1365,26 @@ checkGadgets:
 				vecStore(sumScratch.v, sum);
 				s128 length = qWaitRead();
 				vecStore(magnitude.v, length);
-				if (vecLowFloat(length) < NtscPalSpeedPerSecAdjuster * 3.2f * hero->heroSpeedAdjuster &&
+				s32 slow = vecLowFloat(length) < NtscPalSpeedPerSecAdjuster * 3.2f * hero->heroSpeedAdjuster;
+				if ((u8)slow &&
 				    transitionState(hero, HERO_STATE_IDLE, 0, 0, 1))
 					TransAnim(hero, CoreIdle(hero, 0), 0, 17.0f, 0);
 			}
 			float speed = hero->move.speed * 35.0f;
-			speed = (speed < 0.6f ? 0.6f : speed);
+			speed = speed >? 0.6f;
 			hero->anim.speed = speed <? 1.05f;
 		}
 		if (!hero->ground.magnetic && hero->gadgets[1].id == 18 && hero->preemptedGadgets[1])
 			hero->restoreGadgetFlags[1] = 1;
 		break;
 	}
-	case HERO_STATE_CHARGE:
-		if (hero->ground.magnetic || hero->timers.state > 60 || hero->firing) {
+	case HERO_STATE_CHARGE: {
+		s32 stop = hero->ground.magnetic != 0;
+		if (hero->timers.state > 60)
+			stop = 1;
+		if (hero->firing)
+			stop = 1;
+		if (stop) {
 			if (hero->preemptedGadgets[1])
 				hero->restoreGadgetFlags[1] = 1;
 			if (bootSettings.FirstPersonModeOn[hero->mpIndex] == 1)
@@ -1399,10 +1403,11 @@ checkGadgets:
 			if (!bounce)
 				break;
 			if (bootSettings.FirstPersonModeOn[hero->mpIndex] == 1)
-				transitionResetFps(hero, vecCopy(hero->mtx.m_v2.v));
+				transitionResetFps(hero, hero->mtx.m_v2.v);
 			transitionState(hero, HERO_STATE_JUMP_BOUNCE, 1, 0, 1);
 		}
 		break;
+	}
 	case HERO_STATE_WALK_TO_POS:
 		if (SphericalWorld) {
 			if (walkTargetDistance(hero, true, sumScratch, magnitude) < 0.4f) {
@@ -1437,10 +1442,10 @@ checkGadgets:
 		if (hero->quicksand.timesFallen < 3 && hero->timers.state > hero->quicksand.timesFallen * 7 + 10 &&
 		    PadRingBitsOn(Pad_MappedPad(64, hero->mpIndex), 7, &inputFrame, hero->pPad))
 			transitionState(hero, HERO_STATE_QUICKSAND_JUMP, 1, 0, 1);
-		bool sunk = vecZFloat(hero->pos.v) < hero->ground.quicksandHeight - 1.2f || hero->timers.state > 170;
-		if (sunk) {
+		s32 sunk = ((volatile vec4f *)&hero->pos)->z < hero->ground.quicksandHeight - 1.2f || hero->timers.state > 170;
+		if ((u8)sunk) {
 			hero->hitPoints = 0.0f;
-			if (g_gameType == 1)
+			if (static_cast<volatile s32 &>(g_gameType) == 1)
 				PlaySound(hero, 62, 0);
 			else
 				PlaySound(hero, 43, 0);
@@ -1450,8 +1455,8 @@ checkGadgets:
 		break;
 	}
 	case HERO_STATE_DEATHSAND_SINK: {
-		bool sunk = vecZFloat(hero->pos.v) < hero->ground.quicksandHeight - 1.2f || hero->timers.state > 150;
-		if (sunk) {
+		s32 sunk = vecZFloat(hero->pos.v) < hero->ground.quicksandHeight - 1.2f || hero->timers.state > 150;
+		if ((u8)sunk) {
 			hero->hitPoints = 0.0f;
 			Death(hero, 1);
 			return;
@@ -1459,7 +1464,8 @@ checkGadgets:
 		break;
 	}
 	case HERO_STATE_LAVA_DEATH: {
-		if (transitionSunk(hero, 100)) {
+		s32 sunk = vecZFloat(hero->pos.v) < hero->ground.quicksandHeight - 1.2f || hero->timers.state > 100;
+		if ((u8)sunk) {
 			hero->hitPoints = 0.0f;
 			Death(hero, 1);
 			return;
@@ -1542,12 +1548,13 @@ checkGadgets:
 			transitionState(hero, HERO_STATE_LOOK, 0, 0, 1);
 			break;
 		}
-		bool timeout = !(hero->pPad->bits & Pad_MappedPad(4, hero->mpIndex)) &&
-		               bootSettings.FirstPersonModeOn[hero->mpIndex];
-		if (timeout)
+		if (!(hero->pPad->bits & Pad_MappedPad(4, hero->mpIndex)) &&
+		    bootSettings.FirstPersonModeOn[hero->mpIndex])
 			hero->lookModeTimeout = 10;
-		if (hero->hotspots.noStand && !hero->ground.offAny)
-			goto slide;
+		if (hero->hotspots.noStand && !hero->ground.offAny) {
+			transitionState(hero, HERO_STATE_SLOPESLIDE, 1, 0, 1);
+			break;
+		}
 		if (CrouchJumpTransitions(hero))
 			break;
 		if (PadRingBitsOn(128, 15, 0, hero->pPad) && !hero->gadgets[0].detached && hero->gadgets[0].id == 1) {
@@ -1556,8 +1563,7 @@ checkGadgets:
 			else
 				transitionState(hero, HERO_STATE_THROW_ATTACK, 1, 0, 1);
 		}
-		bool fall = hero->ground.offGood > 8 && (hero->previousState != HERO_STATE_GLIDE || hero->timers.state >= 15);
-		if (fall)
+		if (hero->ground.offGood > 8 && (hero->timers.state >= 15 || hero->previousState != HERO_STATE_GLIDE))
 			transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
 		break;
 	}
@@ -1600,16 +1606,15 @@ checkGadgets:
 			TransAnim(hero, 20, 0, 17.f, 0);
 		}
 		hero->desiredCam = 0;
-		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 42.f * hero->heroSpeedAdjuster;
-		hero->fall.gravity = NtscPalAccelPerSecAdjuster * 29.f * hero->heroSpeedAdjuster;
+		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 42.f * static_cast<volatile float &>(hero->heroSpeedAdjuster);
+		hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * 29.f * hero->heroSpeedAdjuster;
 		break;
 	}
 	case HERO_STATE_GRAPPLE_PULL_VEHICLE: {
 		if (hero->pPad->bits & hero->gadgets[0].padButton)
 			goto finish;
 		hero->thrust.actual = hero->grapple.speed <? 0.116666675f;
-		bool grounded = hero->ground.dist < 0.4f;
-		if (grounded) {
+		if (hero->ground.dist < 0.4f) {
 			transitionState(hero, HERO_STATE_IDLE, 1, 0, 1);
 		} else {
 			transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
@@ -1621,8 +1626,8 @@ checkGadgets:
 		if ((hero->pPad->bits & hero->gadgets[0].padButton) || hero->timers.state < 11)
 			goto finish;
 		transitionState(hero, HERO_STATE_SWING_FALL, 1, 0, 1);
-		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 7.f * hero->heroSpeedAdjuster;
-		hero->fall.gravity = NtscPalAccelPerSecAdjuster * 27.f * hero->heroSpeedAdjuster;
+		hero->fall.xyDecel = NtscPalAccelPerSecAdjuster * 7.f * static_cast<volatile float &>(hero->heroSpeedAdjuster);
+		hero->fall.gravity = static_cast<volatile float &>(NtscPalAccelPerSecAdjuster) * 27.f * hero->heroSpeedAdjuster;
 		break;
 	case HERO_STATE_GRIND:
 	case HERO_STATE_GRIND_JUMP:
@@ -1750,17 +1755,17 @@ checkGadgets:
 					probe = transitionOffset(probe, angle, distance);
 					if (!CheckGrindAtPos(hero, probe, path, closest, switchNode, switchLength, wrap, grind.pPath, 0, 1))
 						continue;
-					grind.switchCurNode = grind.curNode;
-					grind.pSwitchPath = grind.pPath;
-					grind.switchCurSegLen = grind.curSegLen;
-					grind.switchWrap = grind.wrap;
-					grind.closestPointSwitch = grind.closestPoint;
-					grind.pPath = path;
-					grind.wrap = wrap;
+					hero->grind.switchCurNode = hero->grind.curNode;
+					hero->grind.pSwitchPath = hero->grind.pPath;
+					hero->grind.switchCurSegLen = hero->grind.curSegLen;
+					hero->grind.switchWrap = hero->grind.wrap;
+					hero->grind.closestPointSwitch = hero->grind.closestPoint;
+					hero->grind.pPath = path;
+					hero->grind.wrap = wrap;
 					NearestPointOnPath(path, hero->pos, grind.closestPoint, grind.curNode, grind.curSegLen, 999.f, wrap,
 					                   2.f, 0.f);
-					grind.switching = 1;
-					grind.switchTime = 0;
+					hero->grind.switching = 1;
+					hero->grind.switchTime = 0;
 					transitionState(hero, HERO_STATE_GRIND_SWITCH_JUMP, 1, 0, 1);
 					break;
 				}
@@ -1810,7 +1815,7 @@ checkGadgets:
 			hero->state = HERO_STATE_GRIND;
 			hero->jump.land_timer = (s32)(hero->jump.land_timer + hero->heroSpeedAdjuster);
 			TransAnim(hero, 107, 0, 10.f, 0);
-		} else if (grind.EOPtime && !hero->ground.offGood) {
+		} else if (hero->grind.EOPtime && !hero->ground.offGood) {
 			if (transitionState(hero, HERO_STATE_IDLE, 0, 0, 1))
 				TransAnim(hero, 21, 4, 6.f, 0);
 		}
@@ -1824,12 +1829,12 @@ checkGadgets:
 			            NtscPalAccelPerSecAdjuster * 23.f * hero->heroSpeedAdjuster, &frames);
 			ScaleAnim(hero, 9.f, (float)frames, 0.5f, -1.f);
 		}
-		if (grind.EOPtime && hero->ground.onGood) {
+		if (hero->grind.EOPtime && hero->ground.onGood) {
 			if (transitionState(hero, HERO_STATE_IDLE, 0, 0, 1))
 				TransAnim(hero, 21, 4, 6.f, 0);
 		} else if ((hero->anim.flags & 2) ||
 		           (hero->timers.state > 10 && ((vec4f *)&hero->move.behavior)->z < 0.f &&
-		            __builtin_fabsf(vecZFloat(hero->pos.v) - vecZFloat(grind.closestPoint.v)) < 0.3f)) {
+		            __builtin_fabsf(vecZFloat(hero->pos.v) - vecZFloat(hero->grind.closestPoint.v)) < 0.3f)) {
 			transitionState(hero, HERO_STATE_GRIND, 1, 0, 1);
 		}
 		break;
@@ -1907,7 +1912,7 @@ checkGadgets:
 		}
 		if (!hero->hotspots.noStand) {
 			if (hero->ground.offGood)
-				goto leaveGround;
+				transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
 			else
 				goto returnToIdle;
 		}
@@ -1915,18 +1920,23 @@ checkGadgets:
 
 	case HERO_STATE_FALL:
 	case HERO_STATE_SWING_FALL: {
-		if (!hero->subState && (hero->timers.state >= 18 || hero->ground.dist > 1.75f)) {
-			TransAnim(hero, 20, 0, 16.f, 0);
-			hero->subState = 1;
-			hero->desiredCam = hero->state == HERO_STATE_SWING_FALL ? 7 : 0;
+		if (!hero->subState) {
+			bool lateFall = hero->timers.state >= 18;
+			if (lateFall || hero->ground.dist > 1.75f) {
+				TransAnim(hero, 20, 0, 16.f, 0);
+				hero->subState = 1;
+				hero->desiredCam = hero->state == HERO_STATE_SWING_FALL ? 7 : 0;
+			}
 		}
 		if (!hero->ground.offGood) {
 			PlayJumpLandSound(hero);
-			bool dead = hero->hitPoints <= 0.f;
+			float health = hero->hitPoints;
 			s128 limit = vecFromBits(0xbe19999a);
-			hero->move.actual.v = vecMaxZ(hero->move.actual.v, limit);
-			hero->move.behavior.v = vecMaxZ(hero->move.behavior.v, limit);
-			if (dead) {
+			s128 actual = vecMaxZ(hero->move.actual.v, limit);
+			s128 behavior = vecMaxZ(hero->move.behavior.v, limit);
+			hero->move.actual.v = actual;
+			hero->move.behavior.v = behavior;
+			if (health <= 0.f) {
 				transitionState(hero, HERO_STATE_DEATH, 1, 0, 1);
 				goto finish;
 			}
@@ -2011,8 +2021,9 @@ checkGadgets:
 					vecStore(test.v, probe);
 					test.v = vecAdd3Free(vecLoad(test.v), vecLoadFree(hero->cg.v));
 					if (!CollLine_Fix(&hero->cg, &test, 2, 0, 0)) {
+						s128 minusOne = vecFromBits(0xbf800000);
+						s128 wind = vecScale3(vecLoad(direction.v), minusOne);
 						hero->hadWind = 1;
-						s128 wind = vecScale3(vecLoad(direction.v), vecFromBits(0xbf800000));
 						hero->wind.vel.v = wind;
 						vecStore(direction.v, wind);
 						break;
@@ -2089,22 +2100,27 @@ checkGadgets:
 			SetDust(hero, 5, 2, 1, 0, .016f, .002f);
 			break;
 		} else {
-			s16 idle, start;
+			register s32 idle __asm__("$5");
+			s32 start;
 			float rate;
+			register Hero *target __asm__("$4");
 			if (!hero->ground.offGood) {
 				if (!transitionState(hero, HERO_STATE_IDLE, 0, 0, 1))
 					break;
-				idle = CoreIdle(hero, 0);
-				start = 0;
+				s32 seq = CoreIdle(hero, 0);
 				rate = -2.f;
+				idle = seq;
+				target = hero;
+				start = 0;
 			} else {
 				if (!transitionState(hero, HERO_STATE_IDLE, 0, 0, 1))
 					break;
+				target = hero;
 				idle = 14;
 				start = 23;
 				rate = 9.f;
 			}
-			TransAnim(hero, idle, start, rate, 0);
+			TransAnim(target, idle, start, rate, 0);
 			SetDust(hero, 5, 2, 0, 1, .016f, .002f);
 			break;
 		}
@@ -2131,8 +2147,9 @@ checkGadgets:
 			    (hero->state != HERO_STATE_FLIP_JUMP ||
 			     PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), 7, 0, hero->pPad))) {
 				bool snap = true;
-				if (hero->state == HERO_STATE_LEDGE_JUMP || hero->jump.land_timer)
-					snap = PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), 7, 0, hero->pPad) != 0;
+				if ((hero->state == HERO_STATE_LEDGE_JUMP || hero->jump.land_timer) &&
+				    !PadRingBitsOn(Pad_MappedPad(0x40, hero->mpIndex), 7, 0, hero->pPad))
+					snap = false;
 				if (bootSettings.FirstPersonModeOn[hero->mpIndex] == 2 && hero->lockOn.strafingDir == 3)
 					snap = false;
 				if (hero->state == HERO_STATE_FLIP_JUMP && !hero->jump.land_timer)
@@ -2148,19 +2165,20 @@ checkGadgets:
 		if (hero->timers.state < 7)
 			PadRingBitsOn(Pad_MappedPad(8, hero->mpIndex), 2, 0, hero->pPad);
 		if (hero->grind.valid) {
+		enterGrind:
 			transitionState(hero, HERO_STATE_GRIND, 1, 0, 1);
 			goto finish;
 		}
-		if (hero->timers.state > hero->jump.bailoutSafetyTime && !hero->jump.land_timer) {
-		jumpFall:
-			transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
-			goto finish;
-		}
-		if (!hero->jump.land_timer && (hero->state == HERO_STATE_LONG_JUMP || hero->state == HERO_STATE_CHARGE_JUMP) &&
+		if (hero->timers.state > hero->jump.bailoutSafetyTime && !hero->jump.land_timer)
+			goto leaveGround;
+		register bool bounce __asm__("$4") =
+		    !hero->jump.land_timer && (hero->state == HERO_STATE_LONG_JUMP || hero->state == HERO_STATE_CHARGE_JUMP) &&
 		    hero->coll.distToWall < .9f && hero->coll.contact &&
-		    transitionLength3(hero->move.behavior.v, magnitude) > .116666675f &&
-		    transitionLength3(hero->move.actual.v, magnitude) < transitionLength3(hero->move.behavior.v, magnitude) * .5f &&
-		    !hero->ledge.valid && hero->ground.dist < 2.f) {
+		    transitionLength(hero->move.behavior.v, sumScratch, magnitude) > .116666675f &&
+		    transitionLength(hero->move.actual.v, sumScratch, magnitude) <
+		        transitionLength(hero->move.behavior.v, sumScratch, magnitude) * .5f &&
+		    !hero->ledge.valid && hero->ground.dist < 2.f;
+		if (bounce) {
 			KillSoundByID(hero, 25);
 			transitionState(hero, HERO_STATE_JUMP_BOUNCE, 1, 0, 1);
 			goto finish;
@@ -2201,8 +2219,9 @@ checkGadgets:
 			if (hero->stickStrength < .2f)
 				hero->thrust.actual = hero->thrust.actual <? .041666668f;
 			SetDust(hero, 5, 2, 0, 1, .016f, .002f);
+			s32 start = (s32)hero->jump.gameLandFrm + 2;
 			if (hero->anim.mayaFrm < hero->jump.landFrm - 1.5f)
-				TransAnim(hero, pMoby->animSeqId, (s32)hero->jump.gameLandFrm + 2, 7.f, 0);
+				TransAnim(hero, pMoby->animSeqId, start, 7.f, 0);
 		}
 		if (hero->jump.land_timer)
 			hero->anim.speed = 1.f;
@@ -2242,7 +2261,10 @@ checkGadgets:
 			if (hero->state == HERO_STATE_LONG_JUMP) {
 				if (transitionState(hero, HERO_STATE_SKID, 0, 0, 1)) {
 					TransAnim(hero, 9, 0, -2.f, 0);
-					hero->move.taper.v = vecScale3(hero->move.taper.v, vecFromBits(0x3f4ccccd));
+					s32 bits = 0x3f4ccccd;
+					s128 taper = vecLoad(hero->move.taper.v);
+					s128 scale = vecFromBits(bits);
+					hero->move.taper.v = vecScale3(taper, scale);
 				}
 				break;
 			}
@@ -2258,10 +2280,8 @@ checkGadgets:
 				if (hero->thrust.ideal > PlayerWalkSpeedTable[0][3] * hero->movementSpeedModifier &&
 				    FastDiffRots(hero->turn.ideal, hero->rot.z) < 1.0471976f &&
 				    hero->move.speed2D > PlayerWalkSpeedTable[1][2] * hero->movementSpeedModifier * .016666668f * .85f)
-					transitionState(hero, HERO_STATE_RUN_JUMP, 1, 0, 1);
-				else
-					goto ordinaryJump;
-				goto finish;
+					goto runJump;
+				goto ordinaryJump;
 			}
 		}
 		if (hero->jump.land_timer >= 2 && hero->state != HERO_STATE_LONG_JUMP)
@@ -2270,15 +2290,17 @@ checkGadgets:
 		         hero->ground.dist > hero->jump.fallThresh)
 			transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
 		if (hero->state == HERO_STATE_CHARGE_JUMP && hero->timers.state >= 61 && hero->ground.dist > 1.5f)
-			goto jumpFall;
+			goto leaveGround;
 		if ((hero->state == HERO_STATE_LONG_JUMP || hero->state == HERO_STATE_CHARGE_JUMP) &&
 		    hero->timers.state >= 26 && hero->ground.stickLanding)
 			hero->jump.minTimeToGlide = 20;
 		s16 glideTime = hero->state == HERO_STATE_CHARGE_JUMP ? 8 : 20;
-		if (hero->state == HERO_STATE_DOUBLE_JUMP && hero->ground.dist > 4.f) {
+		bool doubleJump = hero->state == HERO_STATE_DOUBLE_JUMP && hero->ground.dist > 4.f;
+		if (doubleJump) {
 			if (!hero->jump.descend && hero->anim.speed < 1.3f)
 				Delt(hero->anim.speed, 1.3f, .1f);
-			glideTime = hero->jump.minTimeToGlide = 17;
+			glideTime = 17;
+			hero->jump.minTimeToGlide = glideTime;
 		}
 		s32 lookBack = hero->timers.state - 4;
 		if (lookBack < 2)
@@ -2291,8 +2313,10 @@ checkGadgets:
 			    hero->state == HERO_STATE_ROCKET_JUMP) {
 				if (hero->state != HERO_STATE_DOUBLE_JUMP && !(hero->hotspots.noStand && hero->ground.dist < .4f) &&
 				    hero->jump.doubleJumpOk && hero->timers.state > 10 &&
-				    (!hero->jump.descend || (hero->ground.dist > .7f && __builtin_fabsf(RelativeZComponent(
-				                                                            hero, hero->move.behavior)) < .09666667f)))
+				    (!hero->jump.descend || (hero->ground.dist > .7f && ({
+					register float threshold __asm__("$f1") = .09666667f;
+					__builtin_fabsf(RelativeZComponent(hero, hero->move.behavior)) < threshold;
+				}))))
 					transitionState(hero, HERO_STATE_DOUBLE_JUMP, 1, 0, 1);
 				else if (!hero->noClank && (hero->pPad->bits & Pad_MappedPad(0x40, hero->mpIndex)) &&
 				         hero->timers.state > glideTime && hero->timers.state > hero->jump.minTimeToGlide) {
@@ -2310,14 +2334,16 @@ checkGadgets:
 			transitionState(hero, HERO_STATE_LEDGE_GRAB, 1, 0, 1);
 		break;
 	}
-	case HERO_STATE_ELECTRIC_GET_HIT:
-		if (hero->timers.state > 40) {
+	case HERO_STATE_ELECTRIC_GET_HIT: {
+		bool expired = hero->timers.state > 40;
+		if (expired) {
 			if (hero->hitPoints <= 0.f)
 				transitionState(hero, HERO_STATE_DEATH, 1, 0, 1);
 			else
 				goto returnToIdle;
 		}
 		break;
+	}
 	case HERO_STATE_GET_HIT: {
 		if (hero->anim.mayaFrm > 16.0f && hero->ground.offGood && hero->ground.dist > 1.0f) {
 			if (hero->previousState != HERO_STATE_SKYDIVE)
@@ -2330,7 +2356,8 @@ checkGadgets:
 			}
 			break;
 		}
-		if (hero->timers.state < 28)
+		bool recover = hero->timers.state >= 28;
+		if (!recover)
 			break;
 		if (hero->hitPoints <= 0.0f) {
 			if (hero->hotspots.lava)
@@ -2358,10 +2385,11 @@ checkGadgets:
 		break;
 	case HERO_STATE_LOOK:
 	case HERO_STATE_TARGETING: {
-		if (hero->ground.offGood >= 5 && hero->ground.dist > 0.4f) {
-			if (hero->previousState != HERO_STATE_GLIDE || hero->timers.state >= 15)
-				transitionState(hero, HERO_STATE_FALL, 1, 0, 1);
-			break;
+		bool offGround = hero->ground.offGood >= 5 && hero->ground.dist > 0.4f;
+		if (offGround) {
+			if (hero->previousState == HERO_STATE_GLIDE && hero->timers.state < 15)
+				goto finish;
+			goto leaveGround;
 		}
 		if (hero->lookAndThrowWrench) {
 			if (hero->anim.mayaFrm > 34.0f || hero->gadgets[0].id != 1)
@@ -2430,4 +2458,3 @@ finish:
 
 #undef transitionLength
 #undef walkTargetDistance
-#undef transitionLength3

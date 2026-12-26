@@ -634,6 +634,7 @@ static inline void tickFragMessages()
 }
 
 void GB_UpdateGameController() __asm__("FUN_00542168");
+/* Not byte-exact yet: 48 instruction words differ from retail. */
 GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 {
 
@@ -1285,6 +1286,7 @@ extern s32 resultIds[] __asm__("mpGameOverData+0x810");
 extern s32 resultTeams[] __asm__("mpGameOverData+0x500");
 extern s32 resultLocal[] __asm__("mpGameOverData+0x4b0");
 
+/* Not byte-exact yet: 26 instruction words differ from retail. */
 GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 gameIsOver)
 {
 	g_GameControllerData.gameState = 2;
@@ -1898,6 +1900,7 @@ static inline void addSpotOffset(vec4 &pos, s128 delta)
 	pos.v = p;
 }
 
+/* Not byte-exact yet: 34 instruction words differ from retail. */
 GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec4 &point, vec4f &rotation, bool first)
 {
 	Hero *pHero = hero;
@@ -2519,11 +2522,11 @@ afterSelect:
 	s128 probe;
 	s128 height;
 	register s128 depth __asm__("vf2");
-	register s32 bottom __asm__("$9") = 0xc1f00000;
 	s32 top = 0x40000000;
 	register Cuboid *volume __asm__("$2") = Cuboids;
-	height = vecFromBitsFree(top);
+	s32 bottom = 0xc1f00000;
 	vec4 *from = &frame.start;
+	height = vecFromBitsFree(top);
 	vecStore(frame.start.v, end);
 	Cuboid *box = (Cuboid *)(whichPt * sizeof(Cuboid) + (u32)volume);
 	vecStore(frame.end.v, end);

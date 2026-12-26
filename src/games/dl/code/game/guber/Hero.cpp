@@ -292,6 +292,7 @@ static inline COLL_DAM_OUT *applyHeroDamage(MobyInstance *moby, s32 react)
 	return _MB_damage(moby, 1, react);
 }
 
+/* Not byte-exact yet: 5 instruction words differ from retail. */
 GAME_SECTION(FUN_005185d0) s32 HandleDamage(Hero *hero, s32 transition)
 {
 	if (hero->timers.noDeathTimer) return 0;
@@ -741,17 +742,17 @@ static inline void resetMobyRotation(MobyInstance *moby, vec4f &trig)
 }
 static inline void resetFinalRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &square)
 {
-	s128 axis = hero->pMoby->rMtx.m_v2.v;
-	s128 length = vecSum3Self(vecSquare(axis), one);
+	register s128 axis __asm__("vf4") = hero->pMoby->rMtx.m_v2.v;
+	register s128 length __asm__("vf1") = vecSum3Self(vecSquare(axis), one);
 	qRsqrt(down, length);
 	vecStore(square.v, length);
 	s128 low = (s64)length ? qWaitScale3(axis) : vecZero3();
 	vecStore(bot.v, low);
-	axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
-	length = vecSum3Self(vecSquare(axis), one);
-	square.v = length;
-	qInvSqrt(length);
-	s128 high = (s64)length ? qWaitScale3(axis) : vecZero3();
+	register s128 up __asm__("vf1") = vecLoad(hero->pMoby->rMtx.m_v2.v);
+	s128 upLength = vecSum3Self(vecSquare(up), one);
+	square.v = upLength;
+	qInvSqrt(upLength);
+	s128 high = (s64)upLength ? qWaitScale3(up) : vecZero3();
 	s128 origin = vecLoad(base.v);
 	top.v = vecAdd3(high, origin);
 	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
@@ -814,6 +815,7 @@ static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex)
 	vecStore(hero->pMoby->pos.v, result);
 }
 
+/* Not byte-exact yet: 405 instruction words differ from retail. */
 GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4 &pos, vec4f &rot, s32 index)
 {
 	s32 mpIndex = index;
@@ -889,7 +891,8 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 				if (!mpIndex) {
 					hero->pMoby = start;
 					hero->pMoby->bangles |= D_220C10;
-					hero->mpTeam = 1;
+					register s32 team __asm__("$2") = 1;
+					hero->mpTeam = team;
 					MB_SetMobyTeamTex(hero->pMoby, 1);
 					rayBot = &secondBot;
 					rayTop = &secondTop;
@@ -911,9 +914,10 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 						register s32 w __asm__("$7") = 0, z __asm__("$6") = 0x42c80000;
 						register s128 zw __asm__("$2");
 						MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
+						register float yaw __asm__("$f0") = 2.6f;
 						s128 xyz = vecFromBits(wordsJoinLow(zw, xy));
 						spawn->pos.v = vecCopyXyzFree(spawn->pos.v, xyz);
-						spawn->rot.z = 2.6f;
+						spawn->rot.z = yaw;
 						rayBot = &secondBot;
 						rayTop = &secondTop;
 					} else {
@@ -995,13 +999,16 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	float plane = ((vec4f &)hero->pos).z;
 	register float gain __asm__("$f5") = .007f;
 	register float height __asm__("$f0") = 10.f;
+	register float damp __asm__("$f4") = .3f;
+	register float slope __asm__("$f2") = 1.16f;
+	register float range __asm__("$f3") = .12f;
 	hero->gadgetFilter = 0;
 	hero->headIdle.gain = gain;
-	hero->headIdle.damp = .3f;
+	hero->headIdle.damp = damp;
 	hero->moonJumpIdealHeight = height;
-	hero->shadow.slope = 1.16f;
+	hero->shadow.slope = slope;
 	hero->shadow.plane = plane;
-	hero->shadow.range = .12f;
+	hero->shadow.range = range;
 	hero->moonJumpGravity = 13.f;
 	hero->targetGadgetFilterSize = 11;
 
@@ -3964,6 +3971,7 @@ static inline Gadget *gadgetForSwitch(Hero *hero, s32 index)
 }
 
 register s32 switchZero __asm__("$0");
+/* Not byte-exact yet: 18 instruction words differ from retail. */
 GAME_SECTION(FUN_00516c30) void HandleGadgetSwitching(Hero *self, s32 type)
 {
 	s32 level = Level;
@@ -10300,6 +10308,7 @@ GAME_SECTION(SetDust) void SetDust(Hero *hero, s16 timer, u8 rate, u8 set_flags,
 	hero->dust.velvar = variation;
 }
 
+/* Not byte-exact yet: 59 instruction words differ from retail. */
 GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 {
 	typedef struct angleFrame {
@@ -12696,6 +12705,7 @@ extern vec4 fpsHitPoint[] __asm__("CollOutput+32");
 // The previous function returns at 0x526510. ResetHero points eight bytes past this orphaned epilogue.
 JUNK_ASM(func_00526518, "\taddiu $29, $29, 0x70\n\tnop\n");
 void mpFPSCam_NetTargeting(FpsCamVars &) __asm__("mpFPSCam_NetTargeting");
+/* Not byte-exact yet: 2 instruction words differ from retail. */
 GAME_SECTION(mpFPSCam_NetTargeting) void mpFPSCam_NetTargeting(FpsCamVars &cam)
 {
 	typedef struct fpsTargets {

@@ -117,7 +117,7 @@ def main():
 	differences = sum(row['differing_bytes'] for row in rows)
 	table_differences = sum(table['differing_bytes'] for table in tables)
 	size_changes = [row['name'] for row in rows if row['compiled_size'] and row['compiled_size'] != int(row['size'], 16)]
-	# Count the full retail slot, including any unused tail. Only round for display.
+	# D29 uses same-offset instruction words. Simple functions must additionally be exact.
 	below_98 = []
 	for row in rows:
 		if row['status'] != 'compiled':
@@ -125,8 +125,11 @@ def main():
 		size = int(row['size'], 16)
 		delta = row['differing_bytes']
 		row['byte_match_percent'] = 100 * (size - delta) / size
-		row['bytes_needed_for_98'] = max(0, delta - size // 50)
-		if row['bytes_needed_for_98']:
+		assert size > 0 and size % 4 == 0
+		words = size // 4
+		row['word_match_percent'] = 100 * (words - row['differing_words']) / words
+		row['words_needed_for_98'] = max(0, row['differing_words'] - words // 50)
+		if row['words_needed_for_98']:
 			below_98.append(row['name'])
 	report = dict(table_differing_bytes=table_differences, size_changes=size_changes, compiled_functions=compiled, total_entries=len(rows), classified_debris=debris,
 		functions_below_98_percent=below_98,
@@ -142,8 +145,8 @@ def main():
 			print('%d differing table bytes' % table_differences)
 		for row in rows:
 			if row['differing_bytes']:
-				print('%s: %d differing words, %d differing bytes, %.3f%% match, %d bytes needed for 98%%' % (
-					row['name'], row['differing_words'], row['differing_bytes'], row['byte_match_percent'], row['bytes_needed_for_98']))
+				print('%s: %d differing words, %d differing bytes, %.3f%% word match, %d words needed for 98%%' % (
+					row['name'], row['differing_words'], row['differing_bytes'], row['word_match_percent'], row['words_needed_for_98']))
 		raise SystemExit('NONMATCH: %d Guber bytes differ from retail' % differences)
 	print('PASS: %d compiled Guber functions; all %d module bytes match retail; %d classified debris entries' % (compiled, module_bytes, debris))
 

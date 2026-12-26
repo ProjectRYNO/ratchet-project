@@ -1,8 +1,510 @@
 # Guber recovery and coordination
 
-Updated 2026-12-25. Claude owns the game root.
+Updated 2026-12-26. Claude owns the game root.
+
+## December 26 - active2835 checkpoint
+
+399 compiled, zero INCLUDE_ASM, 388 exact and 392 passing D29.
+Remaining differing words / total in the isolated link
+
+- GB_GameControllerEndGame 26/949
+- GB_GetResurrectionSpot 34/993
+- GB_UpdateGameController 48/1048
+- RelativeZAngle 59/416
+- ResetHero 405/1026
+- DoBehavior 1793/4501
+- Transitions 2961/6611
+
+ts2838 local player reuse improved a resurrection block but shifted
+later code. ts2839 taunt exit and camera variants gave no net gain.
+Keep active2835. Next check the one-word lead near +0x4500.
+This is an isolated link, with no in-game tests.
+
+## December 26 - walk and idle checks
+
+active2829 reproduced trial2828 (ts2827 #17). Naming slide and
+reordering independent shallow-water checks gained 49 words. active2835
+reproduced trial2834 (ts2831 #36) for another word in idle. Transitions
+3650/6611, 0x6740 bytes, 592-byte frame, no case offsets changed.
+Strict NONMATCH 17700 code and 131 table bytes. ts2833 shared taunt
+exits lost matches. tv2821 found other shifted windows near +0xfe0
+(one late), +0xe40 and +0xbc0 (two late).
+
+## December 26 - UpdateGameController loop checks
+
+gv2812 against active2794 still shows 48 differing words, six at the
+first pad loop, 22 around juggernaut scoring and 20 in elimination.
+gc2813/19/20 dropped state, client and grouped death comparisons tied
+or lost. Pinning dropped to s8 also changes the earlier loops. gc2815
+options and team pointer variants lost matches. gc2817 direct positive
+count do-while removes two words, shifting the rest. No source change.
+
+## December 26 - resurrection spot addressing
+
+sv2802 reconfirmed 34/993 differing words against active2794.
+sp2804 roster pointer and first hero reads, sp2806/07 home base and
+node selection, sp2809 rotation bindings and sp2811 typed 64-halfword
+mine rows tied or lost. Keep the live source. The four rotation words
+are scheduling swaps. The remaining 30 involve address construction,
+register choices and nearby scheduling. Retail uses the same high half
+at +0xc3c for both the roster pointer and the first player load.
+
+## December 26 - RelativeZAngle scheduling
+
+av2795 reconfirmed 59 differing words in active2794. ab2796-2801 tested
+row packing, matrix product ordering, the final rotation and shared
+transfer helpers. Best remained 59. ab2801 #1 vecFromBitsFree(rzBits)
+tied, vecSinCos(sc) lost matches. The seven-word ang21 archive uses
+grouped transfers and scalar assembly outside D28. No source promotion.
+
+## December 26 - direct grind movement
+
+active2794 reproduced trial2792 (bs2791 #0). The vec4 reference overload
+avoids copying the hero pointer on the non-switch path. Both paths share
+the same XY update. bv2793 verified s3 loads and stores, finish via t0
+and delta Z via a1. DoBehavior 2708/4501 (+3), unchanged table, 221 calls,
+688-byte frame. Strict NONMATCH 17898 code and 131 table bytes.
+Passing self directly in bs2786 disrupts register allocation throughout.
+
+## December 26 - grind switch probes
+
+active2776 remains current. bv2778 shows retail stores the adjusted
+position once before clamping, at +0x1b50. The live intermediate
+position store at +0x1aec disappears with a local, but bs2779/2782
+then shorten the function by two or four words. bs2781 restores the
+length with retail float transfers but loses seven matches or more.
+bs2784 length/scale and bs2785 switch timer variants tied or lost.
+Next examine the register copy at +0x1b8c and use of h across
+behaviorGrindMotion, where live code copies s3 to a0.
+
+## December 26 - DoBehavior grind hit
+
+active2776 reproduced trial2775 (bs2774 #2). Removed two vector copies,
+used retail vf1 for movement and v1 for the existing float bits helper,
+and restored the speed adjuster reload in grind aiming. Compared with
+active2764, 38 more words and 139 more bytes match. DoBehavior 2705/4501,
+unchanged table, 221 calls, 688-byte frame. Strict NONMATCH 17904 code
+and 131 table bytes. Next inspect the earlier grind switch at +0x1a20.
+
+## December 26 - DoBehavior descent check
+
+active2764 reproduced trial2763. bs2761 #16 uses retail $f12 for the
+position Z comparison. DoBehavior 2667/4501, unchanged table, 221 calls,
+688-byte frame. Strict NONMATCH 18043 code and 131 table bytes.
+bs2758 impact iteration and bs2762 carrying Z through trackHeight lost
+matches. bv2755 also found a two-word shift in the +0x1c00 window.
+
+## December 26 - ResetHero idle and shadow constants
+
+active2754 reproduced trial2753 (rh2752 #52). Naming damp, slope and
+range in retail registers restored +0xda0, +0xdc0, +0xde0 and +0xdf0.
+No other LOAD bytes changed. ResetHero 621/1026, 4104 bytes, all 27
+call targets in order. Strict NONMATCH 18044 code and 131 table bytes.
+rh2743/44 partner registers, rh2747 collision counter and rh2748 final
+depth variants tied or lost. The pre-incremented body shifts the
+first two rotation blocks by one word. Keep the current loop.
+
+## December 26 - ResetHero second spawn
+
+active2741 reproduced trial2740 (rh2739 #6). Pin team to $2 and yaw to
+$f0 in the second spawn path. ResetHero 617/1026, 4104 bytes, all 27
+call targets in order. Only +0x560 through +0x644 changed. Strict
+NONMATCH 18048 code and 131 table bytes. rh2735/36 confirmed the
+compiler emits lhu and .extern D_220C10, 2 but the assembler generates
+HI16/LO16 instead of GPREL16. Next compare resetPartnerPosition offset
+bits around +0x694 in both inlined copies.
+
+## December 26 - ResetHero final ray
+
+active2733 reproduced trial2731 (rh2729 #12). The final ray uses vf4
+for the downward axis and vf1 for the squared length, then reuses vf1
+for the upward axis. Checked both generated Q waits and zero paths.
+ResetHero 611/1026, 4104 bytes, 432-byte frame, all 27 call targets in
+order. No other LOAD bytes changed. Strict NONMATCH 18069 code and
+131 table bytes. rh2730 variations tied or lost. Next inspect the
+second spawn path around +0x500 to +0x714.
+
+## December 26 - EndGame roster address tests
+
+ev2719/20 against active2714 confirm 26 linked differences, split into
+20 roster and 6 winner words. eg2721 explicit byte offsets and count
+pointers shortened the 949-word function to 948 in the best alternative.
+eg2722 active-player only kept size but scored 72 object differences
+versus 22. eg2724/25 winner reads, stores and case labels tied or lost.
+No source promotion. Look for a way to preserve the loop-invariant header
+base separately from s4 without changing the team count accesses.
+
+## December 26 - stuck recovery
+
+active2714 reproduced trial2713 (ts2711 variant 34). Materialize minus
+one and calculate wind before setting hadWind. Transitions 3600/6611,
+size 0x6740, no case offsets changed. Strict NONMATCH 18071 code and
+131 table bytes. ts2716-18 direct glide timer tests lost matches.
+Removing canDrop shortens the code by one word, also inlining grabLedge
+leaves it two words longer. Retail needs a shorter shared transition tail
+before the glide check at +0x4e24.
+
+## December 26 - landing
+
+active2705 reproduced trial2704 from ts2703 variant 25. Use the direct
+fall transition on slope exit, keep the timer inside the subState guard,
+and compute both clamped vectors before storing them. FALL and SWING_FALL
+now start at +0x475c (retail +0x4760). Case checks passed, 42 exact
+entries. Transitions gained 12 words to 3597/6611, size 0x6740.
+Strict NONMATCH is 18083 code and 131 table bytes. ts2708 tied.
+Next inspect +0x4b64 through +0x4de8 around the RNG and collision check.
+
+## December 26 - electric hit recovery
+
+active2694 reproduced trial2693. ts2692 names the electric-hit expiry
+and restores the direct flattening test. GET_HIT and GET_FLATTENED are
+back at retail offsets, ELECTRIC_GET_HIT still starts one word late.
+Case checks passed, 42 exact entries. Transitions gained 18 words to
+3585/6611 at unchanged size. Strict NONMATCH remains at 18125 code and
+131 table bytes, 392/399 pass D29. ts2689-90 exit sharing lost matches.
+
+## December 26 - double jump and flattening
+
+active2686 reproduced trial2685. ts2684 pins the double-jump threshold
+to retail $f1 inside the short-circuited distance test and names the
+60-frame expiry test after TransAnim. Transitions gained 52 words to
+3567/6611 and uses 0x6740/0x674c bytes. GET_HIT, ELECTRIC_GET_HIT and
+GET_FLATTENED moved back one word. Case checks passed but exact table
+entries dropped from 42 to 40. Strict NONMATCH remains at 18207 code
+and 133 table bytes. 392/399 pass D29, zero retained. Respawn countdown,
+water-jump and attack tail variants through ts2679 lost matches.
+
+## December 26 - idle taunts
+
+active2654 reproduced trial2653. ts2651 clean(1) uses the existing
+startTransitionTaunt helper for the three idle taunts and routes
+idle grind through the jump state's enterGrind label. +21 words.
+Transitions 3515/6611, size 0x6740, frame 592, unchanged case targets.
+Strict NONMATCH with 18362 code and 131 table bytes different.
+392/399 meet D29. No gameplay test.
+
+ts2637-40 network checks tied or lost. ts2657/59 walk and magnetic
+jump variants lost matches. tv2655 shows the middle taunt aligned,
+first one word early, last one late. Next examine the camera checks
+in walkCameraAllowsMovement and taunt exit around +0xcd8..0xf00.
+
+## December 26 - health checks
+
+active2619 and active2632 reproduced trials 2618 and 2631. ts2616 #17
+names the health test and checks pad bits directly (+50 words).
+ts2629 #0 uses retail a0 in separate scopes for looking and the
+death-height flag (+41). tv2633 verified 3494/6611 matching words
+and identical 154-entry table to active2605. Size 0x6740, frame 592.
+Strict NONMATCH, 18448 code and 131 table bytes differ. 392/399
+meet D29. No gameplay test.
+
+ts2609/2611 alternate fatal fall branches lost matches. ts2634 #1
+improved raw bytes but lost one word. Next examine the opening
+network player condition before GadgetTransitions. Keep +0x194 aligned.
+
+## December 26 - run jump, glide and recovery
+
+active2588, active2594 and active2605 reproduced trials 2587, 2593
+and 2604. Shared runJump exit, then replaced temporary glide pin
+with a doubleJump condition and separate timer assignments. Recovery
+and offGround checks now use the shared leaveGround path. +98 linked
+words combined. tv2606 confirmed table indices 1, 29 and 142 match
+retail at +0x62cc, +0x62cc and +0x6268. 42/154 table entries exact.
+Transitions 3403/6611, size 0x6740 in 0x674c, frame 592. Strict
+NONMATCH, 18755 code and 131 table bytes differ. 392/399 meet D29.
+No gameplay test.
+
+ts2596 splitting the fabsf check did not gain words. Next compare
+active2605 near +0x61a4, and the targeting exit at +0x6324.
+
+## December 26 - jump landing and skid
+
+active2561/2566/2571 reproduced trials 2560/2565/2570. ts2559 pins
+the bounce flag to retail a0 (+4). ts2564 computes the landing start
+frame before testing mayaFrm (+20). ts2568 separates taper load and
+scale setup (+2). tv2572 saw no differences from +0x5670 through
++0x5a90 inclusive. Transitions 3305/6611, size 0x6740, unchanged
+case targets. Strict NONMATCH with 19133 code and 134 table bytes
+different. 392/399 meet D29. No gameplay test.
+
+ts2553/54 changing scratch lifetimes failed to preserve the retail
+frame with better matching. ts2573/75/76 glide and walk branch
+combinations lost words. Next inspect the two shared jump branches
+around +0x5c24 and +0x5cb0 together with the final attack cases.
+
+## December 26 - jump bounce
+
+active2548 reproduced trial2546 after removing unused transitionLength3.
+ts2545 #48 reuses leaveGround for both jump falls and transitionLength
+for all three bounce checks. +15 linked words. Transitions 3279/6611
+in 0x6740, no changed case targets. Strict NONMATCH with 19220 code
+and 134 table bytes different. 392/399 meet D29. No gameplay test.
+
+Respawn sp2527-31 tried moving the hero array base to t2. sp2529 #8
+matched the first-player load but displaced surrounding instructions.
+sp2533-38 mine row base variants gave no word gain. Next compare
+active2548 at +0x5400..0x5528, especially the three VU sqrt sums.
+
+## December 26 - respawn probe
+
+active2525 reproduced trial2524. sp2523 #148 removed the fixed t1
+assignment for bottom and moved the start pointer before height.
+Only +0xe74 and +0xe78 changed, both now retail. All 16 calls
+unchanged. GB_GetResurrectionSpot 959/993, 15 more words needed.
+Strict NONMATCH, 19264 code and 134 table bytes differ, 392/399
+meet D29. No gameplay test.
+
+eg2510-14 and eg2516 lost matches. EndGame s7 is unused after
++0x358 until repurposed at +0x684. The following player stats loop
+does not use it. sp2519/20 could not reorder +0x8fc and +0x918.
+Next inspect g_Hero base generation near +0xc3c in the respawn loop.
+
+## December 26 - idle animation arguments
+
+active2503 reproduced trial2501. ts2500 variant 12 passes the full
+CoreIdle result to TransAnim using retail argument registers a1 and
+a0. Removed s16 narrowing. +8 words, unchanged case offsets, size
+0x6740. Transitions matches 3264/6611. Strict NONMATCH, 19272 code
+and 134 table bytes different. 392/399 meet D29, no gameplay test.
+
+ev2504/2507 reconfirmed EndGame 26 linked differences. eg2506 forcing
+the results base into s7 disturbed earlier register allocation. eg2508
+active roster pointer and index variants tied or lost. No promotion.
+Next inspect the player stats loop after +0x3a4 for what keeps the
+wrong count address live across the loop.
+
+## December 26 - snap jump
+
+active2492 reproduced trial2491. ts2490 variant 2 clears snap on
+failed input. +8 linked words, unchanged case offsets. Transitions
+3256/6611, size 0x6740. Strict NONMATCH with 19296 code and 134
+table bytes different. 392/399 meet D29.
+
+ts2469 ledge probe changes lost alignment. ts2474 moving attackJump
+to glove exceeded the slot. Retail saves f20-f22, current f20-f25.
+tv2482 locates f23 in both stuck recovery and grind, f24/f25 only
+in grind. ts2484/2485 tested angle bits, 48.f and zero in grind.
+Next combine the s32 idle fix (-1 word, ts2490 bit 0) with a
+one-word gain near +0x5188. Retail passes CoreIdle directly.
+
+## December 26 - grind path switch
+
+active2459 reproduced trial2458 (ts2457). Direct hero->grind accesses
+on path switch and end-of-path checks recovered 19 linked words without
+moving any case targets. Transitions matches 3248/6611, size 0x6740.
+Strict NONMATCH, 19313 code and 134 table bytes differ. D29 still 392/399.
+Scalar closestPoint.z and landing flag variants ts2463/2464 shortened
+the landing path too much. Combining with earlier grind changes in
+ts2466 lost matches. Next inspect ledge transitions from +0x430c.
+
+## December 26 - grapple and swing release
+
+active2452 reproduced trial2451 (ts2450). Direct vehicle ground test
+and separate speed and acceleration reads recovered 20 linked words.
+Retail shares speed across both products. The compiler still reloads
+speed in the shared tail. Revisit that when aligning GRIND at +0x3318.
+Single speed local and explicit shared tail trials ts2445/2447 lost
+alignment. Delaying the grind reference alone did not help (ts2449).
+
+Transitions matches 3229/6611 words, size 0x6740 in 0x674c. Linked
+check still NONMATCH with 19370 code and 134 table bytes different.
+399 C++ entries, zero retained, 388 exact and 392 meet D29. No gameplay
+test. Next inspect grind probe basis stores and GRIND_HIT call sharing.
+
+## December 26 - sinking states and crouch
+
+active2426 reproduced trial2425. ts2421 uses the retail scalar Z
+read for quicksand, vector Z for deathsand/lava, and byte tests on
+the three sink conditions. Removed unused transitionSunk. +50 words,
+DEATHSAND_SINK now starts at retail +0x2a48 (previously +0x2a4c).
+active2435 reproduced trial2434. ts2433 direct crouch slide and
+timeout checks, timer first on the fall path, +23 words with no
+further target changes. Transitions 3209/6611 match, 3402 differ.
+Both links verified all 154 targets in bounds, 48 groups, direct
+calls and paths5 per-case checks, 592-byte frame, 26432 bytes.
+report2435: 399 compiled, zero retained, 392 pass D29, 19450 code
+and 135 table bytes differ. Strict NONMATCH. No gameplay test.
+Next inspect grapple release through the collision check at +0x351c.
+
+## December 26 - charge bounce and spherical walk distance
+
+active2410 reproduced trial2409. Both transitionResetFps calls copy
+the up vector for squaring inside the helper. The spherical distance
+check uses the target directly. Net +2 linked words, 3136/6611 match,
+3475 differ. lt2409 preserved 154 targets, 48 groups, direct calls,
+paths5 per-case keys and counts, 592-byte frame, 26432 bytes.
+report2410: 399 compiled, zero retained, 392 pass D29, 19707 code
+and 136 table bytes differ. Strict NONMATCH, no gameplay test.
+ts2398 interleaved velocity lengths lost matches. ts2412/13 arrival
+flag plus direct flat target lost 95 words. Keep the second teleport
+check after changing state. Next inspect +0x2948 onward.
+
+## December 26 - wading and charge
+
+active2383 and active2396 reproduced trials 2382 and 2394. ts2381
+materializes the wade speed test and uses retail max.s, +33 words.
+ts2393 variant 5 combines the charge-stop conditions and copies the
+up vector for squaring only on that path, +16 words. tv2395 checked
+the second change leaves all words from +0x252c onward identical.
+Both links preserved 154 targets, 48 groups, direct calls and paths5
+per-case keys/counts, 592-byte frame, 26432 bytes in 26444.
+Transitions 3134/6611, 3477 differ. report2396: 399 compiled, zero
+retained, 392 pass D29, 19711 code and 136 table bytes differ.
+Strict NONMATCH, no gameplay test. ts2377/79 floor and grind exits
+lost alignment. Next inspect charge bounce +0x252c onward before
+walk-to-position. Keep Claude's root files separate.
+
+## December 26 - jump attack landing animation
+
+active2365 and active2371 reproduced trials 2364 and 2370. ts2363
+restored the second descent comparison seen in retail and OpenRAC
+00534D70.c. ts2369 reads offGood before converting PredictLand to
+integer frames in retail v1. tv2372 asserted 107 consecutive words
+exact from +0x18d8 to +0x1a84 exclusive. Net +51 words, 3085/6611,
+3526 differ. Both links preserved all 154 targets, 48 groups, direct
+calls, paths5 per-case keys and counts, 592-byte frame, 26432 bytes.
+report2371: 399 compiled, zero retained, 392 pass D29, 19884 code
+and 136 table bytes differ. Strict NONMATCH. No gameplay test.
+
+ts2368 interpolation variants lost alignment. ts2375 moving ordinaryJump
+ahead of grind cost 74 matches. Retail shares attackJump at +0x666c,
+our +0x1e14 path absorbs a seven-word shift from the combo exit.
+Next inspect +0x1f04..0x208c and CheckFloorOkAhead before moving exits.
+
+## December 26 - mission players and IDLESURF
+
+active2357 reproduced trial2355 from source. Bounded do/while over
+g_Hero uses retail s1/v1. tv2356 verified the final bnel skips the
+next player load at the end. IDLESURF tests the timer before stick
+strength for SWIMSURF. Water-jump checks unchanged. 3034/6611 words
+now match (+42), 3577 differ. lt2355: 26432 bytes, 592-byte frame,
+only IDLESURF moved (+0x1664 to +0x1668, retail +0x166c), all 154
+targets in bounds, 48 groups, direct calls preserved, no paths5
+per-case differences. report2357: 399 compiled, 0 retained, 392 pass
+D29, 20041 code and 136 table bytes differ. Strict NONMATCH.
+No gameplay test. ts2358 loop pins and ts2360 swim condition variants
+did not improve. Next examine JUMP_ATTACK starting at +0x18d8.
+
+## December 26 - Transitions respawn readiness
+
+active2346 reproduced trial2345 from live source. ts2344 made the
+respawn button bit explicit after the GUI check and tests the wait
+timer first, as at retail +0x14e4 and +0x1510. Seven more words
+match, 2992/6611, 3619 different. lt2345 verified 26432 bytes,
+592-byte frame, all 154 targets unchanged from active2329, 48 groups
+in bounds, same direct calls and no paths5 per-case differences.
+report2346: 399 compiled, zero retained, 392 pass D29, 20193 code
+and 136 table bytes differ. Strict NONMATCH. No gameplay test.
+
+ts2333..35 taunt button and shared exits lost alignment. ts2338..41
+localPlayer changes tied on words. ts2347 bounded countdown variants
+1..4 add two words. tv2348 shows IDLESURF starts two words early,
+then one early after WATER_JUMP, aligned at SWIMSURF. Try combining
+the mission player loop and water jump changes. Keep all ten player
+reads in bounds and preserve the timer check unique to IDLESURF.
+
+## December 26 - Transitions camera input order
+
+active2329 reproduces trial2328 from live source. ts2326/27 camera,
+unit, position order in walkCameraAllowsMovement recovered four
+linked words without pins. Retail +0xa8c..0xab0 now matches.
+lt2328: 2985/6611 words, 3626 differences, 26432 bytes in 26444,
+592-byte frame, 154 targets unchanged from active2319, 48 groups
+in bounds, same direct calls, no paths5 per-case differences.
+report2329: 399 compiled, zero retained, 392 pass D29, 20224 code
+and 136 table bytes differ. Strict NONMATCH. No gameplay test.
+
+ts2323 duplicating the last attack jump changed shared exits across
+the switch and shortened the function by 54 words. ts2325/2331
+camera stores alone lost alignment. Next investigate the first taunt
+input at +0xd78 (-1 word), third at +0xe38 (+1) and second camera
+check at +0xec0 (+2). Preserve the check after JumpOrSnapJumpCheck.
+
+## December 26 - Transitions idle jump
+
+active2319 reproduced trial2318 from live source. ts2317 variant 4
+folds jumpOk into the magnetic, previous-state and timer checks.
+Retail reloads magnetic at +0x9a8 after JumpOrSnapJumpCheck fails.
+Keep that reload. ts2315 variant 42 scored better but omitted it.
+ts2313 separate taunt exits alone shifted later cases. Retail groups
+the exits differently at +0x878, +0x8dc and +0x940. Next inspect
+the taunt walk check around +0xb74..0xcd8.
+
+lt2318: 2981/6611 matching words, 3630 differences, 26432 bytes,
+592-byte frame. All 154 targets unchanged from active2308, 48 groups
+in bounds, direct calls preserved, paths5 no per-case differences.
+report2319: 399 compiled, zero retained, 392 pass D29, 20229 code
+and 136 table bytes differ. Strict NONMATCH. No gameplay test.
+
+## December 26 - Transitions opening
+
+active2308 rebuilt from live HeroTransitions.cpp reproduces trial2307.
+Moving the pMoby read before vecOne recovered four linked words and
+seven bytes. Transitions 3635 -> 3631 differing words, 26432/26444
+bytes, 592-byte frame. lt2307 verified changes confined to the slot,
+all 154 table targets unchanged from active2248, 48 groups in bounds,
+direct call counts preserved and no paths5 per-case key/count reports.
+report2308: 399 compiled, 0 retained, 388 exact, 392 pass D29,
+20232 differing code bytes, 136 table bytes, 18 tables. Strict NONMATCH.
+No gameplay test. az2298 pz2 reorder tied. ts2302..05 connection/HUD
+variants either shifted the switch or lost matches. ts2306 promoted
+variant 1, ts2309 opening pins tied. Next compare +0x800..0xc00
+in Transitions for local shifts. Keep the live vector initialization.
+
+## December 26 - linked baseline audit
+
+outside2266 identified 385 of the 391 game-root differences inside
+20 functions. Six are at 0x4790a8..0x4790af just past MB_MayaFrameTrigger.
+baseline2269 verified those eight bytes and 0x1579f0..0x157d54
+(726 differences) unchanged across active2057, active2246 and active2248.
+This compares private builds, not a fresh verification of Claude's tree.
+
+EndGame still 923/949 linked. eg2260..2264, eg2268, eg2271 and eg2272
+tested slot pointers, winner and roster helpers, register constraints,
+header fields instead of array aliases, increments and controller pointer
+scope. None improved the object score. Keep live source. Retail uses
+s7 = &mpGameOverData at +0x140 and index stores at 40(v0), while the
+compiler hoists the first count address and stores at 0(v0). The six
+winner differences alone cannot recover the eight words needed.
+
+Follow-up probes in build/guber-work: eg2273 direct nested roster access
+lost three words, eg2276 byte indexing tied, eg2277 count-pointer
+increment lost five, eg2278/79 count alias lost two to five. No changes
+promoted. spot2280 shows 36 different words for GB_GetResurrectionSpot.
+sp2281/83 rotation scheduling and sp2284 hero cursor changes tied or
+lost. Retail +0x8fc negates sy in f3, +0x904 negates cz in f8.
+Next investigate the controller loads at +0xbb8..0xc34 instead of
+permuting the trig expressions again.
+
+December 26 follow-up: spot2285 and sp2286..89 isolated both home
+selection branches. Repeated net-player indexing, controller pointer,
+team and shifted offset locals did not recover the high address loads.
+spot2290/sp2291..93: typed mine rows and a separate alias did not
+recover the copy of the high half at +0x3c8. RelativeZAngle ang2294
+shows the first matrix schedule diverges at +0xe0. ang2295..96 tested
+1024 transfer-helper combinations and 1024 store/packing variants.
+ang2297 checked 155 individual register constraints. No single removal
+preserved object words. Best remains 59 differences. No live changes
+from these trials. Investigate the earlier pz2 multiply lifetime next.
 
 ## December 25 - all 399 functions compiled
+
+Checkpoint 6133567 pushed to master at Troy's request. Read 99930f6
+and D29/D30 after push. D29 supersedes the older byte-percentage
+notes below. Use same-offset matching instruction words per retail
+slot. Simple functions require exact. All 11 strict nonmatches are
+larger than 0x100. Updated checker and added the 11 strict markers.
+active2248 reproduced all active2246 LOADs. report2248: 388 exact,
+four more meet 98%, seven below. Words to recover: GB_GameControllerEndGame
+8, GB_GetResurrectionSpot 17, GB_UpdateGameController 28, RelativeZAngle
+51, ResetHero 398, DoBehavior 1745, Transitions 3503. No gameplay test.
+chk2256/2258: raw private LOAD diff 21492 (20239 Guber code, 136 table,
+726 at 0x15xxxx, 391 at 0x43xxxx..0x4fxxxx). Both outside ranges
+identical since active2057. Do not claim the full 726 checkpoint passed.
+Confirmed all seven via DOCS/symbols/OPENRAC_FUNCTION_MAP.tsv. EndGame
+maps to src/game/gameplay/match_finish.c. eg2250 nested indices shortened
+the player loop, eg2252 winner pointers and eg2255 roster bases tied
+or lost to live. Next target +0x310..380. Claude owns game root.
 
 Troy requested a checkpoint commit before continuing. active2246
 reproduced trial2245 from live HeroTransitions.cpp. Shared camera and
