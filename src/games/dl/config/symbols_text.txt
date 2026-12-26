@@ -4107,6 +4107,7 @@ GiveMeRandomWeapons = 0x00525ee0; // type:func
 HandleEvent = 0x00526090; // type:func
 CreateSheepDeathEvent = 0x005263e0; // type:func
 IsPlayerLinkHealthy = 0x00526470; // type:func
+mpFPSCam_NetTargeting = 0x00526520; // type:func
 mpFPSCam_NetTargetingAnnoyingSpecialCases = 0x00526d38; // type:func
 mp_IsHelpPlayed = 0x00526dc0; // type:func
 mp_MarkHelpPlayed = 0x00526e80; // type:func

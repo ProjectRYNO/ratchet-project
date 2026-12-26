@@ -1,8 +1,3 @@
-// Uncomment a draft to test its C++ implementation in this object.
-// #define GUBER_DRAFT_GAME_CONTROLLER_END_GAME
-// #define GUBER_DRAFT_GET_RESURRECTION_SPOT
-// #define GUBER_DRAFT_UPDATE_GAME_CONTROLLER
-
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
@@ -247,7 +242,6 @@ typedef struct gameOverHeader {
 	/* 0x71c */ u8 conquestNodesCaptured[10];
 	/* 0x726 */ u8 conquestNodeSaves[10];
 	/* 0x730 */ u8 conquestDefensiveKills[10];
-#ifdef GUBER_DRAFT_GAME_CONTROLLER_END_GAME
 	/* 0x73a */ u8 conquestPoints[10];
 	/* 0x744 */ u8 ctfFlagCaptures[10];
 	/* 0x74e */ u8 ctfFlagSaves[10];
@@ -266,7 +260,6 @@ typedef struct gameOverHeader {
 	/* 0x838 */ s32 teamCaptureCounts[10];
 	/* 0x860 */ s16 squats[10];
 	/* 0x874 */ s16 vehicleSquats[10];
-#endif
 } gameOverHeader_t;
 
 extern gameOverHeader_t mpGameOverData;
@@ -592,292 +585,441 @@ GAME_SECTION(GB_GetNumStartPlayersAndTeams) void GB_GetNumStartPlayersAndTeams()
 	}
 }
 
-#ifdef GUBER_DRAFT_UPDATE_GAME_CONTROLLER
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
 #include "HeroInitBodyState.h"
 #include "GadgetBox.h"
 extern s32 g_gameType;
-char *strcpy(char *,const char *) __asm__("strcpy");
-void actuator_killWave(s32,PAD *) __asm__("actuator_killWave");
+char *strcpy(char *, const char *) __asm__("strcpy");
+void actuator_killWave(s32, PAD *) __asm__("actuator_killWave");
 void actuator_dbgstopwave(PAD *) __asm__("actuator_dbgstopwave");
 void UpdatePad(PAD &) __asm__("UpdatePad");
 extern void *pRegistered_FontDraws;
-void RegisterDrawFunction(void *&,void (*)(MobyInstance *),MobyInstance *) __asm__("RegisterDrawFunction");
-extern s32 g_newlevel,screenMode,nwLobbyInitIntoScreen;
-extern s32 gNumLocalHeroesInLastGame __asm__("D_21DDAC");
-extern u8 g_bBailOut;
+void RegisterDrawFunction(void *&, void (*)(MobyInstance *), MobyInstance *) __asm__("RegisterDrawFunction");
+extern s32 g_newlevel, screenMode, nwLobbyInitIntoScreen;
+extern s32 gNumLocalHeroesInLastGame;
+u8 g_bBailOut __asm__("g_bBailOut") GAME_GP_DATA = 0;
 void ControllerSettingsToLobbyStorage() __asm__("ControllerSettingsToLobbyStorage");
-void SwitchToLevel(s32,bool,s32) __asm__("SwitchToLevel");
-void FastMemSet(void *,s32,s32) __asm__("FastMemSet");
+void SwitchToLevel(s32, bool, s32) __asm__("SwitchToLevel");
+void FastMemSet(void *, s32, s32) __asm__("FastMemSet");
 s32 GetTeamCount() __asm__("GetTeamCount");
 extern s32 sDroppedPlayerFrames[10];
 
-
-static inline bool playing(Hero *h)
+static inline void stopPadWave(s32 slot)
 {
-	return h->state!=HERO_STATE_DROPPED && h->pNetPlayer && h->pNetPlayer->pNetPlayerData;
-}
-static inline bool onTeam(s32 i,s32 team)
-{
-	return (g_NW_GameSettings->playerClients[i]!=0xff && (u8)g_NW_GameSettings->playerTeams[i]==team)
-		|| (g_nwInfo.deletedPlayerName[i][0] && (u8)g_nwInfo.deletedPlayerTeam[i]==team);
-}
-static inline void recordWinner(s32 &winner,bool &tie,s32 index)
-{
-	if (winner!=-1 || tie) {
-		winner=-1;
-		tie=true;
-	} else winner=index;
-}
-static inline bool alive(Hero *h)
-{
-	if (!(h->hitPoints>0) || h->hitPoints<=0) return false;
-	s32 state=h->state;
-	return !(state==HERO_STATE_DEATH || state==HERO_STATE_QUICKSAND_SINK ||
-		state==HERO_STATE_DROWN || state==HERO_STATE_DEATH_FALL ||
-		state==HERO_STATE_DEATHSAND_SINK || state==HERO_STATE_LAVA_DEATH ||
-		state==HERO_STATE_ICEWATER_FREEZE || state==HERO_STATE_ELECTRIC_DEATH ||
-		state==HERO_STATE_DEATH_NO_FALL || state==HERO_STATE_WAIT_FOR_RESURRECT ||
-		GB_VehicleIsHeroInDeadVehicle(h));
-}
-
-static inline void stopPadWaves()
-{
-	for (s32 i=0;i<*gNumLocalHeroes;i++) {
-		Hero *h=GB_GetLocalHeroFromSlot(i);
-		if (!h) continue;
-		if (h->pPad) {
-			actuator_killWave(0,h->pPad);
-			h->pPad->act_direct[0]=0;
-			h->pPad->act_direct[1]=0;
-			UpdatePad(*h->pPad);
-		}
-		actuator_dbgstopwave(h->pPad);
+	Hero *h = GB_GetLocalHeroFromSlot(slot);
+	if (!h)
+		return;
+	if (h->pPad) {
+		actuator_killWave(0, h->pPad);
+		h->pPad->act_direct[0] = 0;
+		h->pPad->act_direct[1] = 0;
+		UpdatePad(*h->pPad);
 	}
+	actuator_dbgstopwave(h->pPad);
 }
+
 static inline void tickFragMessages()
 {
-	if (!g_GameControllerData.fragDisplayCount || !g_NW_GameSettings) return;
-	RegisterDrawFunction(pRegistered_FontDraws,(void (*)(MobyInstance *))GB_DisplayFragMess,0);
-	FragMsg *ptr=g_GameControllerData.fragMsg;
-	for (s32 left=2;left>=0;--left,++ptr) {
-		FragMsg &msg=*ptr;
-		if (msg.delayFrames) --msg.delayFrames;
-		else if (msg.displayFramesLeft && !--msg.displayFramesLeft) --g_GameControllerData.fragDisplayCount;
+	if (!g_GameControllerData.fragDisplayCount || !g_NW_GameSettings)
+		return;
+	RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayFragMess, 0);
+	s32 i = 0;
+	for (s32 left = 2; left >= 0; --left, ++i) {
+		s32 &display = g_GameControllerData.fragMsg[i].displayFramesLeft;
+		s32 &delay = g_GameControllerData.fragMsg[i].delayFrames;
+		if (delay)
+			--delay;
+		else if (display && !--display)
+			--g_GameControllerData.fragDisplayCount;
 	}
 }
+
 void GB_UpdateGameController() __asm__("FUN_00542168");
 GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 {
 
 	if (g_GameControllerData.gameIsOver) {
-		stopPadWaves();
-		RegisterDrawFunction(pRegistered_FontDraws,(void (*)(MobyInstance *))GB_DisplayGameOverMsg,GB_GetLocalHeroFromSlot(0)->pMoby);
+		for (s32 i = 0; i <= *gNumLocalHeroes - 1; ++i)
+			stopPadWave(i);
+		RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayGameOverMsg,
+		                     GB_GetLocalHeroFromSlot(0)->pMoby);
 		tickFragMessages();
 		GB_UpdatePlayerHillTimeList();
 		GB_UpdateMPHud();
-		if (g_nwInfo.NetFrameTime-g_GameControllerData.gameIsOver<5000 || g_newlevel) return;
-		nwLobbyInitIntoScreen=5; if(g_nwInfo.m_bMediusConnected){nwLobbyInitIntoScreen=1;if(!g_nwInfo.onlyLocalPlayers)nwLobbyInitIntoScreen=4;}
+		__typeof__(g_nwInfo) *net = &g_nwInfo;
+		if (net->NetFrameTime - g_GameControllerData.gameIsOver < 5000 || g_newlevel)
+			return;
+		if (net->m_bMediusConnected) {
+			if (net->onlyLocalPlayers)
+				nwLobbyInitIntoScreen = 1;
+			else
+				nwLobbyInitIntoScreen = 4;
+		} else {
+			nwLobbyInitIntoScreen = 5;
+		}
 		ControllerSettingsToLobbyStorage();
-		screenMode=0;
-		stopPadWaves();
-		gNumLocalHeroesInLastGame=*gNumLocalHeroes;
-		*gNumLocalHeroes=1;
-		SwitchToLevel(0,true,-1);
+		screenMode = 0;
+		for (s32 slot = 0; slot < *gNumLocalHeroes; ++slot)
+			stopPadWave(slot);
+		gNumLocalHeroesInLastGame = *gNumLocalHeroes;
+		*gNumLocalHeroes = 1;
+		SwitchToLevel(0, true, -1);
 		return;
 	}
+	// Expired messages are replaced by the last active one.
 	if (sNumDroppedPlayerMsgs) {
-		s32 *dropTimers=sDroppedPlayerFrames;char (*message)[48]=sDroppedPlayerMsg;
-		for (s32 i=0;i<sNumDroppedPlayerMsgs;i++,++message) {
-			if (!--dropTimers[i] && i<--sNumDroppedPlayerMsgs) {
-				dropTimers[i]=dropTimers[sNumDroppedPlayerMsgs];
-				strcpy(*message,sDroppedPlayerMsg[sNumDroppedPlayerMsgs]);
+		for (s32 i = 0; i < sNumDroppedPlayerMsgs; i++) {
+			if (!--sDroppedPlayerFrames[i] && i < --sNumDroppedPlayerMsgs) {
+				sDroppedPlayerFrames[i] = sDroppedPlayerFrames[sNumDroppedPlayerMsgs];
+				strcpy(sDroppedPlayerMsg[i], sDroppedPlayerMsg[sNumDroppedPlayerMsgs]);
 			}
 		}
-		RegisterDrawFunction(pRegistered_FontDraws,(void (*)(MobyInstance *))GB_DisplayDroppedPlayerMsg,0);
+		RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayDroppedPlayerMsg, 0);
 	}
-	g_GameControllerData.numTeams=GetTeamCount();
-	if (g_NW_GameOptions->gameFlags[10]) g_GameControllerData.numNodes=g_GameControllerData.numTeams;
+	g_GameControllerData.numTeams = GetTeamCount();
+	if (g_NW_GameOptions->gameFlags[10])
+		g_GameControllerData.numNodes = g_GameControllerData.numTeams;
 	if (!g_GameControllerData.numStartPlayers || !g_GameControllerData.numStartTeams) {
 		GB_GetNumStartPlayersAndTeams();
 		GB_SetupMPHud();
 	}
-	if (g_NW_GameSettings) {
-		switch (g_NW_GameSettings->gameRules) {
+	tNW_GameSettings *settings = g_NW_GameSettings;
+	if (settings) {
+		switch ((u8)settings->gameRules) {
 		case 0:
-			if (!g_NW_GameOptions->gameFlags[10] && !g_NW_GameOptions->gameFlags[0x23]) Help_QueueMessageOnce(0x2f58,0x639,2);
+			if (!*(u8 *)&g_NW_GameOptions->gameFlags[10] && !*(u8 *)&g_NW_GameOptions->gameFlags[0x23])
+				Help_QueueMessageOnce(0x2f58, 0x639, 2);
 			break;
-		case 1: Help_QueueMessageOnce(0x2f73,0x654,2); break;
-		case 2: Help_QueueMessageOnce(0x2f77,0x658,2); break;
-		case 3: Help_QueueMessageOnce(0x2f6b,0x64c,2); break;
-		case 4: Help_QueueMessageOnce(0x2f6d,0x64e,2); break;
+		case 1:
+			Help_QueueMessageOnce(0x2f73, 0x654, 2);
+			break;
+		case 2:
+			Help_QueueMessageOnce(0x2f77, 0x658, 2);
+			break;
+		case 3:
+			Help_QueueMessageOnce(0x2f6b, 0x64c, 2);
+			break;
+		case 4:
+			Help_QueueMessageOnce(0x2f6d, 0x64e, 2);
+			break;
 		}
 	}
-	if (g_GameControllerData.timeStart==-1) {
-		g_GameControllerData.gameState=1;
-		g_GameControllerData.timeStart=g_nwInfo.NetFrameTime;
-		if (g_nwInfo.SessionMaster) GB_SendGameStateCallback(-1);
+	if (g_GameControllerData.timeStart == -1) {
+		g_GameControllerData.timeStart = g_nwInfo.NetFrameTime;
+		g_GameControllerData.gameState = 1;
+		if (g_nwInfo.SessionMaster)
+			GB_SendGameStateCallback(-1);
 	}
-	if (g_gameType==1 && g_nwInfo.NetFrameTime-g_GameControllerData.timeStart>1000) {
-		if (g_NW_GameOptions->gameFlags[0x32]) GB_UpdateJuggernaut();
+	if (g_gameType == 1 && g_nwInfo.NetFrameTime - g_GameControllerData.timeStart > 1000) {
+		if (*(u8 *)&g_NW_GameOptions->gameFlags[0x32])
+			GB_UpdateJuggernaut();
 		GB_CheckForCheaters();
 	}
-	if (g_bBailOut || (g_GameControllerData.timeEnd!=-1 && g_GameControllerData.timeEnd<=g_nwInfo.NetFrameTime-g_GameControllerData.timeStart))
+	if (g_bBailOut || (g_GameControllerData.timeEnd != -1 &&
+	                   g_GameControllerData.timeEnd <= g_nwInfo.NetFrameTime - g_GameControllerData.timeStart))
 		GB_GameControllerSessionMasterEndGame(1);
-	if (!g_nwInfo.MyStatsHaveDropPenalty && g_nwInfo.NetFrameTime-g_GameControllerData.timeStart>0 &&
-		g_nwInfo.DLTweaks.m_dropPenaltyStart*1000<g_nwInfo.NetFrameTime-g_GameControllerData.timeStart) GB_StartGameStatsAdjust();
+	tNW_Info *nw = &g_nwInfo;
+	s32 elapsed = nw->NetFrameTime - g_GameControllerData.timeStart;
+	if (!*(u8 *)&nw->MyStatsHaveDropPenalty && elapsed > 0 && nw->DLTweaks.m_dropPenaltyStart * 1000 < elapsed)
+		GB_StartGameStatsAdjust();
 	if (g_nwInfo.SessionMaster && !g_GameControllerData.gameIsOver) {
-		if (!g_nwInfo.onlyLocalPlayers && g_nwInfo.NetFrameTime>30000) {
+		if (!g_nwInfo.onlyLocalPlayers && g_nwInfo.NetFrameTime > 30000) {
 			if (g_NW_GameOptions->gameFlags[0x22]) {
-				if (g_GameControllerData.numStartTeams>1) {
-				s32 count=0,team=-1;
-				s32 teamPlayerCount[10];
-				FastMemSet(teamPlayerCount,0,sizeof(teamPlayerCount));
-				for (s32 i=0;i<10;i++) {
-					if (g_NW_GameSettings->playerClients[i]==0xff || !g_Hero[i] || !playing(g_Hero[i])) continue;
-					u32 t=g_Hero[i]->mpTeam;
-					if (t<10 && !teamPlayerCount[t]++) {
-						++count;
-						team=t;
-					}
-				}
-				if (count==1 && team!=-1) {
-					g_GameControllerData.winningTeam=team;
-					GB_GameControllerSessionMasterEndGame(9);
-				}
-			}
-			} else if (g_GameControllerData.numStartPlayers>1) {
-					s32 count=0,player=-1;
-					for (s32 i=0;i<10;i++) {
-						if (g_NW_GameSettings->playerClients[i]!=0xff && g_Hero[i] && playing(g_Hero[i])) {
-							++count;
-							player=i;
+				if (g_GameControllerData.numStartTeams > 1) {
+					s32 count = 0, team = -1;
+					s32 teamPlayerCount[10];
+					FastMemSet(teamPlayerCount, 0, sizeof(teamPlayerCount));
+					for (s32 i = 0; i < 10; i++) {
+						if (g_NW_GameSettings->playerClients[i] == 0xff || !g_Hero[i])
+							continue;
+						Hero *h = g_Hero[i];
+						s64 connected = 0;
+						if (h->state != HERO_STATE_DROPPED && h->pNetPlayer) {
+							s32 valid = h->pNetPlayer->pNetPlayerData != 0;
+							connected = valid;
 						}
+						if (!(s8)connected)
+							continue;
+						u32 t = g_Hero[i]->mpTeam;
+						if (t >= 10)
+							continue;
+						if (!teamPlayerCount[t]) {
+							++count;
+							team = t;
+						}
+						++teamPlayerCount[t];
 					}
-					if (count==1 && player!=-1) {
-						g_GameControllerData.winningPlayer=player;
+					if (count == 1 && team != -1) {
+						g_GameControllerData.winningTeam = team;
 						GB_GameControllerSessionMasterEndGame(9);
 					}
 				}
-		}
-		s32 tickets=(u8)g_NW_GameOptions->gameFlags[0x1b]*10;
-		if (tickets) {
-			bool tie=false;
-			s32 team=-1;
-			for (s32 t=0;t<g_GameControllerData.numTeams;t++)
-				if (g_GameControllerData.teamStats.teamTicketScore[t]>=tickets) recordWinner(team,tie,t);
-			if (team!=-1 || tie) {
-				g_GameControllerData.winningTeam=team;
-				GB_GameControllerSessionMasterEndGame(4);
+			} else if (g_GameControllerData.numStartPlayers > 1) {
+				s32 count = 0;
+				s32 player = -1;
+				Hero **heroes = g_Hero;
+				for (s32 i = 0; i < 10; i++, ++heroes) {
+					if (g_NW_GameSettings->playerClients[i] == 0xff || !*heroes)
+						continue;
+					Hero *h = *heroes;
+					s64 connected = 0;
+					if (h->state != HERO_STATE_DROPPED && h->pNetPlayer) {
+						s32 valid = h->pNetPlayer->pNetPlayerData != 0;
+						connected = valid;
+					}
+					if ((s8)connected) {
+						++count;
+						player = i;
+					}
+				}
+				if (count == 1 && player != -1) {
+					g_GameControllerData.winningPlayer = player;
+					GB_GameControllerSessionMasterEndGame(9);
+				}
 			}
 		}
-		if (g_NW_GameOptions->gameFlags[0x1a]) {
-			bool tie=false;
-			s32 team=-1;
-			for (s32 t=0;t<10;t++)
-				if (g_GameControllerData.teamStats.flagCaptureCounts[t]>=(u32)g_NW_GameOptions->gameFlags[0x1a]) recordWinner(team,tie,t);
-			if (team!=-1 || tie) {
-				g_GameControllerData.winningTeam=team;
-				GB_GameControllerSessionMasterEndGame(5);
+		// Check the ticket, flag and node limits independently.
+		{
+			s32 tickets = (u8)g_NW_GameOptions->gameFlags[0x1b] * 10;
+			s32 ticketTie = 0;
+			s32 ticketTeam = -1;
+			if (tickets > 0) {
+				for (s32 t = 0; t < g_GameControllerData.numTeams; t++)
+					if (g_GameControllerData.teamStats.teamTicketScore[t] >= tickets) {
+						if (ticketTeam == -1 && !ticketTie)
+							ticketTeam = t;
+						else {
+							ticketTeam = -1;
+							ticketTie = 1;
+						}
+					}
+				if (ticketTeam != -1 || ticketTie == 1) {
+					g_GameControllerData.winningTeam = ticketTeam;
+					GB_GameControllerSessionMasterEndGame(4);
+				}
+			}
+			if (*(u8 *)&g_NW_GameOptions->gameFlags[0x1a]) {
+				s32 tie = 0;
+				s32 team = -1;
+				for (s32 t = 0; t < 10; t++)
+					if (g_GameControllerData.teamStats.flagCaptureCounts[t] >= (u32)g_NW_GameOptions->gameFlags[0x1a]) {
+						if (team == -1 && !tie)
+							team = t;
+						else {
+							team = -1;
+							tie = 1;
+						}
+					}
+				if (team != -1 || tie == 1) {
+					g_GameControllerData.winningTeam = team;
+					GB_GameControllerSessionMasterEndGame(5);
+				}
 			}
 		}
-		if (g_NW_GameOptions->gameFlags[0x1c]) {
-			bool tie=false;
-			s32 team=-1;
-			for (s32 t=0;t<g_GameControllerData.numTeams;t++) {
-				s32 nodes=g_GameControllerData.numNodes;
-				if (!(nodes&1) && --nodes<0) nodes=0;
-				if (g_GameControllerData.teamStats.numNodesOwned[t]>nodes/2) recordWinner(team,tie,t);
+		if (*(u8 *)&g_NW_GameOptions->gameFlags[0x1c]) {
+			s32 team = -1;
+			s32 tie = 0;
+			for (s32 t = 0; t < g_GameControllerData.numTeams; t++) {
+				s32 nodes = g_GameControllerData.numNodes;
+				if ((nodes & 1) == 0 && --nodes < 0)
+					nodes = 0;
+				if (g_GameControllerData.teamStats.numNodesOwned[t] > nodes / 2) {
+					if (team == -1 && !tie)
+						team = t;
+					else {
+						team = -1;
+						tie = 1;
+					}
+				}
 			}
-			if (team!=-1 || tie) {
-				g_GameControllerData.winningTeam=team;
+			if (team != -1 || tie == 1) {
+				g_GameControllerData.winningTeam = team;
 				GB_GameControllerSessionMasterEndGame(6);
 			}
 		}
-		if (g_NW_GameOptions->gameFlags[0x19]) {
-			bool tie=false;
-			s32 team=-1,player=-1;
-			for (s32 i=0;i<10;i++) {
-				if (!((volatile nwGameOptions_t*)g_NW_GameOptions)->gameFlags[0x22] || g_NW_GameOptions->gameFlags[0x32]) {
-					if (g_NW_GameSettings->playerClients[i]==0xff || !g_Hero[i]) continue;
-					if (g_GameControllerData.playerStats.playerKills[i]-g_GameControllerData.playerStats.suicides[i]>=g_NW_GameOptions->gameFlags[0x19]) {
-						recordWinner(player,tie,i);
-						if (tie) team=-1;
-						else if (!g_NW_GameOptions->gameFlags[0x32]) team=g_Hero[i]->mpTeam;
+		// Juggernaut scores kills per player even in a team game.
+		if (*(u8 *)&g_NW_GameOptions->gameFlags[0x19]) {
+			s32 teams = g_NW_GameOptions->gameFlags[0x22];
+			register s32 tie __asm__("$17") = 0;
+			register s32 team __asm__("$15") = -1;
+			register s32 player __asm__("$18") = -1;
+			register s32 i __asm__("$7") = 0;
+		checkScore:
+			{
+				register s32 next __asm__("$13");
+				if (teams && !g_NW_GameOptions->gameFlags[0x32]) {
+					s32 kills = 0;
+					char (*names)[16] = g_nwInfo.deletedPlayerName;
+					for (s32 j = 0; j < 10; ++j) {
+						if ((g_NW_GameSettings->playerClients[j] != 0xff &&
+						     (u8)g_NW_GameSettings->playerTeams[j] == i) ||
+						    (*(u8 *)names[j] && (u8)g_nwInfo.deletedPlayerTeam[j] == i))
+							kills += g_GameControllerData.playerStats.playerKills[j] -
+							         g_GameControllerData.playerStats.suicides[j];
+					}
+					next = i + 1;
+					if (kills >= g_NW_GameOptions->gameFlags[0x19]) {
+						if (team == -1 && !tie)
+							team = i;
+						else {
+							team = -1;
+							tie = 1;
+						}
 					}
 				} else {
-					s32 kills=0;
-					for (s32 j=0;j<10;j++) {
-						if ((g_NW_GameSettings->playerClients[j]!=0xff && (u8)g_NW_GameSettings->playerTeams[j]==i) || (g_nwInfo.deletedPlayerName[j][0] && (u8)g_nwInfo.deletedPlayerTeam[j]==i)) kills+=g_GameControllerData.playerStats.playerKills[j]-g_GameControllerData.playerStats.suicides[j];
+					s32 empty = 0xff;
+					next = i + 1;
+					s32 client = g_NW_GameSettings->playerClients[i];
+					if (client == empty)
+						goto nextScore;
+					register Hero *hero __asm__("$6") = g_Hero[i];
+					if (hero && g_GameControllerData.playerStats.playerKills[i] -
+					        g_GameControllerData.playerStats.suicides[i] >=
+					    g_NW_GameOptions->gameFlags[0x19]) {
+						if (player == -1 && !tie) {
+							if (!g_NW_GameOptions->gameFlags[0x32])
+								team = hero->mpTeam;
+							player = i;
+						} else {
+							team = -1;
+							player = -1;
+							tie = 1;
+						}
 					}
-					if (kills>=g_NW_GameOptions->gameFlags[0x19]) recordWinner(team,tie,i);
 				}
+			nextScore:
+				i = next;
 			}
-			if (team!=-1 || player!=-1 || tie) {
-				g_GameControllerData.winningTeam=team;
-				g_GameControllerData.winningPlayer=player;
+			if (i < 10) {
+				teams = g_NW_GameOptions->gameFlags[0x22];
+				goto checkScore;
+			}
+			// If no team won, team is -1 and doubles as the player sentinel.
+			if (team != -1 || player != team || tie == 1) {
+				g_GameControllerData.winningTeam = team;
+				g_GameControllerData.winningPlayer = player;
 				GB_GameControllerSessionMasterEndGame(2);
 			}
 		}
-		if (g_NW_GameOptions->gameFlags[0x1d]) {
-			float goal=(u8)g_NW_GameOptions->gameFlags[0x1d]*30.0f;
-			bool tie=false,internalTie=false;
-			s32 team=-1,player=-1,internal=-1;
-			if (!g_NW_GameOptions->gameFlags[0x22]) {
-				for (s32 i=0;i<10;i++) {
-					if (g_NW_GameSettings->playerClients[i]==0xff || !g_Hero[i]) continue;
-					if (goal<=g_GameControllerData.playerStats.kingHillHoldTime[i]) {
-						recordWinner(player,tie,i);
-						team=tie?-1:g_Hero[i]->mpTeam;
+		if (*(u8 *)&g_NW_GameOptions->gameFlags[0x1d]) {
+			// Check both the displayed and internal hill timers for ties.
+			float goal = (u8)g_NW_GameOptions->gameFlags[0x1d] * 30.0f;
+			if (g_NW_GameOptions->gameFlags[0x22]) {
+				s32 tie = 0;
+				s32 team = -1;
+				s32 internalTie = 0;
+				s32 internal = -1;
+				for (s32 t = 0; t < 10; t++) {
+					float time = 0, internalTime = 0;
+					for (s32 i = 0; i < 10; i++) {
+						if ((g_NW_GameSettings->playerClients[i] != 0xff &&
+						     (u8)g_NW_GameSettings->playerTeams[i] == t) ||
+						    ((g_nwInfo.deletedPlayerName[i][0] & 0xff) && (u8)g_nwInfo.deletedPlayerTeam[i] == t)) {
+							time += g_GameControllerData.playerStats.kingHillHoldTime[i];
+							internalTime += g_GameControllerData.playerStats.internalKingHillHoldTime[i];
+						}
 					}
-					if (goal<=g_GameControllerData.playerStats.internalKingHillHoldTime[i]) recordWinner(internal,internalTie,i);
+					if (goal <= time) {
+						if (team == -1 && !tie)
+							team = t;
+						else {
+							team = -1;
+							tie = 1;
+						}
+					}
+					if (goal <= internalTime) {
+						if (internal == -1 && !internalTie)
+							internal = t;
+						else {
+							internal = -1;
+							internalTie = 1;
+						}
+					}
 				}
-				if ((player!=-1 && !internalTie) || tie) {
-					g_GameControllerData.winningTeam=team;
-					g_GameControllerData.winningPlayer=player;
+				if ((team != -1 && !internalTie) || tie == 1) {
+					g_GameControllerData.winningTeam = team;
 					GB_GameControllerSessionMasterEndGame(7);
 				}
 			} else {
-				for (s32 t=0;t<10;t++) {
-					float time=0,internalTime=0;
-					for (s32 i=0;i<10;i++) {
-						if (onTeam(i,t)) {
-							time+=g_GameControllerData.playerStats.kingHillHoldTime[i];
-							internalTime+=g_GameControllerData.playerStats.internalKingHillHoldTime[i];
+				s32 tie = 0;
+				s32 team = -1;
+				s32 player = -1;
+				s32 internalTie = 0;
+				s32 internal = -1;
+				for (s32 i = 0; i < 10; i++) {
+					if (g_NW_GameSettings->playerClients[i] == 0xff || !g_Hero[i])
+						continue;
+					if (goal <= g_GameControllerData.playerStats.kingHillHoldTime[i]) {
+						if (player == -1 && !tie) {
+							player = i;
+							team = g_Hero[i]->mpTeam;
+						} else {
+							team = -1;
+							player = -1;
+							tie = 1;
 						}
 					}
-					if (goal<=time) recordWinner(team,tie,t);
-					if (goal<=internalTime) recordWinner(internal,internalTie,t);
+					if (goal <= g_GameControllerData.playerStats.internalKingHillHoldTime[i]) {
+						if (internal == -1 && !internalTie)
+							internal = i;
+						else {
+							internal = -1;
+							internalTie = 1;
+						}
+					}
 				}
-				if ((team!=-1 && !internalTie) || tie) {
-					g_GameControllerData.winningTeam=team;
+				if ((player != -1 && !internalTie) || tie == 1) {
+					g_GameControllerData.winningTeam = team;
+					g_GameControllerData.winningPlayer = player;
 					GB_GameControllerSessionMasterEndGame(7);
 				}
 			}
 		}
-		if (g_NW_GameOptions->gameFlags[0x1e] || g_NW_GameOptions->gameFlags[0x24]<0) {
-			s32 team=-1,player=-1,remaining=0,active=0,teams=0;
-			for (s32 i=0;i<10;i++) {
-				Hero *h=g_Hero[i];
-				if (g_NW_GameSettings->playerClients[i]==0xff || !h || !playing(h)) continue;
+		// Check the surviving players and teams for elimination modes.
+		if (g_NW_GameOptions->gameFlags[0x1e] || g_NW_GameOptions->gameFlags[0x24] < 0) {
+			s32 team = -1, player = -1, remaining = 0, active = 0, teams = 0;
+			for (s32 i = 0; i < 10; i++) {
+				if (g_NW_GameSettings->playerClients[i] == 0xff)
+					continue;
+				Hero *candidate = g_Hero[i];
+				if (!candidate)
+					continue;
+				s64 connected = 0;
+				if (candidate->state != HERO_STATE_DROPPED && candidate->pNetPlayer) {
+					s32 valid = candidate->pNetPlayer->pNetPlayerData != 0;
+					connected = valid;
+				}
+				if (!(s8)connected)
+					continue;
 				++active;
-				if (!alive(h)) continue;
+				Hero *h = g_Hero[i];
+				if (!(h->hitPoints > 0) || h->hitPoints <= 0)
+					continue;
+				s32 state = h->state;
+				if (state == HERO_STATE_DEATH || state == HERO_STATE_QUICKSAND_SINK || state == HERO_STATE_DROWN ||
+				    state == HERO_STATE_DEATH_FALL || state == HERO_STATE_DEATHSAND_SINK || state == HERO_STATE_LAVA_DEATH ||
+				    state == HERO_STATE_ICEWATER_FREEZE || state == HERO_STATE_ELECTRIC_DEATH ||
+				    state == HERO_STATE_DEATH_NO_FALL || state == HERO_STATE_WAIT_FOR_RESURRECT ||
+				    GB_VehicleIsHeroInDeadVehicle(h))
+					continue;
+				player = i;
 				++remaining;
-				player=i;
-				if (team==-1) {
+				if (team == -1) {
 					++teams;
-					team=g_Hero[i]->mpTeam;
-				} else if (team==g_Hero[i]->mpTeam) player=-1;
-				else ++teams;
+					team = g_Hero[i]->mpTeam;
+				} else if (team != g_Hero[i]->mpTeam)
+					++teams;
+				else
+					player = -1;
 			}
-			if (g_NW_GameOptions->gameFlags[0x22] && teams<=1) {
-				if ((g_GameControllerData.numStartTeams>1 || !teams) && (g_GameControllerData.numStartPlayers<2 || active>1)) {
-					g_GameControllerData.winningTeam=team;
+			if (g_NW_GameOptions->gameFlags[0x22] && teams <= 1) {
+				if ((g_GameControllerData.numStartTeams > 1 || !teams) &&
+				    (g_GameControllerData.numStartPlayers < 2 || active > 1)) {
+					g_GameControllerData.winningTeam = team;
 					GB_GameControllerSessionMasterEndGame(8);
 				}
-			} else if (!g_NW_GameOptions->gameFlags[0x22] && remaining<2 &&
-				(g_GameControllerData.numStartPlayers<2?!remaining:active>1)) {
-				g_GameControllerData.winningPlayer=player;
+			} else if (!*(volatile u8 *)&g_NW_GameOptions->gameFlags[0x22] && remaining < 2 &&
+			           (g_GameControllerData.numStartPlayers < 2 ? !remaining : active > 1)) {
+				g_GameControllerData.winningPlayer = player;
 				GB_GameControllerSessionMasterEndGame(8);
 			}
 		}
@@ -888,9 +1030,6 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 	GB_UpdatePlayerHillTimeList();
 	GB_UpdateNodeLockDown();
 }
-#else // GUBER_DRAFT_UPDATE_GAME_CONTROLLER
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", FUN_00542168);
-#endif
 
 GAME_SECTION(GB_GameControllerDisplayKillMessage) void GB_GameControllerDisplayKillMessage(s32 killer, s32 killee, s32 killType)
 {
@@ -1120,8 +1259,6 @@ GAME_SECTION(GB_GameControllerSessionMasterEndGame) void GB_GameControllerSessio
 	GB_GameControllerEndGame(gameEndReason, g_nwInfo.NetFrameTime);
 }
 
-#ifdef GUBER_DRAFT_GAME_CONTROLLER_END_GAME
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
 char *strcpy(char *,const char *) __asm__("strcpy");
 void actuator_killWave(s32,PAD *) __asm__("actuator_killWave");
 void actuator_dbgstopwave(PAD *) __asm__("actuator_dbgstopwave");
@@ -1142,302 +1279,372 @@ static inline bool gameConnected(Hero *hero)
 	return flag;
 }
 #define TEAM_MEMBER(p,t) ((g_NW_GameSettings->playerClients[p]!=0xff && (u8)g_NW_GameSettings->playerTeams[p]==t) || ((g_nwInfo.deletedPlayerName[p][0]&0xff) && (u8)g_nwInfo.deletedPlayerTeam[p]==t))
-GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason,s32 gameIsOver)
-{
-	g_GameControllerData.gameState=2;
-	g_GameControllerData.gameEndReason=gameEndReason;
-	g_GameControllerData.gameIsOver=gameIsOver;
-	GB_EndGameStatsAdjust();
-	memset(&mpGameOverData,0,sizeof(mpGameOverData));
-	mpGameOverData.version=5;
-	mpGameOverData.gameRules=(u8)g_NW_GameSettings->gameRules;
-	mpGameOverData.gameType=(u8)g_NW_GameSettings->gameType;
-	mpGameOverData.teamPlay=g_NW_GameOptions->gameFlags[0x22];
-	if(!*(u8 *)&g_NW_GameSettings->gameRules)
-		mpGameOverData.gameSubRules=g_NW_GameOptions->gameFlags[0x23] || g_NW_GameOptions->gameFlags[10];
-	mpGameOverData.gameEndReason=gameEndReason;
-	s32 gameType=(u8)g_NW_GameSettings->gameRules;
-	if(!g_GameControllerData.allYourBaseGameData->baseTeam[0]){
-		mpGameOverData.totalBaseHealth[0]=g_GameControllerData.allYourBaseGameData->totalHudHealth[0];
-		mpGameOverData.totalBaseHealth[1]=g_GameControllerData.allYourBaseGameData->totalHudHealth[1];
-	}else{
-		mpGameOverData.totalBaseHealth[1]=g_GameControllerData.allYourBaseGameData->totalHudHealth[0];
-		mpGameOverData.totalBaseHealth[0]=g_GameControllerData.allYourBaseGameData->totalHudHealth[1];
-	}
-	if(g_GameControllerData.ctfGameData)mpGameOverData.ctfPointsToWin=g_NW_GameOptions->gameFlags[0x1a];
+// Retail addresses these arrays in gameOverHeader_t independently.
+extern char resultNames[][16] __asm__("mpGameOverData+0x410");
+extern s32 resultIds[] __asm__("mpGameOverData+0x810");
+extern s32 resultTeams[] __asm__("mpGameOverData+0x500");
+extern s32 resultLocal[] __asm__("mpGameOverData+0x4b0");
 
-	for(s32 i=0;i<10;i++){
-		register tNW_GameSettings *settings __asm__("$3")=g_NW_GameSettings; if(settings && (settings->playerNames[i][0]&0xff)){
-			register s32 *ids __asm__("$4")=mpGameOverData.accountIds;ids[i]=settings->accountIds[i];
-			register char (*names)[16] __asm__("$3")=mpGameOverData.playerNames;strcpy(names[i],g_NW_GameSettings->playerNames[i]);
-		}else{
-			mpGameOverData.accountIds[i]=-1;
-			mpGameOverData.playerNames[i][0]=0;
+GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 gameIsOver)
+{
+	g_GameControllerData.gameState = 2;
+	g_GameControllerData.gameEndReason = gameEndReason;
+	g_GameControllerData.gameIsOver = gameIsOver;
+	GB_EndGameStatsAdjust();
+	memset(&mpGameOverData, 0, sizeof(mpGameOverData));
+	mpGameOverData.version = 5;
+	mpGameOverData.gameRules = (u8)g_NW_GameSettings->gameRules;
+	mpGameOverData.gameType = (u8)g_NW_GameSettings->gameType;
+	mpGameOverData.teamPlay = g_NW_GameOptions->gameFlags[0x22];
+	if (!*(u8 *)&g_NW_GameSettings->gameRules)
+		mpGameOverData.gameSubRules = g_NW_GameOptions->gameFlags[0x23] || g_NW_GameOptions->gameFlags[10];
+	mpGameOverData.gameEndReason = gameEndReason;
+	s32 gameType = (u8)g_NW_GameSettings->gameRules;
+	if (!g_GameControllerData.allYourBaseGameData->baseTeam[0]) {
+		mpGameOverData.totalBaseHealth[0] = g_GameControllerData.allYourBaseGameData->totalHudHealth[0];
+		mpGameOverData.totalBaseHealth[1] = g_GameControllerData.allYourBaseGameData->totalHudHealth[1];
+	} else {
+		mpGameOverData.totalBaseHealth[1] = g_GameControllerData.allYourBaseGameData->totalHudHealth[0];
+		mpGameOverData.totalBaseHealth[0] = g_GameControllerData.allYourBaseGameData->totalHudHealth[1];
+	}
+	if (g_GameControllerData.ctfGameData)
+		mpGameOverData.ctfPointsToWin = g_NW_GameOptions->gameFlags[0x1a];
+
+	for (s32 i = 0; i < 10; i++) {
+		tNW_GameSettings *settings = g_NW_GameSettings;
+		char *source;
+		if (settings && ((source = settings->playerNames[i])[0] & 0xff)) {
+			resultIds[i] = settings->accountIds[i];
+			strcpy(resultNames[i], source);
+		} else {
+			resultIds[i] = -1;
+			resultNames[i][0] = 0;
 		}
-		if(mpGameOverData.teamPlay && (gameType==1 || gameType==2 || gameType==3) && !g_Hero[i] && (g_nwInfo.deletedPlayerName[i][0]&0xff)){
-			register s32 *ids __asm__("$3")=mpGameOverData.accountIds;ids[i]=g_nwInfo.deletedPlayerAccountId[i];
-			strcpy(mpGameOverData.playerNames[i],g_nwInfo.deletedPlayerName[i]);
-			s32 mpTeam=(u8)g_nwInfo.deletedPlayerTeam[i];
-			mpGameOverData.playerTeams[i]=mpTeam;
+		if (mpGameOverData.teamPlay && (gameType == 1 || gameType == 2 || gameType == 3) && !g_Hero[i] &&
+		    (g_nwInfo.deletedPlayerName[i][0] & 0xff)) {
+			resultIds[i] = g_nwInfo.deletedPlayerAccountId[i];
+			strcpy(resultNames[i], g_nwInfo.deletedPlayerName[i]);
+			s32 mpTeam = (u8)g_nwInfo.deletedPlayerTeam[i];
+			mpGameOverData.playerTeams[i] = mpTeam;
 			s32 idx = mpGameOverData.teamStats[mpTeam].numPlayers;
 			mpGameOverData.teamStats[mpTeam].index[idx] = i;
 			mpGameOverData.teamStats[mpTeam].numPlayers++;
 			register s32 dropped __asm__("$6") = 1;
 			mpGameOverData.playerDropped[i] = dropped;
 		}
-		Hero *hero=g_Hero[i];
-		mpGameOverData.playerLocal[i]=0;
-		if(hero){
-			if(hero->isLocal){
-				mpGameOverData.playerLocal[i]=1;
-				if(hero->pPad){
-					actuator_killWave(0,hero->pPad);
-					hero->pPad->act_direct[0]=0;
-					hero->pPad->act_direct[1]=0;
+		Hero *hero = g_Hero[i];
+		register s32 *local __asm__("$4") = resultLocal;
+		local[i] = 0;
+		if (hero) {
+			if (hero->isLocal) {
+				local[i] = 1;
+				if (hero->pPad) {
+					actuator_killWave(0, hero->pPad);
+					hero->pPad->act_direct[0] = 0;
+					hero->pPad->act_direct[1] = 0;
 					UpdatePad(*hero->pPad);
 				}
 				actuator_dbgstopwave(hero->pPad);
 			}
 			s32 team = GetJuggSafeTeam(g_Hero[i]);
-			register s32 *teams __asm__("$6") = mpGameOverData.playerTeams;
+			register s32 *teams __asm__("$6") = resultTeams;
+			Hero *player = g_Hero[i];
 			teams[i] = team;
-			s32 *count = &mpGameOverData.teamStats[g_Hero[i]->mpTeam].numPlayers;
+			s32 *count = &mpGameOverData.teamStats[player->mpTeam].numPlayers;
 			s32 idx = *count;
-			mpGameOverData.teamStats[g_Hero[i]->mpTeam].index[idx] = i;
-			gameOverTeamStats_t *stats = &mpGameOverData.teamStats[g_Hero[i]->mpTeam];
+			mpGameOverData.teamStats[player->mpTeam].index[idx] = i;
+			gameOverTeamStats_t *stats = &mpGameOverData.teamStats[player->mpTeam];
 			++stats->numPlayers;
-		}else if(((u8 *)g_NW_GameOptions->gameFlags)[0x32])mpGameOverData.playerTeams[i]=i;
-		for(s32 j=0;j<9;j++){
-			mpGameOverData.weaponKills[i][j]=g_GameControllerData.playerStats.weaponKills[i][j];
-			mpGameOverData.weaponDeaths[i][j]=g_GameControllerData.playerStats.weaponDeaths[i][j];
+		} else if (((u8 *)g_NW_GameOptions->gameFlags)[0x32])
+			mpGameOverData.playerTeams[i] = i;
+		for (s32 j = 0; j < 9; j++) {
+			mpGameOverData.weaponKills[i][j] = g_GameControllerData.playerStats.weaponKills[i][j];
+			mpGameOverData.weaponDeaths[i][j] = g_GameControllerData.playerStats.weaponDeaths[i][j];
 		}
-		mpGameOverData.vehicleRoadKills[i]=g_GameControllerData.playerStats.vehicleRoadKills[i];
-		mpGameOverData.playerKills[i]=g_GameControllerData.playerStats.playerKills[i];
-		mpGameOverData.playerDeaths[i]=g_GameControllerData.playerStats.playerDeaths[i];
-		mpGameOverData.suicides[i]=g_GameControllerData.playerStats.suicides[i];
-		mpGameOverData.multiKills[i]=g_GameControllerData.playerStats.multiKills[i];
-		mpGameOverData.sniperKills[i]=g_GameControllerData.playerStats.sniperKills[i];
-		mpGameOverData.wrenchKills[i]=g_GameControllerData.playerStats.wrenchKills[i];
-		mpGameOverData.conquestNodesCaptured[i]=g_GameControllerData.playerStats.conquestNodesCaptured[i];
-		mpGameOverData.conquestNodeSaves[i]=g_GameControllerData.playerStats.conquestNodeSaves[i];
-		mpGameOverData.conquestDefensiveKills[i]=g_GameControllerData.playerStats.conquestDefensiveKills[i];
-		mpGameOverData.conquestPoints[i]=g_GameControllerData.playerStats.conquestPoints[i];
-		mpGameOverData.ctfFlagCaptures[i]=g_GameControllerData.playerStats.ctfFlagCaptures[i];
-		mpGameOverData.ctfFlagSaves[i]=g_GameControllerData.playerStats.ctfFlagSaves[i];
-		mpGameOverData.kingHillHoldTime[i]=g_GameControllerData.playerStats.kingHillHoldTime[i];
-		mpGameOverData.juggernautTime[i]=g_GameControllerData.playerStats.juggernautTime[i];
-		mpGameOverData.teamCaptureCounts[i]=g_GameControllerData.teamStats.flagCaptureCounts[i];
-		mpGameOverData.squats[i]=g_GameControllerData.playerStats.squats[i];
-		mpGameOverData.vehicleSquats[i]=g_GameControllerData.playerStats.vehicleSquats[i];
-		if(i<10)mpGameOverData.teamStats[i].conquestTicketScore=g_GameControllerData.teamStats.teamTicketScore[i];
+		mpGameOverData.vehicleRoadKills[i] = g_GameControllerData.playerStats.vehicleRoadKills[i];
+		mpGameOverData.playerKills[i] = g_GameControllerData.playerStats.playerKills[i];
+		mpGameOverData.playerDeaths[i] = g_GameControllerData.playerStats.playerDeaths[i];
+		mpGameOverData.suicides[i] = g_GameControllerData.playerStats.suicides[i];
+		mpGameOverData.multiKills[i] = g_GameControllerData.playerStats.multiKills[i];
+		mpGameOverData.sniperKills[i] = g_GameControllerData.playerStats.sniperKills[i];
+		mpGameOverData.wrenchKills[i] = g_GameControllerData.playerStats.wrenchKills[i];
+		mpGameOverData.conquestNodesCaptured[i] = g_GameControllerData.playerStats.conquestNodesCaptured[i];
+		mpGameOverData.conquestNodeSaves[i] = g_GameControllerData.playerStats.conquestNodeSaves[i];
+		mpGameOverData.conquestDefensiveKills[i] = g_GameControllerData.playerStats.conquestDefensiveKills[i];
+		mpGameOverData.conquestPoints[i] = g_GameControllerData.playerStats.conquestPoints[i];
+		mpGameOverData.ctfFlagCaptures[i] = g_GameControllerData.playerStats.ctfFlagCaptures[i];
+		mpGameOverData.ctfFlagSaves[i] = g_GameControllerData.playerStats.ctfFlagSaves[i];
+		mpGameOverData.kingHillHoldTime[i] = g_GameControllerData.playerStats.kingHillHoldTime[i];
+		mpGameOverData.juggernautTime[i] = g_GameControllerData.playerStats.juggernautTime[i];
+		mpGameOverData.teamCaptureCounts[i] = g_GameControllerData.teamStats.flagCaptureCounts[i];
+		mpGameOverData.squats[i] = g_GameControllerData.playerStats.squats[i];
+		mpGameOverData.vehicleSquats[i] = g_GameControllerData.playerStats.vehicleSquats[i];
+		if (i < 10)
+			mpGameOverData.teamStats[i].conquestTicketScore = g_GameControllerData.teamStats.teamTicketScore[i];
 	}
-	mpGameOverData.gameDuration=g_nwInfo.NetFrameTime-g_GameControllerData.timeStart;
-	if(g_GameControllerData.timeEnd!=-1)mpGameOverData.gameDuration=mpGameOverData.gameDuration <? g_GameControllerData.timeEnd;
-	for(s32 i=0;i<10;i++){
-		mpGameOverData.playerPoints[i]=GB_GetPlayerScore(i);
-		if(mpGameOverData.gameRules==4 && g_Hero[i])mpGameOverData.playerTeams[i]=GetJuggSafeTeam(g_Hero[i]);
+	mpGameOverData.gameDuration = g_nwInfo.NetFrameTime - g_GameControllerData.timeStart;
+	if (g_GameControllerData.timeEnd != -1)
+		mpGameOverData.gameDuration = mpGameOverData.gameDuration <? g_GameControllerData.timeEnd;
+	for (s32 i = 0; i < 10; i++) {
+		mpGameOverData.playerPoints[i] = GB_GetPlayerScore(i);
+		if (mpGameOverData.gameRules == 4 && g_Hero[i])
+			mpGameOverData.playerTeams[i] = GetJuggSafeTeam(g_Hero[i]);
 	}
-	switch(gameEndReason){
+	switch (gameEndReason) {
 	case 10:
-	case 1:{
-		mpGameOverData.winningTeam=-1;
-		mpGameOverData.winningPlayer=-1;
-		if(g_NW_GameOptions->gameFlags[0x19] || g_NW_GameOptions->gameFlags[0x1e] || gameType==2 || gameType==4){
-			if(g_NW_GameOptions->gameFlags[0x1e]){
-				s32 winningPlayer=-1;
-				bool tie=false;
-				s32 players=0;
-				s32 i=0;for(;i<10;i++){
-					if(g_NW_GameSettings->playerClients[i]!=0xff && g_Hero[i] && gameConnected(g_Hero[i])){
+	case 1: {
+		mpGameOverData.winningTeam = -1;
+		mpGameOverData.winningPlayer = -1;
+		if (g_NW_GameOptions->gameFlags[0x19] || g_NW_GameOptions->gameFlags[0x1e] || gameType == 2 || gameType == 4) {
+			if (g_NW_GameOptions->gameFlags[0x1e]) {
+				s32 winningPlayer = -1;
+				bool tie = false;
+				s32 players = 0;
+				s32 i = 0;
+				for (; i < 10; i++) {
+					if (g_NW_GameSettings->playerClients[i] != 0xff && g_Hero[i] && gameConnected(g_Hero[i])) {
 						players++;
-						if(!(g_Hero[i]->hitPoints>0))continue;if(g_Hero[i]->hitPoints<=0.0f)continue;s32 state=g_Hero[i]->state;if(!( 	state == HERO_STATE_DEATH || state == HERO_STATE_QUICKSAND_SINK || 	state == HERO_STATE_DROWN || state == HERO_STATE_DEATH_FALL || 	state == HERO_STATE_DEATHSAND_SINK || state == HERO_STATE_LAVA_DEATH || 	state == ({register s32 code __asm__("$2")=HERO_STATE_ICEWATER_FREEZE;code;}) || state == ({register s32 code __asm__("$2")=HERO_STATE_ELECTRIC_DEATH;code;}) || 	state == ({register s32 code __asm__("$2")=HERO_STATE_DEATH_NO_FALL;code;}) || state == ({register s32 code __asm__("$2")=HERO_STATE_WAIT_FOR_RESURRECT;code;}) || 	GB_VehicleIsHeroInDeadVehicle(g_Hero[i]))){
-							register s32 sentinel __asm__("$2")=-1; if(winningPlayer!=sentinel){
-								winningPlayer=-1;
-								tie=true;
+						if (!(g_Hero[i]->hitPoints > 0))
+							continue;
+						if (g_Hero[i]->hitPoints <= 0.0f)
+							continue;
+						s32 state = g_Hero[i]->state;
+						if (!(state == HERO_STATE_DEATH || state == HERO_STATE_QUICKSAND_SINK ||
+						      state == HERO_STATE_DROWN || state == HERO_STATE_DEATH_FALL ||
+						      state == HERO_STATE_DEATHSAND_SINK || state == HERO_STATE_LAVA_DEATH ||
+						      state == ({
+							      register s32 code __asm__("$2") = HERO_STATE_ICEWATER_FREEZE;
+							      code;
+						      }) ||
+						      state == ({
+							      register s32 code __asm__("$2") = HERO_STATE_ELECTRIC_DEATH;
+							      code;
+						      }) ||
+						      state == ({
+							      register s32 code __asm__("$2") = HERO_STATE_DEATH_NO_FALL;
+							      code;
+						      }) ||
+						      state == ({
+							      register s32 code __asm__("$2") = HERO_STATE_WAIT_FOR_RESURRECT;
+							      code;
+						      }) ||
+						      GB_VehicleIsHeroInDeadVehicle(g_Hero[i]))) {
+							register s32 sentinel __asm__("$2") = -1;
+							if (winningPlayer != sentinel) {
+								winningPlayer = -1;
+								tie = true;
 								break;
 							}
-							winningPlayer=i;
-							tie=false;
+							winningPlayer = i;
+							tie = false;
 						}
 					}
 				}
-				if(!tie)mpGameOverData.winningPlayer=winningPlayer;
-				else{
-					mpGameOverData.winningPlayer=-1;
-					if(g_GameControllerData.numStartPlayers>1 && players<2)g_GameControllerData.gameEndReason=1;
-					else g_GameControllerData.gameEndReason=8;
+				if (!tie)
+					mpGameOverData.winningPlayer = winningPlayer;
+				else {
+					mpGameOverData.winningPlayer = -1;
+					if (g_GameControllerData.numStartPlayers > 1 && players < 2)
+						g_GameControllerData.gameEndReason = 1;
+					else
+						g_GameControllerData.gameEndReason = 8;
 				}
-			}else if(g_NW_GameOptions->gameFlags[0x22] && !g_NW_GameOptions->gameFlags[0x32]){
-				s32 bestTeam=-1,bestScore=-1000,bestDeaths=-1000;
-				bool tie=false;
-				for(s32 t=0;t<10;t++){
-					s32 kills=0,deaths=0;
-					for(s32 p=0;p<10;p++){
-						if(TEAM_MEMBER(p,t)){
-							kills+=mpGameOverData.playerKills[p]-mpGameOverData.suicides[p];
-							deaths+=mpGameOverData.playerDeaths[p];
+			} else if (g_NW_GameOptions->gameFlags[0x22] && !g_NW_GameOptions->gameFlags[0x32]) {
+				s32 bestTeam = -1, bestScore = -1000, bestDeaths = -1000;
+				bool tie = false;
+				for (s32 t = 0; t < 10; t++) {
+					s32 kills = 0, deaths = 0;
+					for (s32 p = 0; p < 10; p++) {
+						if (TEAM_MEMBER(p, t)) {
+							kills += mpGameOverData.playerKills[p] - mpGameOverData.suicides[p];
+							deaths += mpGameOverData.playerDeaths[p];
 						}
 					}
-					if(kills>bestScore || (kills==bestScore && deaths<bestDeaths)){
-						bestScore=kills;
-						bestDeaths=deaths;
-						bestTeam=t;
-						tie=false;
-					}else if(kills==bestScore && deaths==bestDeaths)tie=true;
+					if (kills > bestScore || (kills == bestScore && deaths < bestDeaths)) {
+						bestScore = kills;
+						bestDeaths = deaths;
+						bestTeam = t;
+						tie = false;
+					} else if (kills == bestScore && deaths == bestDeaths)
+						tie = true;
 				}
-				if(!tie)mpGameOverData.winningTeam=bestTeam;
-				else{
-					mpGameOverData.winningTeam=-1;
-					g_GameControllerData.gameEndReason=2;
+				if (!tie)
+					mpGameOverData.winningTeam = bestTeam;
+				else {
+					mpGameOverData.winningTeam = -1;
+					g_GameControllerData.gameEndReason = 2;
 				}
-			}else{
-				register s32 bestPlayer __asm__("$9")=-1; register s32 bestScore __asm__("$8")=-1000;
-				register s32 tie __asm__("$14")=0;
-				for(s32 i=0;i<10;i++){
-					if(g_NW_GameSettings->playerClients[i]==0xff)continue;
-					register s32 idx __asm__("$6")=i<<1;s32 score=mpGameOverData.playerKills[i]-mpGameOverData.suicides[i];
-					if(score>bestScore || (score==bestScore && *(s16*)((u8*)mpGameOverData.playerDeaths+idx)<mpGameOverData.playerDeaths[bestPlayer])){
-						bestScore=score;
-						bestPlayer=i;
-						tie=false;
-					}else if(score==bestScore && *(s16*)((u8*)mpGameOverData.playerDeaths+idx)==mpGameOverData.playerDeaths[bestPlayer])tie=true;
+			} else {
+				register s32 bestPlayer __asm__("$9") = -1;
+				register s32 bestScore __asm__("$8") = -1000;
+				register s32 tie __asm__("$14") = 0;
+				for (s32 i = 0; i < 10; i++) {
+					if (g_NW_GameSettings->playerClients[i] == 0xff)
+						continue;
+					// Keep the byte offset used by the retail halfword lookup.
+					u32 deathOffset = i * sizeof(s16);
+					s32 score = mpGameOverData.playerKills[i] - mpGameOverData.suicides[i];
+					if (score > bestScore || (score == bestScore && mpGameOverData.playerDeaths[deathOffset / sizeof(s16)] <
+					    mpGameOverData.playerDeaths[bestPlayer])) {
+						bestScore = score;
+						bestPlayer = i;
+						tie = false;
+					} else if (score == bestScore && mpGameOverData.playerDeaths[deathOffset / sizeof(s16)] ==
+					    mpGameOverData.playerDeaths[bestPlayer])
+						tie = true;
 				}
-				if(!tie){
-					if(!g_NW_GameOptions->gameFlags[0x32])mpGameOverData.winningTeam=mpGameOverData.playerTeams[bestPlayer];
-					mpGameOverData.winningPlayer=bestPlayer;
-				}else{
-					mpGameOverData.winningTeam=-1;
-					mpGameOverData.winningPlayer=-1;
-					g_GameControllerData.gameEndReason=2;
-				}
-			}
-		}else if(g_NW_GameOptions->gameFlags[0x1a] || gameType==1){
-			s32 best=0,winner=-1;
-			bool tie=false;
-			for(s32 i=0;i<10;i++){
-				s32 score=g_GameControllerData.teamStats.flagCaptureCounts[i];
-				if(score>best){
-					best=score;
-					winner=i;
-					tie=false;
-				}else if(score==best){
-					winner=-1;
-					tie=true;
+				if (!tie) {
+					if (!g_NW_GameOptions->gameFlags[0x32])
+						mpGameOverData.winningTeam = mpGameOverData.playerTeams[bestPlayer];
+					mpGameOverData.winningPlayer = bestPlayer;
+				} else {
+					mpGameOverData.winningTeam = -1;
+					mpGameOverData.winningPlayer = -1;
+					g_GameControllerData.gameEndReason = 2;
 				}
 			}
-			if(!tie)mpGameOverData.winningTeam=winner;
-			else{
-				mpGameOverData.winningTeam=-1;
-				g_GameControllerData.gameEndReason=5;
-			}
-		}else if(g_NW_GameOptions->gameFlags[0x1b] || ((u8 *)g_NW_GameOptions->gameFlags)[0x1c] || !gameType){
-			if(((u8 *)g_NW_GameOptions->gameFlags)[0x1c]){
-			s32 best=0,winner=-1;
-			bool tie=false;
-			for(s32 i=0;i<g_GameControllerData.numTeams;i++){
-				s32 score=g_GameControllerData.teamStats.numNodesOwned[i];
-				if(score>best){
-					best=score;
-					winner=i;
-					tie=false;
-				}else if(score==best){
-					winner=-1;
-					tie=true;
+		} else if (g_NW_GameOptions->gameFlags[0x1a] || gameType == 1) {
+			s32 best = 0, winner = -1;
+			bool tie = false;
+			for (s32 i = 0; i < 10; i++) {
+				s32 score = g_GameControllerData.teamStats.flagCaptureCounts[i];
+				if (score > best) {
+					best = score;
+					winner = i;
+					tie = false;
+				} else if (score == best) {
+					winner = -1;
+					tie = true;
 				}
 			}
-			if(!tie)mpGameOverData.winningTeam=winner;
-			else{
-				mpGameOverData.winningTeam=-1;
-				g_GameControllerData.gameEndReason=6;
+			if (!tie)
+				mpGameOverData.winningTeam = winner;
+			else {
+				mpGameOverData.winningTeam = -1;
+				g_GameControllerData.gameEndReason = 5;
 			}
-			}else{
-			s32 best=0,winner=-1;
-			bool tie=false;
-			for(s32 i=0;i<g_GameControllerData.numTeams;i++){
-				s32 score=g_GameControllerData.teamStats.teamTicketScore[i];
-				if(score>best){
-					best=score;
-					winner=i;
-					tie=false;
-				}else if(score==best){
-					winner=-1;
-					tie=true;
+		} else if (g_NW_GameOptions->gameFlags[0x1b] || ((u8 *)g_NW_GameOptions->gameFlags)[0x1c] || !gameType) {
+			if (((u8 *)g_NW_GameOptions->gameFlags)[0x1c]) {
+				s32 best = 0, winner = -1;
+				bool tie = false;
+				for (s32 i = 0; i < g_GameControllerData.numTeams; i++) {
+					s32 score = g_GameControllerData.teamStats.numNodesOwned[i];
+					if (score > best) {
+						best = score;
+						winner = i;
+						tie = false;
+					} else if (score == best) {
+						winner = -1;
+						tie = true;
+					}
+				}
+				if (!tie)
+					mpGameOverData.winningTeam = winner;
+				else {
+					mpGameOverData.winningTeam = -1;
+					g_GameControllerData.gameEndReason = 6;
+				}
+			} else {
+				s32 best = 0, winner = -1;
+				bool tie = false;
+				for (s32 i = 0; i < g_GameControllerData.numTeams; i++) {
+					s32 score = g_GameControllerData.teamStats.teamTicketScore[i];
+					if (score > best) {
+						best = score;
+						winner = i;
+						tie = false;
+					} else if (score == best) {
+						winner = -1;
+						tie = true;
+					}
+				}
+				if (!tie)
+					mpGameOverData.winningTeam = winner;
+				else {
+					mpGameOverData.winningTeam = -1;
+					g_GameControllerData.gameEndReason = 4;
 				}
 			}
-			if(!tie)mpGameOverData.winningTeam=winner;
-			else{
-				mpGameOverData.winningTeam=-1;
-				g_GameControllerData.gameEndReason=4;
-			}
-			}
-		}else if(g_NW_GameOptions->gameFlags[0x1d] || gameType==3){
-			if(g_NW_GameOptions->gameFlags[0x22]){
-			s32 best=0,winner=-1;
-			bool tie=false;
-			for(s32 i=0;i<10;i++){
-				s32 score=0;
-				for(s32 p=0;p<10;p++)if(TEAM_MEMBER(p,i))score+=(s32)g_GameControllerData.playerStats.internalKingHillHoldTime[p];
-				if(score>best){
-					best=score;
-					winner=i;
-					tie=false;
-				}else if(score==best){
-					winner=-1;
-					tie=true;
+		} else if (g_NW_GameOptions->gameFlags[0x1d] || gameType == 3) {
+			if (g_NW_GameOptions->gameFlags[0x22]) {
+				s32 best = 0, winner = -1;
+				bool tie = false;
+				for (s32 i = 0; i < 10; i++) {
+					s32 score = 0;
+					for (s32 p = 0; p < 10; p++)
+						if (TEAM_MEMBER(p, i))
+							score += (s32)g_GameControllerData.playerStats.internalKingHillHoldTime[p];
+					if (score > best) {
+						best = score;
+						winner = i;
+						tie = false;
+					} else if (score == best) {
+						winner = -1;
+						tie = true;
+					}
 				}
-			}
-			if(!tie)mpGameOverData.winningTeam=winner;
-			else{
-				mpGameOverData.winningTeam=-1;
-				g_GameControllerData.gameEndReason=7;
-			}
-			}else{
-			s32 best=0,winner=-1;
-			bool tie=false;
-			for(s32 i=0;i<10;i++){
-				if(g_NW_GameSettings->playerClients[i]==0xff || !g_Hero[i])continue;
-				s32 score=(s32)g_GameControllerData.playerStats.internalKingHillHoldTime[i];
-				if(score>best){
-					best=score;
-					winner=i;
-					tie=false;
-				}else if(score==best){
-					winner=-1;
-					tie=true;
+				if (!tie)
+					mpGameOverData.winningTeam = winner;
+				else {
+					mpGameOverData.winningTeam = -1;
+					g_GameControllerData.gameEndReason = 7;
 				}
-			}
-			if(!tie)mpGameOverData.winningPlayer=winner;
-			else{
-				mpGameOverData.winningPlayer=-1;
-				g_GameControllerData.gameEndReason=7;
-			}
+			} else {
+				s32 best = 0, winner = -1;
+				bool tie = false;
+				for (s32 i = 0; i < 10; i++) {
+					if (g_NW_GameSettings->playerClients[i] == 0xff || !g_Hero[i])
+						continue;
+					s32 score = (s32)g_GameControllerData.playerStats.internalKingHillHoldTime[i];
+					if (score > best) {
+						best = score;
+						winner = i;
+						tie = false;
+					} else if (score == best) {
+						winner = -1;
+						tie = true;
+					}
+				}
+				if (!tie)
+					mpGameOverData.winningPlayer = winner;
+				else {
+					mpGameOverData.winningPlayer = -1;
+					g_GameControllerData.gameEndReason = 7;
+				}
 			}
 		}
-		mpGameOverData.gameEndReason=g_GameControllerData.gameEndReason;
+		mpGameOverData.gameEndReason = g_GameControllerData.gameEndReason;
+	} break;
+	case 2 ... 9: {
+		register s32 winningPlayer __asm__("$3") = static_cast<volatile s32 &>(g_GameControllerData.winningPlayer);
+		s32 winningTeam = static_cast<volatile s32 &>(g_GameControllerData.winningTeam);
+		mpGameOverData.winningPlayer = winningPlayer;
+		mpGameOverData.winningTeam = winningTeam;
+	} break;
 	}
-	break;
-	case 2 ... 9:
-		mpGameOverData.winningTeam=g_GameControllerData.winningTeam;
-		mpGameOverData.winningPlayer=g_GameControllerData.winningPlayer;
-	break;
-	}
-	RegisterDrawFunction(pRegistered_FontDraws,(void (*)(MobyInstance *))GB_DisplayGameOverMsg,GB_GetLocalHeroFromSlot(0)->pMoby);
-	Hero *pLoopHero;
-	for(s32 i=0;pLoopHero=g_Hero[i],i<10;i++){
-		if(pLoopHero){
-			if(mpGameOverData.winningPlayer!=-1){
-				if(pLoopHero->mpIndex!=mpGameOverData.winningPlayer)pLoopHero->timers.explodeTimer=180;
-			}else if(mpGameOverData.winningTeam!=-1 && pLoopHero->mpTeam!=mpGameOverData.winningTeam)
-				pLoopHero->timers.explodeTimer=180;
+	RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayGameOverMsg,
+	                     GB_GetLocalHeroFromSlot(0)->pMoby);
+	u32 cursor = (u32)g_Hero;
+	s32 remaining = 9;
+	Hero *pLoopHero = g_Hero[0];
+	do {
+		if (pLoopHero) {
+			if (mpGameOverData.winningPlayer != -1) {
+				if (pLoopHero->mpIndex != mpGameOverData.winningPlayer)
+					pLoopHero->timers.explodeTimer = 180;
+			} else if (mpGameOverData.winningTeam != -1 && pLoopHero->mpTeam != mpGameOverData.winningTeam) {
+				pLoopHero->timers.explodeTimer = 180;
+			}
 		}
-	}
+		// The retail branch delay slot preloads the next word even on exit.
+		// The final read is the first word of ObjectList and is discarded.
+		cursor += sizeof(Hero *);
+		__builtin_memcpy(&pLoopHero, (const u32 *)cursor, sizeof(pLoopHero));
+	} while (--remaining >= 0);
 	Help_Kill();
 	Help_Reset();
 }
 #undef TEAM_MEMBER
-#else // GUBER_DRAFT_GAME_CONTROLLER_END_GAME
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", FUN_00544548);
-#endif
 
 s32 CollSphere_Fix(vec4 *, float, s32, MobyInstance *) __asm__("CollSphere_Fix");
 s32 CollLine_Fix(vec4 *, vec4 *, s32, MobyInstance *, s32) __asm__("CollLine_Fix");
@@ -1664,99 +1871,31 @@ GAME_SECTION(GB_GetRandomFirstRez) s32 GB_GetRandomFirstRez(Hero *pHero, s32 *re
 	return whichPt;
 }
 
-#ifdef GUBER_DRAFT_GET_RESURRECTION_SPOT
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
+#include "HeroMath.h"
 #include "../mathutil.h"
 extern MathUtilities D_222010;
 extern MobyInstance *MobyInstances, *MobyInstanceChain;
 extern vec4 CollOutput[];
-extern float D_220E50 GAME_GP_DATA;
+float D_220E50 __asm__("D_220E50") GAME_GP_DATA = 0;
 extern u8 Paths[];
 float MB_randRange(float,float) __asm__("MB_randRange");
 float FastArcTan(float,float) __asm__("FastArcTan");
 void GB_GetResurrectionSpot(Hero *, vec4 &, vec4f &, bool) __asm__("GB_GetResurrectionSpot");
 
-static inline float spotDistance(s128 a, s128 b, volatile s128 *temp, bool root)
-{
-	register s128 diff __asm__("vf1") = a;
-	register s128 center __asm__("vf2") = b;
-	register s128 one __asm__("vf3");
-	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
-	VU0_OP("vsub.xyz %0, %0, %1" : "+j"(diff) : "j"(center));
-	VU0_OP("vmul.xyzw %0, %0, %0" : "+j"(diff));
-	VU0_OP("vadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(diff) : "j"(one));
-	if (root) {
-		VU0_ASM("vsqrt Q,%0x" : : "j"(diff));
-		temp[0] = diff;
-		VU0_ASM("vwaitq\n\tvaddq.xyzw %0,vf0,Q" : "=j"(diff));
-		temp[1] = diff;
-	} else
-		temp[0] = diff;
-	return vecLowFloat(diff);
-}
-
-static inline s128 spotNormalize(s128 v, float dist, volatile s128 *temp)
-{
-	register s128 original __asm__("vf5") = v;
-	register s128 scale __asm__("vf3") = (s128)floatBits(dist);
-	register s128 one __asm__("vf2");
-	register s128 sq __asm__("vf1");
-	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
-	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(original));
-	VU0_OP("vadday.x ACC,%1,%1y\n\tvmaddz.x %0,%0,%1z":"+j"(one):"j"(sq));
-	VU0_ASM("vrsqrt Q,%0x,%1x" : : "j"(scale),"j"(one));
-	s64 length = (s64)one;
-	*temp = one;
-	if (length) {
-		VU0_ASM("vwaitq\n\tvmove.xyzw %0,%1\n\tvmulq.xyz %0,%0,Q":"=j"(one):"j"(original));
-	} else {
-		VU0_ASM("vsub.xyz %0,vf0,vf0":"=j"(one));
-	}
-	return one;
-}
-
-static inline s128 spotSinCos(float angle)
-{
-	register s128 sc __asm__("vf15");
-	s32 angleBits;
-	FLOAT_BITS_ORDERED(angleBits, angle);
-	VU0_ASM("qmtc2.ni %1,%0":"=j"(sc):"r"(angleBits));
-	s128 out;
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0,%1":"=r"(out),"+j"(sc):"i"(VU0_SIN_COS));
-	return out;
-}
-
 static inline float spotY(s128 v)
 {
-	s128 y;
-	MMI_OP("prot3w %0,%1":"=r"(y):"r"(v));
-	return vecLowFloat(y);
+	return vecLowFloat(wordsYzxFree(v));
 }
 
-static inline s128 spotRow(float x, float y, float z)
+static inline void addSpotOffset(vec4 &pos, s128 delta)
 {
-	register s128 lo __asm__("$2");
-	register s128 hi __asm__("$10");
-	s128 row;
-	MMI_OP("pextlw %0,%1,%2":"=r"(lo):"r"(floatBits(y)),"r"(floatBits(x)));
-	s32 zero;
-	FLOAT_BITS_ORDERED(zero,0.0f);
-	MMI_OP("pextlw %0,%1,%2":"=r"(hi):"r"(zero),"r"(floatBits(z)));
-	MMI_OP("pcpyld %0,%1,%2":"=r"(row):"r"(hi),"r"(lo));
-	return row;
-}
-
-static inline void addSpotOffset(vec4 &pos, s128 delta, bool raise)
-{
-	register s128 p __asm__("vf1") = pos.v;
-	register s128 d __asm__("vf2") = delta;
-	VU0_OP("vadd.xyz %0,%0,%1":"+j"(p):"j"(d));
+	s128 p = pos.v;
+	s128 d = vecFromBitsFree(delta);
+	p = vecAdd3Free(p, d);
 	*(volatile s128 *)&pos = p;
-	if (raise) {
-		register s128 lift __asm__("vf3") = 0x3fc00000;
-		VU0_OP("vaddx.z %0,%0,%1x":"+j"(p):"j"(lift));
-		pos.v = p;
-	}
+	s128 lift = vecFromBitsFree(0x3fc00000);
+	p = vecAddZ(p, lift);
+	pos.v = p;
 }
 
 GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec4 &point, vec4f &rotation, bool first)
@@ -1773,9 +1912,12 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 				/* 0x220 */ s32 picks[64];
 			} ranking;
 			/* 0x000 */ struct {
-				/* 0x000 */ volatile vec4f rotation;
+				/* 0x000 */ vec4f rotation;
 				/* 0x010 */ volatile s128 matrix[3];
-				/* 0x040 */ volatile s128 length;
+				/* 0x040 */ union {
+					/* 0x00 */ volatile float trig[4];
+					/* 0x00 */ volatile s128 length;
+				};
 			} node;
 			/* 0x000 */ volatile s128 length;
 		} work;
@@ -1788,19 +1930,16 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		/* 0x360 */ volatile s128 direction;
 	} spawnFrame_t;
 	spawnFrame_t frame;
+	s32 *selectedPoint;
 	frame.rotation = &rotation;
 
-
 	register s32 friendlyNodeCount __asm__("$19") = 0;
-	register s32 whichPt __asm__("$20") = -1;
-	register s32 *resurrectionPts __asm__("$21") = 0;
+	s32 whichPt = -1;
+	s32 *resurrectionPts = 0;
 	s32 playerRespawnType = g_NW_GameOptions->gameFlags[0x25];
-	register float furthest __asm__("$f20") = 0;
+	float furthest = 0;
 	frame.nodePoints = 0;
 	frame.friendly = 0;
-
-
-
 
 #define BASE_DATA (g_GameControllerData.allYourBaseGameData)
 #define DM_DATA (g_GameControllerData.deathMatchGameData)
@@ -1808,21 +1947,34 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 	case 0:
 	case 1:
 	case 2:
-		if (pHero->mpTeam == 0) resurrectionPts = BASE_DATA->team1_spawnPts;
-		else if (pHero->mpTeam == 1) { register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA; resurrectionPts = data->team2_spawnPts; }
-		else if (pHero->mpTeam == 2) { register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA; resurrectionPts = data->team3_spawnPts; }
-		else if (pHero->mpTeam == 3) { register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA; resurrectionPts = data->team4_spawnPts; }
-		{ register s32 *pt __asm__("$3") = BASE_DATA->nodeResurrectionPts; frame.nodePoints = pt; }
+		if (pHero->mpTeam == 0) {
+			resurrectionPts = BASE_DATA->team1_spawnPts;
+		} else if (pHero->mpTeam == 1) {
+			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			resurrectionPts = data->team2_spawnPts;
+		} else if (pHero->mpTeam == 2) {
+			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			resurrectionPts = data->team3_spawnPts;
+		} else if (pHero->mpTeam == 3) {
+			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			resurrectionPts = data->team4_spawnPts;
+		}
+		{
+			register s32 *pt __asm__("$3") = BASE_DATA->nodeResurrectionPts;
+			frame.nodePoints = pt;
+		}
 		if (playerRespawnType == 0) {
 			if (pHero->isLocal) {
-
-				for (MobyInstance *node = MobyInstanceChain; node; node = node->pChain) {
+				for (register MobyInstance *node __asm__("$16") = MobyInstanceChain; node; node = node->pChain) {
 					if (node->oClass == 0x2075 && *((u8 *)node->pVar + 0x2e4) == pHero->mpTeam) {
-						register MobyInstance *selected __asm__("$5") = MB_rand(++friendlyNodeCount) == 0 ? node : frame.friendly; frame.friendly = selected;
+						register MobyInstance *selected __asm__("$5") =
+						    MB_rand(++friendlyNodeCount) == 0 ? node : frame.friendly;
+						frame.friendly = selected;
 					}
 				}
 			}
-			if (playerRespawnType == 0 && !firstRez && pHero->isLocal && !((LocalHero *)pHero)->pRespawnDest && !friendlyNodeCount) {
+			if (playerRespawnType == 0 && !firstRez && pHero->isLocal && !((LocalHero *)pHero)->pRespawnDest &&
+			    !friendlyNodeCount) {
 				playerRespawnType = 3;
 				resurrectionPts = DM_DATA->resurrectionPts;
 			}
@@ -1833,7 +1985,10 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		break;
 	default:
 		resurrectionPts = BASE_DATA->team1_spawnPts;
-		{ register s32 *pt __asm__("$7") = BASE_DATA->nodeResurrectionPts; frame.nodePoints = pt; }
+		{
+			register s32 *pt __asm__("$7") = BASE_DATA->nodeResurrectionPts;
+			frame.nodePoints = pt;
+		}
 		break;
 	}
 	if (playerRespawnType == 3) {
@@ -1850,109 +2005,354 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			}
 			whichPt = resurrectionPts[i];
 		} else {
-
-
-
-
 			memset(frame.work.ranking.score, 0, sizeof(frame.work.ranking.score));
-			for (register s32 j __asm__("$6") = 0; j < 10; ++j) {
-				if (!g_Hero[j]) continue;
+			register Hero **all __asm__("$9") = g_Hero;
+			register Hero **players __asm__("$11") = all;
+			for (register s32 j __asm__("$6") = 0; j < 10; ++j, ++all, ++players) {
+				if (!*all)
+					continue;
+				Cuboid *cubes = Cuboids;
+				s32 absent = -1;
+				Hero **current = players;
+				s128 unit = vecOneFree();
+				float *sp = frame.work.ranking.score;
 				s32 *pt = resurrectionPts;
-				for (register float *sp __asm__("$4") = frame.work.ranking.score; sp < frame.work.ranking.score + 64; ++sp, ++pt) {
-					if ((*pt) == -1) continue;
-					float d = spotDistance(g_Hero[j]->pos.v, Cuboids[(*pt)].pos.v, frame.work.ranking.temp, true);
-					float decay;
-					if (d >= 40.0f) decay = (d - 40.0f) * (d - 40.0f) * (1.0f / 16384.0f);
-					else decay = (d - 40.0f) * (d - 40.0f) * (1.0f / 256.0f);
-					(*sp) += (1.0f - decay) * 1000.0f;
-				}
+				float *end = frame.work.ranking.score + 64;
+				do {
+					if (*pt != absent) {
+						register s128 diff __asm__("vf1") = (*current)->pos.v;
+						diff = vecSub3Free(diff, cubes[*pt].pos.v);
+						diff = vecSquareSelfFree(diff);
+						diff = accAddZSelfFree(diff, unit, accSum2Free(diff));
+						qSqrt(diff);
+						frame.work.ranking.temp[0] = diff;
+						qWait();
+						diff = qRead();
+						float range = 40.0f;
+						float d = vecLowFloatOrdered(diff);
+						(s128 &)frame.work.ranking.temp[1] = diff;
+						if (d >= range)
+							*sp += (1.0f - (d - range) * (d - range) * (1.0f / 16384.0f)) * 1000.0f;
+						else
+							*sp += (1.0f - (d - range) * (d - range) * (1.0f / 256.0f)) * 1000.0f;
+					}
+					++sp;
+					++pt;
+				} while ((s32)sp < (s32)end);
 			}
-			for (s32 j = 0; j < 10; ++j) {
-				if (j == pHero->mpIndex) continue;
-				s16 *mines = (s16 *)(Paths + 0x3f8 + j * 0x80);
-				for (s32 k = 1; k <= mines[0]; ++k) {
-					MobyInstance *mine = &MobyInstances[mines[k]];
-					if (!mine) continue;
-					for (s32 i = 0; i < 64; ++i) {
-						if (resurrectionPts[i] == -1) continue;
-						if (spotDistance(mine->pos.v, Cuboids[resurrectionPts[i]].pos.v, frame.work.ranking.temp, true) < 4.0f)
-							frame.work.ranking.score[i] += -1000.0f;
+			float *bestScores = frame.work.ranking.top;
+			s32 *bestPicks = frame.work.ranking.picks;
+			u8 *table = Paths;
+			register u8 *rows __asm__("$16") = table + 0x3f8;
+			register s32 self __asm__("$15") = pHero->mpIndex;
+			register s32 j __asm__("$6") = 0;
+			do {
+				s32 nextPlayer = j + 1;
+				if (j != self) {
+					register s32 row __asm__("$4") = j * 0x80;
+					register s32 k __asm__("$5") = 1;
+					s32 stride = row;
+					s32 n = *(s16 *)(row + (u32)rows);
+					if (n > 0) {
+						u8 *base = table + 0x3f8;
+						MobyInstance *objects = MobyInstances;
+						Cuboid *boxes = Cuboids;
+						do {
+							register MobyInstance *mine __asm__("$3") = &objects[*(s16 *)(k * 2 + row + (u32)base)];
+							register s32 next __asm__("$8") = k + 1;
+							if (mine) {
+								register s32 i __asm__("$5") = 0;
+								s32 absent = -1;
+								register Cuboid *cubeBase __asm__("$7") = boxes;
+								s128 unit = vecOneFree();
+								float *sp = frame.work.ranking.score;
+								s32 *pt = resurrectionPts;
+								for (; i < 64; ++i, ++sp, ++pt) {
+									if (*pt == absent)
+										continue;
+									register s128 diff __asm__("vf1") = mine->pos.v;
+									diff = vecSub3Free(diff, cubeBase[*pt].pos.v);
+									diff = vecSquareSelfFree(diff);
+									diff = accAddZSelfFree(diff, unit, accSum2Free(diff));
+									qSqrt(diff);
+									frame.work.ranking.temp[0] = diff;
+									qWait();
+									diff = qRead();
+									float d = vecLowFloatOrdered(diff);
+									(s128 &)frame.work.ranking.temp[1] = diff;
+									if (d < 4.0f)
+										*sp += -1000.0f;
+								}
+							}
+							row = stride;
+							k = next;
+						} while (k <= *(s16 *)(row + (u32)base));
 					}
 				}
-			}
-			if (g_NW_GameSettings->gameRules == 1) {
-				for (s32 i = 0; i < 64; ++i) {
-					if (resurrectionPts[i] == -1) continue;
-					for (s32 j = 0; j < 3; ++j) {
-						if (pHero->mpTeam != 0 && resurrectionPts[i] == BASE_DATA->team1_spawnPts[j]) frame.work.ranking.score[i] = 0.0f;
-						if (pHero->mpTeam != 1 && resurrectionPts[i] == BASE_DATA->team2_spawnPts[j]) frame.work.ranking.score[i] = 0.0f;
-						if (pHero->mpTeam != 2 && resurrectionPts[i] == BASE_DATA->team3_spawnPts[j]) frame.work.ranking.score[i] = 0.0f;
-						if (pHero->mpTeam != 3 && resurrectionPts[i] == BASE_DATA->team4_spawnPts[j]) frame.work.ranking.score[i] = 0.0f;
-					}
-				}
-			}
-			for (s32 i = 0; i < 64; ++i) {
-				frame.work.ranking.top[i] = -1000000.0f;
-				frame.work.ranking.picks[i] = -1;
-			}
-			for (s32 i = 0; i < 64; ++i) {
-				for (s32 j = 0; j < DM_DATA->smartSpawnPts; ++j) {
-					if (resurrectionPts[i] != -1 && frame.work.ranking.score[i] > frame.work.ranking.top[j]) {
-						for (s32 k = DM_DATA->smartSpawnPts - 1; k >= j + 1; --k) {
-							frame.work.ranking.top[k] = frame.work.ranking.top[k - 1];
-							frame.work.ranking.picks[k] = frame.work.ranking.picks[k - 1];
+				j = nextPlayer;
+			} while (j < 10);
+			if ((u8)g_NW_GameSettings->gameRules == 1) {
+				register s32 absent __asm__("$20") = -1;
+				register float *sp __asm__("$11") = frame.work.ranking.score;
+				register s32 *pt __asm__("$9") = resurrectionPts;
+				s32 *last = resurrectionPts + 64;
+				do {
+					if (*pt != absent) {
+						s32 team = pHero->mpTeam;
+						s32 j = 0;
+						s32 *curPt = pt;
+						GameData *data = &g_GameControllerData;
+						float *curScore = sp;
+						for (; j < 3; ++j) {
+							if (team != 0 && *curPt == data->allYourBaseGameData->team1_spawnPts[j])
+								*curScore = 0.0f;
+							if (pHero->mpTeam != 1 && *curPt == data->allYourBaseGameData->team2_spawnPts[j])
+								*curScore = 0.0f;
+							if (pHero->mpTeam != 2 && *curPt == data->allYourBaseGameData->team3_spawnPts[j])
+								*curScore = 0.0f;
+							if (pHero->mpTeam != 3 && *curPt == data->allYourBaseGameData->team4_spawnPts[j])
+								*curScore = 0.0f;
 						}
-						frame.work.ranking.top[j] = frame.work.ranking.score[i];
-						frame.work.ranking.picks[j] = resurrectionPts[i];
-						break;
 					}
-				}
+					++pt;
+					++sp;
+				} while ((s32)pt < (s32)last);
 			}
+			{
+				register s32 empty __asm__("$4") = -1;
+				s32 *picks = bestPicks;
+				float *top = bestScores;
+				s32 left = 63;
+				do {
+					*top++ = -1000000.0f;
+					*picks++ = empty;
+				} while (--left >= 0);
+			}
+			register s32 i __asm__("$5") = 0;
+			__typeof__(DM_DATA) settings = DM_DATA;
+			register float *topCursor __asm__("$19") = bestScores;
+			register s32 *pickCursor __asm__("$16") = bestPicks;
+			do {
+				s32 j = 0;
+				register s32 nextIndex __asm__("$13") = i + 1;
+				if (settings->smartSpawnPts > 0) {
+					register s32 offset __asm__("$2") = i * 4;
+					GameData *data = &g_GameControllerData;
+					register s32 *pt __asm__("$3") = (s32 *)(offset + (u32)resurrectionPts);
+					register float *score __asm__("$4") = (float *)((u32)frame.work.ranking.score + offset);
+					__typeof__(DM_DATA) dm = data->deathMatchGameData;
+					float *sourceScore = score;
+					s32 *sourcePt = pt;
+					s32 absent = -1;
+					s32 *pick = pickCursor;
+					float *top = topCursor;
+					register float *scoreBase __asm__("$10") = bestScores;
+					register s32 *pickBase __asm__("$11") = bestPicks;
+					do {
+						if (*pt != absent && *score > *top) {
+							s32 limit = j + 1;
+							s32 k = data->deathMatchGameData->smartSpawnPts - 1;
+							if (k >= limit) {
+								s32 *dstPick = (s32 *)(k * sizeof(*pickBase) + (u32)pickBase);
+								float *dstScore = (float *)(k * sizeof(*scoreBase) + (u32)scoreBase);
+								do {
+									--k;
+									*dstScore = dstScore[-1];
+									--dstScore;
+									*dstPick = dstPick[-1];
+									--dstPick;
+								} while (k >= limit);
+							}
+							*top = *sourceScore;
+							*pick = *sourcePt;
+							break;
+						}
+						++j;
+						++pick;
+						++top;
+					} while (j < dm->smartSpawnPts);
+				}
+				i = nextIndex;
+			} while (i < 64);
+
 			s32 randPt = MB_rand(DM_DATA->smartSpawnPts);
-			for (register s32 j __asm__("$5") = DM_DATA->smartSpawnPts; j > 0; --j) {}
+			register __typeof__(DM_DATA) ptr __asm__("$2") = DM_DATA;
+			register s32 n __asm__("$2") = ptr->smartSpawnPts;
+			register s32 left __asm__("$5") = n;
+			if (n > 0) {
+				do {
+				} while (--left);
+			}
 			whichPt = frame.work.ranking.picks[randPt];
 		}
 	} else if (playerRespawnType == 0) {
 		if (pHero->isLocal && ((LocalHero *)pHero)->pRespawnDest) {
-			(*where) = ((LocalHero *)pHero)->pRespawnDest->pos;
-			addSpotOffset((*where),D_222010.GetVectorSphere(2.0f,(float)pHero->mpIndex * 6.2831855f * 0.125f,0.0f),true);
-			*(s128 *)&(*frame.rotation) = *(s128 *)&((LocalHero *)pHero)->pRespawnDest->rot;
+			*where = ((LocalHero *)pHero)->pRespawnDest->pos;
+			s128 delta = D_222010.GetVectorSphere(2.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
+			s128 p = where->v;
+			s32 bits = 0x3fc00000;
+			s128 d;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(d) : "r"(delta));
+			p = vecAdd3Free(p, d);
+			register s128 lift __asm__("vf3");
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(lift) : "r"(bits));
+			*(volatile s128 *)where = p;
+			p = vecAddZ(p, lift);
+			where->v = p;
+			register MobyInstance *dest __asm__("$3") = ((LocalHero *)pHero)->pRespawnDest;
+			s128 rotBits = *(s128 *)&dest->rot;
+			register vec4f *outRotation __asm__("$3") = frame.rotation;
+			*(s128 *)outRotation = rotBits;
 			((LocalHero *)pHero)->pRespawnDest = 0;
 			return;
 		}
 		if (pHero->isLocal && frame.friendly) {
+			s32 unitBits, xZero;
+			s128 lo;
+			MMI_ASM("lui %1,0x3f80\n\taddiu %2,$0,0\n\tpextlw %0,%1,%2" : "=r"(lo), "=r"(unitBits), "=r"(xZero));
+			s128 posBits = frame.friendly->pos.v;
+			register s32 wZero __asm__("$6") = fastZeroOrdered();
+			register s32 zZero __asm__("$5") = fastZeroOrdered();
+			register s128 hi __asm__("$2");
+			MMI_ASM("pextlw %0,%1,%2" : "=r"(hi) : "r"(wZero), "r"(zZero));
+			float zero = 0.0f;
+			register s128 eastBits __asm__("$5") = wordsJoinLow(hi, lo);
+			where->v = posBits;
+			register s128 east __asm__("vf4");
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(east) : "r"(eastBits));
+			(s128 &)frame.direction = east;
+			float angle = MB_randRange(zero, 6.282185f);
+			register s32 xb __asm__("$2");
+			FLOAT_BITS_ORDERED(xb, zero);
+			s32 zb;
+			FLOAT_BITS_ORDERED(zb, angle);
+			register s128 yb __asm__("$5");
+			MMI_ASM("por %0,$0,%1" : "=r"(yb) : "r"(xb));
+			s128 sc = vecFromBits(xb);
+			s128 xp = vecSinCos(sc);
+			float distance = 2.0f;
+			sc = vecFromBits(yb);
+			register float sx __asm__("$f5") = vecLowFloatOrdered(xp);
+			s128 yp = vecSinCos(sc);
+			s128 xc = wordsYzx(xp);
+			float sy = vecLowFloatOrdered(yp);
+			sc = vecFromBits(zb);
+			register s128 zp __asm__("$4") = vecSinCos(sc);
+			register float sxsy __asm__("$f4") = sx * sy;
+			s128 zc;
+			MMI_ASM("prot3w %0,%1" : "=&r"(zc) : "r"(zp));
+			register float sz __asm__("$f11") = vecLowFloatOrdered(zp);
+			register float cz __asm__("$f12") = vecLowFloatOrdered(zc);
+			register float cx __asm__("$f7") = vecLowFloatOrdered(xc);
+			frame.work.node.trig[0] = sx;
+			register float cxsy __asm__("$f6") = cx * sy;
+			frame.work.node.trig[0] = sy;
+			s128 yc = wordsYzx(yp);
+			float my = sxsy * sz;
+			register float cy __asm__("$f10") = vecLowFloatOrdered(yc);
+			s32 scaleBits;
+			FLOAT_BITS_ORDERED(scaleBits, distance);
+			float mx = cx * sz;
+			float yy = cx * cz;
+			register s128 scale __asm__("vf3") = vecFromBits(scaleBits);
+			sy = -sy;
+			frame.work.node.trig[1] = cx;
+			float neg = -cz;
+			register s128 dir __asm__("vf4") = frame.direction;
+			sxsy = cz * sxsy;
+			frame.work.node.trig[1] = cy;
+			register float ax __asm__("$f2") = cy * cz;
+			register float ay __asm__("$f1") = cy * sz;
+			register s128 one __asm__("vf2") = vecOne();
+			neg *= sx;
+			frame.work.node.trig[0] = sz;
+			register float nx __asm__("$f13") = sx * sz;
+			float nz = cxsy * sz;
+			frame.work.node.trig[1] = cz;
+			static_cast<volatile float &>(frame.work.node.rotation.x) = 0;
+			static_cast<volatile float &>(frame.work.node.rotation.y) = 0;
+			register s32 zeroX __asm__("$6");
+			FLOAT_BITS_ORDERED(zeroX, zero);
+			register s32 az __asm__("$7");
+			FLOAT_BITS_ORDERED(az, sy);
+			sxsy -= mx;
+			s128 xhi = wordsMergeLow(zeroX, az);
+			yy += my;
+			frame.work.node.rotation.z = angle;
+			cxsy *= cz;
+			frame.work.node.rotation.w = 0;
+			register s32 aby __asm__("$8");
+			FLOAT_BITS_ORDERED(aby, ay);
+			register s32 abx __asm__("$9");
+			FLOAT_BITS_ORDERED(abx, ax);
+			sx = cy * sx;
+			s128 xlo = wordsMergeLowNew(aby, abx);
+			s128 x = wordsJoinLow(xhi, xlo);
+			register s32 bby __asm__("$6");
+			FLOAT_BITS_ORDERED(bby, yy);
+			register s32 bbx __asm__("$7");
+			FLOAT_BITS_ORDERED(bbx, sxsy);
+			s128 row = vecFromBits(x);
+			cxsy += nx;
+			register s128 ylo __asm__("$2") = wordsMergeLow(bby, bbx);
+			neg += nz;
+			accMulX(row, dir);
+			register s32 zeroY __asm__("$8");
+			FLOAT_BITS_ORDERED(zeroY, zero);
+			register s32 bbz __asm__("$9");
+			FLOAT_BITS_ORDERED(bbz, sx);
+			s128 yhi = wordsMergeLow(zeroY, bbz);
+			cx *= cy;
+			s128 y = wordsJoinLow(yhi, ylo);
+			register s32 cby __asm__("$7");
+			FLOAT_BITS_ORDERED(cby, neg);
+			register s32 cbx __asm__("$8");
+			FLOAT_BITS_ORDERED(cbx, cxsy);
+			row = vecFromBits(y);
+			register s128 zlo __asm__("$2") = wordsMergeLow(cby, cbx);
+			register s32 cbz __asm__("$9");
+			FLOAT_BITS_ORDERED(cbz, cx);
+			register s32 zeroZ __asm__("$8");
+			FLOAT_BITS_ORDERED(zeroZ, zero);
+			accMaddY(row, dir);
+			s128 zhi = wordsMergeLow(zeroZ, cbz);
+			frame.work.node.matrix[0] = x;
+			register s128 z __asm__("$3") = wordsJoinLow(zhi, zlo);
+			frame.work.node.matrix[1] = y;
+			row = vecFromBits(z);
+			frame.work.node.matrix[2] = z;
+			accMaddZ(row, dir);
+			dir = accAddW(dir);
+			register s128 sq __asm__("vf1");
+			VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(dir));
+			register s128 original __asm__("vf5") = vecCopy(dir);
+			one = accAddZFree(one, sq, accSum2Free(sq));
+			qRsqrt(scale, one);
+			register s128 length __asm__("$2") = vecToGpr(one);
+			(s128 &)frame.work.node.length = one;
+			if ((s64)length) {
+				qWait();
+				one = original;
+				one = qScale3(one);
+			} else {
+				one = vecClear3Free(dir);
+			}
+			register s32 liftBits __asm__("$2") = 0x3fc00000;
+			s128 base = where->v;
+			base = vecAdd3Free(base, one);
+			vecStore(where->v, base);
+			one = vecFromBitsV0Free(liftBits);
 
-
-
-			(*where) = frame.friendly->pos;
-			register s128 east __asm__("vf4") = spotRow(0,1,0);
-			frame.direction = east;
-			float angle = MB_randRange(0.0f,6.282185f);
-			s128 xp = spotSinCos(0), yp = spotSinCos(0), zp = spotSinCos(angle);
-			float sx = vecLowFloat(xp), cx = spotY(xp);
-			float sy = vecLowFloat(yp), cy = spotY(yp);
-			float sz = vecLowFloat(zp), cz = spotY(zp);
-			frame.work.node.rotation.x = 0; frame.work.node.rotation.y = 0; frame.work.node.rotation.z = angle; frame.work.node.rotation.w = 0;
-			register s128 x __asm__("$5") = spotRow(cy * cz,cy * sz,-sy);
-			register s128 y __asm__("$4") = spotRow(cz * (sx * sy) - cx * sz,cx * cz + sx * sy * sz,cy * sx);
-			register s128 z __asm__("$3") = spotRow(cx * sy * cz + sx * sz,-cz * sx + cx * sy * sz,cx * cy);
-			frame.work.node.matrix[0] = x; frame.work.node.matrix[1] = y; frame.work.node.matrix[2] = z;
-			register s128 dir __asm__("vf4") = frame.rise.v;
-			register s128 row __asm__("vf1") = x;
-			VU0_ASM("vmulax.xyzw ACC,%0,%1x": :"j"(row),"j"(dir));
-			row = y;
-			VU0_ASM("vmadday.xyzw ACC,%0,%1y": :"j"(row),"j"(dir));
-			row = z;
-			VU0_ASM("vmaddaz.xyzw ACC,%1,%0z\n\tvmaddw.xyzw %0,vf0,%0w":"+j"(dir):"j"(row));
-			addSpotOffset((*where),spotNormalize(dir,2.0f,&frame.work.node.length),true);
-			*(volatile s128 *)&frame.work.node.rotation = *(s128 *)&frame.friendly->rot;
+			base = vecAddZFree(base, one);
+			where->v = base;
+			*(s128 *)&frame.work.node.rotation = *(s128 *)&frame.friendly->rot;
 			return;
 		}
 		whichPt = resurrectionPts[(u8)g_NW_GameSettings->teamSpawnPtIdx[pHero->mpTeam]];
 	} else if (playerRespawnType == 1) {
 		if (pHero->isLocal && ((LocalHero *)pHero)->pRespawnDest) {
-			(*where) = ((LocalHero *)pHero)->pRespawnDest->pos;
-			*(s128 *)&(*frame.rotation) = *(s128 *)&((LocalHero *)pHero)->pRespawnDest->rot;
+			*where = ((LocalHero *)pHero)->pRespawnDest->pos;
+			*(s128 *)frame.rotation = *(s128 *)&((LocalHero *)pHero)->pRespawnDest->rot;
 			((LocalHero *)pHero)->pRespawnDest = 0;
 			return;
 		}
@@ -1960,14 +2360,37 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 	} else if (playerRespawnType == 2) {
 		if (firstRez) {
 			typedef MobyInstance *(*getTeamDest_t)(s32);
-			getTeamDest_t *iface = (getTeamDest_t *)MobyGetInterface(0x266e,0,0x18);
+			getTeamDest_t *iface = (getTeamDest_t *)MobyGetInterface(0x266e, 0, 0x18);
 			if (iface && iface[3]) {
 				MobyInstance *dest = iface[3](pHero->mpTeam);
 				if (dest) {
-					(*where) = dest->pos;
-					addSpotOffset((*where),D_222010.GetVectorSphere(2.0f,(float)pHero->mpIndex * 6.2831855f * 0.125f,0.0f),true);
-					*(s128 *)&(*frame.rotation) = *(s128 *)&dest->rot;
-					(*frame.rotation).z = FastArcTan(vecLowFloat((*where).v) - vecLowFloat(dest->pos.v),spotY((*where).v) - spotY(dest->pos.v));
+					*where = dest->pos;
+					s128 delta = D_222010.GetVectorSphere(2.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
+					s128 p = where->v;
+					s32 bits = 0x3fc00000;
+					s128 d;
+					VU0_ASM("qmtc2.ni %1,%0" : "=j"(d) : "r"(delta));
+					p = vecAdd3Free(p, d);
+					s128 lift;
+					VU0_ASM("qmtc2.ni %1,%0" : "=j"(lift) : "r"(bits));
+					*(volatile s128 *)where = p;
+					p = vecAddZ(p, lift);
+					where->v = p;
+					s128 rot = *(s128 *)&dest->rot;
+					*(s128 *)frame.rotation = rot;
+					register s128 pos __asm__("$3") = where->v;
+					register s128 origin __asm__("$2") = dest->pos.v;
+					s128 py;
+					MMI_ASM("prot3w %0,%1" : "=&r"(py) : "r"(pos));
+					float y = vecLowFloat(py);
+					s128 oy;
+					MMI_ASM("prot3w %0,%1" : "=&r"(oy) : "r"(origin));
+					float dy = vecLowFloat(oy);
+					float x = vecLowFloat(pos);
+					float dx = vecLowFloat(origin);
+					float heading = FastArcTan(x - dx, y - dy);
+					register vec4f *angles __asm__("$4") = frame.rotation;
+					angles->z = heading;
 					return;
 				}
 			}
@@ -1976,111 +2399,181 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 	} else if (pHero->pNetPlayer) {
 		s32 i = pHero->pNetPlayer->homeBaseIndex;
 		if (i != -1) {
-			if (pHero->mpTeam == BASE_DATA->baseTeam[i]) whichPt = resurrectionPts[i];
+			GameData *data = &g_GameControllerData;
+			if (static_cast<volatile s32 &>(pHero->mpTeam) ==
+			    static_cast<__typeof__(BASE_DATA) volatile &>(data->allYourBaseGameData)->baseTeam[i]) {
+				selectedPoint = (s32 *)(i * sizeof(s32) + (u32)resurrectionPts);
+				goto selectPoint;
+			}
 		} else {
-			i = pHero->pNetPlayer->homeNodeIndex;
-			if (i != -1 && pHero->mpTeam == BASE_DATA->nodeTeam[i]) whichPt = frame.nodePoints[i];
-		}
-	}
-	if (whichPt == -1) {
-		for (s32 i = 0; i < 64; ++i) {
-			if (DM_DATA->resurrectionPts[i] == -1) continue;
-			float subfurthest = 0;
-			s128 center = Cuboids[DM_DATA->resurrectionPts[i]].pos.v;
-			for (s32 j = 0; j < 10; ++j) {
-				Hero *other = g_Hero[j];
-				if (other && other != pHero) {
-
-					float d = spotDistance(other->pos.v,center,&frame.work.length,false);
-					if (subfurthest < d) subfurthest = d;
+			s32 node = pHero->pNetPlayer->homeNodeIndex;
+			if (node != -1) {
+				if (pHero->mpTeam == BASE_DATA->nodeTeam[node]) {
+					register s32 *points __asm__("$7") = frame.nodePoints;
+					selectedPoint = (s32 *)(node * sizeof(s32) + (u32)points);
+					goto selectPoint;
 				}
 			}
-			if (furthest < subfurthest || whichPt == -1) {
-				whichPt = DM_DATA->resurrectionPts[i];
-				furthest = subfurthest;
+		}
+	}
+	goto afterSelect;
+selectPoint:
+	whichPt = *selectedPoint;
+afterSelect:
+	if (whichPt == -1) {
+		resurrectionPts = DM_DATA->resurrectionPts;
+		Cuboid *boxes = Cuboids;
+		Hero **heroes = g_Hero;
+		register s32 i __asm__("$5") = 0;
+		s32 missing = -1;
+		do {
+			register s32 off __asm__("$2") = i * sizeof(s32);
+			register s32 after __asm__("$13") = i + 1;
+			s32 *entry = (s32 *)(off + (u32)resurrectionPts);
+			s32 idx = off;
+			s32 candidate = *entry;
+			if (candidate != missing) {
+				float subfurthest = 0;
+				register Hero *other __asm__("$3") = heroes[0];
+				register s128 center __asm__("vf3") = boxes[candidate].pos.v;
+				register s128 one __asm__("vf2") = vecOne();
+				register u32 cursor __asm__("$4") = (u32)heroes;
+				register s32 remaining __asm__("$5") = 9;
+				do {
+					if (other && other != pHero) {
+						s128 diff = other->pos.v;
+						diff = vecSub3Free(diff, center);
+						diff = vecSquareSelfFree(diff);
+						diff = accAddZSelfFree(diff, one, accSum2Free(diff));
+						float d = vecLowFloatOrdered(diff);
+						(s128 &)frame.work.length = diff;
+						if (subfurthest < d)
+							subfurthest = d;
+					}
+					cursor += sizeof(Hero *);
+					Hero *next;
+					__builtin_memcpy(&next, (const u32 *)cursor, sizeof(next));
+					other = next;
+				} while (--remaining >= 0);
+				if (furthest < subfurthest || whichPt == missing) {
+					whichPt = *(s32 *)(idx + (u32)resurrectionPts);
+					furthest = subfurthest;
+				}
 			}
-		}
+			i = after;
+		} while (i < 64);
 		if (whichPt == -1) {
-			whichPt = DM_DATA->resurrectionPts[0];
-			if (whichPt == -1) return;
+			whichPt = resurrectionPts[0];
+			if (whichPt == -1)
+				return;
 		}
 	}
-	(*where) = Cuboids[whichPt].pos;
+	*where = Cuboids[whichPt].pos;
+	register s128 elevated __asm__("vf1");
+	vec4 *position;
+	register Hero *owner __asm__("$6");
+	float extra;
+	register s32 candidate __asm__("$4");
+	/* Retail repeats the sphere offset in both respawn paths. */
 	if (playerRespawnType == 3) {
-		addSpotOffset((*where),D_222010.GetVectorSphere(pHero->coll.radius * 4.0f,(float)pHero->mpIndex * 6.2831855f * 0.125f,0.0f),false);
+		s128 delta =
+		    D_222010.GetVectorSphere(pHero->coll.radius * 4.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
+		elevated = vecLoad(where->v);
+		candidate = whichPt;
+		s128 step = vecFromBitsFree(delta);
+		extra = 1.05f;
+		elevated = vecAdd3(elevated, step);
+		position = where;
 	} else {
-		s128 delta = D_222010.GetVectorSphere(pHero->coll.radius * 4.0f,(float)pHero->mpIndex * 6.2831855f * 0.125f,0.0f);
-		register s128 p __asm__("vf1") = where->v;
-		register s128 d __asm__("vf4") = delta;
-		VU0_OP("vadd.xyz %0,%0,%1":"+j"(p):"j"(d));
-		*(volatile s128 *)where = p;
+		s128 delta =
+		    D_222010.GetVectorSphere(pHero->coll.radius * 4.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
+		elevated = where->v;
+		candidate = whichPt;
+		register s128 step __asm__("vf4");
+		VU0_ASM("qmtc2.ni %1,%0" : "=j"(step) : "r"(delta));
+		extra = 1.05f;
+		elevated = vecAdd3Free(elevated, step);
+		position = where;
 	}
-	register s128 offset __asm__("vf2") = Cuboids[whichPt].matrix.m_v2.v;
-	register s128 radius __asm__("vf3") ;VU0_OP("qmtc2.ni %1,%0":"=j"(radius):"r"(floatBits(pHero->coll.radius * 1.05f)));
-	VU0_OP("vmulx.xyz %0,%0,%1x":"+j"(offset):"j"(radius));
-	register s128 elevated __asm__("vf1") = (*where).v;
-	VU0_OP("vadd.xyz %0,%0,%1":"+j"(elevated):"j"(offset));
-	(*where).v = elevated;
+	owner = pHero;
+	*(volatile s128 *)where = elevated;
+	float scale = pHero->coll.radius * extra;
+	s128 offset = vecLoad(Cuboids[whichPt].matrix.m_v2.v);
+	register s32 bits __asm__("$7");
+	FLOAT_BITS_ORDERED(bits, scale);
+	register s32 transfer __asm__("$3") = bits;
+	register s128 radius __asm__("vf3");
+	VU0_ASM("qmtc2.ni %1,%0" : "=j"(radius) : "r"(transfer));
+	offset = vecScale3Free(offset, radius);
+
+	elevated = vecAdd3Free(elevated, offset);
+	where->v = elevated;
 	frame.rise.v = offset;
-	GB_FindValidResurrectionSpot(whichPt,(*where),pHero);
-	register s128 p __asm__("vf1") = (*where).v;
-	register s128 d __asm__("vf2") = frame.rise.v;
-	VU0_OP("vsub.xyz %0,%0,%1":"+j"(p):"j"(d));
-	(*where).v = p;
-	register s128 end __asm__("vf3") = *(volatile s128 *)where;
+	GB_FindValidResurrectionSpot(candidate, *position, owner);
+	s128 p = where->v;
+	s128 d = frame.rise.v;
+	p = vecSub3Free(p, d);
+	where->v = p;
+	s128 end = vecLoad(where->v);
 	register s128 start __asm__("vf2");
-	register s128 probe __asm__("vf1");
-	register s128 height __asm__("vf4");
+	s128 probe;
+	s128 height;
 	register s128 depth __asm__("vf2");
-	register s32 top __asm__("$3") = 0x40000000;
 	register s32 bottom __asm__("$9") = 0xc1f00000;
-	VU0_OP("qmtc2.ni %1,%0" : "=j"(height) : "r"(top));
-	*(volatile s128 *)&frame.start = end;
-	*(volatile s128 *)&frame.end = end;
-	VU0_OP("vmove.xyzw %0,%1" : "=j"(start) : "j"(end));
-	probe = Cuboids[whichPt].matrix.m_v2.v;
-	VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(probe) : "j"(height));
-	VU0_OP("vadd.xyz %0,%0,%1" : "+j"(start) : "j"(probe));
+	s32 top = 0x40000000;
+	register Cuboid *volume __asm__("$2") = Cuboids;
+	height = vecFromBitsFree(top);
+	vec4 *from = &frame.start;
+	vecStore(frame.start.v, end);
+	Cuboid *box = (Cuboid *)(whichPt * sizeof(Cuboid) + (u32)volume);
+	vecStore(frame.end.v, end);
+	vec4 *to = &frame.end;
+	start = vecCopy(end);
+	register s32 mask __asm__("$6") = 0x1022;
+	register s32 flags __asm__("$8") = 0;
+	probe = vecLoad(box->matrix.m_v2.v);
+	probe = vecScale3Free(probe, height);
+	start = vecAdd3Free(start, probe);
 	frame.start.v = start;
 	VU0_OP("qmtc2.ni %1,%0" : "=j"(depth) : "r"(bottom));
-	probe = Cuboids[whichPt].matrix.m_v2.v;
-	VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(probe) : "j"(depth));
-	VU0_OP("vadd.xyz %0,%0,%1" : "+j"(end) : "j"(probe));
-	frame.end.v = end;
-	if (CollLine_Fix(&frame.start,&frame.end,0x1022,pHero->pMoby,0)) {
-
-		(*where) = CollOutput[2];
-		register s128 normal __asm__("vf5") = CollOutput[4].v;
-		register s128 amount __asm__("vf3");
+	probe = box->matrix.m_v2.v;
+	probe = vecScale3Free(probe, depth);
+	end = vecAdd3Free(end, probe);
+	to->v = end;
+	if (CollLine_Fix(from, to, mask, pHero->pMoby, flags)) {
 		register s128 unit __asm__("vf2");
-		register s128 push __asm__("vf4");
+		*where = CollOutput[2];
+		unit = vecOneFree();
+		s128 normal = CollOutput[4].v;
+		register s128 amount __asm__("vf3");
+		s128 push;
 		register s128 squared __asm__("vf1");
-		register s32 bits __asm__("$2") = floatBits(D_220E50);
-		VU0_OP("vmaxw.xyzw %0,vf0,vf0w":"=j"(unit));
-		VU0_OP("vmove.xyzw %0,%1":"=j"(push):"j"(normal));
-		VU0_OP("qmtc2.ni %1,%0":"=j"(amount):"r"(bits));
-		VU0_OP("vmul.xyzw %0,%1,%1":"=j"(squared):"j"(push));
-		VU0_OP("vadday.x ACC,%1,%1y\n\tvmaddz.x %0,%0,%1z":"+j"(unit):"j"(squared));
-		VU0_ASM("vrsqrt Q,%0x,%1x" : : "j"(amount),"j"(unit));
+		s32 bits;
+		FLOAT_BITS_ORDERED(bits, static_cast<volatile float &>(D_220E50));
+
+		VU0_ASM("vmove.xyzw %0,%1" : "=j"(push) : "j"(normal));
+		amount = vecFromBits(bits);
+		VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(squared) : "j"(push));
+		unit = accAddZFree(unit, squared, accSum2Free(squared));
+		qRsqrt(amount, unit);
 		register s128 length __asm__("$2");
-		VU0_ASM("qmfc2.ni %0,%1":"=r"(length):"j"(unit));
-		frame.work.length = unit;
+		length = vecToGpr(unit);
+		(s128 &)frame.work.length = unit;
 		if ((s64)length) {
-			VU0_ASM("vwaitq\n\tvmove.xyzw %0,%1\n\tvmulq.xyz %0,%0,Q":"=j"(push):"j"(normal));
+			push = qWaitScale3(normal);
 		} else {
-			VU0_ASM("vsub.xyz %0,vf0,vf0":"=j"(push));
+			push = vecZero3();
 		}
-		register s128 hit __asm__("vf1") = where->v;
-		VU0_OP("vadd.xyz %0,%0,%1":"+j"(hit):"j"(push));
+		s128 hit = where->v;
+		hit = vecAdd3Free(hit, push);
 		where->v = hit;
 	}
-	*(s128 *)&(*frame.rotation) = *(s128 *)&Cuboids[whichPt].rot;
+	s128 rot = *(volatile s128 *)&Cuboids[whichPt].rot;
+	register vec4f *dest __asm__("$2") = static_cast<vec4f *volatile &>(frame.rotation);
+	*(s128 *)dest = rot;
 #undef DM_DATA
 #undef BASE_DATA
 }
-#else // GUBER_DRAFT_GET_RESURRECTION_SPOT
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/GameController", GB_GetResurrectionSpot);
-#endif
 
 GAME_SECTION(GB_GadgetIdToIndex) s32 GB_GadgetIdToIndex(s32 gadgetId)
 {

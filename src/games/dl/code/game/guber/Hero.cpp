@@ -1,7 +1,3 @@
-// Uncomment a draft to test its C++ implementation in this object.
-// #define GUBER_DRAFT_HANDLE_GADGET_SWITCHING
-// #define GUBER_DRAFT_RELATIVE_Z_ANGLE
-
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
@@ -223,8 +219,865 @@ s32 MayaFrameTrigger(Hero *hero, float frame) __asm__("MayaFrameTrigger");
 s32 IsSwimming(Hero *hero) __asm__("IsSwimming");
 void PlayLoopSound(Hero *hero, s32 index, MobyInstance *moby, s32 sound) __asm__("PlayLoopSound");
 void DeleteGadgets(Hero *hero) __asm__("DeleteGadgets");
+typedef struct heroPlayerStats { // 0x2a0
+	/* 0x000 */ u32 healthReceived;
+	/* 0x004 */ u32 damageReceived;
+	/* 0x008 */ u32 ammoReceived;
+	/* 0x00c */ u32 timeChargeBooting;
+	/* 0x010 */ u32 numDeaths;
+	/* 0x014 */ u32 weaponKills[20];
+	/* 0x064 */ float weaponKillPercentage[20];
+	/* 0x0b4 */ u32 ammoUsed[20];
+	/* 0x104 */ u32 shotsThatHit[20];
+	/* 0x154 */ u32 shotsThatMiss[20];
+	/* 0x1a4 */ float shotAccuracy[20];
+	/* 0x1f4 */ u32 funcModKills[9];
+	/* 0x218 */ u32 funcModUsed[9];
+	/* 0x23c */ u32 timeSpentInVehicles[4];
+	/* 0x24c */ u32 killsWithVehicleWeaps[4];
+	/* 0x25c */ u32 killsFromVehicleSquashing[4];
+	/* 0x26c */ u32 killsWhileInVehicle;
+	/* 0x270 */ u32 vehicleShotsThatHit[4];
+	/* 0x280 */ u32 vehicleShotsThatMiss[4];
+	/* 0x290 */ float vehicleShotAccuracy[4];
+} heroPlayerStats_t;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", ResetHero);
+
+extern heroPlayerStats_t ST_PlayerStatistics[2];
+extern COLL_DAM_OUT CollDamage[64];
+extern u32 kGidObjectTypeMask, kGidObjectTypeShift;
+MobyInstance *s_pJuggieSoundMoby __asm__("D_220BB0") GAME_GP_DATA = 0;
+s32 D_220BB8 GAME_GP_DATA = 0;
+void UpdateReactionEffects(Hero *) __asm__("UpdateReactionEffects");
+s32 WhoHitMe(Hero *, MobyInstance *, bool) __asm__("WhoHitMe");
+void KillLoopingSounds(Hero *) __asm__("KillLoopingSounds");
+modPostFXDef_t &GetModPostFXDefDirectly(s32) __asm__("GetModPostFXDefDirectly");
+TargetVars *MB_getTargetVars(MobyInstance *) __asm__("MB_getTargetVars");
+s32 IsGameInChallengeMode() __asm__("IsGameInChallengeMode");
+void GUI_SetBoltMultiplier(s32, s32) __asm__("GUI_SetBoltMultiplier");
+s32 GB_GadgetIdToIndex(s32) __asm__("GB_GadgetIdToIndex");
+s32 actuator_dbgplaywave(u32, PAD *) __asm__("actuator_dbgplaywave");
+COLL_DAM_OUT *_MB_damage(MobyInstance *, s32, s32) __asm__("_MB_damage");
+void MB_initMobyColorFlash(moby *, FlashVars &) __asm__("MB_initMobyColorFlash");
+void Camera_StartShake(float, s32, s128, float, float, s32) __asm__("Camera_StartShake");
+s32 rand() __asm__("rand");
+s32 HandleDamage(Hero *, s32) __asm__("FUN_005185d0");
+
+static inline void queueMorphEvent(Hero *hero, s32 id)
+{
+	if (FindEvent(hero, 5, false) || FindEvent(hero, 7, false) ||
+		FindEvent(hero, 8, false) || FindEvent(hero, 9, false)) return;
+	guberEvent_t *event = CreateEvent(hero, id, 0, 0);
+	u8 data;
+	if (hero->pWhoSheepedMe) {
+		data = hero->pWhoSheepedMe->mpIndex;
+		write(event, (char *)&data, 1);
+	} else {
+		data = 0xff;
+		write(event, (char *)&data, 1);
+	}
+	if (hero->sheepMeLongTime) {
+		data = 45;
+		write(event, (char *)&data, 1);
+	} else {
+		data = 15;
+		write(event, (char *)&data, 1);
+	}
+	hero->pWhoSheepedMe = 0;
+}
+
+static inline COLL_DAM_OUT *applyHeroDamage(MobyInstance *moby, s32 react)
+{
+	if (moby->collDamage == 0xff || CollDamage[moby->collDamage].pMoby != moby) return 0;
+	return _MB_damage(moby, 1, react);
+}
+
+GAME_SECTION(FUN_005185d0) s32 HandleDamage(Hero *hero, s32 transition)
+{
+	if (hero->timers.noDeathTimer) return 0;
+	if (hero->stateType == HERO_TYPE_DEATH) return 0;
+	if (hero->state == HERO_STATE_DEATHSAND_SINK) return 0;
+	if (hero->state == HERO_STATE_CUT_SCENE) return 0;
+	if (gameMode || hero->timers.invincibilityTimer) return 0;
+
+	UpdateReactionEffects(hero);
+	if (hero->state == HERO_STATE_VEHICLE) return 0;
+	if (!hero->timers.postHitInvinc && hero->hitPoints > 0.0f &&
+		hero->state != HERO_STATE_FALL && hero->state != HERO_STATE_GET_HIT &&
+		hero->state != HERO_STATE_TURRET_DRIVER && hero->state != HERO_STATE_GET_FLATTENED)
+		ResetWhoHitMe(hero);
+
+	s8 rocketIndex = -1;
+	if (hero->pMoby->collDamage == 0xff) return 0;
+	COLL_DAM_OUT *pDam = &CollDamage[hero->pMoby->collDamage];
+	register MobyInstance *pWhoReallyHitMe __asm__("$20") = pDam->pDamager;
+	if (!pWhoReallyHitMe) return 0;
+	if (pDam->pMoby != hero->pMoby) return 0;
+	s32 flags = pDam->damageFlags;
+	if (!(flags & 9)) return 0;
+	bool flattenMe = (flags >> 3) & 1;
+	register bool bDamageReduced __asm__("$22") = false;
+	float fDamageBeforeReduction = 0.0f;
+
+	if (!flattenMe && pWhoReallyHitMe->oClass != 0x1099 && pWhoReallyHitMe->oClass != 0x1095 &&
+		!(pWhoReallyHitMe->oClass == 0x23fa && hero->lastDamagedMeGadgetId == 1) &&
+		(hero->stateType == HERO_TYPE_GET_HIT || hero->timers.postHitInvinc) && !(pDam->flags & 0x200)) {
+		if (!(pDam->damageHp > hero->lastDamagedMeHp)) return 0;
+		fDamageBeforeReduction = pDam->damageHp;
+		bDamageReduced = true;
+		pDam->damageHp -= hero->lastDamagedMeHp;
+	}
+	// Campaign repeats the reduction with different gadget exclusions.
+	if (!g_gameType && !g_gameRules && !flattenMe &&
+		!(pWhoReallyHitMe && pWhoReallyHitMe->oClass == 0x1099) &&
+		!(pWhoReallyHitMe && pWhoReallyHitMe->oClass == 0x23fa && hero->lastDamagedMeGadgetId == 1) &&
+		(hero->stateType == HERO_TYPE_GET_HIT || hero->timers.postHitInvinc)) {
+		if (!(pDam->damageHp > hero->lastDamagedMeHp)) return 0;
+		fDamageBeforeReduction = pDam->damageHp;
+		bDamageReduced = true;
+		pDam->damageHp -= hero->lastDamagedMeHp;
+	}
+	if (!flattenMe && pWhoReallyHitMe && pWhoReallyHitMe->oClass == 0x23fa && hero->lastDamagedMeGadgetId == 1) {
+		if (hero->timers.postHitInvinc > 40) return 0;
+		if (pDam && pDam->damageStrength == 3 && hero->lastDamagedMeHp == pDam->damageHp) return 0;
+	}
+	if (!g_gameType && g_gameRules == 1) {
+		register MobyInstance *source __asm__("$16") = pWhoReallyHitMe;
+		if (pWhoReallyHitMe->pParent) {
+			do {
+				source = source->pParent;
+			} while (source->pParent);
+		}
+		TargetVars *pSourceTVars = MB_getTargetVars(source);
+		if (pSourceTVars) {
+			TargetVars *pHeroTVars = MB_getTargetVars(hero->pMoby);
+			if (source->oClass == 0x23f7 && pSourceTVars->team == pHeroTVars->team) return 0;
+		}
+	}
+	if (pDam->damageHp != 0.0f && IsGameInChallengeMode()) {
+		HeroSave.boltMultLevel = 0;
+		HeroSave.boltMultSubLevel = 0;
+		GUI_SetBoltMultiplier(((s32 (**)(Hero *))hero->__vtable)[19](hero), HeroSave.boltMultLevel + 1);
+		if (!g_gameType && g_gameRules == 1) {
+			GUI_SetBoltMultiplier(0, HeroSave.boltMultLevel + 1);
+			GUI_SetBoltMultiplier(1, HeroSave.boltMultLevel + 1);
+		}
+	}
+	if (pDam->damageHp != 0.0f) {
+		s32 damage = (s32)pDam->damageHp;
+		if (hero->mpIndex < 2)
+			ST_PlayerStatistics[hero->mpIndex].damageReceived += damage;
+	}
+	if (D_220BB8 && !WhoHitMe(hero, pWhoReallyHitMe, flattenMe) && !flattenMe) return 0;
+	if (hero->useAcidDamagerGadgetId && (pDam->damageFlags & 0x200)) {
+		hero->useAcidDamagerGadgetId = false;
+		hero->lastDamagedMeGadgetId = hero->acidDamagerGadgetId;
+	}
+
+	hero->pWhoHitMe = pDam->pDamager;
+	bool dontReactUntilWeGetNetMessage = true;
+	if (hero->isLocal) dontReactUntilWeGetNetMessage = false;
+	else if (hero->lastDamagedMeGadgetId == 5 && !(pDam->damageFlags & 0x80000)) {
+		bool gunSaysScoreHits = false;
+		MobyInstance *gun = hero->pWhoHitMe;
+		if (gun && gun->oClass == 0x1097 && gun->pVar && *((u8 *)gun->pVar + 0x49))
+			gunSaysScoreHits = true;
+		if (!hero->isLocal && gunSaysScoreHits) dontReactUntilWeGetNetMessage = false;
+	}
+	hero->rocketHitMe = -1;
+	if (hero->lastDamagedMeGadgetId == 4 && hero->pWhoHitMe && hero->pWhoHitMe->oClass == 0x108c) {
+		rocketIndex = hero->pWhoHitMe->prevState;
+		Guber *pObj = GetObject(hero->lastDamagedMeOwnerUID);
+		if (pObj && ((pObj->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 0 && ((Hero *)pObj)->isLocal)
+			hero->rocketHitMe = rocketIndex;
+	}
+	if ((u32)hero->lastDamagedMeGadgetId < 20) {
+		s32 wpnIdx = GB_GadgetIdToIndex(hero->lastDamagedMeGadgetId);
+		if ((u32)wpnIdx < 9) ++g_GameControllerData.playerStats.weaponShotsHit[hero->mpIndex][wpnIdx];
+	}
+	hero->timers.juggernautFadeTimer = 180;
+	if (pDam && (pDam->damageFlags & 0x80)) {
+		modPostFXDef_t postFXdef = GetModPostFXDefDirectly(7);
+		s32 duration = postFXdef.sFXtimer + 18;
+		hero->timers.acidTimer = hero->timers.acidTimer < duration ? duration : hero->timers.acidTimer;
+		// Track the acid source through at most eight parent links.
+		MobyInstance *source = pDam->pDamager;
+		MobyInstance *next = source->pParent;
+		if (next) {
+			source = next->pParent;
+			if (source) {
+				MobyInstance *next = source->pParent;
+				if (next) {
+					source = next->pParent;
+					if (source) {
+						MobyInstance *next = source->pParent;
+						if (next) {
+							source = next->pParent;
+							if (source) {
+								MobyInstance *next = source->pParent;
+								if (next) {
+									source = next->pParent;
+									if (!source) source = next;
+								}
+							} else source = next;
+						}
+					} else source = next;
+				}
+			} else source = next;
+		}
+		hero->pAcidDamager = source;
+		hero->acidDamagerGadgetId = hero->lastDamagedMeGadgetId;
+	}
+	if (pDam && (pDam->damageFlags & 0x20000))
+		hero->timers.elecTimer = hero->timers.elecTimer < 60 ? 60 : hero->timers.elecTimer;
+	if (pDam && (pDam->damageFlags & 0x800000))
+		hero->timers.freezeTimer = hero->timers.freezeTimer < 360 ? 360 : hero->timers.freezeTimer;
+	if (!flattenMe && dontReactUntilWeGetNetMessage) return 0;
+
+	TargetVars *tVars = MB_getTargetVars(hero->pMoby);
+	if (pDam && (pDam->damageFlags & 0x400) && pDam->damageHp >= hero->hitPoints) {
+		if (hero->isLocal && (!hero->vehicleState ||
+			(hero->vehicleState == 5 && hero->pVehicle && hero->pVehicle->vehicleType == 2))) {
+			hero->timers.postHitInvinc = 47;
+			switch (rand() % 4) {
+			case 0: queueMorphEvent(hero, 5); break;
+			case 1: queueMorphEvent(hero, 7); break;
+			case 2: queueMorphEvent(hero, 8); break;
+			case 3: queueMorphEvent(hero, 9); break;
+			}
+		}
+		tVars->morphoraySpecial = 1;
+		return 0;
+	}
+	if (!flattenMe && bDamageReduced) {
+		DecHitPoints(hero, pDam->damageHp);
+		hero->lastDamagedMeHp = fDamageBeforeReduction;
+		return 0;
+	}
+	bool gunHit = hero->lastDamagedMeGadgetId == 5 && !(pDam->damageFlags & 0x80000);
+	if (hero->stateType == HERO_TYPE_GRIND) {
+		hero->grind.cdo = pDam;
+		hero->grind.damage = 1;
+		return 0;
+	}
+	if (!transition) return 1;
+	bool noMomentumBlast = false;
+	KillLoopingSounds(hero);
+	vec4 momentum;
+	s32 newMomentum = 0;
+	bool flatten = false;
+	if (pDam->flags & 1) {
+		momentum = pDam->momentum;
+		float marker = 5627.925f;
+		float amount = ((vec4f *)&pDam->momentum)->w;
+		if (amount == marker) newMomentum = 1;
+	} else if (pDam->pDamager) {
+		momentum.v = vecSub3Free(hero->pos.v, pDam->pDamager->pos.v);
+	} else {
+		register s32 y __asm__("$5") = fastZeroOrdered();
+		register s32 x __asm__("$4") = 0xbf800000;
+		register s128 xy __asm__("$3");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(y), "r"(x));
+		register s32 w __asm__("$7") = fastZeroOrdered();
+		register s32 z __asm__("$6") = fastZeroOrdered();
+		register s128 zw __asm__("$2");
+		MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
+		register s128 bits __asm__("$4") = wordsJoinLow(zw, xy);
+		register s128 dir __asm__("vf3");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(dir) : "r"(bits));
+		vecStore(momentum.v, dir);
+		register mtx4 *matrix __asm__("$4") = &hero->mtx;
+		s128 xRow = vecLoad(hero->mtx.m_v0.v);
+		s128 yRow = vecLoad(matrix->m_v1.v);
+		accMulX(xRow, dir);
+		s128 zRow = vecLoad(matrix->m_v2.v);
+		accMaddY(yRow, dir);
+		s128 wRow = vecLoad(matrix->m_v3.v);
+		accMaddZ(zRow, dir);
+		s128 result = accMaddW(wRow, dir);
+		vec4f transformed;
+		vecStore(momentum.v, result);
+		vecStore(((vec4 &)transformed).v, result);
+	}
+	if (hero->state == HERO_STATE_BOLT_CRANK) hero->pMoby->modeBits &= 0x7fff;
+
+	typedef s32 (*damageState_t)(Hero *, s32, s32, bool, bool);
+	if (hero->state == HERO_STATE_TURRET_DRIVER && !(pDam->damageFlags & 8)) {
+		COLL_DAM_OUT *hit = applyHeroDamage(hero->pMoby, 0);
+		if (hit) {
+			DecHitPoints(hero, hit->damageHp);
+			actuator_dbgplaywave(18, hero->pPad);
+		}
+		if (hero->hitPoints == 0.0f)
+			((damageState_t *)hero->__vtable)[15](hero, HERO_STATE_GET_HIT, 1, false, true);
+		hero->timers.postHitInvinc = 47;
+		if (!hero->timers.screenFlashRed) hero->timers.screenFlashRed = 18;
+		PlaySound(hero, 20, 0);
+		return 0;
+	}
+
+	// Retail assumes a valid second damage lookup on the reaction paths below.
+	if (hero->stateType == HERO_TYPE_SURF) {
+		COLL_DAM_OUT *hit = applyHeroDamage(hero->pMoby, 1);
+		if (!((hero->lastDamagedMeGadgetId == 3 && (!hit || (s32)hit->damageHp <= 1)) ||
+			(!hero->isLocal && gunHit && hero->state == HERO_STATE_CHARGE))) {
+			((damageState_t *)hero->__vtable)[15](hero, HERO_STATE_GET_HIT_SURF, 1, false, true);
+		} else {
+			noMomentumBlast = true;
+			DecHitPoints(hero, hit->damageHp);
+			actuator_dbgplaywave(18, hero->pPad);
+			hero->pMoby->collDamage = 0xff;
+		}
+	} else if (hero->stateType == HERO_TYPE_SWIM) {
+		COLL_DAM_OUT *hit = applyHeroDamage(hero->pMoby, 1);
+		if (!((hero->lastDamagedMeGadgetId == 3 && (!hit || (s32)hit->damageHp <= 1)) ||
+			(!hero->isLocal && gunHit && hero->state == HERO_STATE_CHARGE))) {
+			((damageState_t *)hero->__vtable)[15](hero, HERO_STATE_GET_HIT_UNDER, 1, false, true);
+		} else {
+			noMomentumBlast = true;
+			DecHitPoints(hero, hit->damageHp);
+			actuator_dbgplaywave(18, hero->pPad);
+			hero->pMoby->collDamage = 0xff;
+		}
+	} else if (pDam->damageFlags & 8) {
+		((damageState_t *)hero->__vtable)[15](hero, HERO_STATE_GET_FLATTENED, 1, false, true);
+		hero->timers.noInput = 200;
+	} else {
+		COLL_DAM_OUT *hit = applyHeroDamage(hero->pMoby, 1);
+		if (!((hero->lastDamagedMeGadgetId == 3 && (!hit || (s32)hit->damageHp <= 1)) ||
+			(!hero->isLocal && gunHit && hero->state == HERO_STATE_CHARGE))) {
+			if ((hero->state != HERO_STATE_BOLT_CRANK && g_gameType == 1 && pWhoReallyHitMe && pWhoReallyHitMe->oClass == 0x1095) ||
+				(pWhoReallyHitMe && pWhoReallyHitMe->oClass == 0x23fa && hero->timers.postHitInvinc > 0.0f) ||
+				(pDam->damageFlags & 0x200)) {
+				if (hero->state == HERO_STATE_TARGETING && hero->isLocal)
+					Camera_StartShake(0.5f, 30, hero->camera->pos.v, 1.0f, 1.0f, 0);
+				noMomentumBlast = true;
+				DecHitPoints(hero, hit->damageHp);
+				hero->pMoby->collDamage = 0xff;
+				momentum.v = 0;
+				if (!(pDam->damageFlags & 0x200)) {
+					hero->timers.postHitInvinc = 47;
+					actuator_dbgplaywave(18, hero->pPad);
+				} else {
+					actuator_dbgplaywave(3, hero->pPad);
+				}
+			} else if (hero->state != HERO_STATE_FLAIL_ATTACK && hero->timers.postHitInvinc <= 0.0f) {
+				((damageState_t *)hero->__vtable)[15](hero, HERO_STATE_GET_HIT, 1, false, true);
+			} else {
+				DecHitPoints(hero, hit->damageHp);
+				if (hit->pDamager && hit->pDamager->oClass == 0x1095)
+					hero->timers.postHitInvinc = 47;
+				else
+					hero->timers.postHitInvinc = 10;
+			}
+		} else {
+			noMomentumBlast = true;
+			DecHitPoints(hero, hit->damageHp);
+			actuator_dbgplaywave(18, hero->pPad);
+			hero->pMoby->collDamage = 0xff;
+		}
+	}
+	if (hero->state == HERO_STATE_GET_FLATTENED) {
+		momentum.v = 0;
+		flatten = true;
+	} else {
+		float xySpeed = NtscPalSpeedPerSecAdjuster * 3.3f * hero->heroSpeedAdjuster;
+		float zSpeed = NtscPalSpeedPerSecAdjuster * 1.7f * hero->heroSpeedAdjuster;
+		if (hero->hotspots.magnetic) xySpeed = 0.0f;
+		ScaleGetHitMomentum(hero, momentum, xySpeed, zSpeed, newMomentum);
+		if (newMomentum && pDam->damageClass == 4 && hero->armorLevel == 0)
+			MulScalarRelativeZ(hero, momentum, momentum, 2.0f);
+	}
+	if (noMomentumBlast) momentum.v = 0;
+	float speed;
+	float adjuster;
+	s128 behavior;
+	float scale;
+	if (!g_gameType) {
+		scale = 3.3f;
+		s128 raw = momentum.v;
+		static_cast<volatile s128 &>(hero->move.behavior.v) = raw;
+		hero->move.actual.v = raw;
+		behavior = raw;
+		speed = hero->heroSpeedAdjuster;
+		adjuster = NtscPalSpeedPerSecAdjuster;
+	} else {
+		if (!(hero->hitPoints > 0.0f)) goto sendHit;
+		hero->move.behavior.v = vecAdd3Free(hero->move.behavior.v, momentum.v);
+		hero->move.actual.v = vecAdd3Free(hero->move.actual.v, momentum.v);
+		if (noMomentumBlast) goto sendHit;
+		adjuster = NtscPalSpeedPerSecAdjuster;
+		behavior = hero->move.behavior.v;
+		scale = 3.3f;
+		speed = hero->heroSpeedAdjuster;
+	}
+	{
+		s128 limited = VecLimitLen3(behavior, adjuster * scale * speed);
+		static_cast<volatile s128 &>(hero->move.behavior.v) = limited;
+		float nextSpeed = hero->heroSpeedAdjuster;
+		float nextAdj = NtscPalSpeedPerSecAdjuster;
+		s128 actual = hero->move.actual.v;
+		hero->move.actual.v = VecLimitLen3(actual, nextAdj * scale * nextSpeed);
+	}
+sendHit:
+	if (hero->isLocal && !gunHit)
+		((void (**)(Hero *, vec4 &, bool, s32, bool))hero->__vtable)[16](hero, momentum, flatten, rocketIndex, noMomentumBlast);
+	MB_initMobyColorFlash(hero->pMoby, hero->flashVars);
+	return 1;
+}
+
+
+
+extern s32 Level, mf_activeMissionIndex, g_gameType, g_gameRules, SphericalWorld;
+extern vec4 SphericalCenter;
+extern MobyInstance *MobyInstances, *MobyInstancePermEnd;
+extern u16 D_220C10 __attribute__((section(".sdata")));
+extern COLLOUTPUT CollOutput;
+extern vec4 CollOutputPush[];
+void InitTweakers(Hero *) __asm__("InitTweakers");
+s32 MB_SetOClass(MobyInstance *, s32) __asm__("MB_SetOClass");
+void MB_SetMobyTeamTex(MobyInstance *, s32) __asm__("MB_SetMobyTeamTex");
+MobyInstance *CreateMoby(s32, s32) __asm__("CreateMoby");
+void MB_SpawnInit(MobyInstance *, MobyInstance *) __asm__("MB_SpawnInit");
+void SwitchMobyToCoOpArmor(MobyInstance *) __asm__("SwitchMobyToCoOpArmor");
+void SwitchArmor2(s32) __asm__("SwitchArmor2");
+s32 CollSphere_Fix(vec4 *, float, s32, MobyInstance *) __asm__("CollSphere_Fix");
+s32 CollLine_Fix(vec4 *, vec4 *, s32, MobyInstance *, s32) __asm__("CollLine_Fix");
+void GetGroundInfo(Hero *, s32) __asm__("GetGroundInfo");
+void MapToMoby(Hero *) __asm__("MapToMoby");
+s32 MB_randRangeInt(s32, s32) __asm__("MB_randRangeInt");
+void FPSCam_Init(FpsCamVars &, vec4 &, float, float, MobyInstance *) __asm__("FPSCam_Init");
+void mpFPSCam_NetTargeting(FpsCamVars &) __asm__("mpFPSCam_NetTargeting");
+void CleanTemporaryWeapons(Hero *) __asm__("CleanTemporaryWeapons");
+void ResetHero(Hero *, MobyInstance *, vec4 &, vec4f &, s32) __asm__("ResetHero");
+
+static inline void resetMobyRotation(MobyInstance *moby, vec4f &trig)
+{
+	register MobyInstance *out __asm__("$9") = moby;
+	s32 zero = 0;
+	vec4f *rotation = &out->rot;
+	register s128 angle __asm__("$4") = vecFromFloat(rotation->x);
+	register s128 x __asm__("$4") = vecSinCos(angle);
+	s128 xCos = wordsYzx(x);
+	register float sx __asm__("$f9");
+	VEC_LOW_ORDERED(sx, x);
+	register float cx __asm__("$f4");
+	VEC_LOW_ORDERED(cx, xCos);
+	trig.x = sx;
+	trig.y = cx;
+	angle = vecFromFloat(rotation->y);
+	register s128 y __asm__("$4") = vecSinCos(angle);
+	s128 yCos = wordsYzx(y);
+	register float sy __asm__("$f0");
+	VEC_LOW_ORDERED(sy, y);
+	register float cy __asm__("$f6");
+	VEC_LOW_ORDERED(cy, yCos);
+	trig.x = sy;
+	trig.y = cy;
+	register float sxsy __asm__("$f3") = sx * sy;
+	register float cxsy __asm__("$f5") = cx * sy;
+	register s32 padding __asm__("$2") = 0;
+	register float minusSy __asm__("$f0") = -sy;
+	register s128 zAngle __asm__("$5") = vecFromFloat(rotation->z);
+	register float z1 __asm__("$f2") = cy * sx;
+	register float z2 __asm__("$f8") = cx * cy;
+	register s32 z0Bits __asm__("$6");
+	FLOAT_BITS_REG(z0Bits, minusSy);
+	register s128 z __asm__("$5") = vecSinCos(zAngle);
+	register s128 row0 __asm__("$8");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(row0) : "r"(padding), "r"(z0Bits));
+	float sz;
+	VEC_LOW_ORDERED(sz, z);
+	s128 zCos = wordsYzx(z);
+	register s32 z1Bits __asm__("$4");
+	FLOAT_BITS_ORDERED(z1Bits, z1);
+	register float cz __asm__("$f0");
+	VEC_LOW_ORDERED(cz, zCos);
+	register float cross1 __asm__("$f10") = sxsy * sz;
+	register float neg __asm__("$f1") = -cz;
+	register s128 row1 __asm__("$7") = wordsMergeLowNew(zero, z1Bits);
+	float cross2 = cx * sz;
+	trig.y = cz;
+	sxsy = cz * sxsy;
+	trig.x = sz;
+	cx = cx * cz;
+	float cross3 = cxsy * sz;
+	neg = neg * sx;
+	cxsy = cxsy * cz;
+	sx = sx * sz;
+	sxsy -= cross2;
+	cx += cross1;
+	register s32 z2Bits __asm__("$5");
+	FLOAT_BITS_ORDERED(z2Bits, z2);
+	register s128 row2 __asm__("$6") = wordsMergeLowNew(zero, z2Bits);
+	cxsy += sx;
+	neg += cross3;
+	register s32 y1Bits __asm__("$10");
+	FLOAT_BITS_ORDERED(y1Bits, cx);
+	register s32 x1Bits __asm__("$5");
+	FLOAT_BITS_ORDERED(x1Bits, sxsy);
+	register s128 xy1 __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy1) : "r"(y1Bits), "r"(x1Bits));
+	cz = cy * cz;
+	row1 = wordsJoinLow(row1, xy1);
+	register s32 y2Bits __asm__("$10");
+	FLOAT_BITS_ORDERED(y2Bits, neg);
+	register s32 x2Bits __asm__("$5");
+	FLOAT_BITS_ORDERED(x2Bits, cxsy);
+	cy = cy * sz;
+	register s128 xy2 __asm__("$2");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy2) : "r"(y2Bits), "r"(x2Bits));
+	row2 = wordsJoinLow(row2, xy2);
+	out->rMtx.m_v1.v = row1;
+	register s32 x0Bits __asm__("$2");
+	FLOAT_BITS_ORDERED(x0Bits, cz);
+	register s32 y0Bits __asm__("$10");
+	FLOAT_BITS_ORDERED(y0Bits, cy);
+	register s128 xy0 __asm__("$3");
+	MMI_ASM("pextlw %0, %1, %2" : "=r"(xy0) : "r"(y0Bits), "r"(x0Bits));
+	out->rMtx.m_v2.v = row2;
+	row0 = wordsJoinLow(row0, xy0);
+	out->rMtx.m_v0.v = row0;
+}
+static inline void resetFinalRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &square)
+{
+	s128 axis = hero->pMoby->rMtx.m_v2.v;
+	s128 length = vecSum3Self(vecSquare(axis), one);
+	qRsqrt(down, length);
+	vecStore(square.v, length);
+	s128 low = (s64)length ? qWaitScale3(axis) : vecZero3();
+	vecStore(bot.v, low);
+	axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
+	length = vecSum3Self(vecSquare(axis), one);
+	square.v = length;
+	qInvSqrt(length);
+	s128 high = (s64)length ? qWaitScale3(axis) : vecZero3();
+	s128 origin = vecLoad(base.v);
+	top.v = vecAdd3(high, origin);
+	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
+}
+static inline void resetSpawnRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &up, vec4 &square)
+{
+	s128 axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
+	s128 length = vecSum3Self(vecSquare(axis), one);
+	qRsqrt(down, length);
+	square.v = length;
+	if ((s64)length)
+		bot.v = qWaitScale3(axis);
+	else
+		bot.v = vecZero3();
+
+	axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
+	vecStore(up.v, axis);
+	length = vecSum3Self(vecSquare(axis), one);
+	square.v = length;
+	qInvSqrt(length);
+	if ((s64)length)
+		up.v = qWaitScale3(vecLoad(up.v));
+	else
+		up.v = vecZero3();
+
+	top.v = up.v;
+	top.v = vecAdd3(vecLoad(top.v), vecLoad(base.v));
+	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
+}
+
+static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex)
+{
+	vec4 pos;
+	// Retail applies the vertical offset before collision and removes it afterwards.
+	register s32 verticalBits __asm__("$4") = 0x3ef1eb84;
+	register s128 height __asm__("vf5");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(height) : "r"(verticalBits));
+	MobyInstance *partner = hero->pMoby;
+	float offset = (float)mpIndex * .45f;
+	register MobyInstance *start __asm__("$2") = MobyInstances + index;
+	register s128 lateral __asm__("vf2");
+	VU0_OP("lqc2 %0, 0xd0(%1)" : "=j"(lateral) : "r"(start), "m"(start->rMtx.m_v1.v));
+	MobyInstance *origin = start;
+	register s128 base __asm__("vf1");
+	VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(base) : "r"(origin), "m"(origin->pos.v));
+	register s32 offsetBits __asm__("$10");
+	FLOAT_BITS_ORDERED(offsetBits, offset + offset);
+	s128 side = vecScale3(lateral, vecFromBitsV0Free(offsetBits));
+	vecStore(pos.v, vecAdd3(base, side));
+	(vec4 &)partner->rot = (vec4 &)origin->rot;
+	s128 vertical = vecScale3(((MobyInstance *volatile &)MobyInstances)[index].rMtx.m_v2.v, height);
+	vecStore(pos.v, vecAdd3(vecLoad(pos.v), vertical));
+	register vec4 *point __asm__("$16") = &pos;
+	s32 count = 0;
+	while (CollSphere_Fix(point, .45f, 0x24, hero->pMoby) && count++ < 4) {
+		pos.v = vecAdd3(pos.v, vecSub3(CollOutputPush[0].v, pos.v));
+	}
+	s128 result = vecSub3(vecLoad(pos.v), vertical);
+	vecStore(pos.v, result);
+	vecStore(hero->pMoby->pos.v, result);
+}
+
+GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4 &pos, vec4f &rot, s32 index)
+{
+	s32 mpIndex = index;
+	register vec4 *inputPos __asm__("$18") = &pos;
+	register vec4f *inputRot __asm__("$19") = &rot;
+	register MobyInstance *inputMoby __asm__("$16") = pHeroMoby;
+	volatile s32 gadgetIDs[6];
+	typedef struct resetScratch {
+		/* 0x00 */ vec4f trig;
+		/* 0x10 */ vec4 downLengthSq;
+		/* 0x20 */ vec4 upLengthSq;
+	} resetScratch_t;
+	resetScratch_t work;
+	vec4 otherSquare, square, firstUp, firstTop, firstBot, secondUp, secondTop, secondBot, top, bot;
+	s128 one = vecOneFree();
+	for (s32 j = 0; j < 6; ++j)
+		gadgetIDs[j] = hero->gadgets[j].id;
+	((void (**)(Hero *))hero->__vtable)[10](hero);
+	hero->mpIndex = mpIndex;
+	InitTweakers(hero);
+	// Retail takes a second snapshot here. Both loops read the gadget IDs.
+	{
+		register u32 idAddr __asm__("$4") = (u32)&hero->gadgets[0].id;
+		volatile s32 *ids = gadgetIDs;
+		register s32 n __asm__("$3") = 5;
+		do {
+			*ids++ = *(const s32 *)idAddr;
+			idAddr += sizeof(Gadget);
+		} while (--n >= 0);
+	}
+	if (SphericalWorld) {
+		s128 center = SphericalCenter.v;
+		hero->gravityType = 2;
+		hero->sphereCenter.v = center;
+	}
+	if (inputMoby) {
+		hero->pMoby = inputMoby;
+		hero->pMoby->pos = *inputPos;
+		(vec4 &)hero->pMoby->rot = (vec4 &)*inputRot;
+		hero->pos = *inputPos;
+		(vec4 &)hero->rot = (vec4 &)*inputRot;
+	} else {
+		vec4 *ip = &CollOutput.ip;
+		for (s32 i = 0; MobyInstances + i < MobyInstancePermEnd; ++i) {
+			MobyInstance *start = MobyInstances + i;
+			register vec4 *rayTop __asm__("$20");
+			register vec4 *rayBot __asm__("$21");
+			if (start->oClass == 0x171c) {
+				if (!mpIndex) {
+					MB_SetOClass(start, 0x23f7);
+					register u16 mask __asm__("$3") = D_220C10;
+					hero->pMoby = MobyInstances + i;
+					hero->pMoby->bangles |= mask;
+					hero->mpTeam = 1;
+					MB_SetMobyTeamTex(hero->pMoby, 1);
+				} else {
+					MobyInstance *partner = CreateMoby(0x23f7, 0xf0);
+					MB_SpawnInit(partner, 0);
+					hero->pMoby = partner;
+					partner->bangles |= D_220C10;
+					SwitchMobyToCoOpArmor(partner);
+					SwitchArmor2(HeroSave.ArmorLevel2);
+					resetPartnerPosition(hero, i, mpIndex);
+					hero->pos = hero->pMoby->pos;
+				}
+				register s128 down __asm__("vf2") = vecFromFloatStrict(-3.f);
+				resetMobyRotation(hero->pMoby, work.trig);
+				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
+				rayTop = &firstTop;
+				rayBot = &firstBot;
+				resetSpawnRay(hero, *rayTop, *rayBot, hero->pMoby->pos, down, one, firstUp, otherSquare);
+			} else if (start->oClass == 0x23f7) {
+				if (!mpIndex) {
+					hero->pMoby = start;
+					hero->pMoby->bangles |= D_220C10;
+					hero->mpTeam = 1;
+					MB_SetMobyTeamTex(hero->pMoby, 1);
+					rayBot = &secondBot;
+					rayTop = &secondTop;
+				} else {
+					MobyInstance *partner = CreateMoby(0x23f7, 0xf0);
+					MB_SpawnInit(partner, 0);
+					hero->pMoby = partner;
+					partner->bangles |= D_220C10;
+					SwitchMobyToCoOpArmor(partner);
+					SwitchArmor2(HeroSave.ArmorLevel2);
+					s32 overrideSpawn = mf_activeMissionIndex == 2;
+					if (Level != 31)
+						overrideSpawn = 0;
+					if (overrideSpawn) {
+						MobyInstance *spawn = hero->pMoby;
+						register s32 y __asm__("$5") = 0x44084000, x __asm__("$4") = 0x44080000;
+						register s128 xy __asm__("$3");
+						MMI_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(y), "r"(x));
+						register s32 w __asm__("$7") = 0, z __asm__("$6") = 0x42c80000;
+						register s128 zw __asm__("$2");
+						MMI_ASM("pextlw %0, %1, %2" : "=r"(zw) : "r"(w), "r"(z));
+						s128 xyz = vecFromBits(wordsJoinLow(zw, xy));
+						spawn->pos.v = vecCopyXyzFree(spawn->pos.v, xyz);
+						spawn->rot.z = 2.6f;
+						rayBot = &secondBot;
+						rayTop = &secondTop;
+					} else {
+						rayBot = &secondBot;
+						rayTop = &secondTop;
+						resetPartnerPosition(hero, i, mpIndex);
+					}
+					hero->pos = hero->pMoby->pos;
+				}
+				s128 down = vecFromFloatStrict(-3.f);
+				resetMobyRotation(hero->pMoby, work.trig);
+				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
+				register s128 axis __asm__("vf4") = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				s128 length = vecSum3Self(vecSquare(vecCopy(axis)), one);
+				qRsqrt(down, length);
+				work.downLengthSq.v = length;
+				register s128 low __asm__("vf3");
+				if ((s64)length)
+					low = qWaitScale3(axis);
+				else
+					low = vecZero3();
+				secondBot.v = low;
+
+				axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				vecStore(secondUp.v, axis);
+				length = vecSum3Self(vecSquare(axis), one);
+				work.upLengthSq.v = length;
+				qInvSqrt(length);
+				if ((s64)length)
+					secondUp.v = (qWait(), qScale3(secondUp.v));
+				else
+					secondUp.v = vecZero3();
+
+				rayTop->v = secondUp.v;
+				MobyInstance *origin = hero->pMoby;
+				rayTop->v = vecAdd3(rayTop->v, vecLoad(origin->pos.v));
+				secondBot.v = vecAdd3(vecLoad(secondBot.v), vecLoad(origin->pos.v));
+			} else {
+				continue;
+			}
+			if (CollLine_Fix(rayTop, rayBot, 2, hero->pMoby, 0))
+				hero->pMoby->pos = *ip;
+			// A miss keeps the spawn position, which still needs to reach the hero.
+			hero->pos = hero->pMoby->pos;
+			break;
+		}
+	}
+	hero->pMoby->modeBits |= 8;
+	SetMobyObjectPtrToMe(hero, hero->pMoby);
+	s128 down = vecFromFloatFree(-3.f);
+	resetMobyRotation(hero->pMoby, work.trig);
+	resetFinalRay(hero, top, bot, hero->pos, down, one, square);
+	if (CollLine_Fix(&top, &bot, 2, hero->pMoby, 0))
+		hero->pos = CollOutput.ip;
+	hero->pMoby->modeBits |= 2;
+	hero->pMoby->scale = hero->pMoby->pClass->gScale * 1.2f;
+	hero->mobys.hero = hero->pMoby;
+	GetGroundInfo(hero, 1);
+	MapToMoby(hero);
+	SnapAnim(hero, 0, 0);
+	hero->rocketHitMe = -1;
+	for (s32 i = 1; i >= 0; --i)
+		hero->minesPendingExplode[i] = -1;
+	if (!g_gameType && g_gameRules == 1 && hero->mpIndex == 1) {
+		s32 first = HeroSave.lastEquippedGadget[0];
+		if (first) {
+			HeroSave.lastEquippedGadget[1] = first == HeroSave.lastEquippedGadget[1];
+			if (HeroSave.lastEquippedGadget[1])
+				HeroSave.lastEquippedGadget[1] = first == 2 ? 3 : 2;
+		}
+	}
+	if (g_gameType != 1 && HeroSave.lastEquippedGadget[hero->mpIndex])
+		RequestGadgetEquip(hero, HeroSave.lastEquippedGadget[hero->mpIndex]);
+	for (s32 i = 8; i >= 0; --i)
+		hero->loopingSounds[i] = -1;
+	hero->boltPickupRadiusXY = 2.125f;
+	hero->boltPickupZthresh = 1.25f;
+	hero->headIdle.timer = MB_randRangeInt(180, 300);
+	float plane = ((vec4f &)hero->pos).z;
+	register float gain __asm__("$f5") = .007f;
+	register float height __asm__("$f0") = 10.f;
+	hero->gadgetFilter = 0;
+	hero->headIdle.gain = gain;
+	hero->headIdle.damp = .3f;
+	hero->moonJumpIdealHeight = height;
+	hero->shadow.slope = 1.16f;
+	hero->shadow.plane = plane;
+	hero->shadow.range = .12f;
+	hero->moonJumpGravity = 13.f;
+	hero->targetGadgetFilterSize = 11;
+
+	FPSCam_Init(hero->fps.fVars, hero->pos, hero->rot.z, 0.f, hero->mobys.hero);
+	hero->fps.camHeroOfs = 1.15f;
+	if (hero->isLocal) {
+		hero->fps.fVars.pWorldMtx = &hero->fps.worldMtx;
+		hero->fps.fVars.pWorldInvMtx = &hero->fps.worldInvMtx;
+	} else {
+		hero->fps.fVars.pWorldMtx = (mtx3 *)&hero->mtx;
+		hero->fps.fVars.pWorldInvMtx = (mtx3 *)&hero->invMtx;
+	}
+	if (g_gameType == 1 || !bootSettings.FirstPersonModeOn[hero->mpIndex])
+		hero->fps.fVars.flags |= 1;
+	register s32 playerSlot __asm__("$4") = hero->mpIndex;
+	register void *targeting __asm__("$2") = (void *)mpFPSCam_NetTargeting;
+	((volatile Hero *)hero)->fps.fVars.cam_slot = playerSlot;
+	((volatile Hero *)hero)->fps.fVars.special_target_func = targeting;
+	hero->fps.fVars.camSettingsIndex = playerSlot;
+	((volatile Hero *)hero)->fps.fVars.pHero = hero;
+	register s32 enabled __asm__("$2") = 1;
+	if (bootSettings.FirstPersonModeOn[playerSlot] == enabled) {
+		if (Level == 1) {
+			s128 offset = hero->fps.fVars.ext_pos_ofs.v;
+			register float extension __asm__("$f0") = 6.f;
+			s128 distance = vecFromBits(0xc0c00000);
+			hero->fps.fVars.ext_pos_ofs.v = vecSetX(offset, distance);
+			hero->fps.fVars.ext_extension = extension;
+		} else {
+			register s128 distance __asm__("vf3");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(distance) : "r"(0xc0c00000));
+			s128 offset = vecLoad(hero->fps.fVars.ext_pos_ofs.v);
+			float extension = 6.f;
+			hero->fps.fVars.ext_pos_ofs.v = vecSetX(offset, distance);
+			hero->fps.fVars.ext_extension = extension;
+		}
+		s32 zeroBits = fastZero();
+		register s32 flags __asm__("$3") = (u16)hero->fps.fVars.flags;
+		s128 ofs = vecLoad(hero->fps.fVars.ext_pos_ofs.v);
+		register s128 zero __asm__("vf5");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(zero) : "r"(zeroBits));
+		flags &= ~1;
+		ofs = vecSetZ(ofs, zero);
+		hero->fps.fVars.flags = flags;
+		vecStore(hero->fps.fVars.ext_pos_ofs.v, ofs);
+	}
+	hero->restoreCamAzDir = -1;
+	if (SphericalWorld) {
+		register vec4 *center __asm__("$4") = &SphericalCenter;
+		hero->sphereCenter = *center;
+	}
+	InitGadgetBox(hero);
+	hero->movementSpeedModifier = 1.f;
+	CleanTemporaryWeapons(hero);
+	VoidTemporaryWeaponList(hero);
+	s128 startPos = hero->pos.v;
+	hero->noClank = 1;
+	(vec4 &)hero->initialRot = (vec4 &)hero->rot;
+	s32 anim1 = 1;
+	hero->SpecialIdles[0].anim = anim1;
+	register s32 anim2 __asm__("$4") = 2;
+	hero->SpecialIdles[1].anim = anim2;
+	hero->SpecialIdles[1].frequency = 10.f;
+	hero->SpecialIdles[1].minRepeatTime = 5.5f;
+	register s32 anim3 __asm__("$8") = 4;
+	hero->SpecialIdles[2].anim = anim3;
+	s32 anim4 = 103;
+	hero->SpecialIdles[3].anim = anim4;
+	hero->SpecialIdles[3].frequency = 8.f;
+	hero->SpecialIdles[3].minRepeatTime = 5.f;
+	hero->initialPos.v = startPos;
+	((volatile Hero *)hero)->SpecialIdles[0].frequency = 10.f;
+	((volatile Hero *)hero)->SpecialIdles[0].minRepeatTime = 5.5f;
+	hero->SpecialIdles[2].frequency = 8.f;
+	hero->SpecialIdles[2].minRepeatTime = 5.f;
+}
 
 GAME_SECTION(IsTired) s32 IsTired(Hero *hero)
 {
@@ -2868,7 +3721,6 @@ GAME_SECTION(UnconvertJuggernaut) void UnconvertJuggernaut(Hero *hero)
 extern Hero *g_Hero[];
 extern LocalHero g_LocalHero[];
 extern s32 *gNumLocalHeroes;
-MobyInstance *s_pJuggieSoundMoby __asm__("D_220BB0") GAME_GP_DATA = 0;
 extern char buffer_3335[70];
 extern char D_220C30[];
 extern char D_220C38[];
@@ -3082,18 +3934,13 @@ GAME_SECTION(KillGadget) void KillGadget(Hero *hero, s32 gadgetType, s32 nextLeg
 	}
 }
 
-#ifdef GUBER_DRAFT_HANDLE_GADGET_SWITCHING
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
 #include "../loaders.h"
 extern LevelChunkDef LevelChunk;
 extern s32 Level, mf_activeMissionIndex, g_gameType;
 extern MobyInstance *MobyInstanceChain;
 extern u8 D_220BAC;
-extern u8 switchSettings[] __asm__("bootSettings");
-extern u8 switchSave[] __asm__("HeroSave");
 s32 PadRingBitsOn(s32,s32,s32 *,PAD *) __asm__("PadRingBitsOn");
 bool HudAmmo_IsQuickSelectInUse(s32) __asm__("HudAmmo_IsQuickSelectInUse");
-void GUI_SetMainGadget(s32,s32) __asm__("GUI_SetMainGadget");
 void GUI_UnequipGadget(s32) __asm__("GUI_UnequipGadget");
 void GUI_SwapMainGadget(s32,s32) __asm__("GUI_SwapMainGadget");
 void GUI_SetGadgetLock(s32,bool) __asm__("GUI_SetGadgetLock");
@@ -3110,267 +3957,369 @@ void MB_transAnim(MobyInstance *,s32,float,s32) __asm__("MB_transAnim");
 #define SLOT(h) ((s32 (**)(Hero *))(h)->__vtable)[19](h)
 #define IDLE(h) ((s32 (**)(Hero *,s32,s32,bool,bool))(h)->__vtable)[15](h,0,1,false,true)
 void HandleGadgetSwitching(Hero *,s32) __asm__("FUN_00516c30");
-GAME_SECTION(FUN_00516c30) void HandleGadgetSwitching(Hero *self,s32 type)
+static inline Gadget *gadgetForSwitch(Hero *hero, s32 index)
 {
-	register s32 level __asm__("$3")=Level;
-	Hero *hero=self;
-	register s32 gadgetType __asm__("$19")=type;
+	register s32 stride __asm__("$2") = sizeof(Gadget);
+	return (Gadget *)((u8 *)&hero->gadgets + index * stride);
+}
+
+register s32 switchZero __asm__("$0");
+GAME_SECTION(FUN_00516c30) void HandleGadgetSwitching(Hero *self, s32 type)
+{
+	s32 level = Level;
+	Hero *hero = self;
+	register s32 gadgetType __asm__("$19") = type;
 	typedef struct switchTemps {
-		/* 0x00 */ volatile vec4 scratch[2];
+		/* 0x00 */ vec4 scratch[2];
 		/* 0x20 */ s32 hitFrame;
 		/* 0x30 */ vec4 aiming;
-		/* 0x40 */ volatile s32 oldAssGadget;
-		/* 0x44 */ volatile s32 doWrench;
-		/* 0x48 */ s32 *volatile hud;
 	} switchTemps_t;
 	switchTemps_t vars;
-	s32 old=hero->assGadgets[gadgetType];
-	vars.oldAssGadget=old;
-	if((level==1 || level==21) && mf_activeMissionIndex<8 && !LevelChunk.active_id && !gadgetType && hero->gadgets[0].id==1)return;
-	if(!gadgetType && hero->wrenchOnly && hero->gadgets[0].id!=1){
-		hero->forceWrenchSwitch=1;
-		hero->forceSwingSwitch=0;
+	s32 oldAssGadget;
+	s32 doWrench;
+	s32 *hudSlots;
+	oldAssGadget = hero->assGadgets[gadgetType];
+	if ((level == 1 || level == 21) && mf_activeMissionIndex < 8 && !LevelChunk.active_id && !gadgetType &&
+	    hero->gadgets[0].id == 1)
+		return;
+	if (!gadgetType && hero->wrenchOnly && hero->gadgets[0].id != 1) {
+		hero->forceWrenchSwitch = 1;
+		hero->forceSwingSwitch = 0;
 	}
-	if(hero->isLocal && !gadgetType && hero->gadgets[0].id==1 && !hero->preemptedGadgets[0] && HudAmmo_GetMainGadget(SLOT(hero)))
-		hero->assGadgets[0]=HudAmmo_GetMainGadget(SLOT(hero));
-	if(hero->gadgetsOff && !gadgetType && (!hero->forceWrenchSwitch || hero->gadgets[0].id==1)){
-		hero->forceWrenchSwitch=0;
+	if (hero->isLocal && !gadgetType && hero->gadgets[0].id == 1 && !hero->preemptedGadgets[0] &&
+	    HudAmmo_GetMainGadget(SLOT(hero)))
+		hero->assGadgets[0] = HudAmmo_GetMainGadget(SLOT(hero));
+	if (hero->gadgetsOff && !gadgetType && (!hero->forceWrenchSwitch || hero->gadgets[0].id == 1)) {
+		hero->forceWrenchSwitch = 0;
 		return;
 	}
-	vars.hud=hero->hudGadgets;
-	register s32 changeGadget __asm__("$20")=0;
-	vars.doWrench=1;
-	s32 *restore=hero->restoreGadgetFlags;
-	if(g_gameType==1 && (u8)HasGadget(hero->pGadgetBox,13)){
-		if(D_220BAC){
-			if(PadRingBitsOn(0x80,3,0,hero->pPad) && !gadgetType && hero->gadgets[0].id!=13){
-				register s32 valid __asm__("$21")=0;
-				for(MobyInstance *m=MobyInstanceChain;m;m=m->pChain){
-					if(m->oClass!=0x2075)continue;
-					s32 team=((u8 *)m->pVar)[0x2e4];
-					if(team!=10 && ((s32 (**)(Hero *,s32))hero->__vtable)[7](hero,team))continue;
-					Hero *player=hero?hero:GB_GetSingleHero();
-					register s128 origin __asm__("vf2")=player->pos.v;
-					register s128 delta __asm__("vf1")=m->pos.v;
-					VU0_ASM("vsub.xyz %0,%0,%1":"+j"(delta):"j"(origin));
-					VU0_ASM("vmul.xyzw %0,%0,%0":"+j"(delta));
-					VU0_ASM("vaddy.x %0,%0,%0y":"+j"(delta));
-					VU0_ASM("vsqrt Q,%0x" : : "j"(delta));
-					vars.scratch[0].v=delta;
-					VU0_ASM("vwaitq");
-					VU0_ASM("vaddq.x %0,vf0,Q":"=j"(delta));
-					register s128 raw __asm__("$2")=delta;
-					float distance=vecLowFloatOrdered(raw);
-					vars.scratch[1].v=delta;
-					if(distance<=8.f)valid=1;
+
+	doWrench = 1;
+	register Hero *hudOwner __asm__("$16") = hero;
+	hudSlots = hudOwner->hudGadgets;
+	s32 changeGadget = 0;
+	register Hero *restoreOwner __asm__("$16") = hero;
+	s32 *restore = restoreOwner->restoreGadgetFlags;
+	s32 mode = g_gameType;
+	if (mode == 1 && HasGadget(hero->pGadgetBox, 13)) {
+		if (D_220BAC) {
+			if (PadRingBitsOn(0x80, 3, 0, hero->pPad) && gadgetType == switchZero && hero->gadgets[0].id != 13) {
+				s32 validHackerRayTarget = 0;
+				for (MobyInstance *m = MobyInstanceChain; m; m = m->pChain) {
+					if (m->oClass != 0x2075)
+						continue;
+					register u8 *pVar __asm__("$5") = (u8 *)m->pVar;
+					register s32 team __asm__("$2") = pVar[0x2e4];
+					if (team != 10 && ((s32(**)(Hero *, s32))hero->__vtable)[7](hero, team))
+						continue;
+					Hero *player = hero ? hero : GB_GetSingleHero();
+					s128 origin = player->pos.v;
+					register s128 delta __asm__("vf1") = m->pos.v;
+					delta = vecSub3(delta, origin);
+					delta = vecSquareSelf(delta);
+					delta = vecSum2(delta);
+					qSqrt(delta);
+					vecStore(vars.scratch[0].v, delta);
+					qWait();
+					delta = qRead();
+					s128 raw = delta;
+					float distance = vecLowFloatOrdered(raw);
+					vars.scratch[1].v = delta;
+					if (distance <= 8.f) {
+						validHackerRayTarget = 1;
+					}
 				}
-				if(valid){
-					hero->desiredGadgets[0]=13;
-					if(hero->isLocal)GUI_SetMainGadget(SLOT(hero),13);
-					changeGadget=1;
-					if(hero->state==HERO_STATE_FLAIL_ATTACK)IDLE(hero);
-					vars.doWrench=0;
+				if (validHackerRayTarget) {
+					hero->desiredGadgets[gadgetType] = 13;
+					if (hero->isLocal)
+						GUI_SetMainGadget(SLOT(hero), 13, false);
+					changeGadget = 1;
+					if (hero->state == HERO_STATE_FLAIL_ATTACK)
+						IDLE(hero);
+					doWrench = 0;
 				}
 			}
-		}else{
-			s32 button=switchSettings[0xa8+hero->mpIndex]?0x20:2;
-			if(hero->tauntOverrideTimer && hero->timers.noHackerSwitch<10)hero->timers.noHackerSwitch=10;
-			if(hero->hitPoints>0.f){
-				if(PadRingBitsOn(button,10,&vars.hitFrame,hero->pPad) ||
-				   (PadRingBitsOn(0x10,10,&vars.hitFrame,hero->pPad) && hero->gadgets[0].id==13)){
-					if(!gadgetType && hero->state!=HERO_STATE_JUMP_ATTACK && !hero->timers.noHackerSwitch &&
-					   (hero->gadgets[0].id!=5 || (hero->state!=HERO_STATE_LOOK && hero->state!=HERO_STATE_TARGETING)) &&
-					   (!hero->isLocal || !HudAmmo_IsQuickSelectInUse(SLOT(hero)))){
-						s32 id=hero->gadgets[0].id;
-						if(id==13){
-							if(hero->isLocal)GUI_UnequipGadget(SLOT(hero));
-						}else{
-							if(id && id!=13)hero->preemptedGadgets[0]=id;
-							hero->desiredGadgets[0]=13;
-							if(hero->isLocal)GUI_SetMainGadget(SLOT(hero),13);
-							if(hero->state==HERO_STATE_FLAIL_ATTACK)IDLE(hero);
+		} else {
+			s32 hackerButton = !bootSettings.FirstPersonModeOn[hero->mpIndex] ? 2 : 0x20;
+			if (hero->tauntOverrideTimer && hero->timers.noHackerSwitch < 10)
+				hero->timers.noHackerSwitch = 10;
+			if (hero->hitPoints > 0.f) {
+				if (PadRingBitsOn(hackerButton, 10, &vars.hitFrame, hero->pPad) ||
+				    (PadRingBitsOn(0x10, 10, &vars.hitFrame, hero->pPad) && hero->gadgets[0].id == 13)) {
+					if (!gadgetType && hero->state != HERO_STATE_JUMP_ATTACK && !hero->timers.noHackerSwitch &&
+					    ((volatile s32 &)hero->gadgets[0].id != 5 ||
+					     (hero->state != HERO_STATE_LOOK && hero->state != HERO_STATE_TARGETING)) &&
+					    (!hero->isLocal || !HudAmmo_IsQuickSelectInUse(SLOT(hero)))) {
+						s32 id = hero->gadgets[0].id;
+						if (id == 13) {
+							if (hero->isLocal)
+								GUI_UnequipGadget(SLOT(hero));
+							changeGadget = 1;
+							hero->timers.noHackerSwitch += 10;
+						} else {
+							if (id && id != 13)
+								hero->preemptedGadgets[0] = id;
+							hero->desiredGadgets[gadgetType] = 13;
+							if (hero->isLocal)
+								GUI_SetMainGadget(SLOT(hero), 13, false);
+							changeGadget = 1;
+							if (hero->state == HERO_STATE_FLAIL_ATTACK)
+								IDLE(hero);
+							hero->timers.noHackerSwitch += 10;
 						}
-						changeGadget=1;
-						hero->timers.noHackerSwitch+=10;
 					}
 				}
 			}
-			if(hero->gadgets[0].id==13){
-				if(((u8 *)hero->gadgets[0].pMoby->pVar)[0x12]){
-					vars.aiming=hero->camUMtx.m_v0;
-					hero->lockOn.pMoby=GetAutoTargetMoby(hero,8.f,hero->camRot.z,vars.aiming,90.f,90.f,17,1);
-					hero->lockOn.strafing=1;
+			if (hero->gadgets[0].id == 13) {
+				hudSlots = hero->hudGadgets;
+				restore = hero->restoreGadgetFlags;
+				if (((u8 *)hero->gadgets[0].pMoby->pVar)[0x12]) {
+					vars.aiming = hero->camUMtx.m_v0;
+					hero->lockOn.pMoby = GetAutoTargetMoby(hero, 8.f, hero->camRot.z, vars.aiming, 90.f, 90.f, 17, 1);
+					hero->lockOn.strafing = 1;
 				}
-			}else{
-				hero->lockOn.pMoby=0;
-				hero->lockOn.strafing=0;
+			} else {
+				hero->lockOn.pMoby = 0;
+				hero->lockOn.strafing = 0;
+				restore = hero->restoreGadgetFlags;
+				hudSlots = hero->hudGadgets;
 			}
 		}
 	}
-	if(vars.doWrench && (PadRingBitsOn(0x80,3,0,hero->pPad) || hero->forceWrenchSwitch) &&
-	   !gadgetType && hero->gadgets[0].id!=1 && !hero->forceSwingSwitch && !hero->noWrenchEquip){
-		s32 id=hero->gadgets[0].id;
-		if(hero->forceWrenchSwitch && id && id!=13)hero->preemptedGadgets[0]=id;
-		hero->desiredGadgets[gadgetType]=1;
-		changeGadget=1;
-		if(hero->isLocal && g_gameType!=1)GUI_UnequipGadget(SLOT(hero));
+	if (doWrench && (PadRingBitsOn(0x80, 3, 0, hero->pPad) || hero->forceWrenchSwitch) && !gadgetType &&
+	    hero->gadgets[0].id != 1 && !hero->forceSwingSwitch && !hero->noWrenchEquip) {
+		s32 id = hero->gadgets[0].id;
+		if (hero->forceWrenchSwitch && id && id != 13)
+			hero->preemptedGadgets[0] = id;
+		hero->desiredGadgets[gadgetType] = 1;
+		changeGadget = 1;
+		if (hero->isLocal && g_gameType != 1)
+			GUI_UnequipGadget(SLOT(hero));
 		GUI_UpdateAvailableGadgets();
 	}
-	if(g_gameType!=1 && !gadgetType){
-		if(hero->stateType==HERO_TYPE_GRIND){
-			GUI_SetGadgetLock(SLOT(hero),true);
-			if(hero->gadgets[0].id!=2){
-				hero->desiredGadgets[0]=2;
-				hero->preemptedGadgets[0]=hero->gadgets[0].id;
-				changeGadget=1;
-				GUI_SetMainGadget(SLOT(hero),2);
+	if (g_gameType != 1) {
+		if (gadgetType == switchZero && hero->stateType == HERO_TYPE_GRIND) {
+			GUI_SetGadgetLock(SLOT(hero), true);
+			if (hero->gadgets[0].id != 2) {
+				hero->desiredGadgets[0] = 2;
+				hero->preemptedGadgets[0] = hero->gadgets[0].id;
+				changeGadget = 1;
+				GUI_SetMainGadget(SLOT(hero), 2, false);
 			}
-			hero->grindRailWeaponLock=1;
+			hero->grindRailWeaponLock = 1;
 		}
-		if(hero->stateType!=HERO_TYPE_GRIND && hero->gadgets[0].id==2 && !hero->pVehicle &&
-		   hero->preemptedGadgets[0] && !hero->forceSwingSwitch){
-			hero->desiredGadgets[0]=hero->preemptedGadgets[0];
-			changeGadget=1;
-			hero->preemptedGadgets[0]=0;
+		if (gadgetType == switchZero && hero->stateType != HERO_TYPE_GRIND && hero->gadgets[0].id == 2 &&
+		    !hero->pVehicle && hero->preemptedGadgets[0] && !hero->forceSwingSwitch) {
+			hero->desiredGadgets[0] = hero->preemptedGadgets[0];
+			changeGadget = 1;
+			hero->preemptedGadgets[0] = switchZero;
 		}
 	}
-	if(!gadgetType && !hero->forceSwingSwitch && hero->gadgets[0].id==14 &&
-	   hero->preemptedGadgets[0] && !hero->desiredGadgets[0]){
-		changeGadget=1;
-		hero->desiredGadgets[0]=hero->preemptedGadgets[0];
-		if(hero->desiredGadgets[0]==14)hero->desiredGadgets[0]=1;
+	if (gadgetType == switchZero && !hero->forceSwingSwitch && hero->gadgets[0].id == 14 && hero->preemptedGadgets[0] &&
+	    !hero->desiredGadgets[0]) {
+		changeGadget = 1;
+		hero->desiredGadgets[0] = hero->preemptedGadgets[0];
+		if (hero->desiredGadgets[0] == 14)
+			hero->desiredGadgets[0] = 1;
 	}
-	hero->noWrenchEquip=0;
-	if(!gadgetType){
-		if(!hero->forceSwingSwitch && hero->gadgets[0].id==14 && hero->preemptedGadgets[0] && !hero->desiredGadgets[0]){
-			changeGadget=1;
-			hero->desiredGadgets[0]=hero->preemptedGadgets[0];
-			if(hero->desiredGadgets[0]==14)hero->desiredGadgets[0]=1;
+	hero->noWrenchEquip = 0;
+	if (gadgetType == switchZero) {
+		if (!hero->forceSwingSwitch && hero->gadgets[0].id == 14 && hero->preemptedGadgets[0] &&
+		    !hero->desiredGadgets[0]) {
+			changeGadget = 1;
+			hero->desiredGadgets[0] = hero->preemptedGadgets[0];
+			if (hero->desiredGadgets[0] == 14)
+				hero->desiredGadgets[0] = 1;
 		}
-		if(hero->forceSwingSwitch && hero->gadgets[0].id!=14 && hero->desiredGadgets[0]!=14 &&
-		   hero->stateType!=HERO_TYPE_DEATH){
-			s32 id=hero->gadgets[0].id;
-			if(id && id!=13)hero->preemptedGadgets[0]=id;
-			changeGadget=1;
-			hero->desiredGadgets[0]=14;
+	}
+	if (gadgetType == switchZero) {
+		if (hero->forceSwingSwitch && hero->gadgets[0].id != 14 && hero->desiredGadgets[0] != 14 &&
+		    hero->stateType != HERO_TYPE_DEATH) {
+			s32 id = hero->gadgets[0].id;
+			if (id && id != 13)
+				hero->preemptedGadgets[0] = id;
+			changeGadget = 1;
+			hero->desiredGadgets[0] = 14;
 		}
-		if(!hero->forceSwingSwitch && !hero->grindRailWeaponLock && hero->gadgets[0].id!=13 &&
-		   (((hero->pPad->bitsOn&0x20) && hero->desiredGadgets[0]!=13) || (hero->pPad->bitsOn&8)) &&
-		   !hero->wrenchOnly && (hero->state!=HERO_STATE_COMBO_ATTACK || hero->timers.state>7) &&
-		   hero->state!=HERO_STATE_JUMP_ATTACK && hero->gadgets[0].id!=hero->assGadgets[gadgetType] &&
-		   hero->assGadgets[gadgetType] && !hero->tauntOverrideTimer){
-			changeGadget=1;
-			hero->desiredGadgets[gadgetType]=hero->assGadgets[gadgetType];
+		if (!hero->forceSwingSwitch && !hero->grindRailWeaponLock && hero->gadgets[0].id != 13 &&
+		    (((hero->pPad->bitsOn & 0x20) && hero->desiredGadgets[0] != 13) || (hero->pPad->bitsOn & 8)) &&
+		    !hero->wrenchOnly && (hero->state != HERO_STATE_COMBO_ATTACK || hero->timers.state > 7) &&
+		    hero->state != HERO_STATE_JUMP_ATTACK && hero->gadgets[0].id != hero->assGadgets[gadgetType] &&
+		    hero->assGadgets[gadgetType] && !hero->tauntOverrideTimer) {
+			changeGadget = 1;
+			hero->desiredGadgets[gadgetType] = hero->assGadgets[gadgetType];
 			GUI_UpdateAvailableGadgets();
 		}
 	}
-	if(restore[gadgetType]){
-		restore[gadgetType]=0;
-		s32 id=hero->preemptedGadgets[gadgetType];
-		if(id && id!=hero->gadgets[gadgetType].id && (id==20 || id==1 || (u8)HasGadget(hero->pGadgetBox,id))){
-			id=hero->preemptedGadgets[gadgetType];
-			if(id==20)id=0;
-			if(id!=1)hero->assGadgets[gadgetType]=id;
-			hero->desiredGadgets[gadgetType]=id;
-			hero->preemptedGadgets[gadgetType]=0;
-			if(hero->isLocal)GUI_SetMainGadget(SLOT(hero),id);
-			changeGadget=1;
-			if(!gadgetType)GadgetBox::GetGadgetDef(hero->desiredGadgets[0],0).padButton=0x20;
-		}
-	}
-	bool hudRequestedTheSwitch=false;
-	if(vars.hud[gadgetType] && !hero->tauntOverrideTimer){
-		if(vars.hud[gadgetType]==hero->desiredGadgets[gadgetType])vars.hud[gadgetType]=0;
-		else{
-			s32 id=vars.hud[gadgetType];
-			if(id==20){
-				hero->desiredGadgets[gadgetType]=0;
-				hero->assGadgets[gadgetType]=0;
-			}else if(g_gameType!=1 || hero->state!=HERO_STATE_THROW_ATTACK){
-				hero->desiredGadgets[gadgetType]=id;
-				if(id!=1)hero->assGadgets[gadgetType]=id;
-				if(!gadgetType)GadgetBox::GetGadgetDef(hero->desiredGadgets[0],0).padButton=0x20;
-			}
-			changeGadget=1;
-			hudRequestedTheSwitch=true;
-		}
-	}
-	if(!gadgetType && hero->flagMoby &&
-	   (changeGadget || (hero->hudGadgets[0] && hero->hudGadgets[0]!=hero->desiredGadgets[0])) &&
-	   hero->desiredGadgets[0]!=14 && hero->desiredGadgets[0]!=1){
-		hero->desiredGadgets[0]=0;
-		changeGadget=0;
-		hero->loadingGadget=0;
-		hero->hudGadgets[0]=0;
-	}
-	Gadget &g=hero->gadgets[gadgetType];
-	if(g.unEquipStatus==2)changeGadget=0;
-	if(g.unEquipStatus==1 && !g.unEquipTimer)g.unEquipTimer=g.unEquipDelay;
-	if(!FastDecTimer(g.unEquipTimer) && hero->desiredGadgets[gadgetType]!=13)changeGadget=0;
-	if(!gadgetType){
-		if(changeGadget){
-			MobyInstance *m=hero->gadgets[0].pMoby;
-			if(m && (u8)m->state!=0xfe && (u8)m->state!=0xfd)sound_KillByMoby(m,1);
-			changeGadget=0;
-			hero->loadingGadget=hero->desiredGadgets[gadgetType];
-		}
-		if(hero->loadingGadget){
-			s32 oClass=(s16)GadgetBox::GetGadgetDef(hero->loadingGadget,0).mobyClass;
-			if(!IsLoaded(oClass))Load(oClass,hero->mpIndex);
-			else{
-				changeGadget=1;
-				hero->desiredGadgets[gadgetType]=hero->loadingGadget;
-				hero->loadingGadget=0;
+	s32 *restoreSlot = restore + gadgetType;
+	if (*restoreSlot) {
+		*restoreSlot = 0;
+		s32 previous = hero->preemptedGadgets[gadgetType];
+		if (previous) {
+			register s32 stride __asm__("$2") = sizeof(Gadget);
+			s32 offset = gadgetType * stride;
+			s32 active = ((Gadget *)((u8 *)&hero->gadgets + offset))->id;
+			if (previous != active && (previous == 20 || previous == 1 || HasGadget(hero->pGadgetBox, previous))) {
+				// HasGadget may have changed the preempted slot.
+				s32 id = hero->preemptedGadgets[gadgetType];
+				s32 original = id;
+				if (id == 20)
+					id = 0;
+				if (original != 1)
+					hero->assGadgets[gadgetType] = id;
+				hero->desiredGadgets[gadgetType] = id;
+				hero->preemptedGadgets[gadgetType] = 0;
+				if (hero->isLocal)
+					GUI_SetMainGadget(SLOT(hero), id, false);
+				if (!gadgetType)
+					GadgetBox::GetGadgetDef(hero->desiredGadgets[0], switchZero).padButton = 0x20;
+				changeGadget = 1;
 			}
 		}
 	}
-	if(changeGadget){
-		g.equippedTime=3;
-		ClearIdleTweakVals(hero);
-		hero->headIdle.timer=MB_randRangeInt(50,90);
-		if(hero->firing)EndFiringAnim(hero);
-		if(!gadgetType){
-			if(hero->isLocal){
-				if(hero->desiredGadgets[0]==13 && HudAmmo_GetMainGadget(SLOT(hero))!=13){
-					hero->hackerRemovedGadget=HudAmmo_GetMainGadget(SLOT(hero));
-					GUI_SwapMainGadget(SLOT(hero),hero->desiredGadgets[0]);
-				}else if(hero->gadgets[0].id==13 && HudAmmo_GetMainGadget(SLOT(hero))==13)
-					GUI_SwapMainGadget(SLOT(hero),hero->hackerRemovedGadget);
-			}
-			MobyInstance *m=hero->gadgets[0].pMoby;
-			if(hero->gadgets[0].id==6 && m && m->oClass==0x2094){
-				MobyInstance **child=(MobyInstance **)m->pVar;
-				if(child && *child){
-					DeleteMoby(*child);
-					*child=0;
+	bool hudRequestedTheSwitch = false;
+	s32 slotOffset = gadgetType * sizeof(s32);
+	register s32 *hudBase __asm__("$4") = hudSlots;
+	s32 *slot = hudBase + gadgetType;
+	register s32 request __asm__("$4") = *slot;
+	if (request && !hero->tauntOverrideTimer) {
+		s32 *current = hero->desiredGadgets;
+		register s32 *desired __asm__("$6") = current;
+		current += gadgetType;
+		if (request != *current) {
+			bool requested = true;
+			s32 id = *(s32 *)((u8 *)hudSlots + slotOffset);
+			s32 none = 20;
+			s32 mode = g_gameType;
+			if (id == none) {
+				*(hero->desiredGadgets + gadgetType) = 0;
+				hero->assGadgets[gadgetType] = 0;
+			} else {
+				register s32 restrictedMode __asm__("$5") = 1;
+				if (mode != restrictedMode || hero->state != HERO_STATE_THROW_ATTACK) {
+					desired[gadgetType] = id;
+					if (id != 1)
+						hero->assGadgets[gadgetType] = id;
+					if (!gadgetType)
+						GadgetBox::GetGadgetDef(desired[0], switchZero).padButton = 0x20;
 				}
 			}
-			switch(hero->desiredGadgets[gadgetType]){
-			case 1:case 14:hero->fps.fVars.range=0.f;break;
-			case 2:hero->fps.fVars.range=35.f;break;
-			case 3:hero->fps.fVars.range=30.f;break;
-			case 4:hero->fps.fVars.range=120.f;break;
-			case 5:hero->fps.fVars.range=207.f;break;
-			default:hero->fps.fVars.range=20.f;break;
-			}
-			hero->fps.fVars.flags&=0xffdf;
+			changeGadget = requested;
+			hudRequestedTheSwitch = true;
+		} else {
+			(volatile s32 &)*slot = 0;
 		}
-		g.detached=0;
-		vars.hud[gadgetType]=0;
-		hero->forceWrenchSwitch=0;
-		hero->forceSwingSwitch=0;
-		if(g.pMoby && g.pMoby->pClass->seq_cnt>2)MB_transAnim(g.pMoby,2,0.f,2);
-		if(g.pMoby2 && gadgetType!=3 && g.pMoby2->pClass->seq_cnt>2)MB_transAnim(g.pMoby2,2,0.f,2);
-		g.state=3;
-	}else if(hudRequestedTheSwitch)hero->desiredGadgets[gadgetType]=0;
-	if(g_gameType!=1 && !gadgetType && vars.oldAssGadget!=hero->assGadgets[0] && hero->assGadgets[0])
-		switchSave[0x27+hero->mpIndex]=hero->assGadgets[0];
+	}
+	if (!gadgetType && hero->flagMoby &&
+	    (changeGadget || (hero->hudGadgets[0] && hero->hudGadgets[0] != hero->desiredGadgets[0])) &&
+	    hero->desiredGadgets[0] != 14 && hero->desiredGadgets[0] != 1) {
+		hero->desiredGadgets[0] = switchZero;
+		changeGadget = switchZero;
+		hero->loadingGadget = switchZero;
+		hero->hudGadgets[0] = switchZero;
+	}
+	if (hero->gadgets[gadgetType].unEquipStatus == 2)
+		changeGadget = 0;
+	if (hero->gadgets[gadgetType].unEquipStatus == 1 && !hero->gadgets[gadgetType].unEquipTimer)
+		hero->gadgets[gadgetType].unEquipTimer = hero->gadgets[gadgetType].unEquipDelay;
+	register Gadget *gadget __asm__("$4") = &hero->gadgets[gadgetType];
+	if (!FastDecTimer(gadget->unEquipTimer)) {
+		// Retail reads forceSwingSwitch here, then overwrites the result at +0xadc.
+		(void)(volatile u8 &)hero->forceSwingSwitch;
+		register s32 id __asm__("$2") = hero->desiredGadgets[gadgetType];
+		id ^= 13;
+		if (id)
+			changeGadget = 0;
+	}
+	if (!gadgetType) {
+		if (changeGadget) {
+			MobyInstance *m = hero->gadgets[0].pMoby;
+			if (m && (u8)m->state != 0xfe && (u8)m->state != 0xfd)
+				sound_KillByMoby(m, 1);
+			changeGadget = 0;
+			hero->loadingGadget = hero->desiredGadgets[gadgetType];
+		}
+		if (hero->loadingGadget) {
+			s32 oClass = (s16)GadgetBox::GetGadgetDef(hero->loadingGadget, 0).mobyClass;
+			if (!IsLoaded(oClass))
+				Load(oClass, hero->mpIndex);
+			else {
+				changeGadget = 1;
+				hero->desiredGadgets[gadgetType] = hero->loadingGadget;
+				hero->loadingGadget = 0;
+			}
+		}
+	}
+	if (changeGadget) {
+		s32 equipTime = 3;
+		gadgetForSwitch(hero, gadgetType)->equippedTime = equipTime;
+		ClearIdleTweakVals(hero);
+		hero->headIdle.timer = MB_randRangeInt(50, 90);
+		if (hero->firing)
+			EndFiringAnim(hero);
+		if (!gadgetType) {
+			if (hero->isLocal) {
+				if (hero->desiredGadgets[0] == 13 && HudAmmo_GetMainGadget(SLOT(hero)) != 13) {
+					hero->hackerRemovedGadget = HudAmmo_GetMainGadget(SLOT(hero));
+					GUI_SwapMainGadget(SLOT(hero), hero->desiredGadgets[0]);
+				} else if (gadgetForSwitch(hero, gadgetType)->id == 13 && HudAmmo_GetMainGadget(SLOT(hero)) == 13)
+					GUI_SwapMainGadget(SLOT(hero), hero->hackerRemovedGadget);
+			}
+			MobyInstance *m;
+			if (hero->gadgets[gadgetType].id == 6 && (m = hero->gadgets[gadgetType].pMoby) && m->oClass == 0x2094) {
+				MobyInstance **child = (MobyInstance **)m->pVar;
+				if (child && *child) {
+					DeleteMoby(*child);
+					*child = 0;
+				}
+			}
+			switch (hero->desiredGadgets[gadgetType]) {
+			case 5:
+				hero->fps.fVars.range = 207.f;
+				break;
+			case 4:
+				hero->fps.fVars.range = 120.f;
+				break;
+			case 2:
+				hero->fps.fVars.range = 35.f;
+				break;
+			case 3:
+				hero->fps.fVars.range = 30.f;
+				break;
+			case 1:
+			case 14:
+				hero->fps.fVars.range = 0.f;
+				break;
+			default:
+				hero->fps.fVars.range = 20.f;
+				break;
+			}
+			hero->fps.fVars.flags &= 0xffdf;
+		}
+		s32 *entry = hudSlots + gadgetType;
+		register s32 stride __asm__("$2") = sizeof(Gadget);
+		s32 offset = gadgetType * stride;
+		((Gadget *)((u8 *)&hero->gadgets + offset))->detached = 0;
+		*entry = 0;
+		hero->forceWrenchSwitch = 0;
+		hero->forceSwingSwitch = 0;
+		if (hero->gadgets[gadgetType].pMoby && hero->gadgets[gadgetType].pMoby->pClass->seq_cnt > 2)
+			MB_transAnim(hero->gadgets[gadgetType].pMoby, 2, 0.f, 2);
+		MobyInstance *second = gadgetForSwitch(hero, gadgetType)->pMoby2;
+		if (second && gadgetType != 3 && second->pClass->seq_cnt > 2)
+			MB_transAnim(second, 2, 0.f, 2);
+		gadgetForSwitch(hero, gadgetType)->state = 3;
+	} else if (hudRequestedTheSwitch)
+		hero->desiredGadgets[gadgetType] = 0;
+	if (g_gameType != 1 && !gadgetType) {
+		s32 assignedGadget = hero->assGadgets[0];
+		if (oldAssGadget != assignedGadget && assignedGadget) {
+			HeroSave.lastEquippedGadget[hero->mpIndex] = hero->assGadgets[0];
+		}
+	}
 }
 #undef SLOT
 #undef IDLE
-#else // GUBER_DRAFT_HANDLE_GADGET_SWITCHING
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_00516c30);
-#endif
 
 GAME_SECTION(ZeroMovement) void ZeroMovement(Hero *hero)
 {
@@ -3512,7 +4461,6 @@ GAME_SECTION(ResetWhoHitMe) void ResetWhoHitMe(Hero *hero)
 }
 
 extern s32 worldUpdateTime;
-s32 D_220BB8 GAME_GP_DATA = 0;
 extern u8 FXSpawn[1];
 extern u8 *PartClassTexs[128];
 void MB_randSphere(vec4 &, float, float) __asm__("MB_randSphere");
@@ -3661,7 +4609,6 @@ GAME_SECTION(UpdateReactionEffects) void UpdateReactionEffects(Hero *hero)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", FUN_005185d0);
 
 void SendGetHitMessage(Hero *, vec4 &, bool) __asm__("SendGetHitMessage");
 GAME_SECTION(SendGetHitMessage) void SendGetHitMessage(Hero *hero, vec4 &getHitMomentum, bool flatten)
@@ -3696,28 +4643,7 @@ extern s32 DeathsPerLevel[20] __asm__("D_171F70");
 extern u32 kGidObjectTypeMask, kGidObjectTypeShift;
 extern MobyInstance *MobyInstanceChain;
 
-typedef struct heroPlayerStats { // 0x2a0
-	/* 0x000 */ u32 healthReceived;
-	/* 0x004 */ u32 damageReceived;
-	/* 0x008 */ u32 ammoReceived;
-	/* 0x00c */ u32 timeChargeBooting;
-	/* 0x010 */ u32 numDeaths;
-	/* 0x014 */ u32 weaponKills[20];
-	/* 0x064 */ float weaponKillPercentage[20];
-	/* 0x0b4 */ u32 ammoUsed[20];
-	/* 0x104 */ u32 shotsThatHit[20];
-	/* 0x154 */ u32 shotsThatMiss[20];
-	/* 0x1a4 */ float shotAccuracy[20];
-	/* 0x1f4 */ u32 funcModKills[9];
-	/* 0x218 */ u32 funcModUsed[9];
-	/* 0x23c */ u32 timeSpentInVehicles[4];
-	/* 0x24c */ u32 killsWithVehicleWeaps[4];
-	/* 0x25c */ u32 killsFromVehicleSquashing[4];
-	/* 0x26c */ u32 killsWhileInVehicle;
-	/* 0x270 */ u32 vehicleShotsThatHit[4];
-	/* 0x280 */ u32 vehicleShotsThatMiss[4];
-	/* 0x290 */ float vehicleShotAccuracy[4];
-} heroPlayerStats_t;
+
 
 typedef struct heroGame {
 	/* 0x00 */ Guber base;
@@ -9374,14 +10300,12 @@ GAME_SECTION(SetDust) void SetDust(Hero *hero, s16 timer, u8 rate, u8 set_flags,
 	hero->dust.velvar = variation;
 }
 
-#ifdef GUBER_DRAFT_RELATIVE_Z_ANGLE
-// Nonmatching C++ draft. Keep the retail fallback until linked bytes match.
 GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 {
 	typedef struct angleFrame {
-		/* 0x00 */ volatile s128 rows[4];
+		/* 0x00 */ s128 rows[4];
 		/* 0x40 */ union {
-			/* 0x00 */ volatile float angles[4];
+			/* 0x00 */ float angles[4];
 			/* 0x00 */ volatile s128 orientation;
 		};
 		/* 0x50 */ union {
@@ -9397,7 +10321,8 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 		/* 0x90 */ s128 normal;
 	} angleFrame_t;
 	angleFrame_t work;
-	register s128 zeroReg __asm__("$0");float zero = vecLowFloat(zeroReg);
+	register s128 zeroReg __asm__("$0");
+	float zero = vecLowFloat(zeroReg);
 	register Hero *hero __asm__("$10") = self;
 	register s128 sc __asm__("vf15");
 	register s32 zeroBits __asm__("$4");
@@ -9428,7 +10353,7 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	FLOAT_BITS_ORDERED(fy, forwardY);
 	register s32 fx __asm__("$7");
 	FLOAT_BITS_ORDERED(fx, forwardX);
-	vec4f * angles = &hero->rot;
+	vec4f *angles = &hero->rot;
 	work.angles[0] = sx;
 	s128 frontXY;
 	frontXY = wordsMergeLow(fy, fx);
@@ -9440,10 +10365,11 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	s128 front;
 	front = wordsJoinLow(frontZW, frontXY);
 	float nx = vecLowFloatOrdered(normal);
-	s128 acc;
+	register s128 acc __asm__("vf3");
 	float ry = angles->y;
-	s128 baseVec; baseVec = front;
-	s128 ryBits;
+	s128 baseVec;
+	baseVec = front;
+	register s128 ryBits __asm__("$3");
 	FLOAT_BITS_REG(ryBits, ry);
 	sc = ryBits;
 	s32 padZero;
@@ -9455,15 +10381,15 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	register s128 yCos __asm__("$2");
 	register float sy __asm__("$f0");
 	register float cy __asm__("$f3");
-	MMI_OP("prot3w %0,%1":"=r"(yCos):"r"(yPair));
-	sy=vecLowFloat(yPair);
-	cy=vecLowFloat(yCos);
-	((float*)work.angles)[0] = sy;
+	MMI_OP("prot3w %0,%1" : "=r"(yCos) : "r"(yPair));
+	sy = vecLowFloat(yPair);
+	cy = vecLowFloat(yCos);
+	work.angles[0] = sy;
 	work.angles[1] = cy;
 	register float sxsy __asm__("$f5") = sx * sy;
 	float cxsy = cx * sy;
 	register s32 tilted __asm__("$11") = 0;
-	float rz=angles->z;
+	float rz = angles->z;
 	sy = -sy;
 	register s32 rzBits __asm__("$4");
 	FLOAT_BITS_REG(rzBits, rz);
@@ -9476,8 +10402,13 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	s128 zCos;
 	register s32 z1 __asm__("$8");
 	register float cz __asm__("$f0");
-	VU0_OP("qmtc2.ni %3, %0\n\tmfc1 %1, %4\n\tvcallms %5\n\tqmfc2.i %2, %0" : "=j"(sc), "=r"(z0), "=r"(zPair) : "r"(rzBits), "f"(sy), "i"(VU0_SIN_COS));
-	MMI_OP("pextlw %0, %4, %5\n\tmtc1 %6, %1\n\tprot3w %2, %6\n\tmfc1 %3, %7" : "=r"(high0), "=f"(sz), "=r"(zCos), "=r"(z1) : "r"(padZero), "r"(z0), "r"(zPair), "f"(pz1));
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(sc) : "r"(rzBits));
+	FLOAT_BITS_REG(z0, sy);
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	high0 = wordsMergeLowFree(padZero, z0);
+	sz = vecLowFloat(zPair);
+	zCos = wordsYzxFree(zPair);
+	FLOAT_BITS_REG(z1, pz1);
 	cz = vecLowFloat(zCos);
 	float m11 = sxsy * sz;
 	float m10 = cx * sz;
@@ -9486,432 +10417,454 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	s128 high1;
 	high1 = wordsMergeLowFree(padZero, z1);
 	float neg = -cz;
-	{ register s128 w __asm__("vf0"); work.rows[3] = w; }
+	{
+		register s128 w __asm__("vf0");
+		static_cast<volatile s128 &>(work.rows[3]) = w;
+	}
 	sxsy = cz * sxsy;
 	work.angles[0] = sz;
 	cx = cx * cz;
 	cxsy = cxsy * cz;
 	register s128 last __asm__("vf1");
-	last=work.rows[3];
+	last = work.rows[3];
 	cz = cy * cz;
-	asm("mul.s %0,%1,%2":"=f"(cy):"f"(cy),"f"(sz));
-	register float z2 __asm__("$7")=pz2;
-	register s128 high2 __asm__("$4");
+	cy = cy * sz;
+	register float z2 __asm__("$7") = pz2;
+	s128 high2;
 	MMI_OP("pextlw %0, %1, %2" : "=r"(high2) : "r"(lastZero), "r"(z2));
 	neg = neg * sx;
-	register s32 y0 __asm__("$8");register s32 x0 __asm__("$12");__asm__("mfc1 %0,%2\n\tmfc1 %1,%3":"=r"(y0),"=r"(x0):"f"(cy),"f"(cz));sxsy=sxsy-m10;register s128 low0 __asm__("$2");
-	low0 = wordsMergeLowFree(y0, x0);
+	register s32 y0 __asm__("$8");
+	register s32 x0 __asm__("$12");
+	FLOAT_BITS_REG(y0, cy);
+	FLOAT_BITS_REG(x0, cz);
+	sxsy = sxsy - m10;
+	s128 low0;
+	low0 = wordsMergeLowNewFree(y0, x0);
 	cx = cx + m11;
 	s128 row0;
 	MMI_OP("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
 	sx = sx * sz;
 	register s128 col __asm__("vf2");
-		register s32 x1 __asm__("$12");
+	register s32 x1 __asm__("$12");
 	s32 y1;
-	register s128 low1 __asm__("$3");
+	s128 low1;
 	register s128 row1 __asm__("$5");
-		register s32 x2 __asm__("$12");
-	register s32 y2 __asm__("$3");
-	register s128 low2 __asm__("$2");
+	register s32 x2 __asm__("$12");
+	s32 y2;
+	s128 low2;
 	register s128 row2 __asm__("$4");
-VU0_OP("qmtc2.ni %3,%0\n\tmfc1 %1,%4\n\tvmulax.xyzw ACC,%0,%5x" : "=j"(col),"=r"(x1),"=j"(acc) : "r"(row0),"f"(sxsy),"j"(input));
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(col) : "r"(row0));
+	FLOAT_BITS_REG(x1, sxsy);
+	acc = accMulXTokenFree(col, input);
 	FLOAT_BITS_REG(y1, cx);
-	MMI_OP("add.s %0,%0,%2\n\tpextlw %1,%3,%4":"+f"(cxsy),"=r"(low1):"f"(sx),"r"(y1),"r"(x1));neg = neg + m21;VU0_OP("pcpyld %0,%2,%3\n\tqmtc2.ni %0,%1" : "=r"(row1),"=j"(col) : "r"(high1),"r"(low1));
+	cxsy += sx;
+	low1 = wordsMergeLowFree(y1, x1);
+	neg += m21;
+	row1 = wordsJoinLowFree(high1, low1);
+	col = row1;
 	work.rows[0] = row0;
-	VU0_OP("mfc1 %0,%3\n\tvmadday.xyzw ACC,%4,%5y\n\tmfc1 %2,%6" : "=r"(x2),"+j"(acc),"=r"(y2) : "f"(cxsy),"j"(col),"j"(input),"f"(neg));
-	VU0_OP("pextlw %0,%5,%6\n\tsq %7,%1\n\tpcpyld %2,%8,%0\n\tqmtc2.ni %2,%3\n\tsq %2,%4" : "=r"(low2),"=m"(work.rows[1]),"=r"(row2),"=j"(col),"=m"(work.rows[2]) : "r"(y2),"r"(x2),"r"(row1),"r"(high2));
+	FLOAT_BITS_REG(x2, cxsy);
+	acc = accMaddYFree(acc, col, input);
+	FLOAT_BITS_REG(y2, neg);
+	low2 = wordsMergeLowFree(y2, x2);
+	static_cast<volatile s128 &>(work.rows[1]) = row1;
+	row2 = wordsJoinLowFree(high2, low2);
+	col = row2;
+	static_cast<volatile s128 &>(work.rows[2]) = row2;
 	acc = accMaddZFree(acc, col, input);
 	VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(last) : "j"(last), "j"(input), "j"(acc));
 	s128 dir;
 	work.orientation = last;
 	dir = last;
 	register s128 output __asm__("vf4") = dir;
-	if (nx != zero || vecLowFloatOrdered(wordsYzxFree(normal)) != zero) tilted = 1;
+	if (nx != zero || vecLowFloatOrdered(wordsYzxFree(normal)) != zero)
+		tilted = 1;
 	s128 result = output;
-	register s32 test __asm__("$2") = (u8)tilted; if (test) {
-	s128 ground = hero->ground.normal.v;
-	work.dir = dir;
-	register s128 origin __asm__("$0"); work.orientation = origin;
-	s128 raw;
-	raw = vecToGpr(ground);
-	work.tiltVec = origin;
-	s128 ny;
-	ny = wordsYzx(raw);
-	float ay = vecLowFloatOrdered(ny);
-	float ax = vecLowFloatOrdered(raw);
-	work.normal = ground;
-	float heading = FastArcTan(ax,ay);
-	{
-	float a = work.angles[0];
-	register float angle __asm__("$f0") = -heading;
-	s32 first;
-	FLOAT_BITS_ORDERED(first, a);
-	float b = work.angles[1];
-	sc = vecFromBits(first);
-	register s128 second __asm__("$5");
-	FLOAT_BITS_ORDERED(second, b);
-	s128 xp;
-	xp = vecSinCos(sc);
-	register s128 third __asm__("$4");
-	FLOAT_BITS_ORDERED(third, angle);
-	sc = second;
-	register float sx __asm__("$f5") = vecLowFloatOrdered(xp);
-	register s128 yp __asm__("$5");
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
-	s128 xc;
-	xc = wordsYzx(xp);
-	register float sy __asm__("$f3") = vecLowFloatOrdered(yp);
-	sc = third;
-	s128 zp;
-	zp = vecSinCos(sc);
-	float cx = vecLowFloatOrdered(xc);
-	register float sxsy __asm__("$f4") = sx * sy;
-	s128 zc;
-	zc = wordsYzx(zp);
-	register float cxsy __asm__("$f6") = cx * sy;
-	register float cz __asm__("$f10") = vecLowFloatOrdered(zc);
-	register float sz __asm__("$f2") = vecLowFloatOrdered(zp);
-	work.trig[0] = sx;
-	float m11 = sxsy * sz;
-	work.trig[0] = sy;
-	register s128 yc __asm__("$2");
-	MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
-	float m10 = cx * sz;
-	register float cy __asm__("$f11") = vecLowFloatOrdered(yc);
-	register float m21 __asm__("$f14") = cxsy * sz;
-	register float m20 __asm__("$f12");m20=sx*sz;
-	asm volatile("swc1 %1,%0":"=m"(work.trig[0]):"f"(sz));
-	register float yy __asm__("$f9")= cx * cz;
-	register s32 zeroA __asm__("$5") = 0;
-	sy = -sy;
-	asm volatile("swc1 %1,%0":"=m"(work.trig[1]):"f"(cx));
-	register float neg __asm__("$f8") = -cz;
-	register s32 zeroB __asm__("$12") = 0;
-	sxsy = cz * sxsy;
-	VU0_ASM("lqc2 %0,%1":"=j"(dir):"m"(work.dir));
-	register float xx __asm__("$f1") = cy * cz;
-	VU0_OP("sqc2 vf0, %0" : "=m"(work.rows[3]));
-	sz = cy * sz;
-	ground = vecLoad(work.normal);
-	sxsy = sxsy - m10;
-	work.trig[1] = cy;
-	yy = yy + m11;
-	register s128 last __asm__("vf5");
-	VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
-	register s32 z0 __asm__("$6");
-	FLOAT_BITS_ORDERED(z0, sy);
-	neg = neg * sx;
-	register s128 high0 __asm__("$3");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(high0) : "r"(zeroA), "r"(z0));
-	sx = cy * sx;
-	work.trig[1] = cz;
-	register s32 y0 __asm__("$7");
-	FLOAT_BITS_ORDERED(y0, sz);
-	register s32 x0 __asm__("$8");
-	FLOAT_BITS_ORDERED(x0, xx);
-	cxsy = cxsy * cz;
-	register s128 low0 __asm__("$2");
-	low0 = wordsMergeLow(y0, x0);
-	register s128 row0 __asm__("$9");
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
-	register s32 y1 __asm__("$10");
-	FLOAT_BITS_ORDERED(y1, yy);
-	register s32 x1 __asm__("$11");
-	FLOAT_BITS_ORDERED(x1, sxsy);
-	register s128 col0 __asm__("vf4");
-	col0 = row0;
-	register s128 low1 __asm__("$3");
-	low1 = wordsMergeLow(y1, x1);
-	cxsy = cxsy + m20;
-	neg = neg + m21;
-	accMulX(col0, dir);
-	cx = cx * cy;
-	work.rows[0] = col0;
-	register s32 z1 __asm__("$6");
-	FLOAT_BITS_ORDERED(z1, sx);
-	register s128 high1 __asm__("$2");
-	high1 = wordsMergeLow(zeroB, z1);
-	register s32 y2 __asm__("$8");
-	FLOAT_BITS_ORDERED(y2, neg);
-	register s128 row1 __asm__("$7");
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
-	register s32 x2 __asm__("$9");
-	FLOAT_BITS_ORDERED(x2, cxsy);
-	register s128 col1 __asm__("vf3");
-	col1 = row1;
-	register s32 z2 __asm__("$10");
-	FLOAT_BITS_ORDERED(z2, cx);
-	register s128 low2 __asm__("$3");
-	low2 = wordsMergeLow(y2, x2);
-	register s128 high2 __asm__("$2");
-	high2 = wordsMergeLow(zeroB, z2);
-	register s128 row2 __asm__("$11");
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row2) : "r"(high2), "r"(low2));
-	accMaddY(col1, dir);
-	s128 col2;
-	col2 = row2;
-	work.angles[2] = angle;
-	accMaddZ(col2, dir);
-	work.rows[2] = col2;
-	dir = accMaddW(last, dir);
-	work.rows[1] = col1;
-	accMulX(col0, ground);
-	work.result = dir;
-	accMaddY(col1, ground);
-	output = dir;
-	accMaddZ(col2, ground);
-	last = accMaddW(last, ground);
-	work.aligned = output;
-	register s128 vector __asm__("$12");
-	VU0_ASM("qmfc2.ni %0, %1" : "=r"(vector) : "j"(last));
-	s128 z;
-	z = wordsZFirst(vector);
-	float nz = vecLowFloatOrdered(z);
-	work.result = last;
-	heading = FastArcTan(nz,nz);
-	}
-	{
-	register float rx __asm__("$f1") = work.tilt[0];
-	register float angle __asm__("$f0") = -heading;
-	s128 xb;
-	FLOAT_BITS_ORDERED(xb, rx);
-	register s128 yb __asm__("$5");
-	FLOAT_BITS_ORDERED(yb, angle);
-	sc = xb;
-	rx = work.tilt[2];
-	s128 xp;
-	xp = vecSinCos(sc);
-	register s128 zb __asm__("$4");
-	FLOAT_BITS_ORDERED(zb, rx);
-	sc = yb;
-	register float sx __asm__("$f9") = vecLowFloatOrdered(xp);
-	s128 yp;
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
-	s128 xc;
-	xc = wordsYzx(xp);
-	sc = zb;
-	register float sy __asm__("$f18") = vecLowFloatOrdered(yp);
-	register s128 zp __asm__("$4");
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zp), "+j"(sc) : "i"(VU0_SIN_COS));
-	register float sxsy __asm__("$f4") = sx * sy;
-	s128 zc;
-	zc = wordsYzx(zp);
-	register float cx __asm__("$f17") = vecLowFloatOrdered(xc);
-	register float cz __asm__("$f16") = vecLowFloatOrdered(zc);
-	register float sz __asm__("$f14") = vecLowFloatOrdered(zp);
-	s128 yc;
-	yc = wordsYzx(yp);
-	register float undoX __asm__("$f1") = work.angles[0];
-	register float cy __asm__("$f15") = vecLowFloatOrdered(yc);
-	register float cxsy __asm__("$f5") = cx * sy;
-	s32 ux;
-	FLOAT_BITS_ORDERED(ux, undoX);
-	register float m11 __asm__("$f13") = sxsy * sz;
-	undoX = cy * sz;
-	sc = vecFromBits(ux);
-	register float m10 __asm__("$f11") = cx * sz;
-	register s32 zeroA __asm__("$4") = 0;
-	float z0f = -sy;
-	register s32 zeroB __asm__("$11") = 0;
-	register float yy __asm__("$f7") = cx * cz;
-	output = work.aligned;
-	register float neg __asm__("$f6") = -cz;
-	VU0_ASM("sqc2 vf0, %0" : "=m"(work.rows[3]));
-	sxsy = cz * sxsy;
-	float undoZ = ((float*)work.angles)[2];
-	float xx = cy * cz;
-	register float undoY __asm__("$f8") = work.angles[1];
-	float m21 = cxsy * sz;
+	register s32 test __asm__("$2") = (u8)tilted;
+	if (test) {
+		s128 ground = hero->ground.normal.v;
+		work.dir = dir;
+		register s128 origin __asm__("$0");
+		work.orientation = origin;
+		s128 raw;
+		raw = vecToGpr(ground);
+		work.tiltVec = origin;
+		s128 ny;
+		ny = wordsYzx(raw);
+		float ay = vecLowFloatOrdered(ny);
+		float ax = vecLowFloatOrdered(raw);
+		work.normal = ground;
+		float heading = FastArcTan(ax, ay);
+		{
+			float a = work.angles[0];
+			register float angle __asm__("$f0") = -heading;
+			s32 first;
+			FLOAT_BITS_ORDERED(first, a);
+			float b = work.angles[1];
+			sc = vecFromBits(first);
+			register s128 second __asm__("$5");
+			FLOAT_BITS_ORDERED(second, b);
+			s128 xp;
+			xp = vecSinCos(sc);
+			register s128 third __asm__("$4");
+			FLOAT_BITS_ORDERED(third, angle);
+			sc = second;
+			register float sx __asm__("$f5") = vecLowFloatOrdered(xp);
+			register s128 yp __asm__("$5");
+			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
+			s128 xc;
+			xc = wordsYzx(xp);
+			register float sy __asm__("$f3") = vecLowFloatOrdered(yp);
+			sc = third;
+			s128 zp;
+			zp = vecSinCos(sc);
+			float cx = vecLowFloatOrdered(xc);
+			register float sxsy __asm__("$f4") = sx * sy;
+			s128 zc;
+			zc = wordsYzx(zp);
+			register float cxsy __asm__("$f6") = cx * sy;
+			register float cz __asm__("$f10") = vecLowFloatOrdered(zc);
+			register float sz __asm__("$f2") = vecLowFloatOrdered(zp);
+			work.trig[0] = sx;
+			float m11 = sxsy * sz;
+			work.trig[0] = sy;
+			s128 yc;
+			MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
+			float m10 = cx * sz;
+			register float m21 __asm__("$f14") = cxsy * sz;
+			register float m20 __asm__("$f12");
+			m20 = sx * sz;
+			work.trig[0] = sz;
+			register s32 zeroA __asm__("$5") = 0;
+			sy = -sy;
+			register float cy __asm__("$f11") = vecLowFloatOrdered(yc);
+			work.trig[1] = cx;
+			register s32 zeroB __asm__("$12") = 0;
+			register float neg __asm__("$f8") = -cz;
+			register float yy __asm__("$f9") = cx * cz;
+			sxsy = cz * sxsy;
+			VU0_ASM("lqc2 %0,%1" : "=j"(dir) : "m"(work.dir));
+			register float xx __asm__("$f1") = cy * cz;
+			VU0_OP("sqc2 vf0, %0" : "=m"(work.rows[3]));
+			sz = cy * sz;
+			ground = vecLoad(work.normal);
+			sxsy = sxsy - m10;
+			work.trig[1] = cy;
+			yy = yy + m11;
+			register s128 last __asm__("vf5");
+			VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
+			register s32 z0 __asm__("$6");
+			FLOAT_BITS_ORDERED(z0, sy);
+			neg = neg * sx;
+			register s128 high0 __asm__("$3");
+			MMI_ASM("pextlw %0, %1, %2" : "=r"(high0) : "r"(zeroA), "r"(z0));
+			sx = cy * sx;
+			work.trig[1] = cz;
+			register s32 y0 __asm__("$7");
+			FLOAT_BITS_ORDERED(y0, sz);
+			register s32 x0 __asm__("$8");
+			FLOAT_BITS_ORDERED(x0, xx);
+			cxsy = cxsy * cz;
+			register s128 low0 __asm__("$2");
+			low0 = wordsMergeLow(y0, x0);
+			register s128 row0 __asm__("$9");
+			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+			register s32 y1 __asm__("$10");
+			FLOAT_BITS_ORDERED(y1, yy);
+			register s32 x1 __asm__("$11");
+			FLOAT_BITS_ORDERED(x1, sxsy);
+			register s128 col0 __asm__("vf4");
+			col0 = row0;
+			register s128 low1 __asm__("$3");
+			low1 = wordsMergeLow(y1, x1);
+			cxsy = cxsy + m20;
+			neg = neg + m21;
+			accMulX(col0, dir);
+			cx = cx * cy;
+			work.rows[0] = col0;
+			register s32 z1 __asm__("$6");
+			FLOAT_BITS_ORDERED(z1, sx);
+			register s128 high1 __asm__("$2");
+			high1 = wordsMergeLow(zeroB, z1);
+			register s32 y2 __asm__("$8");
+			FLOAT_BITS_ORDERED(y2, neg);
+			register s128 row1 __asm__("$7");
+			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
+			register s32 x2 __asm__("$9");
+			FLOAT_BITS_ORDERED(x2, cxsy);
+			register s128 col1 __asm__("vf3");
+			col1 = row1;
+			register s32 z2 __asm__("$10");
+			FLOAT_BITS_ORDERED(z2, cx);
+			register s128 low2 __asm__("$3");
+			low2 = wordsMergeLow(y2, x2);
+			register s128 high2 __asm__("$2");
+			high2 = wordsMergeLow(zeroB, z2);
+			register s128 row2 __asm__("$11");
+			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row2) : "r"(high2), "r"(low2));
+			accMaddY(col1, dir);
+			s128 col2;
+			col2 = row2;
+			work.angles[2] = angle;
+			accMaddZ(col2, dir);
+			work.rows[2] = col2;
+			dir = accMaddW(last, dir);
+			work.rows[1] = col1;
+			accMulX(col0, ground);
+			work.result = dir;
+			accMaddY(col1, ground);
+			output = dir;
+			accMaddZ(col2, ground);
+			last = accMaddW(last, ground);
+			work.aligned = output;
+			register s128 vector __asm__("$12");
+			VU0_ASM("qmfc2.ni %0, %1" : "=r"(vector) : "j"(last));
+			s128 z;
+			z = wordsZFirst(vector);
+			float nz = vecLowFloatOrdered(z);
+			work.result = last;
+			heading = FastArcTan(nz, nz);
+		}
+		{
+			register float rx __asm__("$f1") = work.tilt[0];
+			register float angle __asm__("$f0") = -heading;
+			s128 xb;
+			FLOAT_BITS_ORDERED(xb, rx);
+			register s128 yb __asm__("$5");
+			FLOAT_BITS_ORDERED(yb, angle);
+			sc = xb;
+			rx = work.tilt[2];
+			s128 xp;
+			xp = vecSinCos(sc);
+			register s128 zb __asm__("$4");
+			FLOAT_BITS_ORDERED(zb, rx);
+			sc = yb;
+			register float sx __asm__("$f9") = vecLowFloatOrdered(xp);
+			s128 yp;
+			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
+			s128 xc;
+			xc = wordsYzx(xp);
+			sc = zb;
+			register float sy __asm__("$f18") = vecLowFloatOrdered(yp);
+			register s128 zp __asm__("$4");
+			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zp), "+j"(sc) : "i"(VU0_SIN_COS));
+			register float sxsy __asm__("$f4") = sx * sy;
+			s128 zc;
+			zc = wordsYzx(zp);
+			register float cx __asm__("$f17") = vecLowFloatOrdered(xc);
+			register float cz __asm__("$f16") = vecLowFloatOrdered(zc);
+			register float sz __asm__("$f14") = vecLowFloatOrdered(zp);
+			s128 yc;
+			yc = wordsYzx(yp);
+			register float undoX __asm__("$f1") = work.angles[0];
+			register float cy __asm__("$f15") = vecLowFloatOrdered(yc);
+			register float cxsy __asm__("$f5") = cx * sy;
+			s32 ux;
+			FLOAT_BITS_ORDERED(ux, undoX);
+			register float m11 __asm__("$f13") = sxsy * sz;
+			undoX = cy * sz;
+			sc = vecFromBits(ux);
+			register float m10 __asm__("$f11") = cx * sz;
+			register s32 zeroA __asm__("$4") = 0;
+			float z0f = -sy;
+			register s32 zeroB __asm__("$11") = 0;
+			register float yy __asm__("$f7") = cx * cz;
+			output = work.aligned;
+			register float neg __asm__("$f6") = -cz;
+			VU0_ASM("sqc2 vf0, %0" : "=m"(work.rows[3]));
+			sxsy = cz * sxsy;
+			float undoZ = work.angles[2];
+			float xx = cy * cz;
+			register float undoY __asm__("$f8") = work.angles[1];
+			float m21 = cxsy * sz;
+			s128 last;
+			VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
+			register float m20 __asm__("$f10");
+			m20 = sx * sz;
+			yy = yy + m11;
+			sxsy = sxsy - m10;
+			((float *)work.trig)[0] = sx;
+			work.trig[1] = cx;
+			work.trig[1] = cy;
+			register s32 z0 __asm__("$5");
+			FLOAT_BITS_ORDERED(z0, z0f);
+			register s32 y0 __asm__("$6");
+			FLOAT_BITS_ORDERED(y0, undoX);
+			register s128 high0 __asm__("$8");
+			MMI_ASM("pextlw %0, %1, %2" : "=r"(high0) : "r"(zeroA), "r"(z0));
+			neg = neg * sx;
+			register s32 uy __asm__("$5");
+			FLOAT_BITS_ORDERED(uy, undoY);
+			cxsy = cxsy * cz;
+			work.trig[0] = sy;
+			undoX = cy * sx;
+			work.trig[0] = sz;
 
-	s128 last;
-	VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
-register float m20 __asm__("$f10");asm volatile("mul.s %0,%1,%2":"=f"(m20):"f"(sx),"f"(sz));
-	yy = yy + m11;
-	work.trig[0] = sx;
-	sxsy = sxsy - m10;
-	work.trig[1] = cx;
-	work.trig[1] = cy;
+			register s32 x0 __asm__("$7");
+			FLOAT_BITS_ORDERED(x0, xx);
+			register s128 low0 __asm__("$2");
+			low0 = wordsMergeLow(y0, x0);
+			cxsy = cxsy + m20;
+			s128 row0;
+			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+			neg = neg + m21;
+			register s32 y1 __asm__("$9");
+			FLOAT_BITS_ORDERED(y1, yy);
+			s128 col;
+			col = row0;
+			register s32 x1 __asm__("$10");
+			FLOAT_BITS_ORDERED(x1, sxsy);
+			VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(col), "j"(output));
+			register s128 low1 __asm__("$2");
+			low1 = wordsMergeLow(y1, x1);
+			register s32 z1 __asm__("$12");
+			FLOAT_BITS_ORDERED(z1, undoX);
+			undoX = cx * cy;
+			s128 high1;
+			MMI_ASM("pextlw %0, %1, %2" : "=r"(high1) : "r"(zeroB), "r"(z1));
+			register s128 row1 __asm__("$7");
+			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
+			register s32 y2 __asm__("$6");
+			FLOAT_BITS_ORDERED(y2, neg);
+			register s32 x2 __asm__("$9");
+			FLOAT_BITS_ORDERED(x2, cxsy);
+			col = row1;
+			s128 low2;
+			low2 = wordsMergeLow(y2, x2);
+			accMaddY(col, output);
+			register s32 z2 __asm__("$9");
+			FLOAT_BITS_ORDERED(z2, undoX);
+			s128 high2;
+			high2 = wordsMergeLow(zeroB, z2);
+			undoZ = -undoZ;
+			register s128 row2 __asm__("$6");
+			row2 = wordsJoinLow(high2, low2);
+			s128 uz;
+			FLOAT_BITS_ORDERED(uz, undoZ);
+			col = vecFromBits(row2);
+			work.trig[1] = cz;
+			accMaddZ(col, output);
+			work.rows[0] = row0;
+			last = accMaddW(last, output);
+			work.rows[1] = row1;
+			{
+				s128 xp;
+				xp = vecSinCos(sc);
+				work.result = last;
+				sc = vecFromBits(uy);
+				register float sx __asm__("$f12") = vecLowFloatOrdered(xp);
+				register s128 yp __asm__("$5");
+				yp = vecSinCos(sc);
+				s128 xc;
+				xc = wordsYzx(xp);
+				register float sy __asm__("$f13") = vecLowFloatOrdered(yp);
+				sc = uz;
+				register s128 zp __asm__("$4");
+				zp = vecSinCos(sc);
+				register float sxsy __asm__("$f4") = sx * sy;
+				s128 zc;
+				MMI_ASM("prot3w %0, %1" : "=r"(zc) : "r"(zp));
+				register float sz __asm__("$f9") = vecLowFloatOrdered(zp);
+				register float cz __asm__("$f10") = vecLowFloatOrdered(zc);
+				register float cx __asm__("$f11") = vecLowFloatOrdered(xc);
+				register s128 yc __asm__("$2");
+				MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
+				register float m11 __asm__("$f21") = sxsy * sz;
+				register float cy __asm__("$f8") = vecLowFloatOrdered(yc);
+				register float cxsy __asm__("$f5") = cx * sy;
+				register float z0f __asm__("$f2") = -sy;
 
-register s32 z0 __asm__("$5");
-	FLOAT_BITS_ORDERED(z0, z0f);
-	register s32 y0 __asm__("$6");
-	FLOAT_BITS_ORDERED(y0, undoX);
-	register s128 high0 __asm__("$8");
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(high0) : "r"(zeroA), "r"(z0));
-	neg = neg * sx;
-	register s32 uy __asm__("$5");
-	FLOAT_BITS_ORDERED(uy, undoY);
-	asm volatile("mul.s %0,%0,%1":"+f"(cxsy):"f"(cz));
-	work.trig[0] = sy;
-	undoX = cy * sx;
-	work.trig[0] = sz;
-
-register s32 x0 __asm__("$7");
-	FLOAT_BITS_ORDERED(x0, xx);
-	register s128 low0 __asm__("$2");
-	low0 = wordsMergeLow(y0, x0);
-	cxsy = cxsy + m20;
-	s128 row0;
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
-	neg = neg + m21;
-	register s32 y1 __asm__("$9");
-	FLOAT_BITS_ORDERED(y1, yy);
-	s128 col;
-	col = row0;
-	register s32 x1 __asm__("$10");
-	FLOAT_BITS_ORDERED(x1, sxsy);
-	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(col), "j"(output));
-	register s128 low1 __asm__("$2");
-	low1 = wordsMergeLow(y1, x1);
-	register s32 z1 __asm__("$12");
-	FLOAT_BITS_ORDERED(z1, undoX);
-	undoX = cx * cy;
-	s128 high1;
-	MMI_ASM("pextlw %0, %1, %2" : "=r"(high1) : "r"(zeroB), "r"(z1));
-	register s128 row1 __asm__("$7");
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
-	register s32 y2 __asm__("$6");
-	FLOAT_BITS_ORDERED(y2, neg);
-	register s32 x2 __asm__("$9");
-	FLOAT_BITS_ORDERED(x2, cxsy);
-	col = row1;
-	s128 low2;
-	low2 = wordsMergeLow(y2, x2);
-	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(col), "j"(output));
-	register s32 z2 __asm__("$9");
-	FLOAT_BITS_ORDERED(z2, undoX);
-	s128 high2;
-	high2 = wordsMergeLow(zeroB, z2);
-	undoZ = -undoZ;
-	register s128 row2 __asm__("$6");
-	row2 = wordsJoinLow(high2, low2);
-	s128 uz;
-	FLOAT_BITS_ORDERED(uz, undoZ);
-	col = vecFromBits(row2);
-	work.trig[1] = cz;
-	accMaddZ(col, output);
-	work.rows[0] = row0;
-	last = accMaddW(last, output);
-	work.rows[1] = row1;
-	{
-	s128 xp;
-	xp = vecSinCos(sc);
-	work.result = last;
-	sc = vecFromBits(uy);
-	register float sx __asm__("$f12") = vecLowFloatOrdered(xp);
-	register s128 yp __asm__("$5");
-	yp = vecSinCos(sc);
-	s128 xc;
-	xc = wordsYzx(xp);
-	register float sy __asm__("$f13") = vecLowFloatOrdered(yp);
-	sc = uz;
-	register s128 zp __asm__("$4");
-	zp = vecSinCos(sc);
-	register float sxsy __asm__("$f4") = sx * sy;
-	s128 zc;
-	MMI_ASM("prot3w %0, %1" : "=r"(zc) : "r"(zp));
-	register float sz __asm__("$f9") = vecLowFloatOrdered(zp);
-	register float cz __asm__("$f10") = vecLowFloatOrdered(zc);
-	register float cx __asm__("$f11") = vecLowFloatOrdered(xc);
-	register s128 yc __asm__("$2");
-	MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
-	register float m11 __asm__("$f21") = sxsy * sz;
-	register float cy __asm__("$f8") = vecLowFloatOrdered(yc);
-	register float cxsy __asm__("$f5") = cx * sy;
-	register float z0f __asm__("$f2") = -sy;
-
-	output = vecCopy(last);
-	asm volatile("mul.s %0,%1,%0":"+f"(sxsy):"f"(cz));work.trig[0] = sx;
-	register float m10 __asm__("$f19") = cx * sz;
-	work.trig[1] = cx;
-	register float yy __asm__("$f7") = cx * cz;
-	work.trig[0] = sy;
-	float yx = cy * sz;
-	work.trig[1] = cy;
-	register float xx __asm__("$f3");asm volatile("mul.s %0,%1,%2":"=f"(xx):"f"(cy),"f"(cz));
-	work.trig[0] = sz;
-	work.trig[1] = cz;
-	register float m21 __asm__("$f17") = cxsy * sz;
-	register float neg __asm__("$f6") = -cz;
-	work.rows[2] = row2;
-	register s32 z0 __asm__("$4");
-	FLOAT_BITS_ORDERED(z0, z0f);
-	sxsy = sxsy - m10;
-	register s128 high0 __asm__("$5");
-	high0 = wordsMergeLow(zeroB, z0);
-	yy = yy + m11;
-	work.tilt[1] = angle;
-	register s32 y0 __asm__("$9");
-	FLOAT_BITS_ORDERED(y0, yx);
-	register s32 x0 __asm__("$10");
-	FLOAT_BITS_ORDERED(x0, xx);
-	neg = neg * sx;
-	register s128 low0 __asm__("$2");
-	low0 = wordsMergeLow(y0, x0);
-	cxsy = cxsy * cz;
-	s128 row0;
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
-	register float m20 __asm__("$f15") = sx * sz;
-	register s32 zeroC __asm__("$10") = 0;
-	yx = cy * sx;
-	register s128 col __asm__("vf1");
-	col = row0;
-	register s32 y1 __asm__("$11");
-	FLOAT_BITS_ORDERED(y1, yy);
-	VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(col), "j"(output));
-	register s32 x1 __asm__("$12");
-	FLOAT_BITS_ORDERED(x1, sxsy);
-	register s128 low1 __asm__("$2");
-	low1 = wordsMergeLow(y1, x1);
-	cxsy = cxsy + m20;
-	asm volatile("add.s %0,%0,%1":"+f"(neg):"f"(m21));
-	work.angles[2] = undoZ;
-	register s32 z1 __asm__("$11");
-	FLOAT_BITS_ORDERED(z1, yx);
-	s128 high1;
-	high1 = wordsMergeLow(zeroC, z1);
-	yx = cx * cy;
-	s128 row1;
-	MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
-	register s32 y2 __asm__("$12");
-	FLOAT_BITS_ORDERED(y2, neg);
-	register s32 x2 __asm__("$10");
-	FLOAT_BITS_ORDERED(x2, cxsy);
-	register s32 zeroD __asm__("$11") = 0;
-	register s128 low2 __asm__("$2");
-	low2 = wordsMergeLow(y2, x2);
-	col = row1;
-	register s32 z2 __asm__("$12");
-	FLOAT_BITS_ORDERED(z2, yx);
-	VU0_ASM("vmadday.xyzw ACC, %0, %1y" : : "j"(col), "j"(output));
-	s128 high2;
-	high2 = wordsMergeLow(zeroD, z2);
-	register s128 tail __asm__("vf1");
-	tail = work.rows[3];
-	register s128 row2 __asm__("$3");
-	row2 = wordsJoinLow(high2, low2);
-	work.rows[0] = row0;
-	s128 col2;
-	col2 = vecFromBits(row2);
-	work.rows[1] = row1;
-	accMaddZ(col2, output);
-	work.rows[2] = row2;
-	tail = accMaddW(tail, output);
-	work.result = tail;
-	output = vecCopy(tail);
-	result = output;
-	}
-	}
+				sxsy = cz * sxsy;
+				output = vecCopy(last);
+				work.trig[0] = sx;
+				work.trig[1] = cx;
+				register float m10 __asm__("$f19") = cx * sz;
+				work.trig[0] = sy;
+				work.trig[1] = cy;
+				register float yy __asm__("$f7") = cx * cz;
+				work.trig[0] = sz;
+				work.trig[1] = cz;
+				float yx = cy * sz;
+				register float xx __asm__("$f3");
+				xx = cy * cz;
+				register float m21 __asm__("$f17") = cxsy * sz;
+				register float neg __asm__("$f6") = -cz;
+				vecStoreGpr((s128 &)work.rows[2], row2);
+				register s32 z0 __asm__("$4");
+				FLOAT_BITS_ORDERED(z0, z0f);
+				sxsy = sxsy - m10;
+				register s128 high0 __asm__("$5");
+				high0 = wordsMergeLow(zeroB, z0);
+				yy = yy + m11;
+				work.tilt[1] = angle;
+				register s32 y0 __asm__("$9");
+				FLOAT_BITS_ORDERED(y0, yx);
+				register s32 x0 __asm__("$10");
+				FLOAT_BITS_ORDERED(x0, xx);
+				neg = neg * sx;
+				register s128 low0 __asm__("$2");
+				low0 = wordsMergeLow(y0, x0);
+				cxsy = cxsy * cz;
+				s128 row0;
+				MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+				register float m20 __asm__("$f15") = sx * sz;
+				register s32 zeroC __asm__("$10") = 0;
+				yx = cy * sx;
+				register s128 col __asm__("vf1");
+				col = row0;
+				register s32 y1 __asm__("$11");
+				FLOAT_BITS_ORDERED(y1, yy);
+				accMulX(col, output);
+				register s32 x1 __asm__("$12");
+				FLOAT_BITS_ORDERED(x1, sxsy);
+				register s128 low1 __asm__("$2");
+				low1 = wordsMergeLow(y1, x1);
+				cxsy = cxsy + m20;
+				neg = neg + m21;
+				work.angles[2] = undoZ;
+				register s32 z1 __asm__("$11");
+				FLOAT_BITS_ORDERED(z1, yx);
+				s128 high1;
+				high1 = wordsMergeLow(zeroC, z1);
+				yx = cx * cy;
+				s128 row1;
+				MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
+				register s32 y2 __asm__("$12");
+				FLOAT_BITS_ORDERED(y2, neg);
+				register s32 x2 __asm__("$10");
+				FLOAT_BITS_ORDERED(x2, cxsy);
+				register s32 zeroD __asm__("$11") = 0;
+				register s128 low2 __asm__("$2");
+				low2 = wordsMergeLow(y2, x2);
+				col = row1;
+				register s32 z2 __asm__("$12");
+				FLOAT_BITS_ORDERED(z2, yx);
+				accMaddY(col, output);
+				s128 high2;
+				high2 = wordsMergeLow(zeroD, z2);
+				register s128 tail __asm__("vf1");
+				tail = work.rows[3];
+				register s128 row2 __asm__("$3");
+				row2 = wordsJoinLow(high2, low2);
+				work.rows[0] = row0;
+				s128 col2;
+				col2 = vecFromBits(row2);
+				work.rows[1] = row1;
+				accMaddZ(col2, output);
+				work.rows[2] = row2;
+				tail = accMaddW(tail, output);
+				work.result = tail;
+				output = vecCopy(tail);
+				result = output;
+			}
+		}
 	}
 	s128 rotated;
 	rotated = wordsYzx(result);
 	float y = vecLowFloatOrdered(rotated);
 	float x = vecLowFloatOrdered(result);
-	return FastArcTan(x,y);
+	return FastArcTan(x, y);
 }
-#else // GUBER_DRAFT_RELATIVE_Z_ANGLE
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", RelativeZAngle);
-#endif
 
 GAME_SECTION(AddGravity) void AddGravity(Hero *hero, vec4 &result, vec4 &vector, float gravity)
 {
@@ -11729,7 +12682,311 @@ GAME_SECTION(IsPlayerLinkHealthy) bool IsPlayerLinkHealthy(Hero *hero)
 	return healthy;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/guber/Hero", func_00526518);
+extern MobyInstance *DynamicNetBogeysList[] __asm__("CollMobyList+576");
+
+static inline s128 fpsDot3(s128 a, s128 b, s128 one) { return vecSum3Self(vecMul4(a, b), one); }
+
+static inline bool fpsSameTeam(Guber *obj, s32 team)
+{
+	return ((bool (**)(Guber *, s32))obj->__vtable)[7](obj, team);
+}
+
+// Address CollOutput.ip directly for the collision retry.
+extern vec4 fpsHitPoint[] __asm__("CollOutput+32");
+// The previous function returns at 0x526510. ResetHero points eight bytes past this orphaned epilogue.
+JUNK_ASM(func_00526518, "\taddiu $29, $29, 0x70\n\tnop\n");
+void mpFPSCam_NetTargeting(FpsCamVars &) __asm__("mpFPSCam_NetTargeting");
+GAME_SECTION(mpFPSCam_NetTargeting) void mpFPSCam_NetTargeting(FpsCamVars &cam)
+{
+	typedef struct fpsTargets {
+		/* 0x000 */ s128 sum;
+		/* 0x010 */ s128 length;
+		/* 0x020 */ MobyInstance *candidates[16];
+		/* 0x060 */ vec4 points[16];
+		/* 0x160 */ float blend[16];
+		/* 0x1a0 */ vec4 end;
+		/* 0x1b0 */ MobyInstance *previous;
+		/* 0x1c0 */ vec4 point;
+		/* 0x1d0 */ s128 one;
+	} fpsTargets_t;
+	fpsTargets_t work;
+	register MobyInstance *prev __asm__("$2") = cam.pTarget;
+	work.previous = prev;
+	register s32 team __asm__("$2") = cam.allegiance;
+	s32 mask = team == 0 ? 0x10 : (team ^ 1) == 0 ? 8 : 0;
+	register s128 forward __asm__("vf5") = cam.mtx.m_v0.v;
+	register s128 initialOne __asm__("vf1") = vecOne();
+	float range = cam.range;
+	work.one = initialOne;
+	register s128 dir __asm__("vf4") = forward;
+	s32 rangeBits;
+	FLOAT_BITS_ORDERED(rangeBits, range);
+	s128 square = vecCopy(dir);
+	register s128 num __asm__("vf3") = vecFromBits(rangeBits);
+	register s128 squared __asm__("vf2") = vecSquareNew(square);
+	cam.pTarget = 0;
+	accSum2(squared);
+	cam.target_blend_fac = 0;
+	s128 sq = accAddZ(initialOne, squared);
+	qRsqrt(num, sq);
+	register s128 bits __asm__("$2") = vecToGpr(sq);
+	work.sum = sq;
+	if ((s64)bits) {
+		qWait();
+		dir = qScale3(vecCopy(forward));
+		work.end.v = dir;
+	} else {
+		dir = vecZero3();
+		work.end.v = dir;
+	}
+	bool hit = false;
+	s32 flags = 0;
+	s32 pass = 0;
+	work.end.v = vecAdd3(dir, cam.pos.v);
+
+	for (; CollLine_Fix(&cam.pos, &work.end, flags, cam.pExcludeMoby, 0) && pass < 2; ++pass) {
+		bool skip = false;
+		MobyInstance *m = CollOutput.pMoby;
+		if (m && (m->modeBits & 0x1000)) {
+			s32 triggers = m->triggers & mask;
+			skip = triggers != 0;
+			if (!skip) {
+				Guber *obj = GetObject(m);
+				if (obj) {
+					skip = true;
+					if (!fpsSameTeam(obj, cam.allegiance)) {
+						register s32 close __asm__("$3") = 1;
+						s128 from = cam.pos.v;
+						s128 target = vecSub3(CollOutput.pMoby->pos.v, from);
+						register s128 targetOne __asm__("vf1") = static_cast<volatile s128 &>(work.one);
+						target = vecSquareSelf(target);
+						Hero *heroPtr = (Hero *)cam.pHero;
+						target = vecSum3Self(target, targetOne);
+						static_cast<volatile s128 &>(work.sum) = target;
+						float targetDist = vecLowFloatOrdered(vecToGpr(target));
+						s128 heroOne = work.one;
+						s128 heroOffset = vecSub3(heroPtr->pos.v, from);
+						heroOffset = vecSquareSelf(heroOffset);
+						heroOffset = vecSum3Self(heroOffset, heroOne);
+						float heroDist = vecLowFloatOrdered(vecToGprFree(heroOffset));
+						work.sum = heroOffset;
+						if (!(targetDist < heroDist))
+							close = 0;
+						s32 block = close ? skip : 0;
+						if (!block && !mpFPSCam_NetTargetingAnnoyingSpecialCases(heroPtr, CollOutput.pMoby, obj)) {
+							cam.pTarget = CollOutput.pMoby;
+							cam.target_blend_fac = 1.0f;
+							skip = false;
+						}
+					}
+				}
+			}
+		}
+		if (skip && !pass) {
+			s128 delta = vecSub3(cam.pos.v, fpsHitPoint[0].v);
+			register s128 one __asm__("vf5") = work.one;
+			s128 value = vecSquareSelf(delta);
+			float threshold = 25.0f;
+			value = vecSum3SelfFree(value, one);
+			float distance = vecLowFloat(vecToGpr(value));
+			work.sum = value;
+			if (distance < threshold) {
+				flags = 2;
+				continue;
+			}
+		}
+		cam.aim_pos.v = fpsHitPoint[0].v;
+		hit = true;
+		break;
+	}
+	if (!hit)
+		cam.aim_pos.v = work.end.v;
+
+	if (!cam.pTarget && cam.range != 0.0f) {
+		float best = 37000000.0f;
+		float limit = FastCos(cam.max_target_angle * (GameCamera[cam.cam_slot].fov.ideal / 1.1100293f));
+
+		s32 count = 0;
+		// Retail spins before scanning and again for undrawn candidates.
+		for (s32 wait = 15; wait != -1; --wait) {
+		}
+
+		for (s32 i = 0; i < 256; ++i) {
+			register MobyInstance **list __asm__("$3") = DynamicNetBogeysList;
+			MobyInstance *m = list[i];
+			if (!m || !m->collData || m == cam.pExcludeMoby)
+				continue;
+			if ((u8)g_NW_GameSettings->gameRules != 2 && (m->triggers & mask))
+				continue;
+			if (!m->drawn) {
+				if (g_gameType != 1 || !((u8 *)g_NW_GameOptions->gameFlags)[0x32] ||
+				    !g_NW_GameOptions->gameFlags[0x34] || m->oClass == 0x10c2)
+					continue;
+				for (s32 wait = 9; wait >= 0; --wait) {
+				}
+			}
+			TargetVars *target = MB_getTargetVars(m);
+			if (!target)
+				continue;
+			u32 height;
+			__builtin_memcpy(&height, &target->targetHeight, sizeof(height));
+			register u32 raw __asm__("$4") = height;
+			register s128 high __asm__("$3");
+			MMI_ASM("pextlw %0,$0,%1" : "=r"(high) : "r"(raw));
+			register s128 x __asm__("vf1");
+			VU0_ASM("lqc2 %0,%1" : "=j"(x) : "m"(m->rMtx.m_v0.v));
+			register s32 z0 __asm__("$6") = fastZeroOrdered();
+			register s32 z1 __asm__("$5") = fastZeroOrdered();
+			register s128 low __asm__("$2");
+			MMI_ASM("pextlw %0, %1, %2" : "=r"(low) : "r"(z1), "r"(z0));
+			s128 from = cam.pos.v;
+			register s128 pair __asm__("$4") = wordsJoinLow(high, low);
+			s128 unit = work.one;
+			s128 axis;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(axis) : "r"(pair));
+			register mtx3 *matrix __asm__("$4") = &m->rMtx;
+			accMulX(x, axis);
+			register s128 y __asm__("vf2") = vecLoad(matrix->m_v1.v);
+			s128 z = vecLoad(matrix->m_v2.v);
+			accMaddY(y, axis);
+			accMaddZ(z, axis);
+			s128 origin = m->pos.v;
+			register s128 displacement __asm__("vf1");
+			VU0_ASM("vmaddw.xyzw %0,vf0,%1w" : "=j"(displacement) : "j"(axis));
+			work.point.v = vecAdd3(displacement, origin);
+			s128 delta = vecCopy(vecSub3(work.point.v, from));
+			register s128 v __asm__("vf2") = vecSum3Self(vecSquare(delta), unit);
+			qSqrt(v);
+			static_cast<volatile s128 &>(work.sum) = v;
+			s128 length = qWaitRead();
+			float range = cam.range;
+			float dist = vecLowFloatOrdered(vecToGpr(length));
+			work.length = length;
+			if (range < dist)
+				continue;
+			float one = 1.0f;
+			s128 forwardAxis = vecLoad(cam.mtx.m_v0.v);
+			float scale = one / dist;
+			register s32 scaleBits __asm__("$3");
+			FLOAT_BITS_ORDERED(scaleBits, scale);
+			register s64 bits __asm__("$2") = scaleBits;
+			s128 factor;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(factor) : "r"(bits));
+			delta = vecScale3(delta, factor);
+			register s128 value __asm__("vf1");
+			VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(value) : "j"(delta), "j"(forwardAxis));
+			value = vecSum3Self(value, unit);
+			float dot = vecLowFloatOrdered(vecToGpr(value));
+			work.sum = value;
+			if (dot < limit)
+				continue;
+			float blend = (dot - limit) / (1.0f - limit);
+			float score = dist + (dist + dist) * (1.0f - blend);
+			Guber *obj = GetObject(m);
+			if (obj && cam.pHero && fpsSameTeam(obj, ((Hero *)cam.pHero)->mpTeam))
+				continue;
+			if (!(score < best))
+				continue;
+			if (obj && mpFPSCam_NetTargetingAnnoyingSpecialCases((Hero *)cam.pHero, m, obj))
+				continue;
+			best = score;
+			work.candidates[count] = m;
+			register s128 vpoint __asm__("$2") = work.point.v;
+			*(s128 *)&work.points[count] = vpoint;
+			work.blend[count] = blend;
+			++count;
+			register s32 space __asm__("$2") = count < 16;
+			if (!space)
+				break;
+		}
+		// Try the best score first, then fall back to earlier visible candidates.
+		s32 i = count - 1;
+		if (i >= 0) {
+			s128 unit = work.one;
+			s32 slot = i * sizeof(MobyInstance *);
+			for (; i >= 0; slot -= (s32)sizeof(MobyInstance *), --i) {
+				s128 from = vecLoad(cam.pos.v);
+				register s32 pointOffset __asm__("$4") = i * sizeof(vec4);
+				register s128 offset __asm__("vf2");
+				VU0_ASM("lqc2 %0,%1" : "=j"(offset) : "m"(*(s128 *)&work.points[i]));
+				s32 close = 1;
+				offset = vecSub3(offset, from);
+				Hero *player = (Hero *)cam.pHero;
+				s128 value = vecSum3Self(vecSquareSelf(offset), unit);
+				static_cast<volatile s128 &>(work.sum) = value;
+				float targetDist = vecLowFloatOrdered(vecToGpr(value));
+				s128 playerDelta = vecSub3(player->pos.v, from);
+				value = vecSum3Self(vecSquareSelf(playerDelta), unit);
+				float heroDist = vecLowFloatOrdered(vecToGpr(value));
+				work.sum = value;
+				if (!(targetDist < heroDist))
+					close = 0;
+				s64 check = close;
+				if (check)
+					continue;
+				register u8 *pointBase __asm__("$5") = (u8 *)&work.points;
+				register s32 collisionFlags __asm__("$6") = 0;
+				s32 blocked =
+				    CollLine_Fix(&cam.pos, (vec4 *)(pointBase + pointOffset), collisionFlags, cam.pExcludeMoby, 0);
+				u8 *candidates = (u8 *)&work.candidates;
+				if (blocked && CollOutput.pMoby != (*(MobyInstance **)(candidates + slot))) {
+					register s32 candidateClass __asm__("$2") = 0x109f;
+					if ((*(MobyInstance **)(candidates + slot))->oClass != candidateClass || !CollOutput.pMoby)
+						continue;
+					register s32 collisionClass __asm__("$2") = 0x109e;
+					if (CollOutput.pMoby->oClass != collisionClass)
+						continue;
+				}
+				u8 *entry = slot + (u8 *)&work;
+				cam.pTarget = (*(MobyInstance **)(candidates + slot));
+				cam.target_blend_fac = *(float *)(entry + (u32) & ((fpsTargets_t *)0)->blend);
+				break;
+			}
+		}
+	}
+	if (cam.pTarget) {
+		register MobyInstance *current __asm__("$2") = cam.pTarget;
+		if (current == work.previous) {
+			s128 pos;
+			VU0_ASM("lqc2 %0,%2(%1)" : "=j"(pos) : "r"(current), "i"((u32) & ((MobyInstance *)0)->pos));
+			register s128 previous __asm__("vf3");
+			VU0_ASM("lqc2 %0,%1" : "=j"(previous) : "m"(cam.target_last_pos.v));
+			s128 velocity = vecSub3(pos, previous);
+			register s128 v __asm__("vf2") = vecSquareNew(velocity);
+			cam.target_vel.v = velocity;
+			accSum2(v);
+			v = accAddZSelf(v, work.one);
+			qSqrt(v);
+			static_cast<volatile s128 &>(work.sum) = v;
+			register s128 length __asm__("vf1") = qWaitRead();
+			float maxSpeed = 0.2f;
+			float speed = vecLowFloatOrdered(vecToGpr(length));
+			work.length = length;
+			if (speed > maxSpeed) {
+				register s128 dir __asm__("vf4") = cam.target_vel.v;
+				register s128 one __asm__("vf5") = work.one;
+				register s128 num __asm__("vf2") = vecFromBits(floatBits(maxSpeed));
+				register s128 square __asm__("vf3") = vecCopy(dir);
+
+				register s128 sq __asm__("vf1") = vecSum3Self(vecSquareNew(square), one);
+				qRsqrt(num, sq);
+				register s128 bits __asm__("$2") = vecToGpr(sq);
+				work.sum = sq;
+				if ((s64)bits) {
+					qWait();
+					square = qScale3(vecCopy(dir));
+					cam.target_vel.v = square;
+				} else {
+					square = vecZero3();
+					cam.target_vel.v = square;
+				}
+			}
+		}
+		cam.target_last_pos.v = cam.pTarget->pos.v;
+	} else {
+		vecStoreZero(cam.target_vel.v);
+	}
+}
 
 GAME_SECTION(mpFPSCam_NetTargetingAnnoyingSpecialCases) bool mpFPSCam_NetTargetingAnnoyingSpecialCases(Hero *pHero, MobyInstance *pMoby, Guber *pObj)
 {

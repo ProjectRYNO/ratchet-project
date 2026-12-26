@@ -5153,7 +5153,8 @@ objects:
       - {object: game/guber/Hero, section: .game_CreateSheepDeathEvent, start: 0x005263e0, end: 0x00526468}
       - {object: game/guber/Hero, section: .game_func_00526468, start: 0x00526468, end: 0x00526470}
       - {object: game/guber/Hero, section: .game_IsPlayerLinkHealthy, start: 0x00526470, end: 0x00526518}
-      - {object: game/guber/Hero, section: .game_func_00526518, start: 0x00526518, end: 0x00526d38}
+      - {object: game/guber/Hero, section: .game_func_00526518, start: 0x00526518, end: 0x00526520}
+      - {object: game/guber/Hero, section: .game_mpFPSCam_NetTargeting, start: 0x00526520, end: 0x00526d38}
       - {object: game/guber/Hero, section: .game_mpFPSCam_NetTargetingAnnoyingSpecialCases, start: 0x00526d38, end: 0x00526dc0}
       - {object: game/guber/Hero, section: .game_mp_IsHelpPlayed, start: 0x00526dc0, end: 0x00526e80}
       - {object: game/guber/Hero, section: .game_mp_MarkHelpPlayed, start: 0x00526e80, end: 0x00526f20}
@@ -11554,6 +11555,9 @@ rodata:
       - {object: game/transition, function: Transition_GetLandStalkerTexture, section: .game_Transition_GetLandStalkerTexture.rodata, start: 0x003D32B0, end: 0x003D32EC}
       - {object: game/transitionmulti, function: GetMapName, section: .game_GetMapName.rodata, start: 0x003D4EA0, end: 0x003D4ED8}
       - {object: game/posteffects, function: PE_GetEnvironmentType, section: .game_PE_GetEnvironmentType.rodata, start: 0x003D32F0, end: 0x003D3330}
+      - {object: game/guber/Hero, function: FUN_00516c30, section: .game_FUN_00516c30.rodata, start: 0x003d3d90, end: 0x003d3dc8}
+      - {object: game/guber/HeroBehavior, function: DoBehavior, section: .game_DoBehavior.rodata, start: 0x003d3f90, end: 0x003d41f8}
+      - {object: game/guber/HeroTransitions, function: Transitions, section: .game_Transitions.rodata, start: 0x003d4520, end: 0x003d4788}
       - {object: game/missionload, function: UpdateMissionLoad, section: .game_UpdateMissionLoad.rodata, start: 0x003D34E0, end: 0x003D34FC}
       - {object: game/mode_level, function: MODELEVEL_HandleOcclusionExceptions, section: .game_MODELEVEL_HandleOcclusionExceptions.rodata, start: 0x003D0E30, end: 0x003D0E7C}
       - {object: game/actuator, function: actuator_CalcPower, section: .game_actuator_CalcPower.rodata, start: 0x003CFF50, end: 0x003CFF68}
@@ -11568,6 +11572,7 @@ rodata:
     slots:
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}
       - {object: sdk/graph/libgraph, function: sceGsExecStoreImage, section: .graph_sceGsExecStoreImage.rodata, start: 0x00194D40, end: 0x00194E2C}
+      - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}
       - {object: sdk/kernel/libkernel, function: printfloat, section: .kerneldata_printfloat, start: 0x00192E20, end: 0x00192E50}
       - {object: newlib/libm/math/ef_exp, function: __ieee754_expf, section: .libmdata_ef_exp, start: 0x001939A0, end: 0x001939EC}
       - {object: newlib/libm/math/ef_log, function: __ieee754_logf, section: .libmdata_ef_log, start: 0x001939EC, end: 0x00193A1C}

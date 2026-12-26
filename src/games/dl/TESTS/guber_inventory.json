@@ -1877,7 +1877,12 @@
       {
         "name": "func_00526518",
         "start": 5399832,
-        "size": 2076
+        "size": 8
+      },
+      {
+        "name": "mpFPSCam_NetTargeting",
+        "start": 5399840,
+        "size": 2068
       },
       {
         "name": "mpFPSCam_NetTargetingAnnoyingSpecialCases",

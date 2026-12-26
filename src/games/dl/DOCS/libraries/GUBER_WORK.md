@@ -1,6 +1,2285 @@
 # Guber recovery and coordination
 
-Updated 2026-12-23. Claude owns the game root.
+Updated 2026-12-25. Claude owns the game root.
+
+## December 25 - all 399 functions compiled
+
+Troy requested a checkpoint commit before continuing. active2246
+reproduced trial2245 from live HeroTransitions.cpp. Shared camera and
+footstep helpers, direct failure exit on second walk check. Transitions
+12272 -> 12260 differing bytes, 3640 -> 3635 words. Death group now
++0xfe0 and wait +0x1088. All table targets in bounds, same case groups,
+paths5 reported no per-case missing or extra call keys. 592-byte frame,
+26432 bytes in 26444. report2246: 399 compiled, zero retained, six
+below 98%, 20239 code bytes and 136 table bytes differ. No runtime test.
+
+active2230 reproduced trial2229 from live GameController.cpp, identical
+LOADs to active2222. GB_GetResurrectionSpot home node now checks
+BASE_DATA directly without a volatile team cast. sp2223 typed mine
+arrays shifted the preceding loop. sp2225/2226 offset and team load
+permutations lost at least one masked byte. sp2227 only node team cast
+removal tied. Still 94 differing bytes / 3972, 15 more needed.
+report2230: 399 compiled, zero retained, six below 98%, 20251 differing
+code and 137 table bytes. No gameplay test. Hold commit until all pass.
+
+active2222 reproduced trial2217 from live HeroBehavior.cpp. bp2216
+removed seven register pins. DoBehavior 6160 -> 6155 differing bytes
+of 18004, still 1835 words. Same table, call counts and 688-byte frame.
+report2222: 20251 differing code bytes, 137 differing table bytes,
+399 compiled, none retained, six below 98%. No gameplay test.
+Reject trial2213 (grind lift + slope gravity), two bytes worse after
+link and slot 120 moved. bs2208/2210 direct bits with local gravity
+overshot by two words or shifted later cases. No commit until all pass.
+
+active2206 reproduced trial2205 from live HeroBehavior.cpp. bs2204
+variant 104 uses the scaled vector directly for the charge collision
+center. DoBehavior 6172 -> 6160 differing bytes / 18004, 1837 -> 1835
+words. Same call target counts, unchanged switch table and 688-byte
+frame. report2206 has 20256 differing code bytes, 137 table bytes,
+399 compiled, none retained, six below 98%. No gameplay test.
+ts2196/2198/2200 HUD and network variants did not beat Transitions.
+bh2202 maps the call offsets before this change. Inspect +0x22c8 next.
+
+active2187 still current. Isolated af2188 showed no RelativeZAngle
+change with vf0-vf6 or -fno-gcse. tf2189 Transitions baseline 14638
+matching object bytes, vf0-vf6 11531, fast math 4373, both 4345.
+No project flag changes. ts2190 idle, ts2193 respawn loop and ts2195
+network presence variants did not improve. The explicit connection
+test costs at least four words, shifting the switch. Before retrying,
+look for compensating reductions in the health HUD checks before it.
+
+active2187 reproduced trial2182 from live Hero.cpp. rp2181 removes 13
+register pins. rv2186 confirms only 17 stack offsets changed, matching
+stores and loads under the same six-slot permutation at sp+288..308.
+ResetHero 1268 -> 1267 differing bytes / 4104, 417 -> 418 differing
+words. rh2185 final ray variants did not improve. report2187 has 20268
+differing code bytes and 137 table bytes, six below 98%, 399 compiled,
+zero retained. No gameplay test. No commit until all pass.
+
+active2172 reproduced trial2169 from live Hero.cpp. rh2167 variant 7
+uses an indexed six-gadget snapshot before the virtual reset. Changes
+confined to +0x08..0x84. ResetHero 1300 -> 1268 differing bytes / 4104,
+423 -> 417 words. rh2171 applying the same loop to the second snapshot
+lost five matching bytes. rh2174 scratch declaration reorder did not
+improve. report2172: 20269 differing code bytes, 137 differing table
+bytes, 399 compiled, zero retained, six below 98%. No gameplay test.
+
+active2163 reproduced trial2162 from live GameController.cpp. gc2159-61
+removed nine register pins. Only +0x67c and +0x680 changed, both now
+retail. GB_UpdateGameController 114 -> 112 differing bytes / 4192
+(97.328%, 29 more needed), 50 -> 48 words. All 44 calls unchanged.
+report2163: 20301 code bytes differing, 137 table bytes across 18,
+399 compiled, zero retained, six below 98%. gc2148-57 score pointers,
+presence helpers, elimination constants and split tests did not improve.
+No gameplay test. Hold commit until all pass.
+
+active2146 reproduced trial2145 from live GameController.cpp. gc2144
+variant 33 separates the empty client test and checks the loaded hero
+in the score condition. GB_UpdateGameController 130 -> 114 differing
+bytes / 4192 (97.281%, 31 more needed), 55 -> 50 words. Same 44 calls,
+all other loaded bytes unchanged. report2146: 20303 differing code
+bytes, 137 table bytes, six below 98%, zero retained. No gameplay test.
+sp2138-2142 direct mine table, hero cursor and home point scans did
+not beat live. OpenRAC identifies Paths + 0x3f8 as ten 64-short mine
+lists at 0x26fa38. Direct symbol hoisted the load to +0x2a8, shifting
+the player loop. No symbol changes.
+
+active2137 reproduced trial2136 from live GameController.cpp. gc2133
+variant 67 reloads the team flag for each score check. The player test
+only runs when team is -1. Unpinned version identical to trial2135.
+GB_UpdateGameController 142 -> 130 differing bytes / 4192 (96.899%,
+47 more needed), 58 -> 55 words. All 44 calls unchanged vs active2127,
+all other loaded bytes unchanged. report2137 has 20319 code and 137
+table bytes differing, 399 compiled, zero retained, six below 98%.
+gc2130 elimination constants alone did not improve. No gameplay test.
+
+active2127.elf reproduced trial2126 from live GameController.cpp. gc2125
+variant 25: direct assignments in the lobby branches, ordinary second
+pad loop. GB_UpdateGameController 267 -> 142 differing bytes / 4192
+(96.613%, needs 59), 96 -> 58 words. 44 retail call targets in order,
+all LOADs outside slot unchanged. report2127: 20331 code bytes differ,
+137 table bytes across 18 tables, 399 compiled, zero retained, six below
+98%. No gameplay test. gc2128 teams flag variants did not improve.
+
+Read-only reference OpenRAC/rac4-decomp edeadfc0 (see Claude's
+AGENT_NOTES.md beside clone). Under src/game, gameplay/match_update.c
+helped identify direct screen assignments. Skip its artificial loop
+alignment and dead loads. Other mappings: gameplay/hero_get_spawn_point.c
+(GB_GetResurrectionSpot), hero/hero_get_heading.c (RelativeZAngle),
+00511608.c (ResetHero), hero/hero_move_by_state.c (DoBehavior),
+00534D70.c (Transitions). Check their file-specific flags before assuming
+these C layouts match project C++ codegen. Do not run external scripts.
+
+active2122 reproduced trial2120 from live GameController.cpp. gc2118
+variant 38 with a per-slot stopPadWave helper. Both loops reread the
+local hero count. The first compares against the last slot, the second
+advances the local index at lookup. GB_UpdateGameController still 4192
+bytes, 348 -> 267 differing bytes (93.631%, 184 more needed), 119 -> 96
+words. All 44 calls keep retail targets in order, offsets changed.
+Outside slot PT_LOAD identical to active2082. report2122: 20456 differing
+code bytes, 137 table bytes across 18, 399 compiled, zero retained,
+six below 98%. Next focus +0x1a8 lobby selection through +0x240.
+No gameplay test. No commit until all meet target.
+
+check2097 ran live TESTS/check_guber.py against active2082. New JSON
+fields byte_match_percent and bytes_needed_for_98 cover compiled slots,
+functions_below_98_percent lists six. Verified independent integer
+thresholds and all old report fields unchanged. Exact NONMATCH retained.
+Use the live checker path for these fields in private builds.
+RelativeZAngle ab2087-2096 archived, ordered transfer, prologue, store
+and float binding scans did not improve 216 object bytes (207 linked).
+
+active2082.elf / report2082: live GameController.cpp reproduced trial2081,
+all PT_LOAD data identical to active2057, including the 18 checked tables.
+GB_GetResurrectionSpot simplified resurrectionPts and DM_DATA access
+(removed pins $21 and $2). Keep the absent pin at +194 source lines,
+removing it with $21 changes code. sp2077 global pointer variants and
+sp2083 final probe setup tied or lost. Still 94/3972 differing bytes.
+No runtime test. No commit until all functions meet the revised target.
+
+Troy replaced the five-word limit with per-function retail byte matching.
+Use the whole original slot, compare without rounding, require >=98% for
+difficult functions and aim for exact on simple functions. Keep logic,
+slot and table checks. Commit and push Guber only once accepted, then stop.
+Goal tool stores the older wording and only allows status changes.
+
+active2057 / report2057, pct2066: 388 exact, 5 more >=98%, 6 below.
+Remaining differing bytes / slot and minimum bytes to recover:
+GB_GetResurrectionSpot 94/3972 (15), GB_UpdateGameController 348/4192 (265),
+RelativeZAngle 207/1664 (174), ResetHero 1300/4104 (1218),
+DoBehavior 6172/18004 (5812), Transitions 12272/26444 (11744).
+ts2060 jump conditions and ts2064 moving attackJump did not improve
+Transitions. sp2068 rescored compatible saved spot candidates by byte,
+none beat live (88 masked vs 94 linked). No source change or gameplay test.
+
+sp2069 compared active2057 to retail. sp2070 home team loads, sp2071
+fallback hero pointers, sp2073 Paths + 0x3f8 address expressions, sp2074
+trig ordering and sp2075 smart-spawn cursors all tied or lost to 88 masked
+bytes. No candidate promoted. Next investigate how the compiler splits
+global addresses across the blocks at +0x19c, +0x1f8 and +0x298.
+
+active2057.elf reproduces trial2056 from live HeroTransitions.cpp.
+Transitions 3642 -> 3640. ts2054 uses a local slide exit for idle
+and a single taunt state change after the ordered button checks.
+Same loaded bytes as trial2050 and trial2053. Same 592-byte frame,
+26432 bytes, direct call counts and all 154 table entries unchanged
+from active2019. paths5 ran. report2057 has 399 compiled, zero retained,
+20537 differing code bytes and 137 table bytes across 18 tables.
+Nine above five. No gameplay test. Use fixed2042 scan settings.
+
+Transitions scan correction. Use the header before the main guard in
+build/guber-work/ts2046.py for new experiments. cmp2038 isolated the
+16-byte frame discrepancy to include paths for scratch sources. Use
+only the private dl/code/include and dl/code/game/guber directories.
+Mask all 26 address bits in R_MIPS_26. ts2046 verifies two baseline
+copies against the private object outside relocation bits. Baseline
+2972 masked matches, 592-byte frame, 2969 actual linked matches.
+ts2042 now correctly scores trial2029 three words worse. ts2043/2045
+collision and path loop reruns tied. active2019 still current.
+
+restore2031 verified all LOADs against active2019. ts2020/2023
+collision vector scheduling and direction reuse did not improve
+alignment. stack2027 found nine aligned saves/restores at sp+464
+instead of sp+496. ts2028 #9 isolated the first jump magnitude
+and gained seven masked matches, but trial2029 lost three linked
+words and grew the frame from 592 to 608. ts2030 scratch reuse
+did not preserve those gains. No candidate promoted.
+
+active2019.elf reproduces trial2016 from live HeroTransitions.cpp.
+Transitions 3643 -> 3642. ts2015 #6 uses vecAdd3Free and vecLoadFree
+for the collision test. tr2018 confirms only +0x4d64..0x4d70 changed.
+Same 26432 bytes, direct call counts and switch table. Trial2017
+tied but required a pin. report2019 has 399 compiled, zero retained,
+20543 differing code bytes, 137 table bytes across 18 tables. Nine
+above five. No gameplay test.
+
+active2013.elf reproduces trial2012 from live Hero.cpp. Removed the
+first high0 register pin in RelativeZAngle. All LOADs identical to
+active2002. ang2009 tested 155 individual bindings, only high0 could
+be removed unchanged. ang2011 found no further single removal.
+ang2003-2008 tested ordered trig transfers, row stores, accumulator
+helpers, cy timing and prologue scheduling. Best 59 differing words.
+report2013 still has nine over five, 20545 differing code bytes and
+137 table bytes. No gameplay test.
+
+active2002.elf reproduces trial2001 from live Hero.cpp. RelativeZAngle
+63 -> 61 -> 60 -> 59. trial1989 removed the sz cast at +0x590/594.
+trial1997 simplified angles to a plain array (+0x10c/114). trial2001
+limits volatile row writes to rows 3, 1 and 2 in the first block.
+Only the three independent stores at +0x1a8/1b0/1b8 moved in that
+step. All three trials kept the instruction multiset, 1664 bytes,
+all three calls at retail offsets and all other loaded bytes.
+report2002 checks 399 functions, zero retained, 20545 differing code
+bytes, 137 table bytes across 18 tables. Nine above five. No gameplay
+test. Hold commit and push until the threshold is met.
+
+Controller active1966 unchanged. gc1979 shows two alignment gaps at
++0xbc and +0x11c. Code realigns by +0x1c4. gc1986 combining early
+lobby selection with timer load and counter variants did not improve
+the first 66 differences. gc1977 elimination constants tied, gc1981
+and gc1983 Juggernaut loop exits usually shortened by two or four
+words and lost alignment. No trial beat 118 masked object differences
+(119 linked). No candidate promoted.
+
+restore1974 re-linked live GameController.cpp and verified every LOAD
+against active1966. eg1968 count pointers tied. eg1969/1970 using
+header byte offsets got the +40 index store but removed a base load
+at +0x274, shifting calls and leaving s7 on the count field. eg1972
+and eg1973 combining count pointers or a count alias with offsets
+did not recover alignment. Keep the typed array accesses. No promotion.
+
+active1966.elf reproduces trial1964 from live GameController.cpp.
+GB_GameControllerEndGame 28 -> 26. Removed the a2 index pin, retained
+the halfword byte offset and used typed playerDeaths indexing. Only
++0x994 and +0x99c changed in LOADs, both now exact. Same 3796 bytes,
+all 15 calls match at retail offsets. Direct i indexing lost both
+matches and a separate deathIndex local overflowed by four bytes.
+eg1956 team base variants tied. report1966 has 399 compiled, zero
+retained, 20559 differing code bytes and 137 differing table bytes
+across 18 tables. Nine above five. No gameplay test.
+
+active1953.elf reproduces trial1952 from live GameController.cpp.
+GB_GameControllerEndGame 42 -> 28 words. eg1948 #20 reads winningPlayer
+and winningTeam before storing them in retail order for cases 2..9.
+eg1951 without the v1 pin lost one object match. eg1950 checked loads
+at 0x354644 and -4 from that address, stores at +32 and +28. Calls
+at +0xe0c and +0xe24 now align. All 15 call words and offsets match
+retail. Same 3796 bytes and no outside LOAD changes. report1953 shows
+399 compiled, zero retained, 20561 differing code bytes, 137 differing
+table bytes across 18 tables. Nine above five. No gameplay test.
+Swing sw1944 narrowing trig stores and sw1945 cable speed pins tied.
+
+active1941.elf reproduces trial1940 from live GameController.cpp.
+GB_GetResurrectionSpot 38 -> 36. sp1939 variant 3 limits volatile
+rotation writes to x and y. Only +0x94c and +0x950 changed in LOADs,
+both now retail. Same 3972 bytes, 16 calls at identical offsets.
+sp1942/1943 narrowing trig stores and moving the negation tied.
+report1941 checks 399 functions, zero retained, 20604 differing code
+bytes and 137 table bytes across 18 tables. Nine above five.
+No gameplay test. Hold commit and push until all meet the threshold.
+
+active1926 unchanged. bh1927 shows retail sets a0/a1 separately in
+both BOLT_CRANK paths and shares the final speed multiply. SN GCC
+does the reverse. bs1928-1934 tested argument registers, constants,
+duplicate calls, speed products and the adjacent NPC zero store.
+Separate calls overflow by at least eight words. Moving the multiply
+into each caller disrupts earlier cases even at the same total size.
+Keep the shared call. No trial improved on 2489 object matches.
+
+active1926.elf reproduces trial1925 from live HeroBehavior.cpp.
+DoBehavior 1838 -> 1837 differing words. bs1924 #1 compares saved
+subState first at +0x45fc. Same 18004 bytes, calls and switch table.
+report1926 checks 399 functions, zero retained, 20612 differing code
+bytes and 137 table bytes across 18 tables. Nine above five. No
+gameplay test. bs1915/1917/1922 skydive constants, bs1919 shared
+height and bs1921 quicksand vector stores did not improve. Next
+inspect the BOLT_CRANK turn arguments at +0x456c through +0x45e8.
+
+ResetHero active1890. rv1903 found only +0x5c0 and +0x680 windows
+gain more than three matches per 24 words by shifting. The +0x5b4
+D_220C10 load still expands to two instructions. rh1906/1910 idle
+timing store qualifiers and shared constants tied, rh1911 position
+store helpers lost four or more. rh1908/1909 camera and physics
+registers and assignment ordering did not improve the tail. Keep
+the plain initialPos copy. No live source changes.
+
+active1890 still current. gad1896 rechecked HandleGadgetSwitching's
+18 words. gNew1898 varying zero-index gadget accesses tied. gNew1899
+carrying slotOffset through the hacker checks changed at least 453
+words. gNew1901 mode, attack and destination registers tied. gNew1902
+separate pointers for the two zero stores gave at least 19. Keep
+the direct stores. No candidate promoted.
+
+active1890 unchanged. Swing sw1891 tested nonvolatile vector arithmetic
+and stores with earlier speed addresses. Best still seven. sw1892
+moving nz after cy gave 20 or more differences, sw1893 grouping the
+row sums gave at least 13 and sw1894 freeing the normal load gave at
+least 12. The sched2 dump shows normal load 806 waits on all six trig
+stores while yy add 769 is already ready. Avoid repeating these scans.
+
+active1890.elf reproduces trial1889 from live HeroTransitions.cpp.
+Transitions 3644 -> 3643 words. ts1887 variant 29 puts the first
+four angles first, copies the zero vector directly and reloads the
+stored direction and probe. Same 26432 bytes. paths5 ran, direct call
+counts match retail, all 154 table entries unchanged from active1862.
+report1890 has 20614 differing code bytes, 137 table bytes, nine over
+five. ts1884 loop pins alone disrupted alignment. ts1885 variant 1
+needed a compensating reload in the rotation loop. No gameplay test.
+
+Transitions active1862. tr1876 bounce flag and length spills lost
+alignment. tr1879 local glove jump changed the whole allocation.
+tr1880 variant 1 (Pad_MappedPad then goto ordinaryJump) gained one
+object match but exceeded the slot by one word. No promotion.
+tr1882 isolates three extra saved FP registers. Only +0x3b74..3c78
+uses f24/f25 and f23 also appears at +0x4b94/4bf8. Inspect the
+path loop and random rotation constants together before retrying
+the tail. Retail saves f20..22 only.
+
+active1862 remains the verified build. Swing sw1867, sw1870 and sw1871
+varied the speed pointer, radial loads and vector stores. Moving gain
+past the store displaced the next pair. sw1873 moved the normal load,
+max and yy sum independently. Best remained seven. No candidate promoted.
+
+active1862 still current. Swing sw1865 tried 512 separate sum,
+normal load and register variants. Best tied seven. sw1866 moved
+cy before nz, varying multiplication and trig store order. It fixed
++0x288 but missed +0x28c and lost at least 18 other matches overall.
+Next examine radial speed address and damp load order at +0x990/994
+using the sw1864 variants that already align +0x988/98c.
+
+active1862.elf reproduces trial1861. Swing 9 -> 7 words via sw1860
+variant 257, using a separate cx * cy local after the row store.
+Only +0x2cc and +0x2dc changed in all LOADs, both now exact. Same
+3056-byte slot. report1862.json shows 20627 code bytes and 137 table
+bytes differ, nine over five. sw1864 moves the last pair from
++0x988/98c to +0x990/994 at best. Next target +0x288/28c or
++0x2b8/2c0/2c4. ls1861 is the isolated link template.
+
+active1842 remains current. bh1843/44 found seven skydive twist
+register differences and four reordered cap loads. bs1845/46 tied.
+bh1847 shows glide through +0x438c differs only in three stack
+offsets. bs1851/53/54 sink and crank variants lost matches. trial1855
+camera temporary gained three bytes but no words, rejected. restore1856
+verified the private ELF against active1842. End of DoBehavior pass.
+Next revisit DoBehavior_Swing, nine words, see sw1196.
+
+active1842.elf reproduces trial1838. bs1837 #33 scales spherical
+bounce with behaviorScaleTaper and retains horizontal motion across
+the ground test. bh1839 confirms both vertical stores. DoBehavior
+1842 -> 1838 words, same slot, frame, calls and table. report1842.json
+shows 20633 code bytes and 137 table bytes differ, nine over five.
+trial1840 tied on words but lost 17 bytes. FastAddRots still two
+words late. Next inspect skydive from +0x3ee0.
+
+active1832.elf reproduces trial1830. bs1828 #82 saves unit for both
+ledge scales and reuses delta for travel. bh1831 confirms cross
+product order and both UpdateLedge calls at +0x3bdc and +0x3bf4.
+DoBehavior 1846 -> 1842 words, same slot, frame, calls and table.
+report1832.json shows 20663 code bytes and 137 table bytes differ,
+nine over five. bs1829 pins did worse. Next inspect jump bounce
+from +0x3c98 onward.
+
+active1825.elf reproduces trial1823. bs1822 #2 loads position first
+and orders the ledge speed adjuster read. bh1824 shows five differing
+words from +0x3a4c through +0x3a7c. DoBehavior 1853 -> 1846 words,
+same frame, slot, calls and table. report1825.json shows 20664 code
+bytes and 137 table bytes differ, nine over five. Next inspect ledge
+traversal +0x3b20 through UpdateLedge.
+
+active1816.elf reproduces trial1813. bs1812 #80 adds behaviorCable
+for vehicle pull. bh1814 confirms the zero branch copies radial then
+clears XYZ, retaining W as in retail bh1810. DoBehavior 1855 -> 1853
+words, same slot, frame, call counts and table. report1816.json shows
+20679 code bytes and 137 table bytes differ, nine over five. bs1815
+distance variants tied. Next inspect throw attack after +0x375c.
+
+active1808.elf reproduces trial1805. bs1804 #83 uses behaviorGrindVector
+for the grapple offset and behaviorScaleTaper for pull with speed in
+vf2. bh1806 confirms the zero and nonzero paths join at +0x3478.
+DoBehavior 1859 -> 1855 words, same frame, slot, call counts and table.
+report1808.json shows 20680 code bytes and 137 table bytes differ,
+nine over five. bs1807 register variants tied. Next check grapple
+gravity and vehicle pull from +0x3490.
+
+active1800.elf reproduces trial1798. bs1797 #18 accesses straightenOut
+and timeToTarget through h->grapple and names the FastAddRots result
+before DeltAng. bh1799 confirms both DeltAng calls align and only nine
+words differ from +0x32a0 through +0x33a4. DoBehavior 1892 -> 1859
+words, same frame, slot, call counts and table. report1800.json shows
+20699 code bytes and 137 table bytes differ, nine over five. bs1801
+angle variants tied. Next inspect grapple motion starting at +0x33a8.
+
+active1793.elf reproduces trial1791. bs1790 #18 pins grapple pull
+gain to f12 and orders the speed adjuster read. bh1792 confirms
++0x3158 through +0x3204 exact. DoBehavior 1914 -> 1892 words, same
+frame, slot, call counts and table. report1793.json shows 20819 code
+bytes and 137 table bytes differ, nine over five. bs1788 grapple
+setup and bs1795 timer variants did not improve. Next inspect the
+straightenOut paths around +0x32bc through +0x3390.
+
+active1785.elf reproduces trial1783. bs1782 #63 uses vecStoreZero for
+pullshot motion and reads turnSpeed before setting turnLimit. bh1784
+confirms aligned calls from ThrustModeAccel through FastArcTan and
+the shared turn arguments. DoBehavior 1961 -> 1914 words, same frame,
+slot, call counts and table. report1785.json shows 20905 code bytes
+and 137 table bytes differ, nine over five. bs1786 paired grapple
+zero store overflowed or regressed. Next inspect +0x3000 grapple pull.
+
+active1779.elf reproduces trial1777. bs1776 #0 scales the flat
+teleport step with behaviorScaleTaper, stores the translated offset
+and adds 0.2f via its bits. bh1778 confirms step spill on both paths,
+both collision calls and Warp aligned. DoBehavior 1964 -> 1961 words,
+same frame, slot, call counts and table. report1779.json shows 21087
+code bytes and 137 table bytes differ, nine over five. Next inspect
+pullshot ApplyTaper at +0x2de8, one word late.
+
+active1771.elf reproduces trial1769. bs1768 #8 uses s2 for ZeroVec
+in the walk collision loop and loads skid vectors in retail order
+with dot in vf3 and zero in f1. DoBehavior 1970 -> 1964 words, same
+frame, slot, calls and table. report1771.json shows 21105 code bytes
+and 137 table bytes differ, nine over five. bh1770 shows the zero
+load and multiply swapped and dot store early. Next check teleport
+at +0x2b14, where the calls realign after the skid gravity branch.
+
+active1737 still current. bh1751 shows the hit block matches from
++0x25bc to +0x2640. bs1752 sharing motion in ScaleRelativeXY and
+AddGravity cut three words. bh1755 confirms separate walk speed
+table addresses before and after FastArcTan. bs1756 branch-local
+speed pointers and selection by value cut two words. bs1757/1758
+restored size but lost matches. Next inspect +0x28e0 onward.
+
+active1737 remains current. Reject trial1746 despite nine more matches.
+bh1747 shows the normal fall branch reaches +0x4188 without loading
+50.f in f2. Never move the pinned cap before RelativeZComponent.
+bs1748 using ordinary speed locals tied, bs1749 unpinning cap lost
+alignment. bs1740/1742 direct 0.6f bits cut four words before the
+shared gravity tail, but later cases shifted. bh1744 confirms calls
+realign at +0x25b4. Next inspect hit reaction +0x25a8 through +0x26a0.
+restore1750 rebuilt private HeroBehavior.cpp and verified active1737.
+
+active1737.elf reproduces trial1735. bs1734 #3 delays storing corrected
+position until the rail test and copies grind attack XYZ into zeroed
+momentum. bh1736 confirms full-width zero and vmove.xyz before a3.
+Avoid trial1732 which only guarantees low bits zero and trial1728
+which references discarded rodata. DoBehavior 1996 -> 1970 words,
+same slot, frame, call counts and table. report1737.json shows 21112
+code bytes and 137 table bytes differ, nine over five. Next inspect
+the 0.6f collision origin calculation and slope slide at +0x229c.
+
+active1720.elf reproduces trial1718. bs1712 #44 orders gain, limit
+and damping before AccelDelt (active1715). bs1717 #1 reuses
+behaviorScaleTaper for rail correction with source vf4 at +0x2118.
+DoBehavior 2001 -> 1999 -> 1996 words, unchanged slot, frame, call
+counts and table. report1720.json shows 21207 code bytes and 137
+table bytes differ, nine over five. bh1719 shows an extra transfer
+to vf3 after scaling. Next inspect +0x216c through +0x22c8.
+
+active1700 remains current. bs1701 transfer order and helper variants
+tied. bh1702 maps 128-word windows. bh1703 finds Turn one word early
+at +0x1a20 and JumpThrustGrav one late at +0x1cd8. bs1705 compensating
+for a volatile turn store with fewer copies lost five matches. bs1706
+timer variants tied. trial1707 (bs1704 #84 simplified) gained two
+bytes but zero words and inserted a branch delay nop, so was rejected.
+Next inspect +0x2000 through +0x2200 where bh1702 shows a two-word
+shift. Rebuild private HeroBehavior.cpp from live before other files.
+
+active1700.elf reproduces trial1697. bs1696 variant 12 introduces
+behaviorScaleTaper with vector magnitude, vf1 squared length and v0
+validity test. DoBehavior 2004 -> 2001 words, same frame, slot, call
+counts and table. report1700.json shows 21224 code bytes and 137 table
+bytes differ, nine over five. bh1698 shows qmtc2 still late at +0x294.
+bs1699 passing integer bits regressed. Next check vecFromFloatStrict
+and vecFromFloatFree with the vector magnitude argument.
+
+active1694.elf reproduces trial1693. DoBehavior 2006 -> 2004 words.
+bs1691 variant 33 with a shared behaviorScale copyInput option loads
+taper into vf5 at +0x270 and copies it for the square. Frame, slot,
+call counts and table unchanged. report1694.json shows 21235 code
+bytes and 137 table bytes differ, nine over five. bs1684 ledge, skid
+and teleport helpers overflowed. Grind hit helper shrank frame to 640.
+Next compare the scalar speed to VU transfer at +0x27c through +0x2ac.
+
+bh1678 maps stack references for active1677. The first bubble position
+is at 160 vs retail 112, charge center at 224 vs 160 and grind position
+at 272 vs 192. The 80-byte gap persists through +0x327c. bs1679 grind
+velocity variants, bs1680 moving local declarations to function scope
+and bs1682 speed threshold variants tied at best. bs1683 expanding
+planarLengthFromSquares at the call site shrank the frame to 656 vs
+688 and lost hundreds of matches. Keep the helper. Check whether
+moving late locals into inline helpers shifts the early stack offsets.
+
+active1677.elf reproduces trial1676. bs1675 variant 0 reverses the
+grind sound owner equality operands at +0xf44. DoBehavior 2007 -> 2006
+words, unchanged size, frame, call counts and table. report1677.json
+shows 21243 code bytes and 137 table bytes differ, nine over five.
+bs1668 lean register and ordering variants tied. Next investigate
+grind vector setup at +0x101c and stack offsets 272 vs 192.
+
+active1666.elf reproduces trial1664. bs1663 variant 0 assigns and
+passes impact.v directly. bh1665 confirms the scaled vector reaches
+CollDamageMobyDirect via t0. DoBehavior 2009 -> 2007 words, same
+frame, slot, call counts and table. report1666.json shows 21245 code
+bytes and 137 table bytes differ, nine over five. bs1662 loop counter
+and bs1663 lean ordering did not improve further. Next inspect the
+lean constants and stores from +0xdc4.
+
+active1659.elf reproduces trial1657. bs1652 variant 13 shares a
+50-frame duration between the comparison and float division and
+orders turn.ideal with volatile. bh1658 shows only two stack offsets
+differ from +0x9e0 through +0xc2c. DoBehavior 2020 -> 2009 words,
+same frame, slot, call counts and table. report1659.json shows 21261
+code bytes and 137 table bytes differ, nine over five. bs1655 used
+variant(18), which lost five words vs variant(21). Next check charge
+collision +0xca4 with current live source.
+
+active1650.elf reproduces trial1648. bs1647 variant 1 orders charge
+thrust.ideal store with volatile. bh1649 confirms +0x9e0 through +0xae0
+exact. DoBehavior 2030 -> 2020 words, same frame, slot, call counts and
+table. report1650.json shows 21305 code bytes and 137 table bytes
+differ, nine over five. bs1638-40 shared Z and bs1643/45 teleport
+and glove tests lost matches or tied. Continue at charge +0xae4.
+
+active1637.elf reproduces trial1635. bs1634 variant 4 orders the
+buoyancy clamp store with volatile. bh1636 shows +0x418 through
++0x4a8 exact. DoBehavior 2049 -> 2030 words, same frame, slot,
+call counts and table. report1637.json shows 21345 code bytes and 137
+table bytes differ, nine over five. bs1628-32 bubble transforms lost
+matches. Coordinate +0x4ac with shared Z transfer at +0x44b0.
+
+active1626.elf reproduces trial1624. bs1623 variant 17 puts underwater
+scaled motion in retail vf4. bh1625 verifies both stores and zero path.
+DoBehavior 2051 -> 2049, same frame, slot, call counts and table.
+report1626.json shows 21410 code bytes and 137 table bytes differ,
+nine over five. bs1614-19 deathSink variants lost alignment or tied.
+bh1620 scans 128-word windows, no large uniform shift. Next inspect
+the bubble transform at +0x2f8.
+
+active1612.elf reproduces trial1610. bs1609 variant 8 calculates the
+quicksand depth threshold first and uses vecLoad for the Z update.
+DoBehavior 2054 -> 2051 words, same frame, slot, calls and table.
+report1612.json shows 21416 code bytes and 137 table bytes differ,
+nine over five. bs1605 caching Z shifted earlier code. Continue with
+deathSink at +0x44c0 and shared gravity.
+
+active1602.elf reproduces trial1600. bs1599 variant 0 orders the
+skydive ideal writes with volatile and reverses chained gain and
+damp assignments. bh1601 shows only seven f8/f9 differences from
++0x3ee0 to +0x4174. DoBehavior 2090 -> 2054 words, same frame, slot,
+call counts and table. report1602.json shows 21432 code bytes and 137
+table bytes differ, nine over five. Continue at GLIDE +0x41bc.
+
+active1594.elf reproduces trial1591. bs1590 variant 56 loads the
+negative unit as bits for spherical bounce and adjusts the flat
+bounce angle and Z transfers. bh1592 shows AddGravity and ScaleRelativeZ
+aligned, FastAddRots still two words late. DoBehavior 2102 -> 2090,
+same frame, slot, call counts and table. report1594.json shows 21552
+code bytes and 137 table bytes differ, nine over five. Continue at
+SKYDIVE +0x3ee0.
+
+active1586.elf reproduces trial1584. bs1583 variant 8 copies facing
+before the branch, keeps side in retail vf4 and calculates travel
+before storing motion. bh1585 checks the two cross products, both
+UpdateLedge calls still one word late. DoBehavior 2109 -> 2102 words,
+same frame, slot, calls and table. report1586.json shows 21585 code
+bytes and 137 table bytes differ, nine over five. Next JUMP_BOUNCE
+at +0x3c98.
+
+active1579.elf reproduces trial1577. bs1573 variant 72 uses vecFromBits
+and vecStoreZero in ledge traversal. DoBehavior 2116 -> 2109 words,
+same frame, slot, call counts and table. bh1578 confirms throw still
+exact, ledge Turn calls now +1 and -1 word. report1579.json shows
+21618 code bytes and 137 table bytes differ, nine over five. bs1575/76
+tied on words. Next inspect traversal cross product at +0x3b24.
+
+active1572.elf reproduces trial1570. bs1566 variant 1 pins canAim to
+retail $3. bh1571 shows +0x3600 through +0x3930 exact. DoBehavior
+2123 -> 2116 words, same frame, slot, calls and table. report1572.json
+shows 21652 code bytes and 137 table bytes differ, nine over five.
+bs1569 ledge changes alone tied. Check gravity at +0x3934 and ledge
+at +0x3988 together to align the Turn call at +0x3a08.
+
+active1564.elf reproduces trial1562. bs1561 variant 20 reads position
+and vehicle pointer before storing grapple motion. DoBehavior 2124
+-> 2123 words, same frame, slot, calls and table. report1564.json shows
+21659 code bytes and 137 table bytes differ, nine over five. bh1563
+shows only +0x36b0 differs from +0x3600 to +0x375c. Continue at +0x3760.
+
+active1556.elf reproduces trial1552. bs1551 variant 0 keeps the
+grapple offset in dest.v and uses s64 gravityBits. bh1553 checks
+the zero and nonzero pull branches. Variant 2 gained only one more
+word for two extra pins, so kept native C++. DoBehavior 2144 -> 2124,
+same frame, slot, calls and table. report1556.json shows 21661 code
+bytes and 137 table bytes differ, nine over five. Next check the
+vehicle grapple at +0x34d0.
+
+active1544.elf reproduces trial1543. bs1542 variant 12 addresses
+grapple fields directly for SolveQuad and its result. DoBehavior
+2147 -> 2144 linked words, same frame, slot, calls and table.
+report1544.json shows 21746 code bytes and 137 table bytes differ,
+nine over five. bs1535/36 shared turn changes and bs1540 paired
+zero store lost matches. Next inspect grapple offset after +0x33a4.
+
+active1532.elf reproduces trial1530. bs1527 variant 64 passes (s64)0
+to vecFromBits for teleport Z. bh1531 confirms both collision calls and
+Warp at retail offsets. DoBehavior 2154 -> 2147 linked words, same
+frame, slot, calls and table. report1532.json shows 21755 code bytes
+and 137 table bytes differ, nine over five. bs1529 pullshot zero
+store alone shifted later code. Inspect shared turn paths at +0x2e8c.
+
+active1525.elf reproduces trial1521. bs1520 variant 49 uses vecStoreZero
+on skid taper and f12/f0 for shared gravity. bh1522/23 check the four
+paths to AddGravity. DoBehavior 2156 -> 2154 linked words, same frame,
+slot, calls and table. report1525.json shows 21781 code bytes and 137
+table bytes differ, nine over five. bs1515 duplicating stickStrength
+lost words. Next inspect IDLE_TO_POS from +0x2b10.
+
+active1513.elf reproduces trial1512. bs1511 variant 0 loads pos first
+in WALK_TO_POS. DoBehavior 2158 -> 2156 words, same frame, slot, call
+counts and table. report1513.json shows 21782 code bytes and 137 table
+bytes differ, nine over five. bs1508 explicit hit motion pointer
+shifted later calls. bs1510 splitting the speed selection into two
+identical branches lost ten words. Continue at +0x2818.
+
+active1506.elf reproduces trial1502. bs1500 variant 32 pins fallMotion
+to retail s0. bh1503/1504 verify s0 points to Hero+304 on all three
+paths to limitFallSpeed. GCC still shares the RelativeZComponent call
+at +0x2590. DoBehavior 2161 -> 2158 words, same frame, slot, call counts
+and table. report1506.json shows 21788 code bytes and 137 table bytes
+differ, nine over five. Continue at +0x25a8 (get hit).
+
+active1497.elf reproduces trial1494. bs1493 variant 0 computes swing
+fall target before copying rot and pins speed to retail f22. bh1496
+confirms +0x23c0 through +0x243c exact including rotation copy and both
+AccelDeltAng calls. DoBehavior 2172 -> 2161 words, same frame, slot,
+call counts and table. report1497.json shows 21792 code bytes and 137
+table bytes differ, nine over five. Next inspect +0x2494 AddGravity.
+
+active1490.elf reproduces trial1487. bs1485 variant 2 removes the $3
+pin on below and uses the s64 conversion for the rail height. One
+byte closer, DoBehavior still 2172 words. Same frame, slot, calls and
+table. report1490.json shows 21819 code bytes and 137 table bytes
+differ, nine over five. bs1483 direct 0.6f bits shortened the attack
+too much. bs1489 slide variants tied. Next inspect swing fall +0x2348.
+
+active1479.elf reproduces trial1478. bs1477 variant 0 reads userSpeed
+before clamping, stores motion before speed and uses behaviorStoredLength
+for the rail correction distance. DoBehavior 2177 -> 2172 words, same
+frame, slot, call counts and table. report1479.json shows 21820 code
+bytes and 137 table bytes differ, nine over five. Continue after
+AccelDelt at +0x20c0.
+
+active1473.elf reproduces trial1471. DoBehavior 2227 -> 2177 words.
+bs1470 variant 4 groups the speed multipliers before applying slope
+on both paths and pins the comparison zero to retail f12. bh1472
+confirms +0x1e54 through +0x1f64 exact. Same frame, slot, call counts
+and table. report1473.json shows 21837 code bytes and 137 table bytes
+differ, nine over five. bs1463-67 retained existing motion helper
+to avoid duplicating assembly. Continue at +0x1f68.
+
+active1461.elf reproduces trial1460. bs1458 variant 32 copies the
+rail offset before scaling. DoBehavior 2229 -> 2227 words, same
+frame, slot, call counts and table. report1461.json shows 22016 code
+bytes and 137 table bytes differ, nine over five. bs1459 did not
+improve word count further. Next inspect the clamp near +0x1b30.
+
+active1456.elf reproduces trial1455. bs1454 variant 0 captures the
+direction bits before behaviorLen2 without pinning. DoBehavior 2234
+-> 2229 words, same frame, slot, call counts and table. report1456.json
+shows 22019 code bytes and 137 table bytes differ, nine over five.
+bh1452 shows the ramp Turn at +0x1a20 one word early. Inspect switch
+interpolation at +0x1a28 next.
+
+active1450.elf reproduces trial1449. bs1448 variant 16 loads the grind
+endpoint before subtracting it. DoBehavior 2235 -> 2234 words, same
+frame, size, call counts and table. report1450.json shows 22037 code
+bytes and 137 table bytes differ, nine over five. bs1447 forcing
+GrindPathCnt into .data shifted later code. Next inspect +0x184c.
+
+active1444.elf reproduces trial1443. bs1442 variant 6 assigns gain
+before damp for grind tweakers 1 and 2. DoBehavior 2242 -> 2235 words,
+same frame, slot, call counts and jump table. report1444.json records
+22044 differing code bytes, 137 table bytes, nine functions over five.
+bh1440 maps local stack addresses. Continue at +0x1710 (StepPathNode).
+
+active1438.elf reproduces trial1435 across all load segments. DoBehavior
+2247 -> 2242 words via bs1431 variant 20 (slow grind motion load,
+zero lanes and gravity bits). Same 18004-byte slot and 221 calls.
+report1438.json counts 399 compiled, zero assembly entries, 388 exact,
+two within five and nine over five. 22051 code bytes differ and 137
+table bytes differ across the 18 tables checked. No gameplay test.
+Hold commit and push until all functions are within five words.
+
+active1424.elf reproduces trial1422. DoBehavior 2263 -> 2251 -> 2247
+words. bs1411 variant 6 delays the particle velocity initialization
+until after MB_randRange and uses vecStoreZero. bh1413 confirms the
+store and both MB_randRange calls at retail offsets, with changes
+confined to the grind particle code. Avoid bs1407 variant 56 which
+requires a discarded rodata section. bs1421 factors the planar length
+calculation out of flattenAndMeasure. bh1423 shows only +0x12dc
+through +0x130c changed. Both links kept the 688-byte frame, 18004
+bytes, all 221 calls by target and the switch table. report1424 has
+399 compiled, zero retained, 22079 differing bytes, 137 differing
+table bytes across 18 tables. Nine above five. No gameplay test.
+Hold commit and push until all pass.
+
+active1401.elf reproduces trial1400 and has identical load segments
+to trial1396. DoBehavior 2283 -> 2273 -> 2263 words. bs1390 variant
+8 and bs1399 variant 11 move grind particle velocity initialization
+after the angle and separate the ID 14 exclusion from the hand flag.
+bh1402 verifies +0x1114 through +0x1144 exact. MB_randRange2,
+FastAddRots, SpawnPart_025, GetGadgetDef and both NearestPointOnPath
+calls align. MB_randRange at +0x1010 and +0x10a0 are 3 and 1 words
+late. The wordsJoinLow alternative in bs1390 lost the later alignment.
+Both links retained the 688-byte frame, 18004 bytes of code, call
+target counts and switch table. report1401 has 399 compiled, zero
+retained, 22134 differing bytes, 137 differing bytes in 18 tables.
+Nine above five. No gameplay test. Hold commit and push until all pass.
+
+active1383.elf reproduces trial1381. DoBehavior 2304 -> 2283 words.
+trial1361 replaced the grind collision origin store helper with C++
+for eight bytes at equal word count. bs1379 variant 1 uses a typed
+zero and one D28 pcpyld for the SpawnPart_025 gravity W component.
+Retail +0x1100 uses pcpyld with zero after dsll32. Wide native shifts
+failed in SN GCC (bs1372/73), union and wordsJoinLow combinations
+overflowed (bs1380). This avoids keeping a 128-bit zero in s1 across
+calls. Register saves match, frame 688, size 18004. Both links kept
+all 221 calls by target and unchanged switch tables. report1383 has
+399 compiled, zero retained, 22218 differing bytes, 137 differing
+table bytes across 18 tables. Nine above five. No gameplay test.
+Hold commit and push until all pass.
+
+bh1349/1350 list stack offsets. Explicitly sharing HeroLedge and
+collDamIn_t in a local union overflowed by 27 words. Moving just the
+collision code into a helper (bs1355) kept the frame and word count.
+
+active1348.elf reproduces trial1346 from live HeroBehavior.cpp.
+DoBehavior 2316 -> 2304 words. bs1345 variant 3 uses behaviorStoredLength
+to store the VU length bits without a float register round trip and
+initializes bubble velocity from actual motion. bh1347 checked changes
+confined to +0x210 through +0x417. Delt, FastDecTimer, GetMobyJointWorld
+and SpawnPart_034 now align. All 221 call sites counted, target counts
+and table unchanged, 18004 bytes, frame 688. report1348 shows 399
+compiled, zero retained, 22248 differing bytes, 137 differing table
+bytes across 18 tables. Nine above five. No gameplay test. Hold commit
+and push until all pass. Combining the length helpers via a boolean
+parameter in bs1344 overflowed the slot by one word.
+
+active1335.elf reproduces trial1333 from live HeroBehavior.cpp.
+DoBehavior 2351 -> 2316 words. bs1332 variant 20 without a pin.
+flattenAndMeasure clears Z and computes the 2D length in both hit
+states. The shared ones vector survives the drowning calls and is
+reinitialized on the grapple path. Both VecLimitLen2 calls now align.
+bh1334 shows Delt, FastDecTimer and GetMobyJointWorld one word late
+before SpawnPart_034 realigns. Size 18004 and frame 688 match retail.
+All 221 call sites counted, target counts unchanged, switch grouping
+and bounds checked. Three more table entries match (19 still differ).
+report1335 has 399 compiled, zero retained, 22310 differing bytes,
+137 differing table bytes over 18 tables. Nine above five. No gameplay
+test. Hold commit and push until all pass.
+
+Transitions trial1313 aligned the two GLIDE pad calls but lost five
+words overall and two switch entries. ts1316 sharing grind did worse.
+
+active1310.elf reproduces trial1308. Transitions 3670 -> 3660 -> 3644.
+trial1300 uses separate direction storage, reloads it after CollLine_Fix,
+and uses a direct GLIDE landing test. trial1308 shares the ledge-grab
+exit, names canDrop and branches to MB_randRot only for i >= 4.
+tr1309 shows Death aligned, Pad_MappedPad twice +2 words and
+GetIdealThrustFromPad aligned. The linked frame remains 592 and the
+code size 0x6740 within 0x674c. Both links retained direct call counts,
+switch targets in range and no per-case paths5 differences. Exact
+Transitions switch targets 34 -> 37 of 154. report1310 has 399
+compiled, zero retained, 22437 differing bytes and 140 differing
+table bytes across 18 tables. Nine above five. No gameplay test.
+Hold commit and push until all pass.
+
+active1289.elf reproduces trial1288. Transitions 3671 -> 3670 words.
+Linked frame restored to retail 592 (verified first word 0x27bdfdb0).
+ts1283 variant 18 reuses sumScratch for direction after the axis reload.
+MB_randRot still runs only for i >= 4. Reordered grind angle/trig locals
+and used direct ramp fields from ts1287 variant 1. Size 0x6740 within
+0x674c. All switch targets in range, direct call counts unchanged,
+no per-state paths5 differences. report1289 has 399 compiled, zero
+retained, 22527 differing bytes, 18 tables with 143 differing bytes.
+Nine above five. No gameplay test. Hold commit and push until all pass.
+
+Use the linked frame for comparisons. The standalone compiler test
+reported 624 for active1267 and 608 for trial1288, both 16 above
+the linked frames. tr1278 shows the lost GetJumpPeak output offset
+at +0x55c4 and +0x55c8. tr1281 shows the wind loop needs more work
+to align with retail before the GLIDE landing check.
+
+active1267.elf reproduces trial1266 from live HeroTransitions.cpp.
+Transitions 3748 -> 3677 -> 3671 words. ts1253 variant 22 (trial1257)
+uses angle and trig locals for the grind probe, shares the grind jump
+exit and initializes ramp velocity via its z component. Seven rotation
+calls now align. ts1265 variant 11 uses direct grind field accesses.
+Code size 0x6740 in 0x674c. Linked stack frame 608 vs retail 592. ts1259
+variant 6 got back to 592 but lost 15 matches before ts1265. ts1262
+register velocity shifted later blocks. Try balancing that with the
+shared tail for GRIND_JUMP_TURN near +0x371c.
+
+Both links kept direct call counts, switch targets in range and no
+per-case paths5 differences (393/394 distinct sites). report1267
+has 399 compiled, zero retained, 22531 differing bytes, 18 tables
+with 143 differing bytes. Nine still above five. No gameplay test.
+Hold commit and push until all pass.
+
+active1247.elf reproduces trial1246 from live HeroTransitions.cpp.
+Transitions 3792 -> 3748 differing words. ts1245 variant 20 inlines
+the GET_HIT falling predicate and names playingFiringAnim in LOOK.
+Both preserve short-circuit order. Size 0x6740 in 0x674c. Direct
+call counts match, switch targets in range, paths5 reports no per-case
+call differences (393/394 unique sites). No edits outside the function
+and its table in the linked image. report1247 has 399 compiled, zero
+retained, 22826 differing bytes, 18 tables with 143 differing bytes.
+Nine still exceed five. No gameplay test. Hold commit/push.
+
+ts1240-1242 could not remove the nop after the jump speed threshold
+load at +0x5f80. ts1249 sharing ledge paths did not improve the result.
+Do not reuse returnToIdle for GET_HIT as its first flag differs.
+The next large shift is around +0x3400 (CollSphere_Fix 11 words
+early, FastAddRots 10 early). Use tr1248 against active1247.
+
+active1236.elf reproduces trial1234 from live Hero.cpp. ResetHero
+424 -> 423 words, still 4104 bytes. rh1233 uses a plain vector
+assignment in resetSpawnRay. Both branches initialize up before the
+copy and the linked code reloads top before adding the origin. Report
+1236 has 399 compiled, zero retained, 22995 differing bytes, 18 tables
+with 143 differing bytes. Only Transitions changes size. Nine above
+five. No gameplay test. Leave commit and push until all pass.
+
+Trial1226 stayed private for D28. It took three pins and three raw VU
+operations for three words in the second ray and changed its stack
+store to sq. rh1231 sharing trig and length left an unused scratch
+member. Avoid that layout. rh1233 tested direct firstTop/firstBot
+and moving both pointer initializations past the ray computation.
+
+active1217.elf reproduces trial1215 from live Hero.cpp. ResetHero
+425 -> 424 words, 4104 bytes. rh1214 variant 32 separates qWait and
+qScale3 on secondUp so the load follows vwaitq (+0x910). Only +0x910
+and +0x918 changed. report1217.json shows 399 compiled, zero retained,
+22999 differing bytes, 18 tables with 143 differing bytes, Transitions
+the sole size change. Nine functions still exceed five. No gameplay test.
+
+rh1199 aligned vec4f substitutions and rh1203/1204 partner position
+lifetimes did not improve the score. rh1208/1210 shared length scratch
+reduced the frame to 400/416. Retail reuses sp+32 for trig and length,
+sp+48 for a zero vector on the upward zero-length paths at +0x508,
++0x930 and +0xba0. See rv1212 and rv1213 for store order.
+
+Against active1171, gNew1190/1191 tested the hacker switch index,
+guard grouping and HUD desired-slot pointers. Best remained 18 words.
+sw1194/1196 tested radial gain, damping, speed pointer and behavior
+store ordering. Fixing +0x988/+0x98c displaced +0x990/+0x994. Best
+remained nine words. No source changes from these probes.
+
+Controller follow-up against active1171. gc1172/1174/1176/1186/1188
+tested the elimination client, death-state grouping, comparison order
+and local widths. Forcing DROPPED into s8 shifted earlier register
+assignments. gc1177/1182/1184 tested the team flag reload, player
+arrays and exit conditions in Juggernaut scoring. gc1180 varied the
+hero array cursor at +0x67c. No trial beat 118 masked differences
+(119 linked). Keep the live controller. No new gameplay test.
+
+Private active1171 reproduced trial1170 from GameController.cpp.
+GB_UpdateGameController now differs by 119 words. gc1166 variant 4
+moved next after the team kill tally (+0x98c and +0x990 only).
+gc1169 variant 16 names the empty client sentinel before computing
+next in the player path (+0xa24..+0xa2c only). Both linked trials
+kept all 44 calls and all loaded bytes outside this 4192-byte slot.
+gc1159 shows .p2align 3 at the frag loop. gc1161 and gc1163 lobby
+and first pad loop changes did not recover the missing +0xbc nop.
+report1171.json checks 399 compiled, zero retained, 74 debris and
+18 tables. 23003 code and 143 table bytes differ. Nine still over
+five words. No gameplay test. Hold commit and push until all pass.
+
+Private active1153 reproduced trial1151 from GameController.cpp.
+GB_UpdateGameController improved from 145 to 124 differing words.
+gc1146's deleted-name mask changed only +0xb9c to retail lbu.
+gc1150 variant 15 tests the first qualifying player before ties
+for both hill timers. The linked +0xb00..+0xdab range matches.
+Same 4192 bytes, 44 calls at unchanged offsets and no outside LOAD
+changes in either link. gc1155 death-state groups and gc1157
+Juggernaut loop variants did not improve. EndGame eg1136 and eg1140
+tested the display join and team base calculations without a gain.
+report1153.json checks 399 compiled, zero retained, 74 debris and
+18 tables. 23020 code and 143 table bytes differ. Nine still over
+five words. No gameplay test. Hold commit and push until all pass.
+
+GB_GetResurrectionSpot sp1115 confirmed 38 differing words in
+active1114, reproduced by standalone sp1116. sp1117 and sp1130
+varied the trig stores, vector one and product timing at +0x8fc,
++0x918 and +0x94c. sp1120 and sp1121 tested hero array and controller
+bases and team loads at +0xbb8..+0xc7c. sp1124 tested the probe
+depth and start pointer at +0xe74. sp1128 varied Paths + 0x3f8
+expressions and row bases at +0x3c8..+0x400. None beat 38.
+Keep GameController.cpp unchanged. The repeated high-half register
+allocation described in sp951 remains the main issue.
+
+Private active1114 reproduced trial1108 from HeroTransitions.cpp.
+Transitions now differs by 3792 words. ts1107 variant 4 keeps the
+4.5 grind probe limit in f22 from +0x3b54 to +0x3c7c. ts1110 lost
+one match without the pin. Twelve words changed in +0x3b50..+0x3b94
+only. All 394 call sites and the 154 table entries unchanged versus
+active1098. The paths5 audit passed. Size 26432, still 12 bytes short.
+tr1102 confirmed retail shares attackJump at the glove case. ts1113
+explicit remote player validity tests shifted the leading cases and
+did not improve on the baseline. report1114.json checks 399 compiled,
+zero retained, 74 debris and 18 tables. 23084 code and 143 table
+bytes differ. Nine still above five. No gameplay test. Hold commit
+and push until all pass.
+
+Private active1098 reproduced trial1097 from HeroBehavior.cpp.
+DoBehavior now fills exactly 18004 bytes, 2150/4501 words exact.
+bh1093 variant 9 loads turn speed independently in both BOLT_CRANK
+branches and keeps the animation 27 acceleration in f13. bh1096
+variant 4 removes the second volatile read with identical loaded bytes.
+All 221 call instructions remain in order versus active1083. The 57
+changes before +0x4550 are branch displacements only, each +3 words.
+Table offsets +0x45e4 and +0x45ec moved to +0x45f0 and +0x45f8.
+All 154 targets in bounds with 43 groups preserved, 132 addresses exact.
+report1098.json checks 399 compiled, zero retained, 74 debris, 18 tables.
+23099 code and 143 table bytes differ. Only Transitions is short.
+Nine functions above five. No gameplay test. Hold commit and push.
+
+Private active1083 reproduced trial1081 from Hero.cpp. RelativeZAngle
+now differs by 63 words and 221 bytes. ang1078 variant 128 uses
+wordsMergeLowNewFree for low0 and a single qmtc2 for row0. Keeping
+the accumulator token off vf2 lets the three columns use retail vf2.
+ang1079 and ang1080 tested the shared transfer helper and removing
+each pin without retaining the gain. a1082 checked all three products
+and stores. Eight words changed in +0x15c..+0x1ac only, same 1664
+bytes and three calls at retail offsets. No gameplay test.
+report1083.json checks 399 compiled, zero retained, 74 debris and
+18 tables. 23190 code and 209 table bytes differ. Nine still over five.
+Hold commit and push until all pass.
+
+Private active1063 reproduced trial1061 across all loaded segments.
+HandleDamage (FUN_005185d0) went from 38 to five differing words.
+Stop tuning this function. dm1038 restored the packed negative X
+direction and matrix operations. dm1046 and dm1049 matched both
+movement limit paths. dm1061 uses a vec4f result temporary, allowing
+the compiler to reuse sp+0 after the earlier effect and event locals.
+d1062 verified the result stores at sp+64 and sp+0 in a 192-byte frame.
+The four words at +0xb88..+0xb94 reorder the marker and W loads.
+At +0xc00 s1+48 equals a0+16 because a0 is s1+32. Same 4840 bytes,
+all 65 calls at retail offsets. No gameplay test.
+
+report1063.json checks 399 compiled, 0 retained, 74 debris and 18 tables.
+23193 code and 209 table bytes differ. 388 exact and two within five.
+Nine above five remain. Swing 9, HandleGadgetSwitching 18,
+GB_GetResurrectionSpot 38, FUN_00544548 42, RelativeZAngle 64,
+FUN_00542168 145, ResetHero 425, DoBehavior 2397, Transitions 3794.
+Hold commit and push until all pass.
+
+Swing sw1019 confirmed the nine reordered instructions in active1017.
+swNew1021 and 1023 varied normalZ and the scalar sums with trig pins.
+The best alternate schedule trades +0x2cc for +0x2ec. swNew1024 and
+1025 varied the cable loads, stores and radialSpeed pointer. The best
+cases exchange +0x988/+0x98c for +0x98c/+0x990 or +0x990/+0x994.
+new805.sched2 cycle 11 pairs radialGain with the speed address.
+swNew1027 tried direct and volatile C++ movement stores in 1536
+variants, best ten differences. Keep vecStore. No live Swing change.
+
+Private active1017 reproduced trial1015 from Hero.cpp. ResetHero now
+differs by 425 words. rs1014 variant 18 uses fastZero and unsigned
+flags, then computes the mask and vector before either store. Only
++0xef0, +0xef4, +0xf04 and +0xf08 changed across loaded segments.
+All four now match retail. Same 4104 bytes and 27 calls in order.
+rs1016 lost matches removing either pin. rs1018 did not improve the
+SphericalCenter load. Include fastfunc.h in standalone ResetHero probes.
+report1017.json checks 399 compiled, 0 retained, 74 debris and 18 tables.
+23301 code and 209 table bytes differ. Ten functions above five words.
+No gameplay test. Hold commit and push until all pass.
+
+Previous active1008 reproduced trial1005 from Hero.cpp. ResetHero then
+differs by 429 words. rs1003 pinned the distance and zero transfers
+to vf3 and vf5 at qmtc2. rs1004 moved the Level 1 extension before
+the transfer. rs1007 tested shared helpers without retaining both
+registers. r1006 checked both branches and the common Z clear.
+Ten words changed at +0xeb0..+0xf08, none outside. Same 4104 bytes
+and 27 calls in order. report1008.json shows 399 compiled, 0 retained,
+74 debris, 18 tables, 23317 code and 209 table bytes differing.
+Ten above five words. No gameplay test. Hold commit and push until all pass.
+
+Previous active1000 reproduced trial997 from Hero.cpp. ResetHero then
+differs by 433 words. rs996 variant 2 reads the plane before the scalar
+initializers and binds gain and height to the retail registers. Only
++0xda0, +0xdac, +0xde0 and +0xde4 changed in all loaded segments.
+The slope transfer and store now match. Same 4104 bytes and 27 calls
+in order. rs999 could not improve the damp and gravity swap. rs991
+scratch reuse and ordering did not improve the original baseline.
+report1000.json checks 399 compiled functions, 0 retained, 74 debris
+and 18 tables. 23325 code bytes and 209 table bytes differ. Ten still
+above five words. No gameplay test. Hold commit and push until all pass.
+
+Previous active974. gNew976-977 varied throw-attack conditions,
+gNew979 reordered HUD and restore setup, and gNew980 moved slotOffset
+earlier with and without an s2 pin. None improved 18 words. swNew981
+tested 480 order and register variants with cy before nz. The best
+alternative differed by 23 words, so keep the nine-word Swing baseline.
+
+DoBehavior trials 452-463. Reject trial452 despite 48 more matching
+words. WALK_TO_POS writes vf1 but reads uninitialized vf3 after FastArcTan.
+Keep the goal reload. Trial460 gained three words at the cost of another
+16 stack bytes and redundant spills. Trial461 restored the retail 0x2b0
+frame with an unpinned delta alone but shifted later cases. Revisit that
+form with the preceding GET_HIT layout. Restored live source in the
+private build and reproduced active444 across all loaded segments.
+Report463 confirms 399 compiled, zero retained, 27143 differing code
+bytes and 212 differing table bytes.
+
+Zero INCLUDE_ASM entries. Active423 split and ELF reproduced trial421
+across all loaded segments after removing the Transitions guard and
+registering its function and table. GLIDE shares beginWalk for ice and
+shallow water on both landing paths. Active444 reproduced trial443
+after moving the GRIND_HIT check to its retail branch, making landing
+explicit and reusing sumScratch for the wind axis. Retail 0x250 frame.
+Transitions matches 13578 of 26444 bytes (51.3%) and 2817 of 6611
+words. Size 0x6740, 12 bytes short.
+All 154 destinations preserve 48 groups, 34 addresses exact. All 328
+direct calls match by target counts. Reachability checks passed. One
+extra virtual call site due to tail sharing. No gameplay validation.
+
+DoBehavior active467 reproduced trial466 from live source. Unpinned
+WALK_TO_POS delta spills across FastArcTan and survives both lengths.
+The speed row alias and DEATH_FALL motion pointer restore the 0x2b0
+frame and improve 62 words. Separate AddGravity sites share the
+RelativeZComponent call. All 154 table targets inside 0x4648 bytes,
+43 groups preserved, 65 addresses exact. 2044/4501 words match.
+No loaded changes outside DoBehavior and its table versus active444.
+
+User stop condition: when all 399 functions are within five differing
+words each, verify the linked functions and tables, commit and push
+the Guber changes and stop. Leave residual differences within the limit.
+Claude owns the game root.
+
+Private active974 report974.json checks 399 compiled functions, 74 debris
+entries and 18 tables. Strict NONMATCH with 23327 differing module bytes
+and 209 table bytes. DoBehavior and Transitions are shorter than retail.
+388 functions exact. mpFPSCam_NetTargeting differs by two words.
+Ten above five words, in ascending order, are DoBehavior_Swing (9),
+FUN_00516c30 (18), GB_GetResurrectionSpot (38), FUN_005185d0 (38),
+FUN_00544548 (42), RelativeZAngle (64), FUN_00542168 (145),
+ResetHero (435), DoBehavior (2397) and Transitions (3794).
+Use active974 for further tuning. Hero.cpp reproduced trial972.
+HandleGadgetSwitching matches 923/941 words and 3716/3764 bytes.
+gNew971 variant 6 clears the desired slot through hero directly.
+viewNew972 verified the two zero stores use hero + slotOffset + 9868
+and +9392. Only +0x9c0, +0x9c4, +0x9c8 and +0x9d0 changed. Same
+56 calls as retail at identical offsets, no outside LOAD differences.
+gNew968 tested hacker predicates and gNew973 tested pointer forms.
+No gameplay test. Previous active965 reproduced trial963.
+Removed three fixed FPR assignments (sz, cross2 and cross3) from
+resetMobyRotation. All loaded bytes identical to active955, including
+both player index conversions. rsNew964 dropping any fourth pin from
+this set lost matches. rsNew957/958 varying the down scale transfers
+and trig stores did not improve the first two rotations. No runtime test.
+Previous active955 reproduced trial954.
+ResetHero matches 591/1026 words and 2770 bytes. rsNew953 simple(15)
+removed the zero pin and kept one rotation helper. viewNew952/954
+verified t3 carries -3.f into vf4 for qRsqrt, t2 supplies zero for the
+two upper row halves, both zero-length branches and the exchanged
+sp+288/292 spills. Same 4104 bytes, 432-byte frame, 27 calls and no
+outside LOAD changes. No gameplay test.
+Previous active945 reproduced trial943.
+ResetHero matches 577/1026 words and 2667 bytes. rsNew942 variant 1
+uses FLOAT_BITS_REG for minusSy. Only the order of the two multiplies
+and two transfers at +0x3a4, +0x7cc and +0xa44 changed. Same slot,
+frame and 27 calls. No other LOAD differences. rsNew939 sharing ray
+scratch and rsNew944 explicit zArg did not improve it. No gameplay test.
+Previous active938 reproduced trial937.
+ResetHero matches 576/1026 words and 2667 bytes. rsNew936 variant 1
+shares trig across three rotations and separates the two squared lengths
+in the second spawn ray. viewNew937 confirmed sp+32, sp+48 and sp+64
+for the three fields. Only 14 stack stores changed in all LOADs, leaving
+both s4 conversions intact. Same 4104 bytes, 432-byte frame, 27 calls.
+No gameplay test. Previous active931 reproduced trial929.
+ResetHero matches 569/1026 words and 2659 bytes. Input pointers use
+s0/s2/s3. Leave mpIndex unpinned. viewNew929 verified both conversions
+at +0x220 and +0x648 read s4 before rayTop takes it at +0x45c and
++0x694 respectively. Recheck these on every register change. rsNew930
+tried dropping pins and moving the index assignment. Same 4104 bytes,
+432-byte frame, 27 calls, no outside LOAD changes. No gameplay test.
+Previous active926 reproduced trial925.
+ResetHero matches 563/1026 words and 2651 bytes. Never use trial922.
+It overwrote mpIndex in s4 with the ray pointer before mtc1. Trial925
+removes the mpIndex pin. viewNew925 and viewNew925b verify s2 holds
+the index through +0x220 or +0x648 before reuse as the retry counter.
+Both sphere paths allow four pushes. The final line miss skips only
+the collision point assignment. Same frame, slot and 27 calls in order.
+No outside LOAD changes. No gameplay test.
+Previous active915 reproduced trial914.
+ResetHero spawn collision correction. Retail +0x978 branches on miss
+to +0x98c with the moby pointer loaded in the delay slot. The old
++0x970 branch skipped the hero position copy entirely. viewNew915
+confirms a miss now branches to +0x988 to reload the pointer, then
+both paths copy moby position to hero. Only hits read CollOutput.ip.
+Only five words changed, all in +0x970..984. One more matching word
+but one fewer matching byte (553/1026 words, 2596/4104 bytes). Same
+frame, slot and 27 calls. rsNew906/907 did not improve the other rays.
+No gameplay test. Previous active905 reproduced trial904.
+ResetHero matches 552/1026 words and 2597 bytes. rsNew899 narrowing
+the first ray helper tied at best. rsNew901 variant 35 and rsNew903
+variant 2 improved the second ray by 18 words. viewNew902/904 checked
+the zero-length branches, the vf4 axis copy, vf3 lower endpoint and
+the s4/s5 top and bottom arguments. sp+288 and sp+292 spill locations
+swapped with their reloads. Same 4104 bytes, 432-byte frame and 27
+calls in order. No outside LOAD changes. No gameplay test.
+Previous active888 reproduced trial887.
+Ray probes rsNew890-894 tested a separate up vector, sharing trig,
+splitting lengths, axis registers and origin reuse. Best fit tied
+active888. viewNew895 shows the first spawn ray is six words late
+by +0x468. rsNew896 inlining it directly shrinks the frame to 384-416
+and moves the first rotation six words early. rsNew897 pointer arguments
+and rsNew898 vector load/store changes did not improve it. Next check
+whether narrowing the helper to the axis and returning the endpoints
+eliminates the argument moves. No source changes from these tests.
+ResetHero matches 534/1026 words and 2521 bytes. rsNew884 variant 1
+declares the override Y coordinate before X. Only +0x600 and +0x604
+changed in all LOADs and both now match. Same slot, frame and 27 calls.
+rsNew885/886 replacing pextlw with wordsMergeLow lost matches in
+the spawn and rotation blocks. No gameplay test.
+Previous active882 reproduced trial881.
+ResetHero matches 532/1026 words and 2513 bytes. rsNew879 variant 4
+holds the first bangle mask in v1. rsNew880 without the pin lost both
+words. Only +0x19c..1c4 changed. Same frame, 4104 bytes and 27 calls
+in order. No gameplay test. asmNew875 isolated the GP load discrepancy.
+Ps2EeAs -G8 uses GP-relative lhu only with the size declaration before
+the load. GCC puts it last. Moving it earlier in scratch rsNew876 shrank
+the function by 16 bytes. rsNew877/878 did not recover alignment of the
+first two rotations. No assembly or build system changes applied.
+Previous active869 reproduced trial868.
+ResetHero matches 530/1026 words and 2511 bytes. rsNew867 variant 3
+removed the first gadget register pin and nested its nonzero check.
+viewNew868 confirmed the entire +0xc80..0xcfb range matches retail.
+Only other changes were the paired sp+288 and sp+292 spills and loads.
+Same 4104-byte slot, 432-byte frame and 27 calls in order. No LOAD
+changes outside ResetHero. No gameplay test.
+Previous active864 reproduced trial862.
+ResetHero matches 522/1026 words and 2498 bytes. rsNew859 variant 97
+and rsNew861 clear(68) keep the extension in f0 for Level != 1 and
+load the camera offset before clearing bit zero. viewNew862 verified
+the exchanged sp+288 and sp+292 pointer stores and all three reloads.
+The signed halfword load is masked by 0xfffe before the halfword store.
+Same 4104 bytes, 432-byte frame, 27 calls and no outside LOAD changes.
+rsNew860 and rsNew863 did not improve this. No gameplay test.
+Previous active857 reproduced trial856.
+ResetHero matches 516/1026 words and 2477 bytes. rsNew854 variant 7
+restored the branch-likely at +0xe54. Both paths reload mpIndex into
+a0. The callback store precedes reuse of v0 for 1. viewNew856 shows
+four words left in +0xe30..e98 from the settings base register and
+the exchanged cam_slot and callback stores. Earlier changes at +0x8c
+and +0xbac are pointer scheduling. Same 4104 bytes, 432-byte frame,
+27 calls, no LOAD changes outside ResetHero. No gameplay test.
+Previous active850 reproduced trial848.
+ResetHero matches 508/1026 words and 2436 bytes. Moving the jump height
+assignment after headIdle.damp changed ten words at +0xd80 through
++0xde0 only. Same 4104-byte slot, frame and 27 calls. rsNew843/844
+camera offset pins and rsNew849 timer and filter placement did not
+improve it. rsNew847 variant 16 uses plain assignments. No runtime test.
+Previous active841 reproduced trial839.
+ResetHero matches 503/1026 words and 2422 bytes after holding the
+initial position in v1 and assigning idle animation IDs from retail
+registers. Ordered the two timing stores for idle 0. Only +0xf64
+through +0xfb8 changed in LOADs from active830. Same slot, frame and
+27 calls. viewNew839 shows 13 reordered stores after +0xf94. Trial837
+matched two more bytes but one fewer word. rsNew840 timing locals did
+not improve. rsNew832 explicit partner buffers exceeded the slot and
+rsNew833 retry and ray pointer variants did not help. No runtime test.
+Previous active830 reproduced trial828.
+Removing the final down register pin in ResetHero changed only vf1/vf2
+allocation in 14 instructions. Verified in viewNew828. 494/1026 words
+match, 2411 bytes, same 27 calls and 4104-byte slot. No other LOAD
+changes. rsNew829 splitting the two lengths did not improve this.
+rsNew822 found a distinct final rotation register layout but duplicated
+the entire helper. Avoid variant 48 which leaves finalTrig unused.
+rsNew823-826 sharing trig, separate ray squares and moving down into
+the rotation helper did not improve the match with the retail frame.
+Previous active819 reproduced trial818.
+ResetHero now walks the six gadget IDs from &hero->gadgets[0].id
+with a 32-bit EE address and sizeof(Gadget) stride in both snapshots.
+Only +0x2c, +0x70, +0xc4 and +0xd0 changed in all LOADs vs active792.
+493/1026 words match. Same frame, slot and 27 calls in order. No
+gameplay test. rsNew817 also tested 24 local group permutations.
+Swing swNew812-814 did not improve nine. new805.sched2 shows the
+cy transfer depends directly on multiply 728. Reversing them in C++
+puts cy at +0x288 but pushes nz to cycle 32 in new813.sched2.
+GameController.cpp reproduced trial790.
+Swing swNew799 and swNew801 tested 1280 variants across two
+scans, including the baseline in each. No improvement on nine words.
+The normal load, row stores, column pins and late rotation assignments
+were varied together, then all six ordered vs ordinary vecLowFloat
+transfers with yc rotation and nz pinning. swnew798 shows active792
+still swaps the cy transfer and nz product at +0x288. Focus next on
+the dependencies feeding the row packing after +0x2ec. No live edit.
+Follow-up swNew803 ruled out packing as the cause. All 512 variants
+kept the same seven offsets before +0x2e0. See new805.sched2 in
+swingDec24. At cycle 29 only insn 728 is ready and the cy transfer
+735 issues at 30. At cycle 36 normal load 806 still depends on store
+802. swNew807-811 moved neg += nz before the stores and cx *= cy
+after them. bestNew808 fixes +0x2cc but loses +0x2ec. bestNew810
+fixes +0x2dc as well but rotates the next three words. Neither beats
+nine. Investigate the latency of the trig stores before more packing
+tests. Keep the original source.
+EndGame probes egNew794/795/797 against active792 tried 512 combinations
+of team-entry byte offsets, separate count bases, switch cases, explicit
+joins and local hero lookup. None beat 39 masked object differences
+(42 linked). egNew796 shows GCC emits the argument move at L41 and the
+call at L191. Retail branches at +0x5f0/+0x60c skip the move, +0xde4
+targets it. Preserve both destinations. No source changes from these probes.
+GB_UpdateGameController occupies 4192 bytes. Calls unchanged versus
+active780 and all five switch entries match retail. Signed byte tests
+on the three 0/1 connection locals recovered six masks. Store the hill
+winner team before player. No loaded differences outside the slot.
+gc784 and gc787 pad loop variants did not recover the nop at +0xbc.
+gc791 death-state pins did not improve 145. No gameplay test.
+
+Earlier active780 reproduced trial779.
+GB_UpdateGameController fills 4192 bytes. All 44 calls unchanged versus
+active772 and all five switch targets exact. No loaded changes outside
+the slot. Both scoring paths calculate next in t5 before advancing a3.
+The kill count is unpinned. Use direct game options reads for the signed
+threshold. Testing the first team winner before ties restored the retail
+branches at +0xa0c..+0xa20. No gameplay test.
+
+Earlier active772 reproduced trial770.
+GB_UpdateGameController fills 4192 bytes. All 44 calls unchanged versus
+active762, 39 at retail offsets. The five switch targets match retail.
+No loaded changes outside the slot. Separate ticket and flag locals and
+test for the first winner before handling ties. Node parity uses an
+explicit equality. Removed the ticket team pin. Kill scoring uses a3
+for i and t2 for kills. gc771 tested removing those pins and varying
+the options pointer. Best still trial770. The kill threshold is signed
+even though the initial nonzero check is unsigned. No gameplay test.
+
+Earlier active762 reproduced trial760.
+GB_UpdateGameController fills 4192 bytes. All 44 calls unchanged versus
+active753 and all five switch entries match retail. No loaded differences
+outside its slot. Direct indexing of dropped messages, settings local,
+unsigned flag reads and timeStart before gameState matched +0x260..+0x49f.
+Removed both valid pins. The non-team disconnect loop uses count in a3
+and advances the hero pointer in a2. Use gc755 header with live source.
+Next inspect node scoring around +0x8a0 and kill scoring around +0x930.
+No gameplay test.
+
+Earlier active753 reproduced trial751.
+GB_UpdateGameController fills 4192 bytes, with 44 call targets in retail
+order and 39 at retail offsets. All five switch entries exact. No loaded
+changes outside the slot. Vehicle death call now aligns at +0xe8c.
+Test the client before loading the hero and reload after the connection
+check. Keep the s32 valid local and s64 connected, both unpinned. The
+alive predicate is now in the loop. Refresh the probe header to remove
+the obsolete alive and onTeam helpers. gc742 and gc743 tried pad and
+lobby branching without improving the five early calls. No gameplay test.
+
+Earlier active739 reproduced trial737.
+GB_UpdateGameController fills 4192 bytes. All 44 calls in retail order,
+38 at retail offsets including +0xae8, +0xc58 and +0xd64. Five switch
+targets exact, no loaded changes outside the slot versus active722.
+Keep the signed kill threshold and the exact -1 team sentinel. The
+unsigned increment checks that sentinel even for negative mpTeam values.
+Inlined the only onTeam use. Between +0xb80 and +0xc30 only the name
+byte load differs, lb instead of lbu for a zero test. Trial738 changed
+it to unsigned but regressed to 351 differences. No gameplay test.
+
+Earlier active722 reproduced trial720.
+GB_UpdateGameController fills 4192 bytes. All 44 call targets in order,
+37 at retail offsets, all five switch targets exact and no loaded changes
+outside the slot. Split hill winner locals and use an explicit kill-score
+back edge. Both hill calls align. Kill-limit call +0xae8 is one word early.
+gc721 checked all 64 subsets of the six new register pins with both loop
+forms. Removing any pin lost at least three words. The do-while grew
+past the slot. Use live710 header with current source. No gameplay test.
+
+Earlier active709 reproduced trial707.
+GB_UpdateGameController fills 4192 bytes. All 44 calls remain at their
+active680 offsets in retail order. All five switch targets match retail.
+No loaded changes outside the function. Keep the countdown with a forward
+index and named timer references in tickFragMessages. The single ascending
+counter in trial708 failed the private link. Refresh the live696 probe
+header before further tests. The kill-limit and hill calls at +0xae8
+and +0xc58 are five and six words late. No gameplay test.
+
+Earlier active680 reproduced trial679.
+HandleGadgetSwitching recheck rt690 confirmed all 56 call instructions
+at the retail offsets and all 14 entries at 0x3d3d90. The 20 differences
+split into setup (3), hacker checks (6) and HUD selection (11). At
++0x398 the branch excludes nonzero s3 before the zero copies in the
+following checks. gs683..686 and gs689 tested request and mode locals,
+slot expressions, explicit zero indices and removing pins. None improved
+20. gs688 moved slotOffset ahead of HasGadget and regressed to at least
+490 differences. No live gadget changes. gs691 and gs692 varied HUD
+request lifetime and the merge at +0xa1c without improving 20.
+
+HandleDamage matched 4713 of 4840 bytes with no loaded changes elsewhere.
+Local signed damage flags and a shift followed by a mask matched all
+four flag instructions without a pin. Remaining groups are the marker,
+fallback vector and final limit scheduling. Swing sw675, sw677 and sw678
+tested cosine timing, separate product locals and cable gain/store order.
+Best still nine, no Swing edit. No gameplay test.
+
+Earlier active673 reproduced trial670.
+HandleDamage occupies 4840 bytes with 4707 matching. Moving the campaign
+speed read after both stores saved two words with no other loaded changes.
+Trials 666 and 668 used fastZeroOrdered and vecLoad for the fallback
+direction. An explicit result temporary landed at sp+80 instead of sp+0,
+shifting flatten and transition spills. Omission shortened the block.
+Trial 671 saved three more words with two pins, left out for D28.
+
+Earlier active664 reproduced trial663.
+HandleDamage occupies 4840 bytes with 4702 matching. All 65 call words
+match at retail offsets. No loaded differences outside this slot versus
+active657. Reuse one u8 within queueMorphEvent and capture speed and
+adjuster in each path before the first VecLimitLen3. Remaining groups
+are flags (4), momentum marker and fallback vector (25), and final
+limit scheduling (15). d662 saved two with a flags pin, not applied.
+No gameplay test.
+
+Earlier active657 reproduced trial651 with
+4832/4840 bytes occupied, 4502 matching. No loaded changes outside the
+slot. Retail +0x104 initializes s8 to -1, +0x54c loads prevState into
+s8 and +0x1288 passes it in a3. Keep rocketIndex in that call, not
+newMomentum (s6). This also restores the flatten spill at sp+84.
+Both limit calls now use scale. The campaign path lacks two loads
+before the shared multiplication, leaving the final calls two words
+early. d652..656 tested split limit expressions and input ordering.
+No gameplay test.
+
+Earlier active646 reproduced trial645.
+HandleDamage matches 4375 of 4840 bytes. No changes to loaded data
+outside its slot. Moving both small-data definitions ahead of the
+function preserved 0x220bb0 and 0x220bb8 and fixed the second GP load
+at +0x448. Keep the definitions in this order in the probe header.
+Convert damage before the index check and check pWhoHitMe first in
+the rocket test. d637 register pins alone did not improve active635.
+
+Earlier active635 reproduced trial633 with
+HandleDamage at 4840 bytes, 4189 matching. No loaded changes outside
+the slot. Both reductions now require strictly greater damage, matching
+the retail c.lt.s even for NaN. The flail check uses retail c.le.s.
+Branch-local behavior and scale assignments align the final calls.
+Sharing scale with the second limit regressed the fit in d634.
+Next inspect the s7/s8 allocation and flatten spill at sp+84.
+
+Earlier active626 reproduced
+trial624 with 4812 of 4840 bytes occupied. Surf, swim and ground state
+changes now precede minor-hit branches. All 60 direct call target counts
+and five indirect call sites by count match retail. No loaded changes
+outside the slot. The momentum limit calls are seven words early.
+Trials d625 and d627 with explicit behavior temporaries did little.
+No gameplay test.
+HandleDamage active610 reproduced trial609. Parent walk with a first
+parent check, explicit remote gun flag and s6 damage-reduction flag
+bring the match to 752/1210 words and 3398 bytes. All calls from
++0x318 through +0x3ec align. Same call sequence as active599, all 60
+direct targets retain retail counts. No loaded differences elsewhere.
+The next large drift is the state dispatch near +0xe40..+0x1140.
+Active599 reproduced trial598. HandleGadgetSwitching matches 921/941
+words and 3714 bytes. All 56 calls and 14 table entries match retail.
+No loaded changes outside the function. The outer HUD request test
+already excludes zero. Keep the mode check separate from the wrench
+ID check. Removing the requested local raised the mismatch to 30.
+Active583 reproduced trial578. resetMobyRotation uses wordsMergeLowNew
+for both upper halves and keeps row0 through the store. 491/1026 words,
+2406 bytes match. Only 14 register assignments in the three rotations
+changed. No changes to frame, slot or calls. Retail uses sp+0x20 for
+trig in all three paths. r572 shared it but lost 32 frame bytes.
+Do not use r571 with unused locals. r574-575 tried separate squared
+lengths without recovering the frame and fitting the slot together.
+ResetHero active568 reproduced trial565. All three rotation sequences
+start at +0x348, +0x770 and +0x9e8. Matches 485/1026 words and 2398
+bytes. Retail 0x1b0 frame and 0x1008 slot. Same 26 direct calls and
+one virtual call in order. Only the second spawn path changed. Checked
+all three paths setting rayTop and rayBot, the collision retry count
+and both zero-length branches. No runtime test. Keep second ray setup
+in the 0x23f7 case only. The 0x171c case has a similar team texture call.
+Transitions active557 reproduced trial555. The resurrection loop keeps
+WAIT_FOR_RESURRECT in s4 and the reset flag in s2 as in retail. Checked
+the ten pointer loads and both reset stores by disassembly. Only the
+loop changed, table identical to active539, reachability audit passed.
+ts556 countdown versions lost matches. ts547 moving attackJump into
+the glove case changed scheduling across most of the function.
+RelativeZAngle active539 reproduced trial537. Removed seven register
+pins after ang535-537. 352/416 words match, 224 differing bytes.
+Changes confined to +0x13c..+0x1a8. Verified matrix row packing and
+stores, all three call positions and all other loaded bytes. Trial538
+matched the same words with one more differing byte.
+RelativeZAngle active531 reproduced trial529. Reordered independent
+products in the final matrix, preserving trig stores. Changes confined
+to +0x564..+0x594. Same instruction multiset, three calls at retail
+offsets and 351/416 matching words. No loaded differences elsewhere.
+All 13 words unmatched ignoring order are in the first matrix at
++0x164..+0x1b4. ang525 and ang527 tested row0 and y1 pins, explicit
+VU transfers and ordered accumulator helpers without improvement.
+inv522 compared linked instruction multisets against retail. All nine
+Swing mismatches are reordered words in three clusters. sw517-520
+tried normal loads, arithmetic ordering, product expressions and cable
+gain/damp loads without improving nine. RelativeZAngle has 13 unmatched
+words ignoring order, with 39 of the 68 differences in locally reordered
+clusters. ang523 found no gain from removing individual register pins.
+Keep using the D28 body in Hero.cpp. These probes made no live edits.
+Swing active515 reproduced trial514. Unpinning cz and using axVal for
+cy * cz improved the linked match to 755/764. All 17 calls at retail
+offsets, size 0xbf0, no loaded changes outside Swing. Remaining offsets
+0x288, 0x28c, 0x2b8, 0x2c0, 0x2c4, 0x2cc, 0x2dc, 0x988 and 0x98c.
+swingDec24/best514.cpp is the standalone body. sw516 split the other
+matrix components into locals without further improvement.
+Active508 reproduced trial507. Removed two unnecessary motion register
+pins and the GRAPPLE_SHOOT volatile cast. Thrust still clears before
+ThrustModeAccel. 2104/4501 words and 9935 bytes match. Same call counts
+and table grouping. vecStoreZero on both motion stores shifts later
+cases two words early. Try compensating in the shared turn tail.
+Grapple active497 reproduced trial496. The expired destination holds
+anchor then squared length. Vehicle scale uses 0.9f bits and keeps the
+target in vf7. Checked its load and uses, the zero-length branch and
+the +0x34f0 Delt alignment. Frame 0x2b0, size 0x4648, 2102/4501 words
+and 9928 bytes match. Same call counts, 154 in-range table entries in
+43 groups, 66 addresses exact. No loaded changes outside DoBehavior
+and its table versus active484. Trial495 gained one additional word
+but needed two extra register-specific conversion helpers.
+Ledge probes 470-476 tested 432 variants covering the throw gravity
+branch, grab direction, wall motion and camera height. Trial472 using
+vecFromBitsFree and vecToGpr matched the delay-slot store but gained
+only one byte and zero words. Keep active467, reproduced by report477.
+The first ledge angle is one word late and the second two words early.
+Grapple active484 reproduced trial483. vecFromBits transfers the saved
+destination into the vector subtraction. The speed comparison and
+substate 1 Delt share zero in f12 with no intervening write or call.
+All seven calls at +0x3110 through +0x3270 now align. Gained 45 words
+to 2089/4501. Same size and call counts, 154 in-range targets in 43
+groups, no loaded changes outside function and table versus active467.
+Development audit424 passed all enabled checks except the expected
+exact NONMATCH. Boot-host tests skipped. sw426 tried 256 matrix
+expression and register variants from the live Swing body. Best still
+11 words. swingDec24/live426.cpp is the probe with the live body.
+The next isolated probes matched the same baselines. sw428 varied
+cable gain, speed and length references (11 words). fps430 varied the
+candidate slot and increment timing (2 words at +0x5b0 and +0x5b4).
+ga433 tested 384 HUD request variants (21 words). d431 identifies
+the other gadget clusters at +0x174 and +0x3a8. ga435 and ga436
+tested slot offset lifetime and main hand indices with no gain.
+GB_UpdateGameController (FUN_00542168) fills 0x1060, 486 differing words,
+44 calls in order and five exact switch targets. HandleDamage (FUN_005185d0)
+fills 0x12e8, 458 differing words, all 60 direct targets with matching counts.
+The compiler separates the surf and swim state dispatch calls that retail
+shares via 0x519658. Keep the original secondary hit lookup assumption.
+Paired private links changed no loaded bytes outside either slot. No runtime
+test. Place HandleDamage before the first Hero definition for code generation.
+The target after clearing fallbacks is at most five differing words each.
+
+### December 25 earlier private links before Transitions activation
+
+DoBehavior is active in HeroBehavior.cpp under the relaxed byte standard.
+In the 0x4654 inventory it matches 9473 of 18004 bytes (52.6%) and 1982
+of 4501 words (44.0%). It is 12 bytes shorter. Paired split/elf links
+baseline61 and active61 changed only DoBehavior and its 154-entry table.
+43 groups and per-group reachable call counts agree. 91 table entries
+differ in address. No runtime validation. The active build has 398 C++
+functions, 74 debris entries, 388 exact functions and 17 tables. Strict
+check_guber reports NONMATCH, 14272 module bytes and 91 table bytes.
+
+ResetHero is active. Private link active88 matches 2103 of 4104 bytes (51.2%)
+with 618 differing words. The linked symbol fills 0x511608..0x512610 with the retail
+432-byte frame. All 26 direct calls and one virtual call remain in order.
+No loaded bytes changed outside its slot compared with active61. The first
+and last rotations start at retail offsets 0x348 and 0x9e8. The second
+starts four words early. Checked both partner paths, collision iterations
+and gadget selection statically. No runtime test. Avoid scratch variants
+r80 through r82 which also transferred the height in the outer loop.
+Development verification audit88 passed with exact matching NONMATCH
+and boot host tests skipped. No gameplay test was run.
+
+| Function | Code size / inventory | Equal words | Direct calls |
+| --- | --- | --- | --- |
+| ResetHero | 0x1008 / 0x1008 | 408 / 1026 | 26 in order |
+| DoBehavior | 0x4648 / 0x4654 | 1982 / 4501 | 218, shared tail |
+| Transitions | 0x6740 / 0x674c | 2645 / 6611 | 328 same counts |
+
+The active manifest lists Transitions at 0x00534d70 in the existing slot.
+Under rodata asm/build/data.data retain HeroBehavior .game_DoBehavior.rodata
+at [0x003d3f90,0x003d41f8) and HeroTransitions .game_Transitions.rodata
+at [0x003d4520,0x003d4788). Run split then elf. Never use the old jump destinations.
+Private trial409 links the guarded draft on top of active88. Rebuilding
+the working tree with the guard enabled (live417) reproduced all loaded
+segments. Shared vector temporaries restore the 0x250 retail frame.
+The remote health test now uses retail's c.le.s and false branch.
+The final grind check reads behavior Z directly. The ledge probes use
+transitionOffset for idle and offsetLedgeProbe for traversal. The fall
+camera uses separate assignments like retail. No loaded bytes changed
+outside the function and table. The private manifest still enables
+the draft. All 154 entries preserve the 48 retail groups, with 120 changed
+addresses. Trial409 matched 12899 / 26444 bytes and was superseded by trial421.
+Trial409 gained 24 linked words and one exact table address via
+explicit GET_HIT death branches and shared idle and fall exits.
+Scans413–416 separated the glide timer assignments to align +0x5fa8
+but lost the earlier run through RelativeZComponent. Left out.
+No gameplay test.
+Trial398 gained 91 linked words by retaining the local player flag and
+checking isLocal before radar cancellation. All calls from +0x13f0
+through +0x15ac align. Trial403 gained 15 more via the shared slide
+exit in CROUCH and a grounded flag in GRAPPLE_PULL_VEHICLE. This
+aligns the grapple pull sequence at +0x3070. No runtime test.
+Trial389 gained 40 linked words. SLOPESLIDE shares the leaveGround
+and returnToIdle exits. FALL loads health after PlayJumpLandSound,
+shares one Z limit across both vectors and writes desiredCam once.
+The input timer starts at 7, becomes 10 after SWING_FALL and still
+becomes 18 on solid ground after 51 frames. No gameplay test.
+Trial378 restores the retail JUMP_ATTACK check at +0x18d8 before
+PredictLand and the interpolation exit at +0x1aa4. offGood is signed
+16-bit in Hero.h. All four calls from +0x1910 to +0x1ac4 align, gaining
+43 linked words. Scan380 did not improve the word count. No runtime test.
+Trial360 moves the IDLE walk transition into prepareTransitionWalk.
+Taunts still use the shared beginWalk exit. This gained 34 linked words.
+Scans364–366 found a four-word delay into DEATH after the final taunt
+walk check. Duplicating the walk helper for five estimated words in
+scan365 was left out. No gameplay test.
+Trial340 uses animSeqId directly in LOOK, restoring the copy at +0x6550
+and gaining 45 linked words. Trial349 gained 21 more in GLIDE with
+airborne and frames locals and a direct facing test. The s16 animation
+locals cover CoreIdle(hero, 0) returns (0, 64, 66, 68, 78, 101) and the
+other landing's sequence 14 and start frame 23. No runtime test.
+Trial335 checks ready before the timer, puts GUI_PrintTimer first and
+walks ten g_Hero entries by pointer. Gained four words and 27 bytes.
+Scan327 retained the nop before the double-jump comparison at +0x5f80.
+Trial319 combines grapple release into a boolean as at +0x30d4 and
+branches directly on the grind lateral test. Gained 20 words and 60
+bytes over trial304 at the cost of one more relocated table entry.
+Trial315 trig scratch gained three words but lost ten bytes. Explicit
+matrix stores in scan314 increased the frame past retail's 0x250.
+Jump attack checks the animation frame first. Combo shares the walk exit
+after taunt preparation. These changes gained 35 matching words. Case
+reachability checks still pass. WALK now shares the fall exit. WADE
+uses an explicit lower speed clamp (retail max.s, draft compare and
+branch), gaining 69 words overall in trial297. Short-circuit network
+health and separate HUD input and eligibility flags gained eight more.
+Trial305 gained another three words but added an extra HUD null check
+absent at retail +0x25c. No gameplay validation.
+IDLE sets allowSpecial before CoreIdle and checks cycling before clearing
+firing. The slide and leaveGround exits share transitions to states 120
+and 6. The first 19 IDLE calls align through +0x734. The taunt sequence
+that follows is still up to five words early.
+CHARGE uses a local bounce test. Both camera resets and the walk target
+rotation check align. IDLE_TO_POS shares the returnToIdle exit with
+PULLSHOT. The ledge trial274 gained one word but lost a byte overall
+and was not applied. Use trial285 for comparisons.
+GRIND now checks the rising animation window before descent as retail
+does. The relative Z, peak, landing prediction and both ScaleAnim calls
+from +0x3ca0 to +0x3dec align. GetPathPoint and CheckGrindAtPos remain
+three words late. Keep the 0x250 frame. Trial256 grew it by 16 bytes.
+JUMP computes the landing start before the speed test. The conditional
+for animation IDs 12 and 13 preserves both retail comparisons. The fall
+test uses strict distance > 1.25f. Charge jump shares the bailout exit.
+glideTime matches the signed 16-bit minTimeToGlide field. Calls from
++0x58ec to +0x5be0, +0x5e9c, +0x5eb0 and +0x5f68 align with retail.
+GLIDE uses retail's strict distance < 0.4f when off ground. The walking
+dust call precedes the idle call. FALL reloads direction for scaling and
+keeps a separate step for the probe.
+WAIT_FOR_RESURRECT computes seconds and hundredths before msg_string.
+This gives hero retail's s3 across the function. The initial remote
+return already excludes nonlocal players at the first radar check.
+No calls intervene. Keep later local checks after calls. Trials 215,
+217 and 218 did not improve the grapple or idle paths.
+QUICKSAND and DEATHSAND use local timeout checks. LAVA_DEATH uses
+transitionSunk. Using that helper for all three lost alignment. Both
+Warp calls and the teleport PlaySound call are at retail offsets. SKID
+pad calls are one word late. PULLSHOT shares the idle exit at the timeout.
+SWIMSURF shares a zero vector for both Z updates. JUMP_ATTACK uses
+integer landFrame and max.s. WALK tests stickStrength > 0.85f as in
+retail. WADE stores both length intermediates in shared scratch.
+GET_HIT selects lava (123), skydive death (118) or ordinary death (57)
+before one transition. LOOK uses an integer animation rate like retail.
+The linker leaves four zero words between the return delay slot and
+the next function. The extra virtual site is the grind turn. Retail
+branches to the shared call at +0x668c, while the draft calls locally.
+All three walk checks now use retail's strict 0.22f < stickStrength.
+Idle taunt exits go directly to finish. The separate death-height state
+calls and direct taunt exits reduced the call-site difference by two.
+The double-jump branch now compares mayaFrm < 37 before Delt. The two
+taunt walk checks share a state change. The fall escape probe uses qInvSqrt
+and reloads the rotated vector. Linked paths5 analysis now agrees on call
+counts and tracked state arguments for each group and the prelude. There
+is one extra virtual site overall. This does not check all predicates
+or side effects. No runtime test.
+IDLE starts 11 words early, GRIND 3 early, DEATH_FALL 8 early and
+ELECTRIC_GET_HIT 3 late. SWIMSURF, CHARGE, QUICKSAND_SINK, GRAPPLE_PULL,
+FALL and JUMP now start at retail offsets. The radar paths precede co-op
+respawn. WALK shares the ordinary jump destination and both charge camera
+resets use transitionResetFps. The taunt case preserves both walk probes.
+The ledge probes snapshot the position before FastAddRots. Shared jump
+dispatch, retail min/max operations and the length scratch vector align
+the calls from GetJumpPeak at +0x55c0 through ScaleAnim at +0x5890.
+The stack is 768 bytes vs 592. Sharing the two scratch vectors in all
+three length helpers gave a 592-byte frame but overflowed the function
+by 11 words, including with s128 references or pointers (s123-s125).
+The grind search retains six saved floats
+vs three. Moving the angle into a GPR and using vecFromBits for 48.f
+cut two saves but hurt overall alignment. Moving attackJump into the glove
+case saved 77 words but shifted most cases. Try pairing the shorter taunt
+paths with the retail prelude. Avoid pinning hero across the entire function.
+
+DoBehavior now uses the grind direction helper for particle emission and
+low-speed recovery. The four GetPathPoint calls and both angle calls through
++0x1534 align. The explicit lean branches now keep the virtual attachment call
+in order. The previous draft matched all 222 static calls in order.
+Sharing the speed cap across fall, death fall and skydive now lets GCC
+merge AddGravity and RelativeZComponent sites. All 43 case groups retain
+the retail reachable call counts by target, including virtual calls.
+WALK_TO_POS now stores distance to ideal thrust before choosing speed,
+and keeps the goal vector across FastArcTan. SKID_TO_POS uses the shared gravity tail and stores the dot product.
+Restored both missing motion clears in PULLSHOT_ATTACH/PULLSHOT_PULL
+and GRAPPLE_SHOOT. Linked stores at +0x2de8 and +0x2f50 use zeroed
+registers at Hero+0x130 between ThrustModeAccel and ApplyTaper.
+All 43 case groups still agree on reachable calls. GRAPPLE_PULL now keeps the vector of ones across the intervening calls
+as retail does. GRAPPLE_PULL_VEHICLE was missing distToTarget at 0x1eb0.
+The draft now computes the distance before constraining movement, verified
+swc1 at +0x3584 vs retail sw at +0x35b0. No change outside function/table.
+Combined the retail throw flags and separate Turn paths with grapple,
+ledge and bounce vector changes. Linked swing, jump attack, throw attack,
+jump bounce and skydive now start at retail offsets. Checked 154 entries,
+43 groups and reachable call counts. 91 entries still differ in address.
+The draft is 12 bytes shorter than the function. Keeping fall speed in
+$f0 and the sound owner in $16 brings glide within one word. Restoring
+the camera condition as a byte reduced overall matches. The f22 fall/hit trials did not improve global alignment. Surface
+swimming now uses a signed bubble count and sin/cos scratch stores.
+Idle surf clears thrust in the retail branch-likely delay slot at +0x670.
+The sw24 changes gain 105 matching words. The gd28 trial restores grind length scratch stores, the proximity
+dot product scratch store and a vector copy in the ledge probe. Net gain
+38 words. The glide35 trial gained another 110. Carrying fallMotion into
+the shared cap eliminates the extra register copy. Skydive and glide
+start at retail offsets. The byte camera condition now helps with the
+revised quicksand calculation. Glide matches 120 of 136 retail words.
+Quicksand starts one word late. The wat40 trial removed two volatile reads and restored both
+drowning vector copies (+9 words). The pp36 thrust stores gained four
+more in the combined link. The shared Turn trials pp37-39 shifted later
+states. Charge ch47 now rereads CollMobyList[i] after crate and morph
+checks. Verified the scaled velocity is stored with sqc2 and reloaded
+with lq into $8 for damage. Avoid ch46, which kept a 128-bit vector in
+$s0 across calls. Rail centering preserves the delta across AccelDelt in $16 with
+a separate VU spill. The rail50/51 direct gravity variants merged
+GET_FLATTENED (index 142) into another case, only 42 groups. Reject
+those even if calls match. update53 preserves 43 groups and gains two
+words by keeping the slope turn and thrust stores in retail order.
+The ch54 center reload trials did not improve the total. Grind gd56 initializes particle velocity before the XYZ merge.
+The linked code zeroes sp+0x100 before loading it and writes Z and W
+before SpawnPart_025. The hand gadget test excludes ID 14 as in retail.
+The apparent missing glove field read at 0x2ed0 is through a copy of
+the Hero pointer. gv59/60 inlining trials did not improve the match.
+DoBehavior differs in 8531 bytes, 2519 complete words. Next check
+the grind ramp and path linking branches for remaining logic differences.
+The separate acceleration reads mirror retail. The ramp angles use scalar X/Y deltas. Retail moves the X
+and Y lanes separately and updates position in XY only on centering.
+The new helper follows those stores. Restored the rail height clamp with vecMaxZ and the
+grind-attack origin store. Next review the movement past the falling states.
+Swing-fall must copy Hero::rot into the local before both AccelDeltAng
+calls. Verified lq from 0xb0 and sq at sp+0 in the linked draft. This fixes
+an uninitialized local with no change to word count. The active version
+still differs by 2519 words.
+Both 154-entry switches preserve the retail grouping (43 and 48 destinations).
+Linked reachable calls agree per state. Transitions has five additional
+virtual call sites with the same reachable state-change arguments.
+The enabled link changes no loaded bytes outside the three functions and
+two tables relative to the disabled link. The strict checker reports
+NONMATCH for both builds and records table bytes and differing words.
+Private artifacts in build/guber-work are ignored. See pending25/private.yaml,
+reset25/s18/best.block, rootbeh/update56.cpp, trans25/trial5.cpp and
+trans25/cfg3.py. The latest links use the refreshed game root without the old
+private declaration edits. The live draw.cpp at that snapshot needed
+a private manifest entry for game/draw BuildOcclVisibility, section
+.game_BuildOcclVisibility.rodata [0x003cffd0,0x003cffe4). The 20 bytes
+match retail. No change made to Claude's draw registration in the repo.
+The isolated audit61b with CPLUS_INCLUDE_PATH set to code/include and code/game passed the development checks (exact matching
+NONMATCH, boot host tests skipped). The formatted opt-in rebuild reports
+399 compiled, 0 retained, 18 tables, 37719 module bytes and 267 table
+bytes differing. Only DoBehavior has a shorter compiled size.
+These are static checks only, with no gameplay validation.
+
+## December 25 — five active fallbacks
+
+Troy authorized logic-equivalent C++ within the original slots for this
+Guber pass. Byte differences are permitted. All other rules still apply.
+Earlier instructions to keep these six drafts disabled are historical.
+The default sources now have 394 compiled functions of 399, 74 debris
+entries and five active INCLUDE_ASM entries. Remaining work is ResetHero,
+FUN_005185d0 (HandleDamage), DoBehavior, Transitions and FUN_00542168
+(GB_UpdateGameController). The last one still has a disabled draft.
+
+| Compiled function | Entry | Size / slot (bytes) | Differing bytes | Calls |
+| --- | --- | ---: | ---: | ---: |
+| HandleGadgetSwitching (FUN_00516c30) | 0x00516c30 | 3764 / 3768 | 58 | 56 |
+| RelativeZAngle | 0x00523b40 | 1664 / 1664 | 241 | 3 |
+| mpFPSCam_NetTargeting | 0x00526520 | 2068 / 2072 | 8 | 10 |
+| DoBehavior_Swing | 0x0052d598 | 3056 / 3056 | 40 | 17 |
+| GB_GameControllerEndGame (FUN_00544548) | 0x00544548 | 3796 / 3800 | 87 | 15 |
+| GB_GetResurrectionSpot | 0x005459b8 | 3972 / 3976 | 102 | 16 |
+
+The 8 bytes at 0x00526518 are an orphaned epilogue. ResetHero references
+0x00526520. Split the inventory and linker slot at that address, keeping
+the prefix exact with JUNK_ASM. No slot grew. Registered the 14-entry
+gadget table at 0x003d3d90. All 15 compiled Guber tables match retail.
+
+The paired private links changed no loaded bytes outside the six functions.
+All 117 call targets match in order. The camera and swing differences are
+instruction order. In the gadget paths gadgetType is already zero at the
+changed hacker checks and request is nonzero when converted to true.
+EndGame uses different team-stat base offsets and moves a nop across the
+display registration block. Resurrection changes address formation and
+instruction order. The angle384 version replaces the old scalar assembly
+draft. An instruction expression trace of the first rotation block found
+the same six stores and accumulator with different temporary registers.
+These are static checks. No emulator or multiplayer session was run.
+
+Private build in projectryno-svo75 under /tmp/guber25-vx7uf4nw. Scripts
+and comparisons are under ignored build/guber-work (root25, audit25b.py,
+check25b.py, trace25.py). Run TESTS/check_guber.py with --report to see
+per-entry differences. It still exits NONMATCH for any differing bytes,
+after checking the inventory, sizes, retained bytes, padding and tables.
+536 differing bytes across 238404 Guber bytes. check_guber_layouts.py
+passed 674 layout checks and 18 bitfield vectors. tools/verify.py dl
+--no-build passed the development checks including layout and progress
+with CPLUS_INCLUDE_PATH set to the private code/include and code/game.
+Strict global result NONMATCH, 1590 changed bytes in registered slots.
+
+Root build caveat. The isolated baseline and candidate used the same
+private declaration fixes for FastSin, FXU_SetupRingStripVerts and the
+five new mobyutil MB_* registrations. A retry with the unmodified root
+snapshot still failed to link FXU_SetupRingStripVerts. The audited ELF
+was restored byte-for-byte. Claude's live root files were not edited.
+Repeat the full build once the root registrations are settled.
+
+## December 24 targeting, gadgets and resurrection
+
+Eleven active fallbacks (388/399). Claude owns game root. All four
+changes are guarded. Leave switches off for normal builds. No shared
+manifest, symbol or build changes. Scratch paths under build/guber-work.
+
+Private resurrection builds, December 24
+
+* The live GB_GetResurrectionSpot draft is still p236-0, 472 words
+  different. The first linker check of spotDec24/p675-0.cpp
+  with the header substitutions in link676.py. It matches 612 of 993
+  words (381 different), with all 16 calls in order and no LOAD changes
+  outside the slot. The private default link restored the baseline.
+  Automatic review rejected writing an earlier nonmatching version to
+  GameController.cpp. Keep the live fallback. No private link from
+  link666 onward writes the candidate to the live file.
+* p664-0 with link666 reached 403 differences. Use the three shared
+  vecSinCos calls and preserve the zero float through all three rows.
+  The earlier p658 experiment used raw paired VU operations. Avoid it.
+  The two sphere branches need distinct load/add forms to prevent GCC
+  merging their calls. p668 recovers the radius transfer with the bits
+  in $7, a C++ copy to $3 and a single qmtc2. p670 uses the same-file
+  GAME_GP_DATA definition from game_section.h for D_220E50. The
+  extern form emits an extra lui. p674 and p675 restore the branch
+  delay slot and final rotation copy. Only +0xee8 and +0xef0 differ
+  from +0xec4 to the end. p677's direct vmove made that region worse.
+* Camera language comparison c977.py compiled a reduced candidate loop
+  with EE GCC -x c and -x c++ using the same flags. Both .text sections
+  were 224 bytes and identical. The reduced loop puts the blend store
+  in the branch delay slot, so it cannot establish full-function parity.
+  fps978 tested C-style declarations in the complete C++ draft, still
+  two words off. No language or default build changes.
+* Swing s981 reproduced the 11 differences of s536. s982 variant 32
+  loaded radialGain before vecStore, fixing +0x988/+0x98c but swapping
+  +0x990/+0x994. s984 and s986 varied the damping and speed reference
+  without a net win. Keep s536. radialSpeed is passed by reference.
+  sw987 and sw988 varied the matrix register assignments. sw990 tested
+  2,000 combinations of statement order and pins. Best still 11 words
+  off. The live guarded draft already frees my and nz from s536.
+* Best linked scratch result is spotDec24/p969-0.cpp with link971.py.
+  955/993 words match, 38 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p968 variant 48 computes entry before saving idx and uses candidate
+  for the test and cuboid lookup. That fixes +0xc54. p969 cleans it up.
+  sp951.py -da dumps show the repeated controller high half as pseudo
+  904 in lreg. greg reloads it using $2 through $4. p961 variant 8
+  passes zero and sx directly into wordsMergeLow, making GCC reload
+  through $6 at +0x19c but losing more words in the matrix setup.
+  p963 tested subsets up to three direct float inputs without a net win.
+* Earlier linked scratch result is spotDec24/p949-0.cpp with link950.py.
+  954/993 words match, 39 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p942 variant 44 pins the settings pointer then n in $2 and tests n
+  while counting down left in $5. This matches +0x758 through +0x790
+  (link943, 40 differences). p944 uses a controller pointer in $2
+  before the ranking loop, removing one more difference and a volatile
+  read. p949 frees top and cleans up the ranking block. The remaining
+  four differences in +0x638..+0x654 involve the controller high half.
+* Earlier linked scratch result is spotDec24/p931-0.cpp with link932.py.
+  950/993 words match, 43 differ. All 16 calls match in order.
+  No bytes changed outside the slot and the private baseline was restored.
+  p929 separated the ranking cursors from their bases. p931 pinned
+  friendlyNodeCount and the node iterator to restore the earlier loops.
+  This fixes +0x684 and +0x690 compared with p915-0 (link916).
+  Keep private until exact.
+  p908 showed that freeing whichPt restores the -1 at +0xc48.
+  p914 variant 75 removes 41 pins in combination (150 down to 109).
+  p915 cleans the nested home node selection and uses sizeof(s32)
+  for both offsets. See p917.diff. p904, p905 and p907 did not
+  improve the base and node address calculations.
+* Earlier linked scratch result is spotDec24/p901-0.cpp with link902.py.
+  947/993 words match, 46 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  The GCC dump in fps891/dir identifies GCSE insn 5228 moving the
+  Paths high half into the player loop in p886-3. p897 shares the
+  address across the mine count and index reads. p901 uses a u8
+  pointer to Paths, adds 0x3f8 at both sites and restores the normal
+  signed halfword load. No base or count pins. See p903.diff for
+  +0x3c8/cc/d0 and +0x400. Retail keeps the high half in $19 while
+  p901 keeps the full Paths address there. p899 did not improve the
+  ranking setup.
+* Earlier linked scratch result is spotDec24/p889-0.cpp with link890.py.
+  937/993 words match, 56 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p879 pins j and row, initializes k and stride before checking
+  the mine count and uses a volatile signed halfword read. The
+  compiler uses lhu and sll in place of lh. p889 formats this loop
+  and removes the nextPlayer, stride and boxes pins (p888 variant 84).
+  See p880.diff. Alternative p886-3 matches the loop branch through
+  exit but hoists the Paths high half into the preceding player loop.
+  It shifts that loop and is worse overall. Don't promote either.
+* Earlier linked scratch result is spotDec24/p869-0.cpp with link873.py.
+  932/993 words match, 61 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p865 declares bestScores then bestPicks immediately before self.
+  p867 reuses bestPicks for pick and bestScores for scoreBase.
+  p869 reads the outer settings pointer through a volatile reference.
+  p872.diff shows seven remaining ranking setup differences. The
+  moving pick and fixed pickBase use the opposite sources at +0x684
+  and +0x690. p871's controller pointer did not improve this.
+  Camera fps861 reproduced two differences. fps860, fps862 and
+  fps863 tested nextCount, loop increment and a volatile comparison
+  result without improving the schedule. Keep fps497.
+* Earlier linked scratch result is spotDec24/p857-0.cpp with link858.py.
+  921/993 words match, 72 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p849 tests the shared low merges. p850 matches +0x838..844 using
+  the D25 adjacent constant loads with one pextlw. p851's separate
+  unit constant did worse. p852 removes all four pins in that group.
+  p853 and p854 did not improve +0x8fc/900, +0x918/91c or +0x94c/950.
+  p857 uses p856 variant 54, vecFromBitsFree for height and five
+  fewer pins for the collision ray. +0xe74/78 remain reversed.
+* Earlier linked scratch result is spotDec24/p846-0.cpp with link847.py.
+  917/993 words match, 76 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p838 saves after in $13 before remaining takes over $5. p840
+  reads the first hero before center. p842 uses an unpinned heroes
+  pointer. p844 keeps the point byte offset in $2 and saves an
+  unpinned copy for the post-loop selection. p846 formats that loop.
+  Eight fallback search differences remain at +0xc28/34/3c/44/48,
+  +0xc54/70/7c. The exit through +0xd0c matches. See p845.diff.
+* Earlier linked scratch result is spotDec24/p830-0.cpp with link831.py.
+  909/993 words match, 84 differ. All 16 calls match in order.
+  No outside LOAD changes. Private baseline restored. Keep private.
+  p819 caches settings in $20 and computes nextIndex before reusing
+  $5. p821 initializes j before nextIndex. p826 uses offset in $2
+  and declares pt before score. p830 keeps the inner dm pointer
+  unpinned and removes the volatile read. The insertion loop through
+  +0x740 matches from +0x694. Remaining setup includes the high half
+  in $23 instead of $24 and copies of the moving top/pick pointers
+  instead of the original array bases. p825 pins the originals but
+  disrupts the earlier loops. p828 and p829 do not improve the score.
+* Earlier linked scratch result is spotDec24/p816-0.cpp with link817.py.
+  902/993 words match, 91 differ. All 16 calls match in order.
+  No outside LOAD changes. The private baseline was restored.
+  p807 orders the inner mine locals i, absent, cubeBase, unit, sp, pt.
+  p808 uses an unpinned j and a separate nextPlayer in $14. Start
+  rows inside the outer loop and pin the inner base to $9. p810-3
+  improves the loop head but adds two words at the exit, see p811.diff.
+  p814 orders team, j, curPt, data, curScore. p816 declares last
+  immediately after pt for the team spawn loop. +0x500..0x5ff match.
+  Use the private draft only. Clean up the nested mine loops before
+  promotion.
+* Earlier linked scratch result is spotDec24/p804-0.cpp with link805.py.
+  889/993 words match, 104 differ. All 16 calls match in order.
+  No outside LOAD changes. Default baseline restored. Keep private.
+  p793 pins the radius transfer output to vf3. p797's shared helper
+  loses the transfer from $3 and shortens the slot. p794 delays the
+  end pointer until after both stores, caches the cuboid pointer
+  between stores and uses vecLoad for the first probe. p796 puts
+  the byte offset before the base. link798 verified 112 differences.
+  Only the +0xe74/78 swap remains from +0xd80 through return.
+  p799 names the 40.0f range just before reading distance. p804
+  orders the unpinned locals absent, current, unit, sp, pt, end.
+  +0x2a8 through +0x3bf now match. Keep unit and absent unpinned.
+* Earlier linked scratch result is spotDec24/p790-0.cpp with link791.py.
+  869/993 words match, 124 differ. All 16 calls match in order.
+  No outside LOAD differences. The private baseline was restored.
+  p789 puts both sphere transfers after candidate and before extra.
+  p790 uses vecFromBitsFree for vf2. The second path needs the
+  single qmtc2 output pinned directly to vf4. Both shared variants
+  lose that register. +0xd80 through +0xe13 match. Keep private.
+* Earlier linked scratch result is spotDec24/p776-0.cpp with link777.py.
+  864/993 words match, 129 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the default baseline was restored.
+  p775 uses index * 4 plus the EE base address for both selectedPoint
+  expressions. p776 pins the data pointer in $3 and reads the team
+  and base pointer through volatile references. Clean up the nested
+  node condition before promotion. p774's explicit next index in $13
+  made the fallback search worse. Keep this draft private.
+* Earlier linked scratch result is spotDec24/p766-0.cpp with link768.py.
+  861/993 words match, 132 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the default baseline was restored.
+  p759 and p761 shifted the Paths load into the previous loop.
+  p762 uses separate single VU operations for the normal copy to vf4
+  and square to vf1. p763 assigns position in each sphere path and
+  owner before the elevated store. p765 reads the scaled radius early.
+  p766 caches Cuboids in $2 before the collision ray and uses vecCopy
+  for start. See p767.diff for remaining differences. Keep private.
+* Earlier linked scratch result is spotDec24/p756-0.cpp with link757.py.
+  845/993 words match, 148 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the private baseline was restored.
+  p743 follows the prototype's descending score/pick pointers.
+  p744 saves the source pointers and the inner loop's DM_DATA.
+  p745 keeps the two array bases apart from the insertion cursors.
+  p746 reverses the declarations of dstPick and dstScore, and p749
+  uses sizeof for the EE byte addresses. This matches +0x694..0x730.
+  The outer count load still needs to use $20 and the index $5.
+  link750 confirmed 152 differences. p751 adjusts the countdown
+  after MB_rand and p756 moves the negated cosine product earlier.
+  Keep the scratch candidate separate until the slot matches.
+* Earlier linked scratch result is spotDec24/p740-0.cpp with link742.py.
+  807/993 words match, 186 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the private baseline was restored.
+  Direct qmtc2 operands improved the vertical collision probe.
+* Earlier linked scratch result is spotDec24/p735-0.cpp with link739.py.
+  801/993 words match, 192 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the private default baseline was
+  restored. link739 refreshes the isolated mathfunc_inline.h from
+  the workspace because the private tree lacked vecFromBitsV0Free.
+  p730 repeats the team destination offset calculation for local
+  respawns. p731-735 restore the direction store, trig inputs and
+  vector normalization. +0x9dc through +0xbb7 now match. The main
+  remaining region is the ranking loop, +0x654 through +0x744.
+  p741 did not improve the probe further.
+  fps728 and fps729 tested aggregate copies and a volatile counter
+  in the camera function without improving on fps497.
+* Earlier linked scratch result is spotDec24/p723-2.cpp with link724.py.
+  762/993 words match, 231 differ. All 16 calls match in order.
+  No other LOAD bytes changed and the private baseline was restored.
+  Use p721's unpinned outer player counter. In p720 the inner pt
+  clobbers the outer j in $6. p721 keeps j in $3 and saves the next
+  player in $14. The mine row in $13 survives the score loop. p722
+  caches the first team comparison and retains subsequent reads. p723
+  uses a countdown to initialize the top score and pick arrays.
+  p716, p718 and p726 failed to improve the insertion loop. Its
+  retail shift uses two descending pointers while GCC generates a
+  third address for the previous entries. Keep the fallback active.
+* Earlier linked scratch result is spotDec24/p711-0.cpp with link712.py.
+  721/993 words match, 272 differ. All 16 calls matched in order.
+  No other LOAD bytes changed. The private default baseline was restored.
+  p704 uses an EE integer cursor and memcpy for the same final load
+  as the end-game loop at +0xe8c. Here the preload at +0xcd8 reads
+  ObjectList on the last iteration. Never dereference the discarded
+  word. The whichPt pin in $20 also repairs the prologue. p705-707
+  adjust the cuboid and hero registers. p708, p710, p711 recover
+  +0xb30..0xb93 by splitting the heading inputs and the lift vector.
+  Shared wordsYzx and vecFromBitsFree lost the fixed registers there.
+  p714-0 saves one more word at the node lookup in object tests only.
+* Earlier linked scratch result is spotDec24/p700-0.cpp with link701.py.
+  663/993 words match, 330 differ. All 16 calls match in order.
+  No other LOAD bytes changed. The private default baseline was restored.
+  The raw retail word at +0x340 and +0x494 is 0x4b000060, vaddq.x.
+  The old spotDistance comment about all lanes is incorrect. Use
+  qWait() and qRead() and remove that helper as link701 does.
+  p691 uses an ascending i in the mine loop. Read the scalar before
+  storing temp[1] so the store can fill the branch delay slot.
+  p698 scopes the score end pointer inside the non-null hero branch.
+  p700 puts current and end between pt and sp. Remaining work includes
+  mine setup at +0x3c4, ranking at +0x654 and the fallback search.
+* Earlier scratch result is spotDec24/p682-0.cpp with link686.py.
+  615/993 words match, 378 differ. All 16 calls matched in order.
+  No other LOAD bytes changed and the default baseline was restored.
+  p678-0.cpp has 379 object differences, unlinked. Moving pt and score
+  inside the j loop gets the outer test at +0x654. The ranking shuffle
+  still needs two descending pointers and the j+1 bound. p679 did
+  not improve this. p680 and p681 tried explicit descending pointers
+  and base aliases. p684-0 gets the unsigned gameRules test and the
+  64-point loop closer but regresses the mine lookup. For another
+  private check start from link686.py.
+* Camera fps640 and end-game eg642 through eg648 did not improve the
+  linked drafts. The prototype's if/goto dispatch scored two words
+  worse than the switch. Keep the switch.
+
+Follow-up object tests (no promotions or new linked results)
+
+* fps625-627 and fps632 tested pin lifetimes, separate candidate array
+  pointers, split exits and do/while loops. Keep fps497. The slti and
+  swc1 at +0x5b0/+0x5b4 are still reversed.
+* gadgetDec24/g628-631 tested request booleans, desired slot pointers
+  and hacker conditions. g630's constant true drops a word at +0x9a4.
+  No improvement on g621's 21 differences. Use linked g621 below.
+* swingDec24/s633-636 tested radialGain before the behavior store,
+  explicit speed pointers and radialDamp loads. s634 variant 96 fixes
+  +0x988 but swaps +0x990/+0x994 (speed address and damping load).
+  Still 11 differences. Keep s536.
+  sw770 and sw771 tested volatile radial gain, move stores and the
+  speed pointer in $5. sw772 and sw773 tested normal load scheduling
+  and trig register transfers. None improved on s536.
+
+int211 integrated gadgetDec24/draft3.txt and spotDec24/candidate.txt
+(final37.cpp). The private default build reproduced all baseline LOADs.
+audit212 compared the full nonmatching spans of all 11 active assembly
+functions against retail. They match with the switches off. This does
+not count any draft as a completed decompilation. Gadget padding and
+all 14 table entries match separately. git diff --check passed.
+
+* GB_GameControllerEndGame now matches 907/949 words. link560 verified
+  all 0xed4 bytes at 0x544548. There are 42 differing words (87 bytes).
+  All 15 call targets agree in order. Calls at +0xe0c and +0xe24 are
+  four bytes early. The entire +0xe08..e44 sequence matches at -4.
+  The nop is at +0xe44 instead of +0xe04. Keep the safe EE cursor
+  and do not insert padding. No table. No differences outside the
+  slot. The private default LOADs were restored before updating source.
+  eg785 and eg786 tested separate base and count aliases and pinned
+  result pointers. eg787 varied the suicide and death loads. eg788
+  varied local and active player pointers. None improved on end556.
+  Use end556/linked.cpp, with four extern arrays at header offsets
+  0x410, 0x810, 0x500 and 0x4b0. The EE assembler rejects the .extern
+  for a sized array at a symbol offset, so omit the first dimension.
+  These are addresses inside mpGameOverData, with no new storage.
+  Pinning settings is unnecessary. Keep the checked source pointer
+  for strcpy, never clobber it with the destination. eg548 recovered
+  the first name copy. link551 had 49 differences. eg556 variant 57
+  also removes the temporary arrays and pins the local flag base.
+  Use end556/FUN_00544548Best.diff for instruction order only. It
+  masks three differing relocations at +0x140, +0x27c and +0x368.
+  The compiler hoists the numPlayers base into $23 instead of the
+  report base. Remaining clusters are the team index stores, local
+  flag and hero addresses, the +0x994 pair and the switch exit.
+  The earlier link394 had 82 differences. Keep the g_Hero[i] read
+  immediately after GetJuggSafeTeam and before the playerTeams store.
+  eg566/567, eg578 and eg581 tested count aliases and explicit bases.
+  eg578 variant 224 gains one masked word but loses the typed index
+  access. Check relocations before relying on this candidate.
+
+* RelativeZAngle has two distinct results. The guarded Hero.cpp draft
+  differs in seven words but still uses grouped assembly and scalar
+  arithmetic/stores. Do not promote that version. For the cleanup use
+  angle384/RelativeZAngleBest.cpp and its .diff. link385 verified
+  348/416 words in the 0x680-byte slot (68 differences, 241 bytes).
+  All three calls agree, no outside differences, default LOADs restored.
+  No table. angle384/linked.cpp is the exact tested function body.
+  a372 split the mfc1 pair. a375 and a376 separated the first matrix
+  groups including the hidden scalar add. a378 restored the early
+  comparison with nonvolatile helpers. a379 bound high0 to $6.
+  link381 checked 73 differences before a383/384 improved two matrix
+  schedules. The prologue and first matrix account for 44 differences.
+  The other three clusters have 6, 6 and 12. Keep the older guarded
+  source for reference until the cleaner candidate improves on it.
+
+* Hero.cpp func_00526518 is the prototype mpFPSCam_NetTargeting.
+  ResetHero references 0x526520, eight bytes after the slot begins.
+  The previous return and its delay end at 0x526518. No incoming
+  references to the orphaned stack restore and nop. Keep the prefix
+  in the same section. DynamicNetBogeysList resolves to CollMobyList
+  plus 0x240. Retain the retail 0x10c2 exclusion and both wait loops.
+  Current camera source is fps497/linked.cpp. link498 checked 515/517
+  body words against retail (2 words or 8 bytes differ). Prefix and
+  all ten calls including offsets exact. No outside changes. Default
+  LOADs restored. No table. Diff in fps497/view.txt is body-relative.
+  The earlier checkpoints link439, link445 and link453 were 82, 61
+  and 52 words off. fps440 uses a signed 64-bit transfer of the scale
+  bits. fps447 uses vecSum3SelfFree and vecToGpr for the retry.
+  fps450 matches the opening allegiance test. fps459 moved candidates
+  after CollLine_Fix, freeing the saved register. fps460 reads from
+  cam.pos before computing pointOffset. fps461/462 removed extra pins.
+  Keep the reverse unit unpinned across the collision call. A fixed
+  vf4 can lose the spill and shrink the frame by 16. The EE integer
+  cursor was replaced with direct indexing in both loops. fps493
+  uses a quadword access to points[count]. fps494 indexes points[i].
+  fps496 makes only the targetOne read volatile. link489 was 11 off.
+  Only slti and swc1 remain reversed at +0x5b0/5b4. fps503/dir holds
+  the -da dump. Store 1803 precedes compare 1814 in both sched passes.
+  The prototype at Hero.cpp:23027-23044 confirms three arrays and
+  a limit of 16. fps521 directly binding SQ, fps525 inlined factor
+  updates, fps532 moving best and fps534 using s128[] all failed to
+  improve the ordering. Keep the indexed vec4 arrays. fps571 variant
+  160 and fp574 show that even when the compare precedes the blend
+  store at combine, the first scheduling pass reverses them.
+  fps474 pinned the points base and mask for CollLine_Fix.
+  fps476 loaded the current position via its GPR.
+  fps481 used a byte cursor for the blend offset. link463 was 17 off.
+  fps464 split stack locals and fps465 tried wide points bases.
+  Reusing a named points base across loops hoists it across calls.
+  Earlier fps425/func_00526518Best.cpp and view.txt. link426 verified
+  382/517 body words exact, 135 differing words (446 bytes), ten calls
+  in order, two prefix words exact and no differences outside the slot.
+  The default LOADs reproduced the baseline. No table. link420 had 154.
+  fps417 moved the first close flag to $3 and made the retry scratch
+  store nonvolatile. fps418 delayed the hero pointer until after the
+  target square. fps424 splits accSum2 and accAddZ around the blend
+  reset. fps425 places the hero distance read before the scratch store.
+  +0x078 through +0x220 now match including the call at +0x1d4.
+  The call at +0x680 remains one word late. There are 62 differences in
+  +0x600..6ff and 22 in +0x700..7ff. Retail decrements the candidate
+  byte offset in $16, index in $17 and point address in $19 separately.
+  link416 supersedes fps210. The guarded camera body now matches
+  320/517 words. Exactly 197 words differ (635 bytes). All ten calls
+  agree in order, both prefix words match, no outside changes and
+  default LOADs restored. fps415/func_00526518Best.cpp and view.txt
+  correspond to this draft. Offsets in view.txt start at 0x526520.
+  fps408 changed only the first wait to != -1. Keep the second >= 0.
+  fps410-413 reuse work.one, use the mtx3 pointer for the second and
+  third rows, and split distance and scale. fps415 removed redundant
+  register bindings. accAddW changed the destination vector and
+  vecMul4 overwrote its first operand so the two single VU operations
+  remain. fps402-403 explicit reverse cursors made scheduling worse.
+  fps207 and fps210test reached 242 different words out of
+  517 after the prefix. Exact size and ten call encodings in order.
+  Calls at +0x1d4 and +0x680 are one word late. No differences outside
+  the slot against the private baseline. For an opt-in link register
+  func_00526518 in the private manifest only and split. restore108
+  restored private config and checked all default LOAD segments.
+* Hero.cpp HandleGadgetSwitching now matches 919/941 words. link620
+  verified 22 differing words. All 56 call offsets and targets match,
+  as do the padding word and 14 entries at 0x3d3d90. No changes outside
+  the slot. Default LOADs restored. Current source is gadgetDec24/
+  g621/linked.cpp. Use g621/r2.cpp for scans. link783 verified
+  920/941 words, all 56 call destinations and offsets, padding and all
+  14 jump-table entries. No outside LOAD differences. Baseline restored.
+  The guarded Hero.cpp text matches the linked candidate. g778-782 and
+  g784 tried request constants, the zero-index test, alternative slot
+  pointers and separate store expressions without further improvement.
+  g585 separated oldAssGadget, doWrench and hudSlots from switchTemps_t.
+  Keep these three nonvolatile locals in that order. g594/595 removed
+  ten unnecessary register pins. link597 verified 33 differences.
+  g602/604 keep the desired ID and XOR in $2 after FastDecTimer,
+  fixing all five words at +0xad4..ae4. link610 verified 28 left.
+  g611 and g615 use switchZero for the hacker and grind tests. Keep
+  the five adjacent grind and swing conditions together. g617 captures
+  the pending request before reloading the ID and reads g_gameType
+  before testing for 20. Remaining groups are +0x174/178/180, six
+  words at +0x3a8..450 and thirteen words at +0x9a4..a1c. g621 variant
+  8 improves operand order at +0x9ac with a byte offset instead of an
+  array index. This is the one change from g617 in the current draft.
+  See gadgetDec24/NOTES.txt for the isolated MF_CheckSpawnPoint fallback.
+  Earlier draft gadgetDec24/g363/r2.cpp had 891/941
+  words exact. link326 verified 101 differences using the typed
+  bootSettings.FirstPersonModeOn and HeroSave.lastEquippedGadget
+  fields. link330 verified 94 after reusing gadgetForSwitch for
+  equippedTime and the hacker ID. link337 verified 86, all 56 calls,
+  padding, all 14 jump-table entries and no changes outside the slot.
+  The private default build reproduced the baseline after each test.
+  link345 verified 56 differing words, all calls, table and padding,
+  no changes outside the slot and identical default LOADs. Separate
+  HUD and restore owner locals in $16 avoid extra saved pointers.
+  link364 verified 50 differing words after binding switchZero to $0.
+  The table, padding and 56 calls match. No outside changes and the
+  default LOADs match the private baseline. g365 tried splitting the
+  source, clear and set pointer updates without improvement.
+  The volatile HUD clear
+  keeps the branch at +0x9a0. The desired pointer in $6 gives the
+  retail comparison. Keep the mode check in the else block so its
+  load fits the +0x9bc delay slot. g338 did not improve this block.
+  link305 verified 120 after matching the save comparison and address.
+  link312 verified 109 and link320 verified 106 (835 matching words).
+  All 56 call encodings, table and padding exact. No changes outside
+  the slot. The default LOADs reproduced the baseline after each link.
+  g322.cpp and g322.diff under gadgetDec24 reflect the 106-word draft.
+  Standalone reports 105 differences due to relocation masking. A
+  pinned sizeof(Gadget) gives the original multiply register for
+  restoring, detaching, starting the second animation and setting
+  state. g308, g310 and g319 tested the stride and helper placement.
+  Using the helper for the restore too changes the inlining decision.
+  Only +0xd7c..0xd88 and +0xe78 still differ after +0xd70.
+  gint112 confirmed default LOADs identical to the private baseline.
+  g219 and g220 reduced five differences at +0xaac through +0xac4.
+  Use the typed Gadget pointer pinned to $4 for FastDecTimer. That
+  gave the same result as computing the byte offset. link222 verified
+  122 words different, 56 calls exact, no changes outside the slot,
+  all padding and table words exact, private default LOADs unchanged.
+  g214 shows the old comparison. g220/FUN_00516c30Best.diff has 121
+  standalone differences because of the relocation mask. g215..218,
+  g221 and g224 did not improve other blocks. The two copies at
+  +0x174 and +0x178 keep the lock-on pointers live across calls.
+* GameController.cpp GB_GetResurrectionSpot differs in 472/993 words.
+  All 15 direct calls and one indirect call match in order. No changes outside the slot.
+  See spotDec24/p236-0.cpp and link239.py. Pinning the destination and
+  rotation pointers separately recovers +0x814..82c. The default link
+  reproduced the baseline. Check direction and loop bounds when
+  experimenting with the fallback search.
+  Preserve the bounds check before advancing the hero pointer. The
+  remaining gaps include rotation and friendly nodes at +0x810..a4c.
+* HeroBehavior.cpp DoBehavior_Swing now matches 753/764 words.
+  link539 checked 11 differences (40 bytes), all 17 calls and their
+  positions, no outside changes, and restored the baseline LOADs.
+  No table. The draft uses swingDec24/s536.cpp with the my and nz
+  pins removed (s537 variant 36). sw530 searched matrix orderings.
+  The volatile normal read after storing cz and binding cxsy to f4
+  now place below at +0x2f0. s536.diff has nine matrix differences
+  at +0x288/28c, +0x2b4..2c4, +0x2cc/2dc and two cable differences
+  at +0x988/98c. sw538 and sw540 moved pairs without improving it.
+  The earlier DoBehavior_Swing draft improved from 529 to 12 differing
+  words (44 bytes). 752/764 match. All 17 direct calls agree in order.
+  No table. swingDec24/s258.cpp and s258.diff supersede s250. sw163,
+  sw167 and sw171 verified 37, 30 and 27 differences in the private
+  linked slot at 0x52d598. No outside changes. Restoring the fallback
+  reproduced the complete private baseline ELF. No gameplay test.
+  mat157 reordered independent matrix products. s160 and s161 use
+  vecStoreGpr for selected rows so fastSqrt follows both stores.
+  Keep vecLoad before copying the cable delta. s165 split accSum2
+  from accAddZSelf around the new length load and s168 separated the
+  swing speed read from its store. Position needs vf3 and -1.0 needs
+  vf6. Retain rate multiplication after qRead.
+  Remaining pair at +0x988 plus ten matrix words from
+  +0x288. link249 verified 16 differences and link253 verified 14.
+  link260 verified 12 and restored the baseline. Pin the second accel
+  read to f13 and assign the scaled damping inside the call. sw259
+  confirmed that unpinning accel increases the differences to 23.
+  sw278 and sw279 isolated three removable bindings (cy, alo, length).
+  link280 compared all LOADs before and after removal, with the draft
+  enabled. They were identical. The default baseline also reproduced.
+  The old scan used swingDec24/s279.cpp. sw281 did not improve it.
+  sw348 through sw359 tested cable argument order and register pins.
+  Reading radialGain before vecStore moves the two mismatches from
+  +0x988 to +0x990 (radialSpeed address and radialDamp load swap).
+  sw352 tested below and nz placement without improving the matrix.
+  The vf5 copy keeps the reverse direction live. Keep FLOAT_BITS_ORDERED
+  and vrsqrt on one source line. SN emits qmtc2 automatically. A debug
+  label splitting the sequence makes EE as insert a nop (as244, sw247).
+  The damp pin is redundant now. s250 also resolves the boost pair at
+  +0xb3c by computing dx before dy and pinning y instead of dx.
+  sw252 and sw254 did not improve the cable and matrix respectively.
+  Standalone harness common.py strips the final macro undefs. Restore
+  them before verifying the full translation unit and keep guard off.
+  sw183 and sw185 linked s182 and s184 with identical LOADs, 26
+  differing words and 17 exact calls. The default ELF matched the
+  full baseline. vecClear3Free preserves W and restores the +0x76c
+  delay slot. The old vf2 binding was needed before s247. s178 and
+  s172 did not solve the cable store swap. a174 through a177 made
+  no change to RelativeZAngle. Removing all eight scalar statements
+  individually or together increased the seven-word gap.
+  sw194 linked s192. Using s64 for 0.23f bits in $3 keeps the
+  constant load together after the zero store at +0x1fc. 24 words
+  differ, all 17 calls match, no outside delta and full default ELF
+  restored. s187..190 and s193 did not improve other clusters.
+  a197 tested s64 transfers in RelativeZAngle without improvement.
+  eg195 shows alignment before the end-game loop. eg196 replacing
+  the gameEndReason switch by conditionals worsened the result.
+  s199 tied 24 differences. s205 did not improve the boost stores.
+  a200..204 tested native xx and splitting the first grouped matrix
+  instructions. No improvement over seven in RelativeZAngle.
+* Targeting history. pin121 and test122 removed four redundant pins.
+  The new targetOne binding in fps210test matches four more words
+  than the unpinned version (242 versus 246). Full slot length and
+  prefix exact. No changes outside that slot and ten call encodings
+  agree in order. The first comparison still branches one word late.
+* End-game experiments end116 through end120 did not improve 89.
+  Tested switch exits, aliased player name and account arrays and
+  tie-breaking death count pointers. The +0xe04 nop is still missing.
+  eg265..267 and eg269..276 did not beat 89. Avoid end274/best3.cpp.
+  Its apparent prefix improvement aliases the two strcpy arguments
+  at +0x1ac because the pinned names pointer clobbers settings in $3.
+  Retain the fresh global read unless the actual call operands match.
+* RelativeZAngle stays at seven differences. angle109 got eight with
+  native zero. a110 and a111 tried native m20 and permutations of the
+  adjacent matrix products and stores. Best eight. No new exceptions.
+  link296 switched three individual VU operations to shared accMaddY
+  and accMulX helpers. The enabled draft's LOAD segments were identical
+  to the previous draft (25 differing bytes, 7 words, 3 matching calls).
+  Restored the default baseline. The grouped and scalar assembly still
+  needs replacement before promotion under D28. a282 isolated the
+  scalar changes. a289..290 found splitting the row1 transfer swaps
+  +0x18c and +0x190. a297 native zero and a299..300 native m20 each
+  reached eight differences. No new assembly permissions assumed.
+
+## December 24 end-game loop
+
+The guarded GB_GameControllerEndGame in GameController.cpp now uses
+the same EE address traversal as Vehicle.cpp. The previous comma
+expression indexed g_Hero[10] before testing the bound. The retail
+branch at +0xe8c loads the next word in its delay slot even on exit.
+ObjectList starts at 0x003367e0, immediately after the ten hero
+pointers at 0x003367b8. The exit load is discarded.
+
+cursor77.py and safe78.py tested traversal styles. link81.py matched
+the prior draft's loadable bytes and all 15 calls. save81.py restored
+the identical default ELF with 726 differing bytes outside Guber.
+No gameplay test. No shared config edits. ptr76.py, tie79.py,
+idx80.py, slot82.py, wide83.py and local84.py did not improve the
+89-word gap. Keep the fallback. Eleven remain.
 
 ## December 23 end-game draft after Vehicle
 
