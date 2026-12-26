@@ -386,7 +386,40 @@ int MEDIUS_LIBNETB_SECTION(sceBInetSend) sceBInetSend(void *cd, unsigned int *bu
     return count;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_libnet/ee/src/libnetb", sceBInetSendTo);
+
+
+int MEDIUS_LIBNETB_SECTION(sceBInetSendTo) sceBInetSendTo(void *cd, void *buf, CID_B socket, const void *data, unsigned int size, int *status, BSOCKADDR *address, unsigned int port, int unused) {
+    CID *ctx = socket;
+    CID_DATA req;
+    unsigned char message[0x36];
+    RT_DATA_VECTOR list;
+    unsigned short port_value;
+    unsigned char *p = message;
+
+    *status = 0;
+    list.nLength = 0;
+    list.nTotalSize = 0;
+    list.aData[list.nLength].pData = (void *)data;
+    list.aData[list.nLength].nSize = size;
+    list.nTotalSize += size;
+    list.nLength++;
+    memset(&req, 0, sizeof(req));
+    req.msg_type = 10;
+    req.cid_ee = ctx->cid_ee;
+    req.count = size;
+    req.addr_count = 1;
+    __builtin_memcpy(p, &req, sizeof(req));
+    p += sizeof(req);
+    __builtin_memcpy(p, address->ip.b, 4);
+    p += 4;
+    port_value = port;
+    __builtin_memcpy(p, &port_value, 2);
+    if (init_vblock_trans(message, 0x36, &list)) {
+        return 0;
+    }
+    return size;
+}
+
 
 int MEDIUS_LIBNETB_SECTION(sceBInetVSend) sceBInetVSend(void *cd, unsigned int *buf, CID_B cid_b, RT_DATA_VECTOR *p_vector, int *pflags, int ms)
 {

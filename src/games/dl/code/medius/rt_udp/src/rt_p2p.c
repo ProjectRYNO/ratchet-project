@@ -18,6 +18,8 @@ typedef unsigned char RT_U1BYTE;
 typedef int RT_RESULT;
 typedef unsigned short RT_PEER_INDEX;
 typedef unsigned short RT_UDP_PORT;
+typedef void (*RT_UDP_EVENT_CALLBACK)();
+typedef void (*RT_UDP_DATA_CALLBACK)();
 
 typedef struct {
     RT_U4BYTE Addr[2];
@@ -39,7 +41,7 @@ typedef struct { // 0x50
     /* 0x30 */ RT_U4BYTE Port;
     /* 0x34 */ unsigned short connId;
     /* 0x36 */ char a36[8];
-    /* 0x3e */ char a3E[8];
+    /* 0x3e */ unsigned short sendSeq[4];
     /* 0x46 */ char pad46[2];
     /* 0x48 */ RT_U4BYTE bIgnore;
     /* 0x4c */ void *pMask;
@@ -352,8 +354,8 @@ RT_RESULT rt_p2p_get_buffer_stats(RT_P2P *p, RT_U4BYTE *pSendUsed, RT_U4BYTE *pR
 RT_RESULT rt_p2p_get_peer_buffer_stats(RT_P2P *p, RT_PEER_INDEX peerIndex, RT_U4BYTE *pSendUsed, RT_U4BYTE *pSendSize, RT_U4BYTE *pRecvUsed, RT_U4BYTE *pRecvSize);
 RT_RESULT rt_p2p_set_send_aggregation(RT_P2P *ip2p, RT_U4BYTE AggregateMsecs);
 RT_RESULT rt_p2p_host(RT_P2P *p, short *pPeerIndex);
-extern void rt_p2p_incoming_peer();
-extern void rt_p2p_connect();
+extern int rt_p2p_incoming_peer();
+extern int rt_p2p_connect();
 RT_RESULT rt_p2p_tick(RT_P2P *ip2p);
 RT_RESULT rt_p2p_update(RT_P2P *p);
 RT_RESULT rt_p2p_send(RT_P2P *p, RT_PEER_INDEX peerIndex, RT_U2BYTE flags, RT_VEC *vec);
@@ -366,7 +368,19 @@ RT_RESULT rt_p2p_set_overlay_type(RT_P2P *p, RT_U1BYTE overlayIndex, RT_U4BYTE t
 RT_RESULT rt_p2p_join_overlay(RT_P2P *p, RT_U1BYTE overlayIndex);
 RT_RESULT rt_p2p_get_overlay_peer_count(RT_P2P *ip2p, RT_U1BYTE overlayIndex, RT_U4BYTE *pCount);
 RT_RESULT rt_p2p_is_peer_in_overlay(RT_P2P *ip2p, RT_U1BYTE overlayIndex, RT_PEER_INDEX peerIndex, RT_U4BYTE *pResult);
-extern void rt_p2p_send_overlay();
+
+extern int rt_msg_set_ubyte(RT_U1BYTE *buffer, RT_U1BYTE value);
+
+static inline void SendOverlayIovPush(RT_VEC *l, void *p, int n) {
+    if ((int)l->nCount < 8) {
+        l->e[l->nCount].pData = p;
+        l->e[l->nCount].nLength = n;
+        l->nTotal += n;
+        l->nCount++;
+    }
+}
+RT_RESULT rt_p2p_send_overlay(RT_P2P *session, unsigned char group_index, unsigned char stream, unsigned short send_flags, unsigned char priority, RT_VEC *spans);
+typedef struct { unsigned short message_header; unsigned short sequence; unsigned short sender_index; unsigned char group_and_stream; unsigned char priority_and_flags; } SendOverlayMessage;
 RT_RESULT rt_p2p_send_token_msg(RT_P2P *p, int tokenID, unsigned int ownerID, int msgType, RT_PEER_INDEX peerIndex);
 RT_RESULT rt_p2p_send_token_list_msg(RT_P2P *p, unsigned int tokenID, unsigned char count, unsigned char *pList, int msgType, unsigned short *pOwners, unsigned int nOwners, RT_PEER_INDEX peerIndex);
 RT_RESULT rt_p2p_get_latency_info(RT_P2P *ip2p, RT_PEER_INDEX peerIndex, void *pInfo);
@@ -857,9 +871,8 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_host) rt_p2p_host(RT_P2P *p, short *pPeerInd
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_incoming_peer);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_connect);
+
 
 void MEDIUS_P2P_SECTION(rt_p2p_disconnect) rt_p2p_disconnect(RT_P2P *p)
 {
@@ -1297,7 +1310,70 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_is_peer_in_overlay) rt_p2p_is_peer_in_overla
     return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/rt_udp/src/rt_p2p", rt_p2p_send_overlay);
+int MEDIUS_P2P_SECTION(rt_p2p_send_overlay) rt_p2p_send_overlay(RT_P2P *session, unsigned char group_index, unsigned char stream, unsigned short send_flags, unsigned char priority, RT_VEC *spans) {
+    SendOverlayMessage msg;
+    unsigned short local_index;
+    int local_state;
+    RT_OVERLAY_INFO *group;
+    unsigned int count;
+    unsigned int j;
+
+    local_index = 0xFFFE;
+    local_state = 0;
+    if (session == 0) {
+        return 2;
+    }
+    if (group_index >= session->nOverlays) {
+        return 2;
+    }
+    if (stream >= 4) {
+        return 2;
+    }
+    if (spans == 0) {
+        return 2;
+    }
+    rt_p2p_get_my_peer_status(session, &local_state, &local_index);
+    if (local_index >= session->MaxPeers) {
+        return 0xD4ED;
+    }
+    if (session->OverlayInfo != 0) {
+        group = &session->OverlayInfo[group_index];
+        rt_msg_set_u2byte((unsigned char *)&msg.message_header, rt_p2p_pack_type(11, (unsigned short)(spans->nTotal + 8)));
+        rt_msg_set_u2byte((unsigned char *)&msg.sequence, session->PeerInfo[local_index].sendSeq[stream]++);
+        rt_msg_set_u2byte((unsigned char *)&msg.sender_index, local_index);
+        rt_msg_set_ubyte(&msg.group_and_stream, (unsigned char)(group_index | (stream << 6)));
+        rt_msg_set_ubyte(&msg.priority_and_flags, ((priority & 0xF) << 4) | (send_flags & 0xF));
+        SendOverlayIovPush(spans, &msg, 8);
+        if (&session->PeerInfo[local_index] != group->pPeers[local_index]) {
+            return 0xD4EE;
+        }
+        if (group->Type == 1) {
+            RT_P2P_PEER *peers[3];
+
+            count = 0;
+            for (j = 0; j < 3; j++) {
+                if (group->pNeighbors[j] != 0) {
+                    peers[count++] = group->pNeighbors[j];
+                }
+            }
+            rt_p2p_isend_list(session, peers, count, send_flags, spans);
+            return 0;
+        }
+        if (group->Type == 0) {
+            count = 0;
+            j = 0;
+            if (session->MaxPeers != 0) {
+                do {
+                    if (j != local_index && group->pPeers[j] != 0) {
+                        session->pPeerList[count++] = group->pPeers[j];
+                    }
+                } while (++j < session->MaxPeers);
+            }
+            rt_p2p_isend_list(session, session->pPeerList, count, send_flags, spans);
+        }
+    }
+    return 0;
+}
 
 RT_U2BYTE MEDIUS_P2P_SECTION(rt_p2p_pack_type) rt_p2p_pack_type(int type, RT_U2BYTE size)
 {
@@ -1735,24 +1811,220 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_process_internal_message) rt_p2p_process_int
 }
 
 typedef struct { // 0x28
-    RT_LINKADDRESS Address;
-    RT_U4BYTE Port;
-    RT_U4BYTE nPeerID;
-    RT_U2BYTE VirtualPort;
-    RT_U2BYTE pad12;
-    RT_U4BYTE SendBufSize;
-    RT_U4BYTE RecvBufSize;
-    void (*pEventCb)(void *channel, void *pConnection, int event, int Error, RT_P2P *p);
-    void (*pDataCb)(void *channel, void *pConnection, RT_U1BYTE *pData, int len, int peerIndex, void *pArg, RT_P2P *p);
-    RT_P2P *UserData;
-} RT_P2P_UDP_CONNECT_PARAMS;
-extern RT_RESULT rt_udp_connect(void *channel, RT_P2P_UDP_CONNECT_PARAMS *pParams, void **ppConnection);
-extern RT_RESULT rt_udp_pre_accept(void *channel, RT_P2P_UDP_CONNECT_PARAMS *pParams, void **ppConnection);
+    /* 0x00 */ RT_LINKADDRESS IPAddress;
+    /* 0x08 */ RT_U4BYTE Port;
+    /* 0x0c */ RT_U4BYTE nPeerID;
+    /* 0x10 */ RT_U2BYTE VirtualPort;
+    /* 0x12 */ RT_U2BYTE pad12;
+    /* 0x14 */ RT_U4BYTE nSendBufSize;
+    /* 0x18 */ RT_U4BYTE nRecvBufSize;
+    /* 0x1c */ RT_UDP_EVENT_CALLBACK pfEventCB;
+    /* 0x20 */ RT_UDP_DATA_CALLBACK pfDataCB;
+    /* 0x24 */ void *UserData;
+} RT_UDP_CONNECT_PARAMS;
+extern RT_RESULT rt_udp_connect(void *channel, RT_UDP_CONNECT_PARAMS *pParams, void **ppConnection);
+extern RT_RESULT rt_udp_pre_accept(void *channel, RT_UDP_CONNECT_PARAMS *pParams, void **ppConnection);
 extern RT_U4BYTE rt_comm_linkaddress_isnull(RT_LINKADDRESS a);
 RT_RESULT rt_p2p_find_backlog_connection(RT_P2P *p, RT_P2P_ADDR_PORT *pAddr, void **ppConnection);
+typedef struct { // 0x1c
+    /* 0x00 */ RT_LINKADDRESS InternalIP;
+    /* 0x08 */ RT_LINKADDRESS ExternalIP;
+    /* 0x10 */ RT_U4BYTE InternalPort;
+    /* 0x14 */ RT_U4BYTE ExternalPort;
+    /* 0x18 */ RT_U4BYTE nVirtualPort;
+} RT_P2P_PEER_INFO;
+
+typedef void (*RT_P2P_CONNECT_CB)();
+
+extern int InRtIsNull(RT_LINKADDRESS) __asm__("rt_comm_linkaddress_isnull");
+extern int InRtIsEqual(RT_LINKADDRESS, RT_LINKADDRESS) __asm__("rt_comm_linkaddress_isequal");
+extern void InRtSetNull(void *) __asm__("rt_comm_linkaddress_setnull");
+extern void InRtGetStatus(void *, int *, unsigned short *) __asm__("rt_p2p_get_my_peer_status");
+extern int InRtGetPeerByAddr(void *, void *, unsigned short *) __asm__("rt_p2p_get_peer_by_address");
+extern int InRtFindFree(RT_P2P *) __asm__("rt_p2p_find_free_peer_index");
+extern int InRtFindBacklog(RT_P2P *, RT_UDP_CONNECT_PARAMS *, void **) __asm__("rt_p2p_find_backlog_connection");
+extern void InRtSetPeerId(int *, int) __asm__("rt_udp_set_peer_id");
+extern int InRtAccept(int, int *) __asm__("rt_udp_accept");
+extern int InRtPreAccept(void *, RT_UDP_CONNECT_PARAMS *, void **) __asm__("rt_udp_pre_accept");
+extern int InRtSetInactivity(void *, void *) __asm__("rt_p2p_set_host_inactivity_timeout_connection");
+int MEDIUS_P2P_SECTION(rt_p2p_incoming_peer) rt_p2p_incoming_peer(RT_P2P *p, RT_P2P_PEER_INFO *pPeerInfo)
+{
+    RT_UDP_CONNECT_PARAMS cparams;
+    RT_PEER_INDEX peerIndex;
+    int peerState;
+    RT_P2P_PEER *pInfo;
+    int error;
+    int next;
+
+    peerState = 0;
+    peerIndex = 0xFFFE;
+    if (p == 0)
+        return 2;
+    if (InRtIsNull(pPeerInfo->InternalIP))
+        return 2;
+    if (InRtIsNull(pPeerInfo->ExternalIP))
+        return 2;
+    InRtGetStatus(p, &peerState, &peerIndex);
+    if (peerState == 9) {
+    peerIndex = -2;
+    error = InRtGetPeerByAddr(p, pPeerInfo, &peerIndex);
+    if (error)
+        return error;
+    if (peerIndex == 0xFFFE) {
+    next = InRtFindFree(p);
+    peerIndex = next;
+    if (next == 0xFFFE)
+        return 0xD4E8;
+    cparams.nPeerID = peerIndex;
+    pInfo = &p->PeerInfo[peerIndex];
+    pInfo->connId = 0;
+    if (InRtIsEqual(pPeerInfo->InternalIP, pPeerInfo->ExternalIP) && pPeerInfo->InternalPort == pPeerInfo->ExternalPort) {
+        InRtSetNull(&pPeerInfo->InternalIP);
+        pPeerInfo->InternalPort = 0;
+    }
+    cparams.nPeerID = peerIndex;
+    /* Matching note: the recovered field is 32-bit RT_UDP_PORT; narrowing the
+       field directly gives retail's 16-bit load and scheduler alias edges. */
+    cparams.VirtualPort = (RT_U2BYTE)pPeerInfo->nVirtualPort;
+    cparams.pfDataCB = rt_udp_data_cb;
+    cparams.pfEventCB = rt_udp_event_cb;
+    cparams.nSendBufSize = p->nSendBufSize;
+    cparams.nRecvBufSize = p->nRecvBufSize;
+    cparams.UserData = p;
+    if (!InRtIsNull(pPeerInfo->InternalIP) && pPeerInfo->InternalPort) {
+        cparams.IPAddress = pPeerInfo->InternalIP;
+        cparams.Port = pPeerInfo->InternalPort;
+        error = InRtFindBacklog(p, &cparams, &pInfo->pConnection);
+        if (error)
+            return error;
+        /* Matching note: these later stores use the explicit 16-bit peer-info
+           read so the alias edges around the connection calls stay identical. */
+        if (pInfo->pConnection) {
+            InRtSetPeerId((int *)pInfo->pConnection, peerIndex);
+            InRtAccept((int)p->channel, (int *)pInfo->pConnection);
+            pInfo->state = 2;
+            pInfo->s24 = (*(unsigned short *)&pPeerInfo->nVirtualPort);
+            InRtSetInactivity(p, pInfo->pConnection);
+        } else {
+            error = InRtPreAccept(p->channel, &cparams, (void **)&pInfo->pConnection);
+            if (error)
+                return error;
+            pInfo->state = 2;
+            pInfo->s24 = (*(unsigned short *)&pPeerInfo->nVirtualPort);
+            InRtSetInactivity(p, pInfo->pConnection);
+        }
+    }
+    if (!InRtIsNull(pPeerInfo->ExternalIP) && pPeerInfo->ExternalPort) {
+        cparams.IPAddress = pPeerInfo->ExternalIP;
+        cparams.Port = pPeerInfo->ExternalPort;
+        error = InRtFindBacklog(p, &cparams, &pInfo->pAltConnection);
+        if (error)
+            return error;
+        if (pInfo->pAltConnection) {
+            InRtSetPeerId((int *)pInfo->pAltConnection, peerIndex);
+            InRtAccept((int)p->channel, (int *)pInfo->pAltConnection);
+            pInfo->state = 2;
+            pInfo->s24 = (*(unsigned short *)&pPeerInfo->nVirtualPort);
+            InRtSetInactivity(p, pInfo->pAltConnection);
+        } else {
+            error = InRtPreAccept(p->channel, &cparams, (void **)&pInfo->pAltConnection);
+            if (error)
+                return error;
+            pInfo->state = 2;
+            pInfo->s24 = (*(unsigned short *)&pPeerInfo->nVirtualPort);
+            InRtSetInactivity(p, pInfo->pAltConnection);
+        }
+    }
+    } else {
+        return 0xD4E7;
+    }
+    }
+    return 0;
+}
+
+int MEDIUS_P2P_SECTION(rt_p2p_connect) rt_p2p_connect(RT_P2P *p, RT_P2P_PEER_INFO *pPeerInfo, RT_P2P_CONNECT_CB pfConnectCB)
+{
+    RT_UDP_CONNECT_PARAMS one, two;
+    unsigned short index = 0xFFFE;
+    int status = 0;
+    RT_P2P_PEER *slot;
+    int error;
+
+    if (p == 0)
+        return 2;
+    rt_p2p_get_my_peer_status(p, &status, &index);
+    if (status == 0) {
+        slot = p->PeerInfo;
+        rt_p2p_reset_peer_info(p, slot);
+        if (rt_comm_linkaddress_isequal(pPeerInfo->InternalIP, pPeerInfo->ExternalIP) && pPeerInfo->InternalPort == pPeerInfo->ExternalPort) {
+            rt_comm_linkaddress_setnull(&pPeerInfo->InternalIP);
+            pPeerInfo->InternalPort = 0;
+        }
+        if (!rt_comm_linkaddress_isnull(pPeerInfo->ExternalIP) && pPeerInfo->ExternalPort) {
+            void *handle;
+
+            memset(&two, 0, sizeof(two));
+            two.IPAddress = pPeerInfo->ExternalIP;
+            handle = slot->pAltConnection;
+            two.Port = pPeerInfo->ExternalPort;
+            two.nPeerID = 0;
+            two.VirtualPort = pPeerInfo->nVirtualPort;
+            two.nSendBufSize = p->nSendBufSize;
+            two.nRecvBufSize = p->nRecvBufSize;
+            two.pfEventCB = rt_udp_event_cb;
+            two.pfDataCB = rt_udp_data_cb;
+            two.UserData = p;
+            if (handle)
+                return 0xD2F3;
+            error = rt_udp_connect(p->channel, &two, &slot->pAltConnection);
+            if (error)
+                return error;
+            {
+                unsigned short token = pPeerInfo->nVirtualPort;
+
+                p->HostPeerIndex = 0;
+                slot->state = 1;
+                slot->s24 = token;
+            }
+        }
+        if (!rt_comm_linkaddress_isnull(pPeerInfo->InternalIP) && pPeerInfo->InternalPort) {
+            void *handle;
+
+            memset(&one, 0, sizeof(one));
+            one.IPAddress = pPeerInfo->InternalIP;
+            one.Port = pPeerInfo->InternalPort;
+            one.nPeerID = 0;
+            one.VirtualPort = pPeerInfo->nVirtualPort;
+            one.nSendBufSize = p->nSendBufSize;
+            one.nRecvBufSize = p->nRecvBufSize;
+            handle = slot->pConnection;
+            one.pfEventCB = rt_udp_event_cb;
+            one.pfDataCB = rt_udp_data_cb;
+            one.UserData = p;
+            if (handle)
+                return 0xD2F3;
+            error = rt_udp_connect(p->channel, &one, &slot->pConnection);
+            if (error)
+                return error;
+            {
+                unsigned short token = pPeerInfo->nVirtualPort;
+
+                p->HostPeerIndex = 0;
+                slot->state = 1;
+                slot->s24 = token;
+            }
+        }
+        if (slot->state != 1)
+            return 0xD4ED;
+        *(void **)&p->pErrorCallback = (void *)pfConnectCB;
+        return 0;
+    }
+    return 0xD4E7;
+}
+
 RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_process_new_peer) rt_p2p_process_new_peer(RT_P2P *p, RT_PEER_INDEX peerIndex, RT_U1BYTE *pData, RT_U4BYTE size)
 {
-    RT_P2P_UDP_CONNECT_PARAMS cp;
+    RT_UDP_CONNECT_PARAMS cp;
     RT_P2P_NEW_PEER_MSG msg;
     RT_PEER_INDEX myIndex = 0xFFFE;
     int status = 0;
@@ -1793,18 +2065,18 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_process_new_peer) rt_p2p_process_new_peer(RT
         peer->connId = msg.connId;
         return 0;
     }
-    cp.SendBufSize = p->nSendBufSize;
-    cp.RecvBufSize = p->nRecvBufSize;
-    cp.pDataCb = rt_udp_data_cb;
-    cp.pEventCb = rt_udp_event_cb;
+    cp.nSendBufSize = p->nSendBufSize;
+    cp.nRecvBufSize = p->nRecvBufSize;
+    cp.pfDataCB = rt_udp_data_cb;
+    cp.pfEventCB = rt_udp_event_cb;
     cp.UserData = p;
     cp.VirtualPort = msg.s24;
-    cp.Address = msg.ExtIP;
+    cp.IPAddress = msg.ExtIP;
     cp.Port = msg.ExtPort;
     i = 2;
     ppConn = &peer->pConnection;
     do {
-        if (!rt_comm_linkaddress_isnull(cp.Address) && cp.Port != 0) {
+        if (!rt_comm_linkaddress_isnull(cp.IPAddress) && cp.Port != 0) {
             r2 = rt_p2p_find_backlog_connection(p, (RT_P2P_ADDR_PORT *)&cp, ppConn);
             if (r2) return r2;
             if (*ppConn) {
@@ -1819,7 +2091,7 @@ RT_RESULT MEDIUS_P2P_SECTION(rt_p2p_process_new_peer) rt_p2p_process_new_peer(RT
             peer->state = 2;
             peer->s24 = msg.s24;
         }
-        cp.Address = msg.IntIP;
+        cp.IPAddress = msg.IntIP;
         cp.Port = msg.IntPort;
         ppConn = &peer->pAltConnection;
     } while (--i);
@@ -3174,7 +3446,7 @@ void MEDIUS_P2P_SECTION(rt_p2p_reset_peer_info) rt_p2p_reset_peer_info(RT_P2P *p
         peer->Port = 0;
         peer->connId = 0;
         memset(peer->a36, 0, 8);
-        memset(peer->a3E, 0, 8);
+        memset(peer->sendSeq, 0, 8);
         peer->bIgnore = 0;
         memset(peer->pMask, 0, ((RT_U4BYTE)(p->MaxPeers + 31) >> 5) * 4 + 4);
     }

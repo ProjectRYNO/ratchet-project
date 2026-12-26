@@ -181,7 +181,94 @@ RT_4BYTE MEDIUS_CODEC_SECTION(GetEncodedFrameSize) GetEncodedFrameSize(CODEC *pC
     return pCodec->nBytesEncodedFrame;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/StreamMedia/src/codec", EncodeData);
+int MEDIUS_CODEC_SECTION(EncodeData) EncodeData(CODEC *pCodec, const unsigned char *src, int inputCount, unsigned char *dst, int capacity) {
+    int produced = 0;
+    int count;
+    if (pCodec->nBytesPerFrame == 0) {
+        const int inputLimit = sizeof(pCodec->m_RawBuff);
+        while (inputCount > 0 || capacity > 0) {
+            if (capacity <= 0) {
+                int pending = pCodec->m_RawSizeBytes;
+                count = inputLimit - pending;
+                if (inputCount < count)
+                    count = inputCount;
+                if (count > 0) {
+                    memcpy(pCodec->m_RawBuff + pending, src, count);
+                    pCodec->m_RawSizeBytes += count;
+                }
+                break;
+            }
+            if (pCodec->m_RawSizeBytes > 0) {
+                unsigned char *buffer = pCodec->m_RawBuff;
+                count = pCodec->m_RawSizeBytes;
+                if (capacity < count)
+                    count = capacity;
+                memcpy(dst, buffer, count);
+                dst += count;
+                pCodec->m_RawSizeBytes -= count;
+                capacity -= count;
+                produced += count;
+                if (pCodec->m_RawSizeBytes > 0)
+                    memmove(buffer, pCodec->m_RawBuff + count, pCodec->m_RawSizeBytes);
+            } else {
+                if (inputCount <= 0)
+                    break;
+                count = capacity < inputCount ? capacity : inputCount;
+                memcpy(dst, src, count);
+                src += count;
+                dst += count;
+                capacity -= count;
+                inputCount -= count;
+                produced += count;
+            }
+        }
+        return produced;
+    }
+
+    if (capacity > 0x1E0)
+        capacity = 0x1E0;
+    while (inputCount > 0 || capacity >= pCodec->nBytesEncodedFrame) {
+        int pending;
+        if (inputCount > 0 && (pending = pCodec->m_RawSizeBytes) < 0x800) {
+            const unsigned char *current = src;
+            count = 0x800 - pending;
+            if (inputCount < count)
+                count = inputCount;
+            src += count;
+            memcpy(pCodec->m_RawBuff + pending, current, count);
+            inputCount -= count;
+            pCodec->m_RawSizeBytes += count;
+        } else if (capacity >= pCodec->nBytesEncodedFrame &&
+                   capacity < pCodec->m_EncodedBytes + pCodec->nBytesEncodedFrame) {
+            count = pCodec->m_EncodedBytes;
+            while (capacity < count)
+                count -= pCodec->nBytesEncodedFrame;
+            memcpy(dst, pCodec->m_Encoded, count);
+            dst += count;
+            capacity -= count;
+            pCodec->m_EncodedBytes -= count;
+            produced += count;
+            if (pCodec->m_EncodedBytes > 0)
+                memmove(pCodec->m_Encoded, pCodec->m_Encoded + count, pCodec->m_EncodedBytes);
+        } else {
+            int consumed = 0;
+            while (pCodec->m_RawSizeBytes - consumed >= pCodec->nBytesPerFrame &&
+                   pCodec->m_EncodedBytes + pCodec->nBytesEncodedFrame <= 0x1E0) {
+                pCodec->encodeFunc(pCodec->hCodec, (RT_2BYTE *)(pCodec->m_RawBuff + consumed),
+                                  pCodec->m_Encoded + pCodec->m_EncodedBytes);
+                pCodec->m_EncodedBytes += pCodec->nBytesEncodedFrame;
+                consumed += pCodec->nBytesPerFrame;
+            }
+            if (consumed <= 0)
+                return produced;
+            pCodec->m_RawSizeBytes -= consumed;
+            if (pCodec->m_RawSizeBytes > 0)
+                memmove(pCodec->m_RawBuff, pCodec->m_RawBuff + consumed, pCodec->m_RawSizeBytes);
+        }
+    }
+    return produced;
+}
+
 
 extern void *memcpy(void *, const void *, unsigned int);
 extern void *memmove(void *, const void *, unsigned int);

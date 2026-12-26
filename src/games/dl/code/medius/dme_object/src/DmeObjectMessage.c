@@ -376,7 +376,71 @@ int MEDIUS_OBJMSG_SECTION(NetObjectFullUpdatePacketHandler) NetObjectFullUpdateP
     return total;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/medius/dme_object/src/DmeObjectMessage", FieldUpdatePacketHandler);
+
+
+typedef struct {
+    unsigned char kind, count;
+    unsigned short id;
+} FieldUpdateHeader;
+
+int MEDIUS_OBJMSG_SECTION(FieldUpdatePacketHandler) FieldUpdatePacketHandler(int conn, int b, unsigned int sender, FieldUpdateHeader *header) {
+    unsigned int i = 0;
+    int length;
+    unsigned char *p;
+    NetStructDef *object_class;
+    NetTypeObjectInfo *object;
+    NetFieldDef *field;
+    unsigned int field_index;
+    if (sender >= 256)
+        return -1;
+    if (header->id >= (unsigned int)gObjectInterfacePtr->MaxObjects)
+        return -1;
+    object_class = &gObjectInterfacePtr->Structs[header->kind];
+    length = 4;
+    p = (unsigned char *)(header + 1);
+    if (!object_class)
+        return -1;
+    object = NetIGetObject(header->id);
+    if (!object) {
+        while (i < header->count) {
+            field_index = *p++;
+            if ((int)field_index >= object_class->nFields)
+                return -1;
+            length++;
+            field = (NetFieldDef *)object_class->Fields[field_index];
+            if (!field)
+                return -1;
+            i++;
+            p += field->ElemSize * field->Count;
+            length += field->ElemSize * field->Count;
+        }
+    } else {
+        if (object->StructureIndex != header->kind)
+            return -1;
+        i = 0;
+        while (i < header->count) {
+            unsigned char *first, *second;
+            field_index = *p++;
+            if ((int)field_index >= object_class->nFields)
+                return -1;
+            length++;
+            field = (NetFieldDef *)object_class->Fields[field_index];
+            if (!field)
+                return -1;
+            i++;
+            first = (unsigned char *)object->pData + object_class->Offsets[field_index];
+            second = (unsigned char *)object->pOld + object_class->Offsets[field_index];
+            memcpy(first, p, field->ElemSize * field->Count);
+            memcpy(second, p, field->ElemSize * field->Count);
+            p += field->ElemSize * field->Count;
+            length += field->ElemSize * field->Count;
+            object->pTimes[field_index] = gDmeGlobals->Time;
+            RemoteObjectUpdate(object->OwnerClientIndex, header->id, field_index);
+        }
+    }
+    return length;
+}
+
 
 int MEDIUS_OBJMSG_SECTION(FindFreeDataStreamBlock) FindFreeDataStreamBlock(unsigned int nCount)
 {
