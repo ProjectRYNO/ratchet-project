@@ -82,10 +82,18 @@ def main():
 	show = sys.argv[sys.argv.index('--show') + 1] if '--show' in sys.argv else None
 	d = tempfile.mkdtemp(prefix='gt')
 	extra = re.findall(r'^// GAME_EXTRA_FLAGS: (.*)$', open(src, errors='replace').read(), re.M)
-	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x c++ -S %s %s -DGTEST %s %s -o %s/a.s' % (W, FLAGS, ' '.join(x.strip() for x in extra), INC, src, d))
+	extra = ' '.join(x.strip() for x in extra)
+	stackargs = '@stackargs' in extra.split()
+	extra = ' '.join(x for x in extra.split() if x != '@stackargs')
+	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x c++ -S %s %s -DGTEST %s %s -o %s/a.s' % (W, FLAGS, extra, INC, src, d))
 	if r.returncode:
 		print(r.stderr[-1800:])
 		return 1
+	if stackargs:
+		r = sh('python3 %s/stack_args.py %s/a.s %s/a.s' % (TOOLS, d, d))
+		if r.returncode:
+			print(r.stderr[-1800:])
+			return 1
 	sh('python3 %s/svo3_rodata_sections.py %s/a.s' % (TOOLS, d))
 	if os.environ.get('GAME_LOOP', '1') == '1':
 		sh('python3 %s/sound_loop_compat.py --likely %s/a.s %s/b.s' % (TOOLS, d, d))

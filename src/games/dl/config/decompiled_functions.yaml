@@ -8054,6 +8054,317 @@ objects:
     text_end: 0x0048F7E0
     slots:
       - {object: game/npc, section: .game_UpdateNPCState, start: 0x0048F4C0, end: 0x0048F7E0}
+  game/network/ss_poweroff:
+    text_start: 0x00159D00
+    text_end: 0x00159FF8
+    slots:
+      - {object: game/network/ss_poweroff, section: .game_ShutdownPS2, start: 0x00159D00, end: 0x00159DE0}
+      - {object: game/network/ss_poweroff, section: .game_PowerOffThread, start: 0x00159DE0, end: 0x00159EA0}
+      - {object: game/network/ss_poweroff, section: .game_PowerOffHandler, start: 0x00159EA0, end: 0x00159EC0}
+      - {object: game/network/ss_poweroff, section: .game_PreparePowerOff, start: 0x00159EC0, end: 0x00159F78}
+      - {object: game/network/ss_poweroff, section: .game_UndoPowerOff, start: 0x00159F78, end: 0x00159FF8}
+  game/network/nwInit:
+    text_start: 0x0015D818
+    text_end: 0x0015DDE8
+    slots:
+      - {object: game/network/nwInit, section: .game_nwLibInit, start: 0x0015D818, end: 0x0015DA10}
+      - {object: game/network/nwInit, section: .game_nwResetNetErrors, start: 0x0015DA10, end: 0x0015DA28}
+      - {object: game/network/nwInit, section: .game_nwShutdown, start: 0x0015DA28, end: 0x0015DAC8}
+      - {object: game/network/nwInit, section: .game_nwMalloc, start: 0x0015DAC8, end: 0x0015DB08}
+      - {object: game/network/nwInit, section: .game_nwRealloc, start: 0x0015DB08, end: 0x0015DB48}
+      - {object: game/network/nwInit, section: .game_nwFree, start: 0x0015DB48, end: 0x0015DB78}
+      - {object: game/network/nwInit, section: .game_func_0015DB78, start: 0x0015DB78, end: 0x0015DB80}
+      - {object: game/network/nwInit, section: .game_operator.new, start: 0x0015DB80, end: 0x0015DB88}
+      - {object: game/network/nwInit, section: .game___builtin_delete, start: 0x0015DB88, end: 0x0015DBA8}
+      - {object: game/network/nwInit, section: .game_func_0015DBA8, start: 0x0015DBA8, end: 0x0015DBB8}
+      - {object: game/network/nwInit, section: .game_nwInitializeSCERT, start: 0x0015DBB8, end: 0x0015DD78}
+      - {object: game/network/nwInit, section: .game_nwRegisterAll, start: 0x0015DD78, end: 0x0015DDA8}
+      - {object: game/network/nwInit, section: .game_nwInitAudioInfoData, start: 0x0015DDA8, end: 0x0015DDE8}
+  game/network/nwMessages:
+    text_start: 0x0015DDF0
+    text_end: 0x0015E714
+    slots:
+      - {object: game/network/nwMessages, section: .game_nwRegisterMessages, start: 0x0015DDF0, end: 0x0015DFD8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015dfd8, start: 0x0015DFD8, end: 0x0015E038}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e038, start: 0x0015E038, end: 0x0015E098}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e098, start: 0x0015E098, end: 0x0015E0F8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e0f8, start: 0x0015E0F8, end: 0x0015E158}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e158, start: 0x0015E158, end: 0x0015E1B8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e1b8, start: 0x0015E1B8, end: 0x0015E218}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e218, start: 0x0015E218, end: 0x0015E278}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e278, start: 0x0015E278, end: 0x0015E2D8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e2d8, start: 0x0015E2D8, end: 0x0015E338}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e338, start: 0x0015E338, end: 0x0015E3B8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e3b8, start: 0x0015E3B8, end: 0x0015E418}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e418, start: 0x0015E418, end: 0x0015E478}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e478, start: 0x0015E478, end: 0x0015E4D8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e4d8, start: 0x0015E4D8, end: 0x0015E538}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e538, start: 0x0015E538, end: 0x0015E598}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e598, start: 0x0015E598, end: 0x0015E5F8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e5f8, start: 0x0015E5F8, end: 0x0015E658}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e658, start: 0x0015E658, end: 0x0015E6B8}
+      - {object: game/network/nwMessages, section: .game_FUN_0015e6b8, start: 0x0015E6B8, end: 0x0015E714}
+  game/network/nwMGCL:
+    text_start: 0x00161118
+    text_end: 0x0016134C
+    slots:
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Set_MediusWorldID, start: 0x00161118, end: 0x00161128}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Get_MediusWorldID, start: 0x00161128, end: 0x00161138}
+      - {object: game/network/nwMGCL, section: .game_func_00161138, start: 0x00161138, end: 0x00161148}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Set_WorldStatus, start: 0x00161148, end: 0x00161158}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Get_WorldStatus, start: 0x00161158, end: 0x00161168}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Initialize_Module, start: 0x00161168, end: 0x00161238}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Initialize_API, start: 0x00161238, end: 0x00161270}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Connected, start: 0x00161270, end: 0x00161280}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Update, start: 0x00161280, end: 0x001612F8}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Startup, start: 0x001612F8, end: 0x00161310}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_Shutdown, start: 0x00161310, end: 0x00161320}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_AmICurrentHost, start: 0x00161320, end: 0x00161330}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_SetAsCurrentHost, start: 0x00161330, end: 0x00161340}
+      - {object: game/network/nwMGCL, section: .game_nwMGCL_IsConnected, start: 0x00161340, end: 0x0016134C}
+  game/network/nwAudioUtil:
+    text_start: 0x00161350
+    text_end: 0x00161E60
+    slots:
+      - {object: game/network/nwAudioUtil, section: .game_AppInitAudio, start: 0x00161350, end: 0x00161380}
+      - {object: game/network/nwAudioUtil, section: .game_AppAudioEnumerate, start: 0x00161380, end: 0x00161448}
+      - {object: game/network/nwAudioUtil, section: .game_AppAudioOnFrame, start: 0x00161448, end: 0x001614A8}
+      - {object: game/network/nwAudioUtil, section: .game_AppAudioIsHeadsetAttached, start: 0x001614A8, end: 0x001614C0}
+      - {object: game/network/nwAudioUtil, section: .game_AppStartRecording, start: 0x001614C0, end: 0x00161528}
+      - {object: game/network/nwAudioUtil, section: .game_AppStopRecording, start: 0x00161528, end: 0x00161568}
+      - {object: game/network/nwAudioUtil, section: .game_StartPlayback, start: 0x00161568, end: 0x001615C0}
+      - {object: game/network/nwAudioUtil, section: .game_AppShutdownAudio, start: 0x001615C0, end: 0x00161628}
+      - {object: game/network/nwAudioUtil, section: .game_func_00161628, start: 0x00161628, end: 0x00161638}
+      - {object: game/network/nwAudioUtil, section: .game_AudioInput, start: 0x00161638, end: 0x00161690}
+      - {object: game/network/nwAudioUtil, section: .game_AudioOutput, start: 0x00161690, end: 0x00161708}
+      - {object: game/network/nwAudioUtil, section: .game__audioAsyncRequestOp, start: 0x00161708, end: 0x00161778}
+      - {object: game/network/nwAudioUtil, section: .game__voiceGetNextOp, start: 0x00161778, end: 0x001617B0}
+      - {object: game/network/nwAudioUtil, section: .game_intc_voiceReset, start: 0x001617B0, end: 0x00161890}
+      - {object: game/network/nwAudioUtil, section: .game_voiceThread, start: 0x00161890, end: 0x001618B0}
+      - {object: game/network/nwAudioUtil, section: .game_intc_voiceAlarm, start: 0x001618B0, end: 0x00161930}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceGetNextOutputBuffer, start: 0x00161930, end: 0x00161970}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceGetNextInputBuffer, start: 0x00161970, end: 0x001619C0}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceReset, start: 0x001619C0, end: 0x00161A98}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceStart, start: 0x00161A98, end: 0x00161AE8}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceStop, start: 0x00161AE8, end: 0x00161BA0}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceInit, start: 0x00161BA0, end: 0x00161C70}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceShutdown, start: 0x00161C70, end: 0x00161CF0}
+      - {object: game/network/nwAudioUtil, section: .game_VoiceProcess, start: 0x00161CF0, end: 0x00161E60}
+  game/network/nwVoice:
+    text_start: 0x00161E60
+    text_end: 0x00162974
+    slots:
+      - {object: game/network/nwVoice, section: .game_nwVoiceUpdate, start: 0x00161E60, end: 0x001623A8}
+      - {object: game/network/nwVoice, section: .game_nwAudioPlayCallback, start: 0x001623A8, end: 0x00162540}
+      - {object: game/network/nwVoice, section: .game_nwAudioRecordCallback, start: 0x00162540, end: 0x00162698}
+      - {object: game/network/nwVoice, section: .game_nwVoiceSetStreamMediaParams, start: 0x00162698, end: 0x00162720}
+      - {object: game/network/nwVoice, section: .game_nwVoiceFrameInit, start: 0x00162720, end: 0x00162740}
+      - {object: game/network/nwVoice, section: .game_nwVoiceFrameDeInit, start: 0x00162740, end: 0x00162760}
+      - {object: game/network/nwVoice, section: .game_nwVoiceEnableGlobalChat, start: 0x00162760, end: 0x00162840}
+      - {object: game/network/nwVoice, section: .game_nwVoiceIgnore, start: 0x00162840, end: 0x00162868}
+      - {object: game/network/nwVoice, section: .game_nwVoiceIsTalking, start: 0x00162868, end: 0x00162908}
+      - {object: game/network/nwVoice, section: .game_nwVoiceClientLookup, start: 0x00162908, end: 0x00162968}
+      - {object: game/network/nwVoice, section: .game_nwVoiceSetIndexMap, start: 0x00162968, end: 0x00162974}
+  game/network/nellymoser_wrapper:
+    text_start: 0x00162978
+    text_end: 0x001633C0
+    slots:
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsFrameInit, start: 0x00162978, end: 0x00162998}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsFrameDeInit, start: 0x00162998, end: 0x001629A0}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsCreate, start: 0x001629A0, end: 0x00162C50}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsDestroy, start: 0x00162C50, end: 0x00162C98}
+      - {object: game/network/nellymoser_wrapper, section: .game_func_00162C98, start: 0x00162C98, end: 0x00162CA0}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsEncode, start: 0x00162CA0, end: 0x00162D60}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsReadyForMultiDecode, start: 0x00162D60, end: 0x00162DC0}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsMultiDecode, start: 0x00162DC0, end: 0x001630A0}
+      - {object: game/network/nellymoser_wrapper, section: .game_setVad, start: 0x001630A0, end: 0x001630D8}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsAddBlockToBuffer, start: 0x001630D8, end: 0x001631D8}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsMultiDecodeFlush, start: 0x001631D8, end: 0x00163218}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsFindFreeBuffer, start: 0x00163218, end: 0x00163290}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsBufferIsFree, start: 0x00163290, end: 0x00163300}
+      - {object: game/network/nellymoser_wrapper, section: .game_nmsMultiDecodeUpdate, start: 0x00163300, end: 0x00163370}
+      - {object: game/network/nellymoser_wrapper, section: .game_func_00163370, start: 0x00163370, end: 0x001633C0}
+  game/network/nwObjects:
+    text_start: 0x0015E718
+    text_end: 0x00161118
+    slots:
+      - {object: game/network/nwObjects, section: .game_nwGameOverObjectCleanUp, start: 0x0015E718, end: 0x0015E7A8}
+      - {object: game/network/nwObjects, section: .game_nwInitGameObjsArray, start: 0x0015E7A8, end: 0x0015E848}
+      - {object: game/network/nwObjects, section: .game_nwRegisterObjects, start: 0x0015E848, end: 0x0015EEF0}
+      - {object: game/network/nwObjects, section: .game_nwRegisterRemotePlayerCreationCallback, start: 0x0015EEF0, end: 0x0015EEF8}
+      - {object: game/network/nwObjects, section: .game_nwRegisterRemotePlayerDeletionCallback, start: 0x0015EEF8, end: 0x0015EF00}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetPlayerCreationComplete, start: 0x0015EF00, end: 0x0015EF48}
+      - {object: game/network/nwObjects, section: .game_nwPlayerInfoCallback, start: 0x0015EF48, end: 0x0015EF88}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetPlayerDeletionComplete, start: 0x0015EF88, end: 0x0015F018}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetGameSettingsCreationCallback, start: 0x0015F018, end: 0x0015F068}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetGameSettingsUpdateCallback, start: 0x0015F068, end: 0x0015F098}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetGameSettingsDeletionCallback, start: 0x0015F098, end: 0x0015F0D0}
+      - {object: game/network/nwObjects, section: .game_nwReleaseGameSettingsObject, start: 0x0015F0D0, end: 0x0015F110}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetPlayerDataCreationCallback, start: 0x0015F110, end: 0x0015F1D0}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetPlayerDataUpdateCallback, start: 0x0015F1D0, end: 0x0015F228}
+      - {object: game/network/nwObjects, section: .game_nwRemoteNetPlayerDataDeletionCallback, start: 0x0015F228, end: 0x0015F298}
+      - {object: game/network/nwObjects, section: .game_nwCleanUp, start: 0x0015F298, end: 0x0015F2F8}
+      - {object: game/network/nwObjects, section: .game_nwGetTeam, start: 0x0015F2F8, end: 0x0015F368}
+      - {object: game/network/nwObjects, section: .game_nwIsPlayerBlocked, start: 0x0015F368, end: 0x0015F3B8}
+      - {object: game/network/nwObjects, section: .game_nwBlockPlayer, start: 0x0015F3B8, end: 0x0015F3F0}
+      - {object: game/network/nwObjects, section: .game_nwClearBlockedPlayers, start: 0x0015F3F0, end: 0x0015F430}
+      - {object: game/network/nwObjects, section: .game_nwUnblockPlayer, start: 0x0015F430, end: 0x0015F4A0}
+      - {object: game/network/nwObjects, section: .game_nwCreateLocalGame, start: 0x0015F4A0, end: 0x0015FA68}
+      - {object: game/network/nwObjects, section: .game_nwCreateLocalNetPlayer, start: 0x0015FA68, end: 0x0015FE10}
+      - {object: game/network/nwObjects, section: .game_nwPlayerHasHeadSetMessageCallback, start: 0x0015FE10, end: 0x0015FE78}
+      - {object: game/network/nwObjects, section: .game_nwPlayerSetupMessageCallback, start: 0x0015FE78, end: 0x00160068}
+      - {object: game/network/nwObjects, section: .game_nwClientJoinMessageCallback, start: 0x00160068, end: 0x00160788}
+      - {object: game/network/nwObjects, section: .game_nwClientJoinResponseCallback, start: 0x00160788, end: 0x00160870}
+      - {object: game/network/nwObjects, section: .game_nwSetDefaultGameSetupFlags, start: 0x00160870, end: 0x001608D0}
+      - {object: game/network/nwObjects, section: .game_nwSetGameSetupFlagsForGameType, start: 0x001608D0, end: 0x00160A70}
+      - {object: game/network/nwObjects, section: .game_nwSendGameOptionsCallback, start: 0x00160A70, end: 0x00160AC0}
+      - {object: game/network/nwObjects, section: .game_nwGameOptionsMessageCallback, start: 0x00160AC0, end: 0x00160AF8}
+      - {object: game/network/nwObjects, section: .game_InsertPadMsg, start: 0x00160AF8, end: 0x00160FD8}
+      - {object: game/network/nwObjects, section: .game_IncrementActivePadMsg, start: 0x00160FD8, end: 0x00161118}
+  game/network/nw:
+    text_start: 0x00159FF8
+    text_end: 0x0015CB88
+    slots:
+      - {object: game/network/nw, section: .game_nwSetGuiSetBusyCallback, start: 0x00159FF8, end: 0x0015A010}
+      - {object: game/network/nw, section: .game_nwSetGuiRefreshCallback, start: 0x0015A010, end: 0x0015A028}
+      - {object: game/network/nw, section: .game_nwGuiSetBusyCallback, start: 0x0015A028, end: 0x0015A050}
+      - {object: game/network/nw, section: .game_nwGuiRefreshCallback, start: 0x0015A050, end: 0x0015A078}
+      - {object: game/network/nw, section: .game__load_microprogram, start: 0x0015A078, end: 0x0015A170}
+      - {object: game/network/nw, section: .game_nwConnect, start: 0x0015A170, end: 0x0015A538}
+      - {object: game/network/nw, section: .game_nwConnectDebug, start: 0x0015A538, end: 0x0015A750}
+      - {object: game/network/nw, section: .game_nwDisconnect, start: 0x0015A750, end: 0x0015A8B0}
+      - {object: game/network/nw, section: .game_nwJoinDebug, start: 0x0015A8B0, end: 0x0015AA58}
+      - {object: game/network/nw, section: .game_nwJoin, start: 0x0015AA58, end: 0x0015AC30}
+      - {object: game/network/nw, section: .game_nwSyncTime, start: 0x0015AC30, end: 0x0015AD70}
+      - {object: game/network/nw, section: .game_nwFastUpdate, start: 0x0015AD70, end: 0x0015ADA8}
+      - {object: game/network/nw, section: .game_nwUpdate, start: 0x0015ADA8, end: 0x0015B298}
+      - {object: game/network/nw, section: .game_nwLocalConnectCallback, start: 0x0015B298, end: 0x0015B2A0}
+      - {object: game/network/nw, section: .game_nwLocalDisconnectCallback, start: 0x0015B2A0, end: 0x0015B2B8}
+      - {object: game/network/nw, section: .game_nwRemoteConnectCallback, start: 0x0015B2B8, end: 0x0015B2C0}
+      - {object: game/network/nw, section: .game_nwRemoteDisconnectConnectCallback, start: 0x0015B2C0, end: 0x0015B2C8}
+      - {object: game/network/nw, section: .game_nwLocalJoinCallback, start: 0x0015B2C8, end: 0x0015B370}
+      - {object: game/network/nw, section: .game_nwLeaveGame, start: 0x0015B370, end: 0x0015B498}
+      - {object: game/network/nw, section: .game_nwPostJoin, start: 0x0015B498, end: 0x0015B548}
+      - {object: game/network/nw, section: .game_nwSetMediusErrorCode, start: 0x0015B548, end: 0x0015B558}
+      - {object: game/network/nw, section: .game_nwGetLastMediusError, start: 0x0015B558, end: 0x0015B568}
+      - {object: game/network/nw, section: .game_nwForcePlayerReportNextUpdate, start: 0x0015B568, end: 0x0015B578}
+      - {object: game/network/nw, section: .game_nwSendPlayerReport, start: 0x0015B578, end: 0x0015B670}
+      - {object: game/network/nw, section: .game_nwInitializeWorldReportFromGameInfo, start: 0x0015B670, end: 0x0015B7E0}
+      - {object: game/network/nw, section: .game_nwSetWorldReportGamestatsFromGame, start: 0x0015B7E0, end: 0x0015B808}
+      - {object: game/network/nw, section: .game_nwUpdateWorldReportFromGame, start: 0x0015B808, end: 0x0015B848}
+      - {object: game/network/nw, section: .game_nwInitializeWorldReportForNewGame, start: 0x0015B848, end: 0x0015B960}
+      - {object: game/network/nw, section: .game_nwForceWorldReportNextUpdate, start: 0x0015B960, end: 0x0015B970}
+      - {object: game/network/nw, section: .game_nwSendWorldReport, start: 0x0015B970, end: 0x0015BA20}
+      - {object: game/network/nw, section: .game_nwUpdateLadderStats, start: 0x0015BA20, end: 0x0015BBF8}
+      - {object: game/network/nw, section: .game_nwVoiceOnlyUpdate, start: 0x0015BBF8, end: 0x0015BC58}
+      - {object: game/network/nw, section: .game_nwUpdateLadderStatsCallback, start: 0x0015BC58, end: 0x0015BC70}
+      - {object: game/network/nw, section: .game_nwAccountUpdateStats, start: 0x0015BC70, end: 0x0015BED0}
+      - {object: game/network/nw, section: .game_nwAccountUpdateStatsCallback, start: 0x0015BED0, end: 0x0015BEE8}
+      - {object: game/network/nw, section: .game_nwGetLadderStats, start: 0x0015BEE8, end: 0x0015C018}
+      - {object: game/network/nw, section: .game_nwGetLadderStatsCallback, start: 0x0015C018, end: 0x0015C0F8}
+      - {object: game/network/nw, section: .game_nwUpdateClanStats, start: 0x0015C0F8, end: 0x0015C2C0}
+      - {object: game/network/nw, section: .game_func_0015C2C0, start: 0x0015C2C0, end: 0x0015C2D8}
+      - {object: game/network/nw, section: .game_FUN_0015c2d8, start: 0x0015C2D8, end: 0x0015C6B0}
+      - {object: game/network/nw, section: .game_nwSMChangeCallback, start: 0x0015C6B0, end: 0x0015C6E8}
+      - {object: game/network/nw, section: .game_nwGetUniqueId, start: 0x0015C6E8, end: 0x0015C718}
+      - {object: game/network/nw, section: .game_func_0015C718, start: 0x0015C718, end: 0x0015C728}
+      - {object: game/network/nw, section: .game_nwSetGetPlayerTypeCallback, start: 0x0015C728, end: 0x0015C730}
+      - {object: game/network/nw, section: .game_nwResetMyReportIntervalTimers, start: 0x0015C730, end: 0x0015C748}
+      - {object: game/network/nw, section: .game_nwGetGleamingTheCubeClientIndex, start: 0x0015C748, end: 0x0015C750}
+      - {object: game/network/nw, section: .game_nwEnableGleamingTheCube, start: 0x0015C750, end: 0x0015C760}
+      - {object: game/network/nw, section: .game_nwDisableGleamingTheCube, start: 0x0015C760, end: 0x0015C770}
+      - {object: game/network/nw, section: .game_nwIsGleamingTheCubeEnabled, start: 0x0015C770, end: 0x0015C778}
+      - {object: game/network/nw, section: .game_nwSystemMessageCallback, start: 0x0015C778, end: 0x0015C818}
+      - {object: game/network/nw, section: .game_nwGotSystemMessage, start: 0x0015C818, end: 0x0015C828}
+      - {object: game/network/nw, section: .game_nwSMQueuePush, start: 0x0015C828, end: 0x0015C978}
+      - {object: game/network/nw, section: .game_nwSMQueuePop, start: 0x0015C978, end: 0x0015CAF8}
+      - {object: game/network/nw, section: .game_nwGetMyIpCallback, start: 0x0015CAF8, end: 0x0015CB10}
+      - {object: game/network/nw, section: .game_nwSetIgnoreListData, start: 0x0015CB10, end: 0x0015CB28}
+      - {object: game/network/nw, section: .game_nwIsIgnored, start: 0x0015CB28, end: 0x0015CB88}
+  game/network/nwMediusCallbacks:
+    text_start: 0x0015CB88
+    text_end: 0x0015D818
+    slots:
+      - {object: game/network/nwMediusCallbacks, section: .game_nwAccountCreateCallback, start: 0x0015CB88, end: 0x0015CBB0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwAccountDeleteCallback, start: 0x0015CBB0, end: 0x0015CBD8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwAccountGetIDCallback, start: 0x0015CBD8, end: 0x0015CC00}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwAccountLoginCallback, start: 0x0015CC00, end: 0x0015CC28}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwAccountLogoutCallback, start: 0x0015CC28, end: 0x0015CC50}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwBuddyAddBuddyCallback, start: 0x0015CC50, end: 0x0015CC78}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwBuddyGetBuddyListCallback, start: 0x0015CC78, end: 0x0015CCA0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwBuddyRemoveBuddyCallback, start: 0x0015CCA0, end: 0x0015CCC8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanByNameCallback, start: 0x0015CCC8, end: 0x0015CCF0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanByIDCallback, start: 0x0015CCF0, end: 0x0015CD18}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanCreateClanCallback, start: 0x0015CD18, end: 0x0015CD40}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanDisbandClanCallback, start: 0x0015CD40, end: 0x0015CD68}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanTransferClanLeadershipCallback, start: 0x0015CD68, end: 0x0015CD90}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanUpdateClanTagCallback, start: 0x0015CD90, end: 0x0015CDB8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetAllMessagesCallback, start: 0x0015CDB8, end: 0x0015CDE0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetClanInfoCallback, start: 0x0015CDE0, end: 0x0015CE08}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetChallengeListCallback, start: 0x0015CE08, end: 0x0015CE30}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetChallengeHistoryListCallback, start: 0x0015CE30, end: 0x0015CE58}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetInvitesCallback, start: 0x0015CE58, end: 0x0015CE80}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetMembersCallback, start: 0x0015CE80, end: 0x0015CEA8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetMyMessagesCallback, start: 0x0015CEA8, end: 0x0015CED0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetSentInvitesCallback, start: 0x0015CED0, end: 0x0015CEF8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanGetLadderListCallback, start: 0x0015CEF8, end: 0x0015CF20}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanInvitePlayerCallback, start: 0x0015CF20, end: 0x0015CF48}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanInviteResponseCallback, start: 0x0015CF48, end: 0x0015CF70}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanInviteRevokeCallback, start: 0x0015CF70, end: 0x0015CF98}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanLadderPositionCallback, start: 0x0015CF98, end: 0x0015CFC0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanRemovePlayerCallback, start: 0x0015CFC0, end: 0x0015CFE8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanSendMessageCallback, start: 0x0015CFE8, end: 0x0015D010}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanSendChallengeCallback, start: 0x0015D010, end: 0x0015D038}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanRevokeChallengeCallback, start: 0x0015D038, end: 0x0015D060}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanRespondToChallengeCallback, start: 0x0015D060, end: 0x0015D088}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanModifyMessageCallback, start: 0x0015D088, end: 0x0015D0B0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwClanDeleteMessageCallback, start: 0x0015D0B0, end: 0x0015D0D8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameAcquireGameInfoCallback, start: 0x0015D0D8, end: 0x0015D100}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameAcquireGamePlayersCallback, start: 0x0015D100, end: 0x0015D128}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameJoinCallback, start: 0x0015D128, end: 0x0015D150}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameListClearFilterCallback, start: 0x0015D150, end: 0x0015D178}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameListGetGameListCallback, start: 0x0015D178, end: 0x0015D1A0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameListSetFilterCallback, start: 0x0015D1A0, end: 0x0015D1C8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameRefreshGameInfoCallback, start: 0x0015D1C8, end: 0x0015D1F0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwGameRefreshGamePlayersCallback, start: 0x0015D1F0, end: 0x0015D218}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwIgnoreListAddToIgnoreListCallback, start: 0x0015D218, end: 0x0015D240}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwIgnoreListGetIgnoreListCallback, start: 0x0015D240, end: 0x0015D268}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwIgnoreListRemoveFromIgnoreListCallback, start: 0x0015D268, end: 0x0015D290}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwLadderGetLadderListCallback, start: 0x0015D290, end: 0x0015D2B8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwLocationQueryLocationsCallback, start: 0x0015D2B8, end: 0x0015D2E0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwPlayerGetPlayerInfoCallback, start: 0x0015D2E0, end: 0x0015D308}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwPlayerFindPlayerCallback, start: 0x0015D308, end: 0x0015D330}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomClearRoomFilterCallback, start: 0x0015D330, end: 0x0015D358}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomCreateCallback, start: 0x0015D358, end: 0x0015D380}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomGetInfoCallback, start: 0x0015D380, end: 0x0015D3A8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomJoinCallback, start: 0x0015D3A8, end: 0x0015D3D0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomRefreshPlayerListCallback, start: 0x0015D3D0, end: 0x0015D3F8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomRefreshRoomListCallback, start: 0x0015D3F8, end: 0x0015D420}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwRoomSetRoomFilterCallback, start: 0x0015D420, end: 0x0015D448}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwSessionBeginCallback, start: 0x0015D448, end: 0x0015D470}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwSessionEndCallback, start: 0x0015D470, end: 0x0015D498}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwUtilChatToggleCallback, start: 0x0015D498, end: 0x0015D4C0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwSessionGetUniversesCallback, start: 0x0015D4C0, end: 0x0015D4E8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwSessionGetUniverseNewsCallback, start: 0x0015D4E8, end: 0x0015D510}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwUtilFilterCallback, start: 0x0015D510, end: 0x0015D538}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwUtilRefreshAnnouncementListCallback, start: 0x0015D538, end: 0x0015D560}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwUtilGetPolicyCallback, start: 0x0015D560, end: 0x0015D588}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwFileCreateCallback, start: 0x0015D588, end: 0x0015D5B0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwFileUploadCallback, start: 0x0015D5B0, end: 0x0015D5D8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwFileCloseCallback, start: 0x0015D5D8, end: 0x0015D600}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwFileDownloadCallback, start: 0x0015D600, end: 0x0015D628}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwFileListCallback, start: 0x0015D628, end: 0x0015D650}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwBinaryMsgCallback, start: 0x0015D650, end: 0x0015D678}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwChatCallback, start: 0x0015D678, end: 0x0015D6A0}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwErrorMessageCallback, start: 0x0015D6A0, end: 0x0015D6C8}
+      - {object: game/network/nwMediusCallbacks, section: .game_nwReassignWorldIDCallback, start: 0x0015D6C8, end: 0x0015D700}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d700, start: 0x0015D700, end: 0x0015D728}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d728, start: 0x0015D728, end: 0x0015D750}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d750, start: 0x0015D750, end: 0x0015D778}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d778, start: 0x0015D778, end: 0x0015D7A0}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7a0, start: 0x0015D7A0, end: 0x0015D7C8}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7c8, start: 0x0015D7C8, end: 0x0015D7F0}
+      - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7f0, start: 0x0015D7F0, end: 0x0015D818}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
@@ -11675,6 +11986,9 @@ rodata:
       - {object: game/partupd, function: UpdatePart_089, section: .game_UpdatePart_089.rodata, start: 0x003D1140, end: 0x003D115C}
   asm/build/core.data/091E80.rodata:
     slots:
+      - {object: game/network/ss_poweroff, function: PowerOffThread, section: .game_PowerOffThread.rodata, start: 0x001A4CD0, end: 0x001A4CEC}
+      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
+      - {object: game/network/nellymoser_wrapper, function: nmsCreate, section: .game_nmsCreate.rodata, start: 0x001A4D70, end: 0x001A4E74}
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}
       - {object: sdk/graph/libgraph, function: sceGsExecStoreImage, section: .graph_sceGsExecStoreImage.rodata, start: 0x00194D40, end: 0x00194E2C}
       - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}

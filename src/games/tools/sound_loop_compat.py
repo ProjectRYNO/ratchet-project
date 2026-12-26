@@ -73,8 +73,12 @@ def single_word(op, args, small_symbols=()):
         return (op == 'addu' and -32768 <= n <= 32767) or (op == 'subu' and -32768 <= -n <= 32767)
     if GAME_MODE and op == 'j' and a == ['$31']:
         return True
-    if GAME_MODE and op == 'li' and len(a) == 2 and reg(a[0]) is not None and number(a[1]) is not None and -32768 <= number(a[1]) <= 65535:
-        return True
+    if GAME_MODE and op == 'li' and len(a) == 2 and reg(a[0]) is not None and number(a[1]) is not None:
+        n = number(a[1])
+        if -32768 <= n <= 65535:
+            return True
+        if (n & 0xFFFF) == 0 and -32768 <= (n >> 16) <= 65535:
+            return True
     if GAME_MODE and op in {'sll', 'srl', 'sra', 'dsll', 'dsrl', 'dsra', 'negu', 'not', 'daddu', 'dsubu', 'mult', 'lui'}:
         return True
     if GAME_MODE and op in {'lqc2', 'sqc2'}:
