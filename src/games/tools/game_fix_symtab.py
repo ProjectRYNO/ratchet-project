@@ -77,7 +77,7 @@ R_MIPS_HI16, R_MIPS_LO16 = 5, 6
 
 def retail_words(fn):
     """Retail words of split function FN (as game_symbols.py reads them, .byte lines included)."""
-    paths = glob.glob('code/asm/nonmatchings/game/*/%s.s' % fn) or glob.glob('code/asm/matchings/game/*/%s.s' % fn)
+    paths = glob.glob('code/asm/nonmatchings/game/**/%s.s' % fn, recursive=True) or glob.glob('code/asm/matchings/game/**/%s.s' % fn, recursive=True)
     if not paths:
         return None
     text = open(paths[0]).read().split('endlabel')[0]
