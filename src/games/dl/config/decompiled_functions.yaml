@@ -8098,6 +8098,132 @@ objects:
     slots:
       - {object: game/gui/memoryManagement, section: .game_Free___dupe2, start: 0x004EED78, end: 0x004EED98}
       - {object: game/gui/memoryManagement, section: .game_func_004EED98, start: 0x004EED98, end: 0x004EEDC8}
+  game/movie/audiodec:
+    text_start: 0x004EF6D0
+    text_end: 0x004F0228
+    slots:
+      - {object: game/movie/audiodec, section: .game_audioDecCreate, start: 0x004EF6D0, end: 0x004EF768}
+      - {object: game/movie/audiodec, section: .game_audioDecDelete, start: 0x004EF768, end: 0x004EF788}
+      - {object: game/movie/audiodec, section: .game_func_004EF788, start: 0x004EF788, end: 0x004EF790}
+      - {object: game/movie/audiodec, section: .game_audioDecStart, start: 0x004EF790, end: 0x004EF830}
+      - {object: game/movie/audiodec, section: .game_audioDecReset, start: 0x004EF830, end: 0x004EF878}
+      - {object: game/movie/audiodec, section: .game_audioDecBeginPut, start: 0x004EF878, end: 0x004EF948}
+      - {object: game/movie/audiodec, section: .game_audioDecEndPut, start: 0x004EF948, end: 0x004EFA08}
+      - {object: game/movie/audiodec, section: .game_audioDecIsPreset, start: 0x004EFA08, end: 0x004EFA68}
+      - {object: game/movie/audiodec, section: .game_audioDecSend, start: 0x004EFA68, end: 0x004EFAD0}
+      - {object: game/movie/audiodec, section: .game_iopGetArea, start: 0x004EFAD0, end: 0x004EFB90}
+      - {object: game/movie/audiodec, section: .game_sendToIOP2area, start: 0x004EFB90, end: 0x004EFD08}
+      - {object: game/movie/audiodec, section: .game_sendToIOP, start: 0x004EFD08, end: 0x004EFD88}
+      - {object: game/movie/audiodec, section: .game_sendToSPU, start: 0x004EFD88, end: 0x004EFE28}
+      - {object: game/movie/audiodec, section: .game_sendPCM, start: 0x004EFE28, end: 0x004EFFB0}
+      - {object: game/movie/audiodec, section: .game_sendADPCM, start: 0x004EFFB0, end: 0x004F0220}
+      - {object: game/movie/audiodec, section: .game_sendSPDIF, start: 0x004F0220, end: 0x004F0228}
+  game/movie/disp:
+    text_start: 0x004F0228
+    text_end: 0x004F0660
+    slots:
+      - {object: game/movie/disp, section: .game_setImageTag, start: 0x004F0228, end: 0x004F03D0}
+      - {object: game/movie/disp, section: .game_vblankHandler, start: 0x004F03D0, end: 0x004F05C0}
+      - {object: game/movie/disp, section: .game_handler_endimage, start: 0x004F05C0, end: 0x004F0600}
+      - {object: game/movie/disp, section: .game_startDisplay, start: 0x004F0600, end: 0x004F0650}
+      - {object: game/movie/disp, section: .game_endDisplay, start: 0x004F0650, end: 0x004F0660}
+  game/movie/movie:
+    text_start: 0x004EEEB0
+    text_end: 0x004EF6CC
+    slots:
+      - {object: game/movie/movie, section: .game_movie, start: 0x004EEEB0, end: 0x004EF078}
+      - {object: game/movie/movie, section: .game_readMpeg, start: 0x004EF078, end: 0x004EF3E0}
+      - {object: game/movie/movie, section: .game_switchThread, start: 0x004EF3E0, end: 0x004EF408}
+      - {object: game/movie/movie, section: .game_isAudioOK, start: 0x004EF408, end: 0x004EF430}
+      - {object: game/movie/movie, section: .game_initAll, start: 0x004EF430, end: 0x004EF608}
+      - {object: game/movie/movie, section: .game_termAll, start: 0x004EF608, end: 0x004EF6A0}
+      - {object: game/movie/movie, section: .game_ErrMessage, start: 0x004EF6A0, end: 0x004EF6A8}
+      - {object: game/movie/movie, section: .game_proceedAudio, start: 0x004EF6A8, end: 0x004EF6CC}
+  game/movie/read:
+    text_start: 0x004F0660
+    text_end: 0x004F0978
+    slots:
+      - {object: game/movie/read, section: .game_videoCallback, start: 0x004F0660, end: 0x004F0778}
+      - {object: game/movie/read, section: .game_pcmCallback, start: 0x004F0778, end: 0x004F0848}
+      - {object: game/movie/read, section: .game_copy2area, start: 0x004F0848, end: 0x004F0978}
+  game/movie/readbuf:
+    text_start: 0x004F0978
+    text_end: 0x004F0A6C
+    slots:
+      - {object: game/movie/readbuf, section: .game_readBufCreate, start: 0x004F0978, end: 0x004F0990}
+      - {object: game/movie/readbuf, section: .game_readBufDelete, start: 0x004F0990, end: 0x004F0998}
+      - {object: game/movie/readbuf, section: .game_readBufBeginPut, start: 0x004F0998, end: 0x004F09C8}
+      - {object: game/movie/readbuf, section: .game_readBufEndPut, start: 0x004F09C8, end: 0x004F0A08}
+      - {object: game/movie/readbuf, section: .game_readBufBeginGet, start: 0x004F0A08, end: 0x004F0A48}
+      - {object: game/movie/readbuf, section: .game_readBufEndGet, start: 0x004F0A48, end: 0x004F0A6C}
+  game/movie/strfile:
+    text_start: 0x004F0A70
+    text_end: 0x004F0B9C
+    slots:
+      - {object: game/movie/strfile, section: .game_strFileOpen, start: 0x004F0A70, end: 0x004F0A88}
+      - {object: game/movie/strfile, section: .game_strFileClose, start: 0x004F0A88, end: 0x004F0AB0}
+      - {object: game/movie/strfile, section: .game_strFileRead, start: 0x004F0AB0, end: 0x004F0B9C}
+  game/movie/vibuf:
+    text_start: 0x004F0BA0
+    text_end: 0x004F1AE4
+    slots:
+      - {object: game/movie/vibuf, section: .game_getFIFOindex, start: 0x004F0BA0, end: 0x004F0BE8}
+      - {object: game/movie/vibuf, section: .game_setD3_CHCR___dupe2, start: 0x004F0BE8, end: 0x004F0C58}
+      - {object: game/movie/vibuf, section: .game_setD4_CHCR___dupe3, start: 0x004F0C58, end: 0x004F0CC8}
+      - {object: game/movie/vibuf, section: .game_scTag2, start: 0x004F0CC8, end: 0x004F0CF0}
+      - {object: game/movie/vibuf, section: .game_viBufCreate, start: 0x004F0CF0, end: 0x004F0D68}
+      - {object: game/movie/vibuf, section: .game_viBufReset, start: 0x004F0D68, end: 0x004F0EC8}
+      - {object: game/movie/vibuf, section: .game_viBufBeginPut, start: 0x004F0EC8, end: 0x004F0FB8}
+      - {object: game/movie/vibuf, section: .game_viBufEndPut, start: 0x004F0FB8, end: 0x004F1010}
+      - {object: game/movie/vibuf, section: .game_viBufAddDMA, start: 0x004F1010, end: 0x004F11F8}
+      - {object: game/movie/vibuf, section: .game_viBufStopDMA, start: 0x004F11F8, end: 0x004F1308}
+      - {object: game/movie/vibuf, section: .game_viBufRestartDMA, start: 0x004F1308, end: 0x004F1618}
+      - {object: game/movie/vibuf, section: .game_viBufDelete, start: 0x004F1618, end: 0x004F1670}
+      - {object: game/movie/vibuf, section: .game_viBufCount, start: 0x004F1670, end: 0x004F16C0}
+      - {object: game/movie/vibuf, section: .game_viBufFlush, start: 0x004F16C0, end: 0x004F1718}
+      - {object: game/movie/vibuf, section: .game_viBufModifyPts, start: 0x004F1718, end: 0x004F1848}
+      - {object: game/movie/vibuf, section: .game_viBufPutTs, start: 0x004F1848, end: 0x004F1950}
+      - {object: game/movie/vibuf, section: .game_viBufGetTs, start: 0x004F1950, end: 0x004F1AE4}
+  game/movie/videodec:
+    text_start: 0x004F1AE8
+    text_end: 0x004F2268
+    slots:
+      - {object: game/movie/videodec, section: .game_videoDecCreate, start: 0x004F1AE8, end: 0x004F1BE8}
+      - {object: game/movie/videodec, section: .game_func_004F1BE8, start: 0x004F1BE8, end: 0x004F1BF0}
+      - {object: game/movie/videodec, section: .game_videoDecSetStream, start: 0x004F1BF0, end: 0x004F1C10}
+      - {object: game/movie/videodec, section: .game_videoDecBeginPut, start: 0x004F1C10, end: 0x004F1C30}
+      - {object: game/movie/videodec, section: .game_videoDecEndPut, start: 0x004F1C30, end: 0x004F1C50}
+      - {object: game/movie/videodec, section: .game_videoDecReset, start: 0x004F1C50, end: 0x004F1C58}
+      - {object: game/movie/videodec, section: .game_videoDecDelete, start: 0x004F1C58, end: 0x004F1C90}
+      - {object: game/movie/videodec, section: .game_videoDecAbort, start: 0x004F1C90, end: 0x004F1CA0}
+      - {object: game/movie/videodec, section: .game_videoDecGetState, start: 0x004F1CA0, end: 0x004F1CA8}
+      - {object: game/movie/videodec, section: .game_videoDecSetState, start: 0x004F1CA8, end: 0x004F1CB8}
+      - {object: game/movie/videodec, section: .game_videoDecPutTs, start: 0x004F1CB8, end: 0x004F1CF8}
+      - {object: game/movie/videodec, section: .game_videoDecBeginPut___dupe2, start: 0x004F1CF8, end: 0x004F1D18}
+      - {object: game/movie/videodec, section: .game_func_004F1D18, start: 0x004F1D18, end: 0x004F1D20}
+      - {object: game/movie/videodec, section: .game_videoDecFlush, start: 0x004F1D20, end: 0x004F1DF0}
+      - {object: game/movie/videodec, section: .game_videoDecIsFlushed, start: 0x004F1DF0, end: 0x004F1E38}
+      - {object: game/movie/videodec, section: .game_videoDecMain, start: 0x004F1E38, end: 0x004F1EA0}
+      - {object: game/movie/videodec, section: .game_decBs0, start: 0x004F1EA0, end: 0x004F2048}
+      - {object: game/movie/videodec, section: .game_mpegError, start: 0x004F2048, end: 0x004F2070}
+      - {object: game/movie/videodec, section: .game_mpegNodata, start: 0x004F2070, end: 0x004F20A0}
+      - {object: game/movie/videodec, section: .game_mpegStopDMA, start: 0x004F20A0, end: 0x004F20C8}
+      - {object: game/movie/videodec, section: .game_mpegRestartDMA, start: 0x004F20C8, end: 0x004F20F0}
+      - {object: game/movie/videodec, section: .game_mpegTS, start: 0x004F20F0, end: 0x004F2138}
+      - {object: game/movie/videodec, section: .game_cpy2area, start: 0x004F2138, end: 0x004F2268}
+  game/movie/vobuf:
+    text_start: 0x004F2268
+    text_end: 0x004F2430
+    slots:
+      - {object: game/movie/vobuf, section: .game_voBufCreate, start: 0x004F2268, end: 0x004F22C0}
+      - {object: game/movie/vobuf, section: .game_voBufDelete, start: 0x004F22C0, end: 0x004F22C8}
+      - {object: game/movie/vobuf, section: .game_voBufReset, start: 0x004F22C8, end: 0x004F22D8}
+      - {object: game/movie/vobuf, section: .game_voBufIsFull, start: 0x004F22D8, end: 0x004F22F0}
+      - {object: game/movie/vobuf, section: .game_voBufIncCount, start: 0x004F22F0, end: 0x004F2360}
+      - {object: game/movie/vobuf, section: .game_voBufGetData, start: 0x004F2360, end: 0x004F23A0}
+      - {object: game/movie/vobuf, section: .game_voBufIsEmpty, start: 0x004F23A0, end: 0x004F23B0}
+      - {object: game/movie/vobuf, section: .game_voBufGetTag, start: 0x004F23B0, end: 0x004F2410}
+      - {object: game/movie/vobuf, section: .game_voBufDecCount, start: 0x004F2410, end: 0x004F2430}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

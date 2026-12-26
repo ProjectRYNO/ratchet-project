@@ -1,13 +1,46 @@
 #include "common.h"
+#include "game_section.h"
+#include "movie.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufCreate);
+GAME_SECTION(readBufCreate) void readBufCreate(ReadBuf *b)
+{
+	b->size = sizeof(b->data);
+	b->put = 0;
+	b->count = 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufDelete);
+GAME_SECTION(readBufDelete) void readBufDelete(ReadBuf *b)
+{
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufBeginPut);
+GAME_SECTION(readBufBeginPut) int readBufBeginPut(ReadBuf *b, unsigned char **ptr)
+{
+	int size = b->size - b->count;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufEndPut);
+	if (size != 0) *ptr = b->data + b->put;
+	return size;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufBeginGet);
+GAME_SECTION(readBufEndPut) int readBufEndPut(ReadBuf *b, int size)
+{
+	int size_ok = b->size - b->count;
+	if (size < size_ok) size_ok = size;
+	b->put = (b->put + size_ok) % b->size;
+	b->count += size_ok;
+	return size_ok;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/movie/readbuf", readBufEndGet);
+GAME_SECTION(readBufBeginGet) int readBufBeginGet(ReadBuf *b, unsigned char **ptr)
+{
+	if (b->count != 0)
+		*ptr = b->data + ((b->put - b->count + b->size) % b->size);
+	return b->count;
+}
+
+GAME_SECTION(readBufEndGet) int readBufEndGet(ReadBuf *b, int size)
+{
+	int size_ok = b->count;
+	if (size < size_ok) size_ok = size;
+	b->count -= size_ok;
+	return size_ok;
+}
