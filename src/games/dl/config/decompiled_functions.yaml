@@ -734,6 +734,15 @@ functions:
   Help_Update: 0x0045D168
   SetPalMode: 0x00448350
   SetupUVMatrix: 0x00446C88
+  GetPathPoint: 0x00495518
+  UpdateSkyShellMatrix: 0x004DEBA0
+  TransitionSpace_DrawMobyPlanet: 0x004F5E48
+  UpdateNPCState: 0x0048F4C0
+  MB_TrackMoby_OneFrame_Vel: 0x00478568
+  PostEffects_SandStorm_Init_Globals: 0x004F8228
+  InitSnowParticles: 0x0046FD40
+  MB_TrackMoby_OneFrame: 0x00478018
+  mode_sceneUnInit: 0x004E5C10
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -8012,6 +8021,16 @@ objects:
       - {object: game/fpsmode, section: .game_FPSCam_Reset, start: 0x00457D08, end: 0x00457ED8}
       - {object: game/fpsmode, section: .game_func_00457ED8, start: 0x00457ED8, end: 0x00457EF0}
       - {object: game/fpsmode, section: .game_FPSCam_HandleExtension, start: 0x00457EF0, end: 0x00458654}
+  game/snow_c:
+    text_start: 0x0046FD40
+    text_end: 0x00470090
+    slots:
+      - {object: game/snow_c, section: .game_InitSnowParticles, start: 0x0046FD40, end: 0x00470090}
+  game/npc:
+    text_start: 0x0048F4C0
+    text_end: 0x0048F7E0
+    slots:
+      - {object: game/npc, section: .game_UpdateNPCState, start: 0x0048F4C0, end: 0x0048F7E0}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390

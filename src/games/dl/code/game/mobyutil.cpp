@@ -2576,9 +2576,304 @@ GAME_SECTION(MB_getTrackVars) void *MB_getTrackVars(MobyInstance *pMoby)
 	return v->trVars;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_TrackMoby_OneFrame);
+/* a copy of the one in guber/Hero.cpp, which includes mobyutil.h, so the struct cannot move to that header yet */
+struct TrackVars { // 0x40
+	/* 0x00 */ vec4f rot;
+	/* 0x10 */ vec4 disp;
+	/* 0x20 */ vec4f oldTrackRot;
+	/* 0x30 */ mtx3 *oldMtx;
+	/* 0x34 */ int pad2[2];
+	/* 0x3c */ int flags;
+};
+int MB_TrackMoby_OneFrame(MobyInstance *pMoby, MobyInstance *pTrack, vec4 oldPos, vec4f &oldRot, vec4 &newPos, vec4f &newRot) __asm__("MB_TrackMoby_OneFrame");
+int MB_TrackMoby_OneFrame_Vel(MobyInstance *pMoby, MobyInstance *pTrack, vec4 &pos, vec4 &vel) __asm__("MB_TrackMoby_OneFrame_Vel");
+#define trkSinCos(angle, vf15) ({ s128 lanes_; __asm__("mfc1 %0, %1" : "=r"(lanes_) : "f"(angle)); __asm__("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes_) : "vf15"); __asm__("vcallms 0xc60\n\tqmfc2.i %0, $vf15" : "=r"(lanes_), "=h"(vf15) : "h"(vf15) : "vf15", "lo"); lanes_; })
+/* trkSinCos: sin and cos of an angle by the VU0 microprogram at 0xc60, in the low two words */
+static inline float trkLowFloat(s128 v)
+{
+	float r;
+	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
+	return r;
+}
+static inline s128 trkQuadFloats(float lo, float hi)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
+	return pair;
+}
+static inline s128 trkZAndZero(float z)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
+	return pair;
+}
+#define trkJoin(xy, zw) ({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
+static inline s128 trkAddXyz(s128 a, s128 b)
+{
+	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 trkSubXyz(s128 a, s128 b)
+{
+	__asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 trkTurnSelf(s128 v, const s128 *m)
+{
+	int acc;
+	__asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(m[0]), "j"(v));
+	__asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(m[1]), "j"(v));
+	__asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(m[2]), "j"(v));
+	__asm__("vmaddw.xyzw %0, $vf0, %0w" : "+j"(v) : "l"(acc));
+	return v;
+}
+static inline s128 trkLowPair(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pextlw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
+	return r;
+}
+static inline s128 trkHighPair(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pextuw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
+	return r;
+}
+static inline s128 trkLowerPair(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pcpyld %0, %2, %1" : "=r"(r) : "r"(lo), "r"(hi));
+	return r;
+}
+static inline s128 trkUpperPair(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pcpyud %0, %2, %1" : "=r"(r) : "r"(hi), "r"(lo));
+	return r;
+}
+static inline void trkTranspose(s128 *out, const s128 *in)
+{
+	s128 a = in[0], b = in[1], c = in[2], d = in[3];
+	s128 ab, cd, ab2, cd2;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_TrackMoby_OneFrame_Vel);
+	cd = trkLowPair(d, c);
+	ab = trkLowPair(b, a);
+	cd2 = trkHighPair(d, c);
+	ab2 = trkHighPair(b, a);
+	out[0] = trkLowerPair(cd, ab);
+	out[1] = trkUpperPair(cd, ab);
+	out[2] = trkLowerPair(cd2, ab2);
+	out[3] = trkUpperPair(cd2, ab2);
+}
+static inline s128 trkRow(float x, float y, float z)
+{
+	return trkJoin(trkQuadFloats(x, y), trkZAndZero(z));
+}
+/* the rotation rows of x, y and z angles */
+static inline void trkEulerBasis(s128 *m, const float *angle)
+{
+	float sc[2];
+	int vf15;
+	float sx, cx, sy, cy, sz, cz, sxsy, cxsy;
+	s128 lanes;
+
+	lanes = trkSinCos(angle[0], vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sx = sc[0];
+	cx = sc[1];
+	lanes = trkSinCos(angle[1], vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sy = sc[0];
+	cy = sc[1];
+	lanes = trkSinCos(angle[2], vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sz = sc[0];
+	cz = sc[1];
+	sxsy = sx * sy;
+	cxsy = cx * sy;
+	m[0] = trkJoin(trkQuadFloats(cy * cz, cy * sz), trkZAndZero(-sy));
+	m[1] = trkJoin(trkQuadFloats(cz * sxsy - cx * sz, cx * cz + sxsy * sz), trkZAndZero(cy * sx));
+	m[2] = trkJoin(trkQuadFloats(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), trkZAndZero(cx * cy));
+}
+/* the same rows from three angle values */
+static inline void trkEulerValues(s128 *m, float x, float y, float z)
+{
+	float sc[2];
+	int vf15;
+	float sx, cx, sy, cy, sz, cz, sxsy, cxsy;
+	s128 lanes;
+
+	lanes = trkSinCos(x, vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sx = sc[0];
+	cx = sc[1];
+	lanes = trkSinCos(y, vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sy = sc[0];
+	cy = sc[1];
+	lanes = trkSinCos(z, vf15);
+	sc[0] = trkLowFloat(lanes);
+	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sz = sc[0];
+	cz = sc[1];
+	sxsy = sx * sy;
+	cxsy = cx * sy;
+	m[0] = trkRow(cy * cz, cy * sz, -sy);
+	m[1] = trkRow(cz * sxsy - cx * sz, cx * cz + sxsy * sz, cy * sx);
+	m[2] = trkRow(cxsy * cz + sx * sz, -cz * sx + cxsy * sz, cx * cy);
+}
+static inline s128 trkTurn(s128 v, const s128 *m)
+{
+	s128 r;
+	int acc;
+	__asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(m[0]), "j"(v));
+	__asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(m[1]), "j"(v));
+	__asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(m[2]), "j"(v));
+	__asm__("vmaddw.xyzw %0, $vf0, %2w" : "=&j"(r) : "l"(acc), "j"(v));
+	return r;
+}
+#define trkTurn4Row(v, x, y, z, w, acc) ({ s128 r_; __asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v)); __asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v)); __asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(z), "j"(v)); __asm__("vmaddw.xyzw %0, %2, %3w" : "=j"(r_) : "l"(acc), "j"(w), "j"(v)); r_; })
+/* trkTurn4Row: v by the rows x, y, z and w */
+/* the last matrix row, (0, 0, 0, 1), as a GPR value */
+static inline s128 trkAxisW()
+{
+	s128 v;
+	__asm__("qmfc2 %0, $vf0" : "=r"(v));
+	return v;
+}
+/* vf0 is (0, 0, 0, 1), the last row of a matrix */
+register s128 trkVf0 __asm__("vf0");
+/* the same row as a value: inside a function the compiler copies vf0 to another register */
+static inline s128 trkUnitRow()
+{
+	register s128 unit __asm__("vf0");
+	return unit;
+}
+static inline void trkCopyRows(s128 *out, const s128 *in)
+{
+	s128 w = trkAxisW();
+
+	out[0] = in[0];
+	out[1] = in[1];
+	out[2] = in[2];
+	out[3] = w;
+}
+static inline void trkMultiply(s128 *out, const s128 *a, const s128 *b)
+{
+	int acc;
+	s128 x = b[0], y = b[1], z = b[2], w = b[3];
+	s128 a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3];
+
+	out[0] = trkTurn4Row(a0, x, y, z, w, acc);
+	out[1] = trkTurn4Row(a1, x, y, z, w, acc);
+	out[2] = trkTurn4Row(a2, x, y, z, w, acc);
+	out[3] = trkTurn4Row(a3, x, y, z, w, acc);
+}
+static inline void trkTakeFrom(s128 *p, s128 v)
+{
+	*p = trkSubXyz(*p, v);
+}
+static inline void trkAddTo(s128 *p, s128 v)
+{
+	*p = trkAddXyz(*p, v);
+}
+/* pos in the frame the track moby carries; m gets the frame's rows */
+static inline void trkMovePoint(s128 *out, s128 *m, const TrackVars *trVars, const MobyInstance *pTrack, s128 pos)
+{
+	s128 p;
+
+	trkEulerBasis(m, &trVars->rot.x);
+	m[3] = trkVf0;
+	trkAddTo(&pos, trVars->disp.v);
+	*out = pos;
+	trkTakeFrom(&pos, pTrack->pos.v);
+	*out = pos;
+	if (trVars->flags & 2) {
+		s128 inverse[4];
+		s128 tilt[4];
+
+		trkEulerBasis(tilt, &trVars->oldTrackRot.x);
+		tilt[3] = trkVf0;
+		trkCopyRows(inverse, tilt);
+		trkTranspose(inverse, inverse);
+		*out = trkTurn(pos, inverse);
+		*out = trkTurn(*out, (const s128 *)&pTrack->rMtx);
+	} else {
+		p = pos;
+		p = trkTurnSelf(p, m);
+		*out = p;
+	}
+	pos = pTrack->pos.v;
+	p = trkAddXyz(*out, pos);
+	*out = p;
+}
+/* Moves a position and a set of angles by the track moby's frame (its displacement and turn since the last frame).
+   Without track vars it copies them unchanged. Returns whether there were any. */
+GAME_SECTION(MB_TrackMoby_OneFrame) int MB_TrackMoby_OneFrame(MobyInstance *pMoby, MobyInstance *pTrack, vec4 oldPos, vec4f &oldRot, vec4 &newPos, vec4f &newRot)
+{
+	TrackVars *trVars = (TrackVars *)MB_getTrackVars(pTrack);
+	s128 m[4];
+
+	if (trVars == 0) {
+		newPos.v = oldPos.v;
+		*(s128 *)&newRot = *(s128 *)&oldRot;
+		return 0;
+	}
+	trkMovePoint(&newPos.v, m, trVars, pTrack, oldPos.v);
+	{
+		s128 turned[4];
+
+		trkEulerValues(turned, oldRot.x, oldRot.y, oldRot.z);
+		turned[3] = trkVf0;
+		trkMultiply(turned, turned, m);
+		DecomposeMtx4ToAng(*(mtx4 *)turned, newRot);
+	}
+	return 1;
+}
+
+/* Writes how far the track moby's frame (its displacement and turn since the last frame) moves pos. Writes zero and
+   returns 0 when the moby has no track vars. */
+GAME_SECTION(MB_TrackMoby_OneFrame_Vel) int MB_TrackMoby_OneFrame_Vel(MobyInstance *pMoby, MobyInstance *pTrack, vec4 &pos, vec4 &vel)
+{
+	TrackVars *trVars = (TrackVars *)MB_getTrackVars(pTrack);
+	s128 rotMat[4];
+	s128 newPos;
+
+	if (trVars == 0) {
+		vel.v = 0;
+		return 0;
+	}
+	trkEulerBasis(rotMat, &trVars->rot.x);
+	rotMat[3] = trkVf0;
+	newPos = trkAddXyz(pos.v, trVars->disp.v);
+	newPos = trkSubXyz(newPos, pTrack->pos.v);
+	if (trVars->flags & 2) {
+		s128 invMtx[4];
+		s128 oldMtx[4];
+
+		trkEulerBasis(invMtx, &trVars->oldTrackRot.x);
+		invMtx[3] = trkUnitRow();
+		oldMtx[0] = invMtx[0];
+		oldMtx[1] = invMtx[1];
+		oldMtx[2] = invMtx[2];
+		oldMtx[3] = trkVf0;
+		trkTranspose(invMtx, invMtx);
+		newPos = trkTurnSelf(newPos, invMtx);
+		newPos = trkTurnSelf(newPos, (s128 *)&pTrack->rMtx);
+	} else {
+		newPos = trkTurnSelf(newPos, rotMat);
+	}
+	newPos = trkAddXyz(newPos, pTrack->pos.v);
+	vel.v = trkSubXyz(newPos, pos.v);
+	return 1;
+}
 
 JUNK_ASM(func_004788E8,
 	"\taddiu $29, $29, 0xd0\n"

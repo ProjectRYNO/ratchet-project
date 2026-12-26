@@ -891,7 +891,6 @@ JUNK_ASM(func_00448EA0,
 	"\tswc1 $f1, 0x0($6)\n"
 	"\tnop\n");
 
-struct st_t { float s; float t; };
 void CalcWorldSpaceUV(vec4 vec, st_t &st) __asm__("CalcWorldSpaceUV");
 /* Not byte-exact yet: 40 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(CalcWorldSpaceUV) void CalcWorldSpaceUV(vec4 vec, st_t &st)

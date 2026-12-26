@@ -1,3 +1,5 @@
+// GAME_EXTRA_FLAGS: -ffast-math
+/* retail path code was built with -ffast-math (OpenRAC cflags; GetPathPoint fits its slot only with it) */
 #include "common.h"
 #include "game_section.h"
 #include "path.h"
@@ -28,7 +30,130 @@ GAME_SECTION(StepPathNode) int StepPathNode(Path *path, int node, int step, int 
 	return node;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/path", GetPathPoint);
+static inline float gppLaneW(s128 v)
+{
+	float r;
+	s128 a, b;
+	__asm__("lwc1 %0, 12+%3" : "=f"(r), "=r"(a), "=r"(b) : "m*r"(v));
+	return r;
+}
+#define gppNodeLen(path, node) gppLaneW(((vec4 *)(path))[(node) + 1].v)
+static inline s128 gppSubXyz(s128 a, s128 b)
+{
+	__asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 gppAddXyz(s128 a, s128 b)
+{
+	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 gppOnes()
+{
+	s128 v;
+	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(v));
+	return v;
+}
+static inline s128 gppMul(s128 a, s128 b)
+{
+	s128 product;
+	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
+	return product;
+}
+static inline s128 gppSumLoXyz(s128 v, s128 weight)
+{
+	s128 sum;
+	int acc;
+	__asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v));
+	__asm__("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight), "j"(v), "l"(acc));
+	return sum;
+}
+/* one source line, like retail's macro: debug line labels between these instructions change the assembler's VU0 hazard padding */
+#define gppResizeBegin(v, length, squared, r, out, sum, q) { s128 scale_; int word_; r = *(v); __asm__("mfc1 %0, %1" : "=r"(word_) : "f"(length)); __asm__("qmtc2.ni %1, %0" : "=j"(scale_) : "r"(word_)); out = r; sum = squared; __asm__("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale_), "j"(sum)); }
+/* v scaled to a length; a zero vector stays zero */
+static inline s128 gppResizeAt(const s128 *v, float length)
+{
+	s128 out, r, sum;
+	s128 saved[2];
+	int bits, q;
+
+	gppResizeBegin(v, length, gppSumLoXyz(gppMul(out, out), gppOnes()), r, out, sum, q);
+	saved[0] = sum;
+	__asm__("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sum));
+	if (bits) {
+		__asm__("vwaitq" : : "h"(q));
+		__asm__("vmulq.xyz %0, %0, Q" : "=j"(out), "=h"(q) : "0"(r));
+	} else {
+		__asm__("vsub.xyz %0, $vf0, $vf0" : "+j"(out));
+	}
+	return out;
+}
+GAME_SECTION(GetPathPoint) int GetPathPoint(Path *path, vec4 &out, int &segment, float &offset, float distance, int wrap)
+{
+	int passedEnd = 0;
+	int direction = 1;
+	int node;
+	float old;
+	int next;
+	int here;
+	int there;
+	s128 from;
+	s128 step;
+
+	if (distance < 0.0f) {
+		distance = -distance;
+		direction = -1;
+	}
+	node = segment;
+	while (distance != 0.0f) {
+		if (node == path->nNodes - 1 && !wrap) {
+			break;
+		}
+		next = direction == 1 ? gppNodeLen(path, node) < offset + distance : offset < distance;
+		old = offset;
+		if (next) {
+			next = node + direction;
+			if (next >= path->nNodes || next < 0) {
+				next = (next + path->nNodes) % path->nNodes;
+			}
+			if (direction == 1) {
+				distance -= gppNodeLen(path, segment) - old;
+				offset = 0.0f;
+				distance = distance < offset ? offset : distance;
+			} else {
+				distance -= old;
+				offset = gppNodeLen(path, next);
+			}
+			if ((direction == 1 && segment == path->nNodes - 1) || (direction == -1 && segment == 0)) {
+				passedEnd = 1;
+			}
+			segment = next;
+		} else {
+			offset = direction == 1 ? old + distance : old - distance;
+			distance = 0.0f;
+		}
+		node = segment;
+	}
+	out.v = ((vec4 *)path)[node + 1].v;
+	if (segment == path->nNodes - 1 && !wrap) {
+		if (direction == -1) {
+			segment = 0;
+			out.v = ((vec4 *)path)[1].v;
+			offset = 0.0f;
+		}
+		return 1;
+	}
+	here = segment;
+	there = here + 1;
+	if (there >= path->nNodes) {
+		there %= path->nNodes;
+	}
+	from = ((vec4 *)path)[here + 1].v;
+	step = gppSubXyz(((vec4 *)path)[there + 1].v, from);
+	step = gppResizeAt(&step, offset);
+	out.v = gppAddXyz(out.v, step);
+	return passedEnd;
+}
 
 /* Nonzero when a and b are within thresh of each other in z. Retail returns int and
    narrows it into a u8 (andi 0xff); a bool here compiles to sltu or no mask at all. */

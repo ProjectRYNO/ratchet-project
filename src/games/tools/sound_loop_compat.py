@@ -31,6 +31,8 @@ LIKELY_BRANCHES = {'beql', 'bnel', 'beqzl', 'bnezl', 'bgezl', 'bltzl', 'bgtzl', 
 
 GAME_MODE = False
 
+MEMORY_OPS = {'lb', 'lbu', 'lh', 'lhu', 'lw', 'lwu', 'ld', 'sb', 'sh', 'sw', 'sd', 'lwc1', 'swc1', 'l.s', 's.s'}
+
 def single_word(op, args, small_symbols=()):
     a = [x.strip() for x in args.split(',')] if args else []
     if op in {'lb', 'lbu', 'lh', 'lhu', 'lw', 'lwu', 'ld', 'sb', 'sh', 'sw', 'sd'} or (GAME_MODE and op in {'lq', 'sq'}):
@@ -103,6 +105,9 @@ def branch_word(op, args):
 def adapt(source, likely=False):
     # The pinned GNU assembler uses -G8. Only sized externs without offsets
     # can be proven to expand to a single GP-relative memory instruction.
+    extern_small = {name for name, size in re.findall(
+        r'^\s*\.extern\s+([A-Za-z_.$][\w.$]*)\s*,\s*(\d+)\s*$', source, re.M)
+        if 0 < int(size) <= 8}
     small_symbols = {name for name, size in re.findall(
         r'^\s*\.extern\s+([A-Za-z_.$][\w.$]*)\s*,\s*(\d+)\s*$', source, re.M)
         if 0 < int(size) <= 8}
@@ -180,6 +185,12 @@ def adapt(source, likely=False):
             if GAME_MODE and (instr in BRANCHES or instr in LIKELY_BRANCHES):
                 # in reorder mode the assembler appends a delay nop (it does not fill the slot)
                 count += 1 + int(mode)
+                continue
+            if GAME_MODE and mode and instr in MEMORY_OPS and operands.split(',')[-1].strip() in extern_small:
+                # The compiler writes its .extern lines after the code, so in macro mode the SN assembler
+                # has not seen the size yet and expands the access to lui + the access (mode_sceneUnInit).
+                # Only the delay slots of nomacro blocks become gp-relative.
+                count += 2
                 continue
             if not single_word(instr, operands, small_symbols):
                 reason = f'unsupported instruction/directive {instr}'

@@ -139,4 +139,9 @@ struct GifLoad { // 0x10
 	/* 0xe */ short tloc;
 };
 
+typedef struct st {
+	/* 0x00 */ float s;
+	/* 0x04 */ float t;
+} st_t;
+
 #endif

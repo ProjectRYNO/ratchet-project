@@ -1,7 +1,11 @@
+// GAME_EXTRA_FLAGS: -G16
+/* retail posteffects was built with -G16 (OpenRAC cflags): 16-byte globals count as $gp data when GCC fills delay slots */
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
 #include "gameglobals.h"
+#include "draw.h"
+#include "snow_c.h"
 
 
 extern int *vu1_bufPtr __asm__("vu1_bufPtr");
@@ -27,20 +31,68 @@ int PE_GetEnvironmentType() __asm__("PE_GetEnvironmentType");
 
 void *MobyGetInterface(int, int) __asm__("MobyGetInterface");
 void ComposeCameraMatrix() __asm__("ComposeCameraMatrix");
-void InitSnowParticles() __asm__("InitSnowParticles");
 void PE_UpdateEnvEffectsForCameraWarp(void *camera) __asm__("PE_UpdateEnvEffectsForCameraWarp");
 
-struct PESandStorm {
-	/* 0x00 */ char unk00[0x50];
-	/* 0x50 */ int iNumDistanceBlurs;
-	/* 0x54 */ char unk54[3];
-	/* 0x57 */ unsigned char cDepthOfFieldA;
-	/* 0x58 */ char unk58[0xa];
-	/* 0x62 */ signed char iFullScreenBlurLayerPlacement;
-	/* 0x63 */ char unk63[5];
-	/* 0x68 */ unsigned char sandTexture[8];
+struct SandStormParms_t { // 0x124
+	/* 0x000 */ float fWindMinScale[3];
+	/* 0x00c */ float fWindMaxScale[3];
+	/* 0x018 */ char bWindBidirectional[4];
+	/* 0x01c */ float fWindNormalizeSpeed;
+	/* 0x020 */ float fWindChangeAccel;
+	/* 0x024 */ float fWindChangeDecel;
+	/* 0x028 */ float fWindChangeMaxRate;
+	/* 0x02c */ short int iWindChangeMinTime;
+	/* 0x02e */ short int iWindChangeMaxTime;
+	/* 0x030 */ float fMaxCameraMove;
+	/* 0x034 */ float fCameraMoveScale[2];
+	/* 0x03c */ float fMaxCameraRotateMove;
+	/* 0x040 */ float fCameraRotateMoveScale[2];
+	/* 0x048 */ float fMaxCameraRotateRoll;
+	/* 0x04c */ float fCameraRotateRollScale;
+	/* 0x050 */ int iNumDistanceBlurs;
+	/* 0x054 */ unsigned char cDepthOfFieldR;
+	/* 0x055 */ unsigned char cDepthOfFieldG;
+	/* 0x056 */ unsigned char cDepthOfFieldB;
+	/* 0x057 */ unsigned char cDepthOfFieldA;
+	/* 0x058 */ float fDepthOfFieldWaver;
+	/* 0x05c */ float fDepthOfFieldWaverDecay;
+	/* 0x060 */ short int iDepthOfFieldWaverTimer;
+	/* 0x062 */ signed char iFullScreenBlurLayerPlacement;
+	/* 0x063 */ unsigned char cFullScreenBlurR;
+	/* 0x064 */ unsigned char cFullScreenBlurG;
+	/* 0x065 */ unsigned char cFullScreenBlurB;
+	/* 0x066 */ unsigned char cFullScreenBlurA;
+	/* 0x067 */ char bFullScreenBlurAdditive;
+	/* 0x068 */ unsigned char sandTexture[2];
+	/* 0x06c */ float fTexReps[2][3];
+	/* 0x084 */ float fMinTexReps[2];
+	/* 0x08c */ char bLayerAdditive[2];
+	/* 0x08e */ char bLayerUseDestAlpha[2];
+	/* 0x090 */ int iLayerColor[2];
+	/* 0x098 */ float fLayerScrollRate[2][3];
+	/* 0x0b0 */ float fLayerScrollScaleMult[2][3];
+	/* 0x0c8 */ float fSubLayerScrollMult[2][2];
+	/* 0x0d8 */ float fLayerZoomFadeStart[2];
+	/* 0x0e0 */ float fLayerZoomFadeEnd[2];
+	/* 0x0e8 */ float fSkewFactor[2];
+	/* 0x0f0 */ short int iLightningMinTime;
+	/* 0x0f2 */ short int iLightningMaxTime;
+	/* 0x0f4 */ short int iLightningFullEffectDelayMinTime;
+	/* 0x0f6 */ short int iLightningFullEffectDelayMaxTime;
+	/* 0x0f8 */ float fLightningReflashChance;
+	/* 0x0fc */ short int iLightningFullEffectReflashMinTime;
+	/* 0x0fe */ short int iLightningFullEffectReflashMaxTime;
+	/* 0x100 */ short int iPartDensity;
+	/* 0x104 */ float fPartFarDist;
+	/* 0x108 */ int iPartColor;
+	/* 0x10c */ float fPartMotionFade;
+	/* 0x110 */ float fPartRadius;
+	/* 0x114 */ float fPartFallSpeed;
+	/* 0x118 */ float fPartFlurryAmplitude;
+	/* 0x11c */ float fPartFlurryPeriod;
+	/* 0x120 */ int iDoorwayClipPlane;
 };
-PESandStorm *PE_pSandStorm __asm__("PE_pSandStorm") GAME_GP_DATA = 0;
+SandStormParms_t *PE_pSandStorm __asm__("PE_pSandStorm") GAME_GP_DATA = 0;
 unsigned char PE_bHeroOutdoors __asm__("PE_bHeroOutdoors") GAME_GP_DATA = 0;
 int g_iDofPalette __asm__("D_220A1C") GAME_GP_DATA = 0;
 extern int g_SandStormApplySize __asm__("g_SandStormApplySize");
@@ -114,7 +166,7 @@ void PostEffects_BloomApply_new() __asm__("PostEffects_BloomApply_new");
 extern unsigned long g_DofCreateB_new[] __asm__("g_DofCreateB_new");
 extern int g_DofCreateSizeB_new __asm__("g_DofCreateSizeB_new");
 int g_RegEngResident __asm__("g_RegEngResident") GAME_GP_DATA = 0;
-extern unsigned short regeng_mpg_tag[8] __asm__("D_118150");
+extern unsigned short regeng_mpg_tag[] __asm__("D_118150");
 extern char regeng_mpg[] __asm__("D_118160");
 /* VU addresses: ints so that each address loads as one la */
 extern int regeng_vu_addr __asm__("D_3E80");
@@ -702,7 +754,120 @@ GAME_SECTION(PostEffects_SandStorm_Init_Apply) void PostEffects_SandStorm_Init_A
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_Init_Globals);
+/* the sandstorm's globals; one-element arrays, as retail reads them: their stores stay in source order */
+extern st_t PE_sandStormTexSize[2] __asm__("D_221F88");
+extern float PE_fSandStormZoom[2] __asm__("D_221F98");
+extern float PE_fSandStormLastZoom[2] __asm__("D_221FA0");
+extern float PE_fSandStormTexRoll[1] __asm__("D_221FA8");
+extern int PE_iSandStormLastUpdateTime[1] __asm__("D_221FB4");
+extern int PE_iSandStormLastWindUpdateTime[1] __asm__("PE_iSandStormLastWindUpdateTime");
+extern float PE_fSandStormOneOverNormalWindSpeed[1] __asm__("D_221FBC");
+extern float PE_fSandStormWindChangeSpeed[1] __asm__("D_221FC0");
+extern int PE_iSandStormNextWindChangeTime[1] __asm__("PE_iSandStormNextWindChangeTime");
+extern int PE_iSandStormLightningNextTime[1] __asm__("D_221FCC");
+extern int PE_iSandStormLightningNextFullEffectTime[1] __asm__("PE_iSandStormLightningNextFullEffectTime");
+extern int PE_iSandStormLightningNextCloudEffectOnlyTime[1] __asm__("D_221FD4");
+extern int PE_iSandStormLightningUpdateTime[1] __asm__("D_221FD8");
+extern int PE_iSandStormLightningActive[1] __asm__("D_221FDC");
+extern st_t PE_sandStormScroll[2][2] __asm__("D_328E90");
+extern st_t PE_stSandStormHeatWaverCornerOfs[4] __asm__("D_328EB0");
+extern vec4 PE_vSandStormCurrWindDir __asm__("D_221F50");
+extern vec4 PE_vSandStormTargetWindDir __asm__("D_221F60");
+extern EffectTex EffectTexs[128] __asm__("EffectTexs");
+extern "C" int rand();
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
+static inline float pssRandUnit()
+{
+	return ((rand() >> 16) & 0x7fff) * (1.0f / 32768.0f);
+}
+static inline s128 pssQuadFloats(float lo, float hi)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
+	return pair;
+}
+#define pssJoin(xy, zw) ({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
+/* pssJoin: xy in the low and zw in the high doubleword */
+static inline s128 pssSetW(s128 v, s128 other)
+{
+	__asm__("vmove.w %0, %1" : "+j"(v) : "j"(other));
+	return v;
+}
+static inline u64 pssPairFloats(float lo, float hi)
+{
+	u64 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
+	return pair;
+}
+#define pssLoadW(value) ({ u64 zw_; int w_; s128 v_; __asm__("lw %0, %2\n\tdsll32 %1, %0, 0" : "=r"(w_), "=r"(zw_) : "m"(value)); __asm__("pcpyld %0, %1, $0" : "=r"(v_) : "r"(zw_)); v_; })
+/* pssLoadW: a word in the w lane of an otherwise zero quadword */
+/* the four bytes of a color as floats, red in x */
+static inline s128 pssColorQuad(int color)
+{
+	int a = (color >> 24) & 0xff, b = (color >> 16) & 0xff, g = (color >> 8) & 0xff, r = color & 0xff;
+	s128 xy = pssQuadFloats(r, g);
+	u64 zw = pssPairFloats(b, a);
+
+	return pssJoin(xy, zw);
+}
+/* Takes the scroll layers, the timers, the wind and the particle settings of the level's sandstorm over into the globals. */
+GAME_SECTION(PostEffects_SandStorm_Init_Globals) void PostEffects_SandStorm_Init_Globals()
+{
+	float r;
+	int iLayer, iSubLayer, iCorner;
+
+	for (iLayer = 0; iLayer < 2; iLayer++) {
+		if (PE_pSandStorm->sandTexture[iLayer] != 0) {
+			PE_sandStormTexSize[iLayer].s = 1 << EffectTexs[PE_pSandStorm->sandTexture[iLayer]].uLog;
+			PE_sandStormTexSize[iLayer].t = 1 << EffectTexs[PE_pSandStorm->sandTexture[iLayer]].vLog;
+		} else {
+			PE_sandStormTexSize[iLayer].t = PE_sandStormTexSize[iLayer].s = 1.0f;
+		}
+		for (iSubLayer = 0; iSubLayer < 2; iSubLayer++) {
+			PE_sandStormScroll[iLayer][iSubLayer].s = pssRandUnit();
+			PE_sandStormScroll[iLayer][iSubLayer].t = pssRandUnit();
+			r = pssRandUnit();
+			PE_fSandStormZoom[iLayer] = r;
+			PE_fSandStormLastZoom[iLayer] = r;
+		}
+	}
+	PE_fSandStormTexRoll[0] = pssRandUnit();
+	PE_vSandStormTargetWindDir.v = PE_vSandStormCurrWindDir.v;
+	PE_iSandStormLastWindUpdateTime[0] = 0;
+	PE_fSandStormWindChangeSpeed[0] = 0;
+	PE_iSandStormNextWindChangeTime[0] = 0;
+	for (iCorner = 0; iCorner < 4; iCorner++) {
+		PE_stSandStormHeatWaverCornerOfs[iCorner].s = 0.0f;
+		PE_stSandStormHeatWaverCornerOfs[iCorner].t = 0.0f;
+	}
+	PE_iSandStormLastUpdateTime[0] = 0;
+	PE_fSandStormOneOverNormalWindSpeed[0] = 1.0f / PE_pSandStorm->fWindNormalizeSpeed;
+	PE_iSandStormLastWindUpdateTime[0] = 0;
+	PE_iSandStormNextWindChangeTime[0] = 0;
+	if (PE_pSandStorm->iLightningMaxTime != 0) {
+		PE_iSandStormLightningNextTime[0] = MB_randRangeInt(PE_pSandStorm->iLightningMinTime, PE_pSandStorm->iLightningMaxTime);
+		PE_iSandStormLightningNextFullEffectTime[0] = MB_randRangeInt(PE_pSandStorm->iLightningFullEffectDelayMinTime, PE_pSandStorm->iLightningFullEffectDelayMaxTime);
+		PE_iSandStormLightningNextCloudEffectOnlyTime[0] = MB_randRangeInt(PE_pSandStorm->iLightningMinTime, PE_pSandStorm->iLightningMaxTime);
+	} else {
+		PE_iSandStormLightningNextTime[0] = 0;
+		PE_iSandStormLightningNextFullEffectTime[0] = 0;
+		PE_iSandStormLightningNextCloudEffectOnlyTime[0] = 0;
+	}
+	PE_iSandStormLightningUpdateTime[0] = 0;
+	PE_iSandStormLightningActive[0] = 0;
+	ComposeCameraMatrix();
+	InitSnowParticles();
+	snow.rate = PE_pSandStorm->iPartDensity;
+	snow.frustum.v = pssSetW(snow.frustum.v, pssLoadW(PE_pSandStorm->fPartFarDist));
+	snow.RGBA.v = pssColorQuad(PE_pSandStorm->iPartColor);
+	snow.motion_fade = PE_pSandStorm->fPartMotionFade;
+	snow.flake_radius = PE_pSandStorm->fPartRadius;
+	snow.descent_speed = PE_pSandStorm->fPartFallSpeed;
+	snow.flurry_amplitude = PE_pSandStorm->fPartFlurryAmplitude;
+	snow.flurry_period = PE_pSandStorm->fPartFlurryPeriod;
+}
 
 JUNK_ASM(func_004F8600,
 	"\taddiu $29, $29, 0x90\n"

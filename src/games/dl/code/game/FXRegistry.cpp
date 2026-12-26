@@ -415,11 +415,6 @@ JUNK_ASM(func_0044DD98,
 	"\taddiu $29, $29, 0x70\n"
 	"\tnop\n");
 
-typedef struct st {
-	/* 0x00 */ float s;
-	/* 0x04 */ float t;
-} st_t;
-
 static inline s128 vecMul3Test(s128 v, s128 other)
 {
 	VU0_OP("vmul.xyz %0, %0, %1" : "+j"(v) : "j"(other));
