@@ -11,6 +11,12 @@
 #include "tables.h"
 #include "guber/LevelBox.h"
 #include "guber/RemoteHero.h"
+#include "guber/Hero.h"
+#include "mobyfunc.h"
+#include "wad.h"
+#include "lights.h"
+#include "tfragfunc.h"
+#include "partfunc.h"
 struct FXRegistrySystemInternal;
 
 
@@ -457,7 +463,409 @@ GAME_SECTION(Transition_UnloadSounds) void Transition_UnloadSounds()
 	snd_ResolveBankXREFS();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/transition", Transition_LoadWad);
+extern unsigned char LevelFogR __asm__("LevelFogR");
+extern unsigned char LevelFogG __asm__("LevelFogG");
+extern unsigned char LevelFogB __asm__("LevelFogB");
+extern float LevelFogNearDist __asm__("LevelFogNearDist");
+extern float LevelFogFarDist __asm__("LevelFogFarDist");
+extern float LevelFogNearIntensity __asm__("LevelFogNearIntensity");
+extern float LevelFogFarIntensity __asm__("LevelFogFarIntensity");
+void SetBackgroundColor(int, int, int) __asm__("SetBackgroundColor");
+void Transition_LoadWad(bool bNeedShip_, bool bNeedRatchet_) __asm__("Transition_LoadWad");
+extern Hero *g_Hero[10] __asm__("g_Hero");
+extern float ScreenFade[1] __asm__("ScreenFade");
+extern float ScreenFlash[1] __asm__("ScreenFlash");
+void InitMemSlots() __asm__("InitMemSlots");
+void ResetLevelData() __asm__("ResetLevelData");
+extern int GSbase __asm__("GSbase");
+extern int GSloc __asm__("GSloc");
+extern unsigned char MobyClassLookup[] __asm__("MobyClassLookup");
+extern short MobyClassRef[] __asm__("MobyClassRef");
+extern s128 MobyTexLookup[] __asm__("MobyTexLookup");
+extern unsigned int MobyMipDists[] __asm__("MobyMipDists");
+void InitViewContext() __asm__("InitViewContext");
+void VU1_initChain() __asm__("VU1_initChain");
+void AbortMissionLoad() __asm__("AbortMissionLoad");
+extern wadinfo g_wad __asm__("D_001C2040");
+void ParsePermGsRam(void *gsram, int normal_tex_cnt, int stash_tex_cnt, int *parse_data) __asm__("ParsePermGsRam");
+/* proto: TfragTexCnt and TfragTexLocs, which retail reaches from TfragCnt and Blocks */
+extern int TfragTexCnt __asm__("D_221D08");
+extern int TfragTexLocs[] __asm__("D_323A80");
+extern int MobyTexCnt __asm__("MobyTexCnt");
+extern int MobyTexLocs[] __asm__("MobyTexLocs");
+void ParseSky(char *data) __asm__("ParseSky");
+extern unsigned long ChromeGsRegs[] __asm__("D_00241CE0");
+extern int MobyClassIndex __asm__("MobyClassIndex");
+void ParseMoby(char *data, short *tex_defs, char *tex_refs, int oClass) __asm__("ParseMoby");
+void ParseTfrag(char *data, short *tex_defs) __asm__("ParseTfrag");
+void ParseParticleTexs(int *part_defs, char *tex_base, int *tex_defs, int tex_cnt) __asm__("ParseParticleTexs");
+extern char *EffectTexBase __asm__("EffectTexBase");
+void ParseEffectTexs(int *, int) __asm__("ParseEffectTexs");
+extern PointLight PointLights[] __asm__("PointLights");
+extern PL_Data PointLightData[] __asm__("PointLightData");
+void FastMemZero16(void *, int) __asm__("FastMemZero16");
+void FastMemCopy16(void *, void *, int) __asm__("FastMemCopy16");
+/* the default directional lights the scene starts from */
+extern DirLight DefaultDirLights[16] __asm__("D_328850");
+extern MobyInstance *MobyInstances __asm__("MobyInstances");
+void InitMobyInstance(MobyInstance *, int, int) __asm__("InitMobyInstance");
+/* the w the spawn positions load with */
+extern float TransitionSpawnW[] __asm__("D_220984");
+void SetMobyLights(moby *, int, int, int, int) __asm__("SetMobyLights");
+extern MobyInstance *MobyInstancePermEnd __asm__("MobyInstancePermEnd");
+extern MobyInstance *MobyInstanceEnd __asm__("MobyInstanceEnd");
+extern int MobyVarsBlockCnt __asm__("MobyVarsBlockCnt");
+extern char *MobyVars __asm__("MobyVars");
+void *SetupMobyVars(int, void *) __asm__("SetupMobyVars");
+int g_TransitionGameplaySize __asm__("D_220958") GAME_GP_DATA = 0;
+extern PartInstance *PartInstances __asm__("PartInstances");
+/* the particle slots in use (retail reaches it from modeStack) */
+extern unsigned char PartUsedBits[] __asm__("D_2700C0");
+extern unsigned short *g_pLightCuboids __asm__("g_pLightCuboids");
+extern int g_LightCuboidCnt __asm__("D_2213B4");
+extern void *g_pLightCuboidMats __asm__("g_pLightCuboidMats");
+extern float TfragDrawDist __asm__("D_221D30");
+extern int MobyVarListSize __asm__("D_221434");
+extern int PartClipDist __asm__("PartClipDist");
+
+typedef struct trTexDef {
+	/* 0x00 */ int offset;
+	/* 0x04 */ unsigned short width;
+	/* 0x06 */ unsigned short height;
+	/* 0x08 */ int pad[2];
+} trTexDef_t;
+typedef struct trClassDef {
+	/* 0x00 */ int offset;
+	/* 0x04 */ int oClass;
+	/* 0x08 */ int linked;
+	/* 0x0c */ int pad;
+	/* 0x10 */ int texRefs[4];
+} trClassDef_t;
+typedef struct trSpawn {
+	/* 0x00 */ int oClass;
+	/* 0x04 */ float x;
+	/* 0x08 */ float y;
+	/* 0x0c */ float z;
+	/* 0x10 */ float rot[3];
+	/* 0x1c */ float scale;
+	/* 0x20 */ int lights;
+	/* 0x24 */ int color;
+} trSpawn_t;
+typedef struct trFog {
+	/* 0x00 */ int backR;
+	/* 0x04 */ int backG;
+	/* 0x08 */ int backB;
+	/* 0x0c */ int fogR;
+	/* 0x10 */ int fogG;
+	/* 0x14 */ int fogB;
+	/* 0x18 */ float nearDist;
+	/* 0x1c */ float farDist;
+	/* 0x20 */ float nearIntensity;
+	/* 0x24 */ float farIntensity;
+} trFog_t;
+
+static inline void tlwKeepAlive()
+{
+	if (g_gameType == 1) {
+		VoiceProcess();
+		nwUpdate();
+	}
+}
+#define TLW_PAIR_CONST(loWord, hiWord) __extension__({ s128 pair_; int hi_, lo_; \
+	__asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %0, %1" : "=r"(hi_), "=r"(lo_), "=r"(pair_) : "i"(hiWord), "i"(loWord)); \
+	pair_; })
+#define TLW_JOIN(xy, zw) __extension__({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
+#define TLW_LOAD_PAIR(lo, hi) __extension__({ s128 pair_; int hi_, lo_; \
+	__asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); \
+	pair_; })
+static inline s128 tlwSetXyz(s128 v, s128 xyz)
+{
+	__asm__("vmove.xyz %0, %1" : "+j"(v) : "j"(xyz));
+	return v;
+}
+static inline s128 tlwQuadFloats(float lo, float hi)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
+	return pair;
+}
+static inline s128 tlwZAndZero(float z)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
+	return pair;
+}
+static inline float tlwVecX(s128 v)
+{
+	float r;
+	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
+	return r;
+}
+#define TLW_CALL_C60(angle, vf15) __extension__({ s128 lanes_; \
+	__asm__("mfc1 %0, %1" : "=r"(lanes_) : "f"(angle)); \
+	__asm__("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes_) : "vf15"); \
+	__asm__("vcallms 0xC60\n\tqmfc2.i %0, $vf15" : "=r"(lanes_), "=h"(vf15) : "h"(vf15) : "vf15", "lo"); \
+	lanes_; })
+static inline void tlwLanesXy(s128 lanes, float *pair)
+{
+	s128 y;
+	pair[0] = tlwVecX(lanes);
+	__asm__("prot3w %0, %1" : "=r"(y) : "r"(lanes));
+	pair[1] = tlwVecX(y);
+}
+#define TLW_SIN_COS(angle, pair, vf15) tlwLanesXy(TLW_CALL_C60(angle, vf15), pair)
+static inline int tlwPlzcw(int x)
+{
+	int r;
+	__asm__("plzcw %0, %1" : "=r"(r) : "r"(x));
+	return r;
+}
+static inline void tlwEulerBasis(moby *pMoby, const float *angle)
+{
+	float sc[2];
+	int vf15;
+	float sx, cx, sy, cy, sz, cz, sxsy, cxsy;
+
+	TLW_SIN_COS(angle[0], sc, vf15);
+	sx = sc[0];
+	cx = sc[1];
+	TLW_SIN_COS(angle[1], sc, vf15);
+	sy = sc[0];
+	cy = sc[1];
+	TLW_SIN_COS(angle[2], sc, vf15);
+	sz = sc[0];
+	cz = sc[1];
+	sxsy = sx * sy;
+	cxsy = cx * sy;
+	pMoby->rMtx.m_v0.v = TLW_JOIN(tlwQuadFloats(cy * cz, cy * sz), tlwZAndZero(-sy));
+	pMoby->rMtx.m_v1.v = TLW_JOIN(tlwQuadFloats(cz * sxsy - cx * sz, cx * cz + sxsy * sz), tlwZAndZero(cy * sx));
+	pMoby->rMtx.m_v2.v = TLW_JOIN(tlwQuadFloats(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), tlwZAndZero(cx * cy));
+}
+
+GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool bNeedRatchet_)
+{
+	const float *pSpawnW;
+	int i;
+	int j;
+	int k;
+	Hero *pLoopHero;
+	int size;
+	int n;
+	int addr;
+	long tex0lo, tex0hi;
+	int *pMainData;
+	MEMSLOTS *pSlots;
+	char *data;
+	char *base;
+	char *textures;
+	char *list;
+	char *pHeap;
+
+	for (j = 0, pLoopHero = g_Hero[0]; j < 10; pLoopHero = g_Hero[++j]) {
+		if (pLoopHero != 0) {
+			s128 xy = TLW_PAIR_CONST(0, 0);
+			s128 zw = TLW_PAIR_CONST(0xbf800000, 0);
+
+			pLoopHero->ground.gravity.v = tlwSetXyz(pLoopHero->ground.gravity.v, TLW_JOIN(xy, zw));
+			pLoopHero->pMoby = 0;
+		}
+	}
+	for (k = 0; k < 1; k++) {
+		ScreenFade[k] = 1.0f;
+		*(int *)&ScreenFlash[k] = 0;
+	}
+	vu1_bufSize = 0xe0000;
+	InitMemSlots();
+	tlwKeepAlive();
+	ResetLevelData();
+	GSbase = GSloc = GSmem.perm_bank;
+	FastMemSet(MobyClassLookup, -1, 0x2800);
+	FastMemSet(MobyClassRef, -1, 0x1e0);
+	FastMemSet(MobyTexLookup, -1, 0xf00);
+	FastMemSet(MobyMipDists, 0, 0xf0);
+	InitViewContext();
+	UpdateViewContext();
+	VU1_initChain();
+	tlwKeepAlive();
+	AbortMissionLoad();
+	Fs::Sync(1);
+	Fs::LoadAsync(0, (unsigned int)((char *)MemSlots.level_base + 0x400000), g_wad.space.transition_wads[Space.wad_index].offset + g_wad.space.sector,
+		g_wad.space.transition_wads[Space.wad_index].length, 0, 0, 0);
+	tlwKeepAlive();
+	FadeToBlack(6, 0);
+	tlwKeepAlive();
+	while (Fs::IsLoading()) {
+		sceGsSyncV(0);
+		Fs::Update(NtscPalFrameTimeInSecondsFloat);
+		tlwKeepAlive();
+	}
+	size = FastDecompress((char *)MemSlots.level_base + 0x400000, MemSlots.level_base);
+	tlwKeepAlive();
+	pSpawnW = TransitionSpawnW;
+	pMainData = (int *)MemSlots.level_base;
+	pHeap = (char *)pMainData + size;
+	data = (char *)pMainData + pMainData[2];
+	textures = (char *)pMainData + pMainData[1];
+	base = data + pMainData[23];
+	MemSlots.level_gameplay = pHeap;
+	g_TransitionFlags = pMainData[0];
+	ParsePermGsRam(textures, pMainData[4], 0, (int *)((char *)pMainData + pMainData[5]));
+	if (g_TransitionFlags & 2) {
+		trTexDef_t *t = (trTexDef_t *)((char *)pMainData + pMainData[8]);
+		int count = pMainData[7];
+
+		TfragTexCnt = count;
+		for (i = 0; i < count; i++) {
+			addr = (int)base + t[i].offset;
+			TfragTexLocs[i] = addr + ((30 - tlwPlzcw(t[i].width)) << 28);
+		}
+	}
+	if (g_TransitionFlags & 4) {
+		trTexDef_t *t = (trTexDef_t *)((char *)pMainData + pMainData[15]);
+		int count = pMainData[14];
+
+		MobyTexCnt = count;
+		for (i = 0; i < count; i++) {
+			addr = (int)base + t[i].offset;
+			MobyTexLocs[i] = addr + ((30 - tlwPlzcw(t[i].width)) << 28);
+		}
+	}
+	if (g_TransitionFlags & 1) {
+		ParseSky(data + pMainData[9]);
+	}
+	tlwKeepAlive();
+	addr = (unsigned int)(GSmem.stash_mobys + pMainData[21] * 4) >> 8;
+	tex0lo = (long)addr | 0x1db08000;
+	tex0hi = ((long)(int)((unsigned int)(GSmem.perm_bank + pMainData[22]) >> 8) << 37) | ((long)0xb800 << 19);
+	ChromeGsRegs[0] = (tex0lo | tex0hi) | ((long)-1 << 63);
+	ChromeGsRegs[1] = 0xffa0000000e0;
+	ChromeGsRegs[2] = 0x0040000400004000;
+	if (g_TransitionFlags & 4) {
+		trClassDef_t *entry;
+
+		MobyClassIndex = 0;
+		for (i = 0, entry = (trClassDef_t *)((char *)pMainData + pMainData[12]); i < pMainData[10]; i++, entry++) {
+			char *model = entry->offset ? data + entry->offset : 0;
+
+			if (entry->linked == 0) {
+				ParseMoby(model, (short *)((char *)pMainData + pMainData[15]), (char *)entry->texRefs, entry->oClass);
+			}
+		}
+	}
+	tlwKeepAlive();
+	if (g_TransitionFlags & 2) {
+		ParseTfrag((char *)(MemSlots.level_tfrag = data + pMainData[6]), (short *)((char *)pMainData + pMainData[8]));
+	}
+	tlwKeepAlive();
+	if (g_TransitionFlags & 0x10) {
+		ParseParticleTexs((int *)((char *)pMainData + pMainData[16]), data + pMainData[24], (int *)((char *)pMainData + pMainData[18]), pMainData[17]);
+	}
+	list = (char *)pMainData + pMainData[20];
+	EffectTexBase = data + pMainData[25];
+	ParseEffectTexs((int *)list, pMainData[19]);
+	FastMemZero16(PointLights, 0x100);
+	FastMemZero16(PointLightData, 0x180);
+	FastMemZero16(DirLights, 0x400);
+	FastMemCopy16(DirLights, DefaultDirLights, 0x40);
+	tlwKeepAlive();
+	if (g_TransitionFlags & 0xc) {
+		int count = 0x40;
+		moby *pMoby;
+		trSpawn_t *spawn;
+		int bytes;
+		moby *spare;
+		s128 xy, zw;
+
+		n = pMainData[11];
+		MobyInstances = (MobyInstance *)pHeap;
+		bytes = (n + 0x40) << 8;
+		FastMemSet(pHeap, 0, bytes);
+		pHeap += bytes;
+		spawn = (trSpawn_t *)((char *)pMainData + pMainData[13]);
+		pMoby = MobyInstances;
+		for (i = 0; i < n; i++) {
+			InitMobyInstance(pMoby, spawn->oClass, 1);
+			pMoby->drawDist = 0xff;
+			pMoby->updateDist = 0xff;
+			xy = TLW_LOAD_PAIR(spawn->x, spawn->y);
+			zw = TLW_LOAD_PAIR(spawn->z, *pSpawnW);
+			pMoby->pos.v = tlwSetXyz(pMoby->pos.v, TLW_JOIN(xy, zw));
+			pMoby->rot.x = spawn->rot[0];
+			pMoby->rot.y = spawn->rot[1];
+			pMoby->rot.z = spawn->rot[2];
+			if (pMoby->pClass != 0) {
+				pMoby->scale = spawn->scale * pMoby->pClass->gScale;
+			} else {
+				pMoby->scale = spawn->scale;
+			}
+			tlwEulerBasis(pMoby, &pMoby->rot.x);
+			SetMobyLights(pMoby, spawn->lights, 0, 0, 0);
+			*(int *)&pMoby->lights = spawn->color;
+			SetMobyLights(pMoby, 0x303030, 0, 0, 0);
+			tlwKeepAlive();
+			spawn++;
+			pMoby++;
+		}
+		MobyInstancePermEnd = MobyInstances + n;
+		MobyInstanceEnd = MobyInstancePermEnd + count;
+		MobyInstancePermEnd->state = 0xff;
+		MobyVarsBlockCnt = count * 2;
+		MobyVars = pHeap;
+		pHeap = (char *)SetupMobyVars(0x40, pHeap + count * 128);
+		spare = MobyInstancePermEnd + 1;
+		for (i = 0; i < count; i++) {
+			spare->state = 0xfe;
+			spare++;
+		}
+	}
+	if (g_TransitionFlags & 8) {
+		vu1_bufSize = vu1_bufSize - 0x60000;
+		g_TransitionGameplaySize = pMainData[26];
+	}
+	pHeap += 0x400;
+	PartInstances = (PartInstance *)pHeap;
+	pHeap += 0x20000;
+	PartIndexTop = -1;
+	PartIndexNext = 0;
+	PartActiveCnt = 0;
+	FastMemZero16(PartUsedBits, 0x200);
+	g_TransitionNumSounds = pMainData[44];
+	pSlots = &MemSlots;
+	if (pMainData[43] != 0) {
+		trFog_t *fog = (trFog_t *)((char *)pMainData + pMainData[43]);
+
+		VC.backR = fog->backR;
+		VC.backG = fog->backG;
+		VC.backB = fog->backB;
+		VC.fogR = fog->fogR;
+		VC.fogG = fog->fogG;
+		VC.fogB = fog->fogB;
+		VC.fogNearDist = fog->nearDist;
+		VC.fogFarDist = fog->farDist;
+		VC.fogNearIntensity = fog->nearIntensity;
+		VC.fogFarIntensity = fog->farIntensity;
+		LevelFogR = *(unsigned char *)&VC.fogR;
+		LevelFogG = *(unsigned char *)&VC.fogG;
+		LevelFogB = *(unsigned char *)&VC.fogB;
+		LevelFogNearDist = VC.fogNearDist;
+		LevelFogFarDist = VC.fogFarDist;
+		LevelFogNearIntensity = VC.fogNearIntensity;
+		LevelFogFarIntensity = VC.fogFarIntensity;
+		SetBackgroundColor(VC.backR, VC.backG, VC.backB);
+		UpdateFog(0);
+	}
+	g_LightCuboidCnt = 0;
+	g_pLightCuboids = 0;
+	g_pLightCuboidMats = 0;
+	tlwKeepAlive();
+	ResetDrawGlobals();
+	pSlots->level_end = pHeap;
+	TfragDrawDist = 983040.0f;
+	MobyVarListSize = 0x3c0;
+	PartClipDist = 0x7d0000;
+}
 
 void Transition_LoadSounds(int NumSounds_, int *pSoundIds_) __asm__("Transition_LoadSounds");
 GAME_SECTION(Transition_LoadSounds) void Transition_LoadSounds(int NumSounds_, int *pSoundIds_)
@@ -753,13 +1161,6 @@ extern ArmorLoadDef ArmorLoad __asm__("ArmorLoad");
 extern unsigned char g_BotTexIndex __asm__("D_171BA4");
 extern int g_preload_landstalker_texture __asm__("g_preload_landstalker_texture");
 extern int g_preload_dropship_texture __asm__("D_21DD5C");
-extern unsigned char LevelFogR __asm__("LevelFogR");
-extern unsigned char LevelFogG __asm__("LevelFogG");
-extern unsigned char LevelFogB __asm__("LevelFogB");
-extern float LevelFogNearDist __asm__("LevelFogNearDist");
-extern float LevelFogFarDist __asm__("LevelFogFarDist");
-extern float LevelFogNearIntensity __asm__("LevelFogNearIntensity");
-extern float LevelFogFarIntensity __asm__("LevelFogFarIntensity");
 extern vec4 g_TransitionGroundGravity __asm__("D_220990");
 extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
 extern "C" char *strncpy(char *, const char *, unsigned int);
@@ -770,7 +1171,6 @@ void LoadLandStalkerTextures(int) __asm__("LoadLandStalkerTextures");
 void LoadDropshipTextures(int) __asm__("LoadDropshipTextures");
 void FlushCache(int) __asm__("FlushCache");
 char *msg_string(int) __asm__("msg_string");
-void SetBackgroundColor(int, int, int) __asm__("SetBackgroundColor");
 void wad_GetLevelHeaders(int, char *) __asm__("wad_GetLevelHeaders");
 
 /* Before a level transition: plays the opening movie when due, preloads the armor and vehicle
