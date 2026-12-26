@@ -54,4 +54,32 @@ struct memcard_globals { // 0x1f4
 	/* 0x1f0 */ int savesize;
 };
 
+typedef struct { // 0x8
+	/* 0x0 */ unsigned char Resv2;
+	/* 0x1 */ unsigned char Sec;
+	/* 0x2 */ unsigned char Min;
+	/* 0x3 */ unsigned char Hour;
+	/* 0x4 */ unsigned char Day;
+	/* 0x5 */ unsigned char Month;
+	/* 0x6 */ short unsigned int Year;
+} sceMcStDateTime;
+
+typedef struct { // 0x40
+	/* 0x00 */ sceMcStDateTime _Create;
+	/* 0x08 */ sceMcStDateTime _Modify;
+	/* 0x10 */ unsigned int FileSizeByte;
+	/* 0x14 */ short unsigned int AttrFile;
+	/* 0x16 */ short unsigned int Reserve1;
+	/* 0x18 */ unsigned int Reserve2;
+	/* 0x1c */ unsigned int PdaAplNo;
+	/* 0x20 */ unsigned char EntryName[32];
+} sceMcTblGetDir;
+
+/* one IFF block of a save file: its id, its size, then the data */
+typedef struct memcardChunk {
+	/* 0x00 */ int type;
+	/* 0x04 */ int size;
+	/* 0x08 */ unsigned char d[0x40];
+} memcardChunk_t;
+
 #endif
