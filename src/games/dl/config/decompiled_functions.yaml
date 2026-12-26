@@ -753,6 +753,7 @@ functions:
   MB_SetMoveAnim: 0x004873E8
   ProcessPadInput: 0x0048FB70
   MB_HandleDeath: 0x00484710
+  NAVG_LoadFile: 0x0048C5C0
   TransitionMP_SetupCommonRulesText: 0x0054B5C8
   Vendor_PurchaseItem: 0x004E7000
   AcquireResources: 0x0048AA30
@@ -11585,6 +11586,8 @@ rodata:
   asm/build/data.data:
     slots:
       - {object: game/move, function: MB_HandleDeath, section: .game_MB_HandleDeath.rodata, start: 0x003D0F20, end: 0x003D0F3C}
+      - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata, start: 0x003D0FA0, end: 0x003D0FB4}
+      - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata.1, start: 0x003D0FC0, end: 0x003D0FD4}
       - {object: game/bmain, function: UpdateBoot, section: .game_UpdateBoot.rodata, start: 0x003CFAD0, end: 0x003CFAF4}
       - {object: game/draw, function: BuildOcclVisibility, section: .game_BuildOcclVisibility.rodata, start: 0x003CFFD0, end: 0x003CFFE4}
       - {object: game/music, function: music_Update, section: .game_music_Update.rodata, start: 0x003D0F40, end: 0x003D0F54}

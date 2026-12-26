@@ -400,7 +400,10 @@ struct AreaList { // 0x20
 };
 
 extern Sphere *Spheres;
+extern int SphereCnt;
 extern Cylinder *Cylinders;
+extern int CylinderCnt;
+extern int PathCnt;
 
 struct M639_paramInit { // 0x50
 	/* 0x00 */ vec4 offset;

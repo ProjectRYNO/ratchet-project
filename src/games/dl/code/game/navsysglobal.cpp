@@ -36,6 +36,7 @@ int NAVG_EdgeGetType(unsigned short edge) __asm__("NAVG_EdgeGetType");
  * volatile store reproduces that reload; a plain store lets GCC test the returned value directly. */
 #define NAVG_STORE(type, field) (*(type * volatile *)&g_navSys->field)
 void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+void FastMemSet(void *, int, int) __asm__("FastMemSet");
 int navg_LoadNodes(char *, char *&, void *) __asm__("navg_LoadNodes");
 int navg_LoadNeighbors(char *, char *&, void *) __asm__("navg_LoadNeighbors");
 int navg_LoadEdges(char *, char *&, void *) __asm__("navg_LoadEdges");
@@ -620,7 +621,272 @@ GAME_SECTION(navg_LoadSectors) int navg_LoadSectors(char *fileData, char *&dataM
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/navsysglobal", NAVG_LoadFile);
+/* proto bootutil.h */
+extern int CuboidCnt;
+void *NAVG_LoadFile(void *fileMemory, void *systemMemory, void *endMemory) __asm__("NAVG_LoadFile");
+
+static inline s128 nlfJoin(s128 xy, s128 zw)
+{
+	s128 r;
+	__asm__("pcpyld %0, %z1, %z2" : "=r"(r) : "rJ"(zw), "rJ"(xy));
+	return r;
+}
+#define NLF_XY_CONST(xWord, yWord) __extension__({ s128 pair_; int x_, y_; \
+	__asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %1, %0" : "=r"(x_), "=r"(y_), "=r"(pair_) : "i"(xWord), "i"(yWord)); \
+	pair_; })
+#define NLF_Z_CONST(zWord) __extension__({ s128 pair_; int z_; \
+	__asm__("li %1, %2\n\tpextlw %0, $0, %1" : "=r"(pair_), "=r"(z_) : "i"(zWord)); \
+	pair_; })
+#define NLF_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
+static inline s128 nlfAddXyz(s128 a, s128 b)
+{
+	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	return a;
+}
+static inline s128 nlfScaleXyz(s128 v, s128 scale)
+{
+	__asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(scale));
+	return v;
+}
+static inline s128 nlfFloatX(float value)
+{
+	s128 x;
+	__asm__("move %0, %1" : "=r"(x) : "r"(value));
+	return x;
+}
+static inline void nlfAddTo(s128 *sum, s128 *v)
+{
+	*sum = nlfAddXyz(*sum, *v);
+}
+/* the mean of a path's points */
+static inline s128 nlfMiddle(Path *path)
+{
+	s128 sum = nlfJoin(NLF_XY_CONST(0, 0), NLF_Z_CONST(0));
+	int i;
+
+	for (i = 0; i < path->nNodes; i++) {
+		nlfAddTo(&sum, &path->nodes[i].v);
+	}
+	return nlfScaleXyz(sum, nlfFloatX(1.0f / i));
+}
+/* whether a and b differ by more than the tolerance in x, y or z; the MAC flags are read five vnops after vsubx */
+static inline int nlfMoved(s128 a, s128 b, s128 tolerance)
+{
+	int flags;
+	int state;
+	s128 gap;
+
+	__asm__("vsub.xyz %0, %1, %2" : "=j"(gap) : "j"(a), "j"(b));
+	__asm__("vabs.xyz %0, %0" : "+j"(gap));
+	__asm__("vsubx.xyz $vf0, %1, %2x\n\tvnop\n\tvnop\n\tvnop\n\tvnop\n\tvnop" : "=h"(state) : "j"(gap), "j"(tolerance));
+	__asm__("cfc2.ni %0, $vi17" : "=r"(flags) : "h"(state));
+	flags |= flags >> 4;
+	return (flags & 0xe) != 0xe;
+}
+/* whether two points differ by more than 0.01 on an axis */
+static inline int nlfApart(s128 a, s128 b)
+{
+	return nlfMoved(a, b, NLF_CONST_X(0x3c23d70a));
+}
+static inline int nlfFindCuboid(navg_node *node)
+{
+	int k;
+
+	for (k = 0; k < CuboidCnt; k++) {
+		if (!nlfApart(Cuboids[k].pos.v, node->centroid.v)) {
+			node->infolink = k;
+			return k;
+		}
+	}
+	return k;
+}
+static inline int nlfFindSphere(navg_node *node)
+{
+	int k;
+
+	for (k = 0; k < SphereCnt; k++) {
+		if (!nlfApart(Spheres[k].pos.v, node->centroid.v)) {
+			node->infolink = k;
+			return k;
+		}
+	}
+	return k;
+}
+static inline int nlfFindCylinder(navg_node *node)
+{
+	int k;
+
+	for (k = 0; k < CylinderCnt; k++) {
+		if (!nlfApart(Cylinders[k].pos.v, node->centroid.v)) {
+			node->infolink = k;
+			return k;
+		}
+	}
+	return k;
+}
+static inline int nlfFindPath(navg_node *node)
+{
+	int k;
+
+	for (k = 0; k < PathCnt; k++) {
+		if (!nlfApart(nlfMiddle(Paths[k]), node->centroid.v)) {
+			node->infolink = k;
+			return k;
+		}
+	}
+	return k;
+}
+/* reads the parts of the graph behind the cursor; not 0 when the memory does not suffice */
+static inline int nlfLoad(char *data, char **cursor, char *limit)
+{
+	int *head = (int *)data;
+	int failed;
+
+	g_navSys = (navg_system *)navg_AllocMemory(sizeof(navg_system), cursor, limit);
+	if (g_navSys != 0) {
+		FastMemSet(g_navSys, 0, sizeof(navg_system));
+		g_navSys->version = head[0];
+		failed = navg_LoadClusters(data + head[4], *cursor, limit);
+		failed |= navg_LoadNodes(data + head[5], *cursor, limit);
+		failed |= navg_LoadNeighbors(data + head[6], *cursor, limit);
+		failed |= navg_LoadEdges(data + head[7], *cursor, limit);
+		failed |= navg_LoadClusterPaths(data + head[8], *cursor, limit);
+		failed |= navg_LoadPaths(data + head[9], *cursor, limit);
+		failed |= navg_LoadClusterPathLists(data + head[10], *cursor, limit);
+		failed |= navg_LoadPathLists(data + head[11], *cursor, limit);
+		failed |= navg_LoadCuboids(data + head[12], *cursor, limit);
+		failed |= navg_LoadSpheres(data + head[13], *cursor, limit);
+		failed |= navg_LoadCylinders(data + head[14], *cursor, limit);
+		failed |= navg_LoadBoundPaths(data + head[15], *cursor, limit);
+		failed |= navg_LoadPartitions(data + head[17], *cursor, limit);
+		failed |= navg_LoadSectors(data + head[18], *cursor, limit);
+	} else {
+		failed = 1;
+	}
+	return failed;
+}
+#define NLF_STALL(code) { \
+	int step; \
+	int n; \
+	\
+	wait = 4; \
+	for (step = code; step > 0; step--) { \
+		for (wait = 0; wait < 70000000; wait++) { \
+		} \
+		if (step == (code + 1) / 2) { \
+			for (wait = 0; wait < 70000000; wait++) { \
+			} \
+		} \
+		for (n = 10; n > step; n--) { \
+		} \
+	} \
+	}
+/* NLF_STALL counts to 70 million once for each number from code to 1, twice at the middle one */
+
+GAME_SECTION(NAVG_LoadFile) void *NAVG_LoadFile(void *fileMemory, void *systemMemory, void *endMemory)
+{
+	char *curMemPtr = (char *)systemMemory + (-((int)systemMemory & 0xf) & 0xf);
+	volatile int wait;
+	navg_node *n;
+	int i;
+	int k;
+	int invalidFile;
+	int stillInvalid;
+
+	if (nlfLoad((char *)fileMemory, &curMemPtr, (char *)endMemory)) {
+		NLF_STALL(4);
+		g_navSys = 0;
+		return systemMemory;
+	}
+	invalidFile = 0;
+	for (i = 0, n = g_navSys->nodeArray; i < g_navSys->numNodes && !invalidFile; i++, n++) {
+		switch (n->type) {
+		case 1:
+			k = g_navSys->cuboids[n->infolink];
+			if (k > CuboidCnt || nlfApart(Cuboids[k].pos.v, n->centroid.v)) {
+				invalidFile = 1;
+			} else {
+				n->infolink = k;
+			}
+			break;
+		case 2:
+			k = g_navSys->spheres[n->infolink];
+			if (k > SphereCnt || nlfApart(Spheres[k].pos.v, n->centroid.v)) {
+				invalidFile = 1;
+			} else {
+				n->infolink = k;
+			}
+			break;
+		case 3:
+			k = g_navSys->cylinders[n->infolink];
+			if (k > CylinderCnt || nlfApart(Cylinders[k].pos.v, n->centroid.v)) {
+				invalidFile = 1;
+			} else {
+				n->infolink = k;
+			}
+			break;
+		case 4:
+		case 5: {
+			int path = g_navSys->boundPaths[n->infolink];
+
+			if (path > PathCnt) {
+				invalidFile = 1;
+			} else if (nlfApart(nlfMiddle(Paths[path]), n->centroid.v)) {
+				invalidFile = 1;
+			}
+			if (!invalidFile) {
+				n->infolink = g_navSys->boundPaths[n->infolink];
+			}
+			break;
+		}
+		}
+	}
+	stillInvalid = 0;
+	if (invalidFile) {
+		navg_node *lost;
+		int j;
+		int found;
+
+		for (j = 0, lost = g_navSys->nodeArray; j < g_navSys->numNodes && !stillInvalid; j++, lost++) {
+			switch (lost->type) {
+			case 1:
+				found = nlfFindCuboid(lost);
+				if (found >= CuboidCnt) {
+					stillInvalid = 1;
+				}
+				break;
+			case 2:
+				found = nlfFindSphere(lost);
+				if (found >= SphereCnt) {
+					stillInvalid = 1;
+				}
+				break;
+			case 3:
+				found = nlfFindCylinder(lost);
+				if (found >= CylinderCnt) {
+					stillInvalid = 1;
+				}
+				break;
+			case 4:
+			case 5:
+				found = nlfFindPath(lost);
+				if (found >= PathCnt) {
+					stillInvalid = 1;
+				}
+				break;
+			}
+		}
+	}
+	if (stillInvalid) {
+		NLF_STALL(9);
+		g_navSys = 0;
+		return systemMemory;
+	}
+	/* an int store at the address as a number: it may alias g_navSys, so retail loads the pointer again */
+	*(int *)((int)g_navSys + 0x3058) = g_navSys->numNodes;
+	g_navSys->isLive = 1;
+	return curMemPtr;
+}
 
 JUNK_ASM(func_0048D028,
 	"\taddiu $29, $29, 0x30\n"

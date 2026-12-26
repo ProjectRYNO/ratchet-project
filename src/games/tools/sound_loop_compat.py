@@ -77,6 +77,13 @@ def single_word(op, args, small_symbols=()):
         return True
     if GAME_MODE and op in {'sll', 'srl', 'sra', 'dsll', 'dsrl', 'dsra', 'negu', 'not', 'daddu', 'dsubu', 'mult', 'lui'}:
         return True
+    if GAME_MODE and op in {'lqc2', 'sqc2'}:
+        # VU0 quadword loads and stores: one word for a register base (NAVG_LoadFile's path loop).
+        return len(a) == 2 and bool(re.fullmatch(r'\$?vf([0-9]|[12][0-9]|3[01])', a[0])) and \
+            bool(re.fullmatch(r'-?(?:0x[0-9a-fA-F]+|[0-9]+)\(\$[a-zA-Z0-9]+\)', a[1]))
+    if GAME_MODE and re.fullmatch(r'v(?:add|sub|mul|madd|msub|max|mini|abs|move|mr32|ftoi[0-9]+|itof[0-9]+|opmula|opmsub)[a-z]*(?:\.[xyzw]+)?', op):
+        # VU0 macro arithmetic on vf registers and ACC: always one word.
+        return bool(a) and all(re.fullmatch(r'\$?vf([0-9]|[12][0-9]|3[01])[xyzw]?|ACC|\$ACC[xyzw]*', x) for x in a)
     if op in {'addiu', 'slti', 'sltiu', 'andi', 'ori', 'xori'}:
         if len(a) != 3 or any(reg(x) is None for x in a[:2]):
             return False
