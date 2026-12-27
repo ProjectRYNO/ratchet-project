@@ -4765,14 +4765,58 @@ functions:
   ShadowDrawVolumeClipped: 0x004DE210
   ShadowCapVolume: 0x004DE3B0
   ShadowClipPolyNoNear: 0x004DE628
+  FUN_01ec6770: 0x01EC6770
+  ElementErrorExceedsThreshold: 0x01ECBA88
+  NetConnect_PeerToPeerUDP: 0x01EA2E98
+  _sceCd_cd_read_intr: 0x00136EB8
+  sceCdInit: 0x001376B0
+  sceGsSetDefDispEnv: 0x001385A0
+  scePadPortOpen: 0x0013B628
+  _sceSnprintf: 0x00128698
+  _sceFs_Rcv_Intr: 0x0012ABD0
+  sceRead: 0x0012B980
+  sceWrite: 0x0012BBF0
+  _sequenceHeader: 0x00140650
+  _pictureCodingExtension: 0x00140D30
+  _clearOnce: 0x00141518
+  _system_header: 0x00143990
+  _pack_header: 0x00143B60
+  _PES_packet: 0x00144208
+  sceMpegDemuxPssRing: 0x00145FB0
+  _sceMpegNextBit: 0x0013EDC8
+  _getAllRefs: 0x0013C8D8
+  _motionComp0: 0x0013CFE0
+  _getRef0: 0x0013D230
+  _doMC: 0x0013D6B8
+  _motionVector: 0x0013DE48
+  _skipMB0: 0x0013F018
+  dmaRefImage: 0x0013F288
+  _updateRefImage: 0x00141AA0
+  _decodeOrSkipFrame: 0x00141D58
+  _decodeOrSkipField: 0x00141EC8
+  _cpr8: 0x00142610
+  _dispRefImage: 0x001428A0
+  _dispRefImageField: 0x00142B60
+  _doCSC2: 0x001430D0
+  _sceMpegCscStoreRefImage: 0x00143290
+  _ch3dmaCSC: 0x00143768
+  _ch4dma: 0x001438B0
+  _sceMpegPictureData0: 0x0013D8D8
+  _slice0: 0x0013DB18
+  _decMB0: 0x0013E410
+  _sceMpegMbAddressIncrement: 0x0013E968
+  _sceMpegSliceA0: 0x00140198
+  _initSeq: 0x00140338
+  _getpic: 0x001418E8
+  PowerOffThread: 0x00159DE0
+  nmsCreate: 0x001629A0
+  nwSetGameSetupFlagsForGameType__Fi: 0x001608D0
 
 objects:
   game/guber/HeroBehavior:
     text_start: 0x005274a0
     text_end: 0x005301f8
     slots:
-      - {object: game/bmain, function: startlevel, section: .game_startlevel.rodata, start: 0x003CFA80, end: 0x003CFAC8}
-      - {object: game/config_util, function: ConfigUtil_ParseLine, section: .game_ConfigUtil_ParseLine.rodata, start: 0x003D33D0, end: 0x003D33E4}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior, start: 0x005274a0, end: 0x0052baf8}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_NonMoving, start: 0x0052baf8, end: 0x0052c240}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Walk, start: 0x0052c240, end: 0x0052cba8}
@@ -12114,6 +12158,7 @@ rodata:
       - {object: game/guber/GadgetBox, function: BangelizeWeapons, section: .game_BangelizeWeapons.rodata, start: 0x003d4d80, end: 0x003d4db8}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowPassenger, section: .game_GB_VehicleCheckAllowPassenger.rodata, start: 0x003d4990, end: 0x003d4af0}
       - {object: game/guber/GameController, function: GB_DisplayGameOverMsg, section: .game_GB_DisplayGameOverMsg.rodata, start: 0x003d4c90, end: 0x003d4cb0}
+      - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckAllowDriver, section: .game_GB_VehicleCheckAllowDriver.rodata, start: 0x003d4830, end: 0x003d4990}
       - {object: game/guber/Vehicle, function: HandleEvent___dupe2, section: .game_HandleEvent___dupe2.rodata, start: 0x003d4790, end: 0x003d47d0}
       - {object: game/guber/Vehicle, function: GB_VehicleCheckBadHotSpot, section: .game_GB_VehicleCheckBadHotSpot.rodata, start: 0x003d47d0, end: 0x003d4804}
@@ -12127,6 +12172,7 @@ rodata:
       - {object: game/sound, function: lineEmitterSetAttrib, section: .game_lineEmitterSetAttrib.rodata, start: 0x003D2D10, end: 0x003D2D2C}
       - {object: game/transitionmulti, function: TransitionMP_DrawSplashArt, section: .game_TransitionMP_DrawSplashArt.rodata, start: 0x003D4E38, end: 0x003D4E78}
       - {object: game/bmain, function: SetLanguage, section: .game_SetLanguage.rodata, start: 0x003CFA00, end: 0x003CFA18}
+      - {object: game/bmain, function: startlevel, section: .game_startlevel.rodata, start: 0x003CFA80, end: 0x003CFAC8}
       - {object: game/mcstate, function: MCSTATE_SetCommand, section: .game_MCSTATE_SetCommand.rodata, start: 0x003D0980, end: 0x003D099C}
       - {object: game/FXUtil, function: CalcCycleFade, section: .game_CalcCycleFade.rodata, start: 0x003D03A0, end: 0x003D03C4}
       - {object: game/weapons, function: WPN_BangelizeWeapons, section: .game_WPN_BangelizeWeapons.rodata, start: 0x003D2F70, end: 0x003D2FA8}
@@ -12151,18 +12197,21 @@ rodata:
       - {object: game/loaders, function: LoadLevelData, section: .game_LoadLevelData.rodata, start: 0x003D08D0, end: 0x003D08FC}
       - {object: game/transitionmulti, function: TransitionMP_SetupGameRulesText, section: .game_TransitionMP_SetupGameRulesText.rodata, start: 0x003D4E20, end: 0x003D4E34}
       - {object: game/stats, function: ST_CalculateExterminatorCardVisibility, section: .game_ST_CalculateExterminatorCardVisibility.rodata, start: 0x003D3350, end: 0x003D33C4}
+      - {object: game/config_util, function: ConfigUtil_ParseLine, section: .game_ConfigUtil_ParseLine.rodata, start: 0x003D33D0, end: 0x003D33E4}
       - {object: game/mobyutil, function: MB_UpdateColorFlash, section: .game_MB_UpdateColorFlash.rodata, start: 0x003D0DA0, end: 0x003D0DBC}
       - {object: game/pad, function: UpdatePad, section: .game_UpdatePad.rodata, start: 0x003D1000, end: 0x003D113C}
       - {object: game/partupd, function: UpdatePart_089, section: .game_UpdatePart_089.rodata, start: 0x003D1140, end: 0x003D115C}
   asm/build/core.data/091E80.rodata:
     slots:
       - {object: game/network/ss_poweroff, function: PowerOffThread, section: .game_PowerOffThread.rodata, start: 0x001A4CD0, end: 0x001A4CEC}
-      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
+      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType__Fi, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
       - {object: game/network/nellymoser_wrapper, function: nmsCreate, section: .game_nmsCreate.rodata, start: 0x001A4D70, end: 0x001A4E74}
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}
       - {object: sdk/graph/libgraph, function: sceGsExecStoreImage, section: .graph_sceGsExecStoreImage.rodata, start: 0x00194D40, end: 0x00194E2C}
-      - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}
       - {object: sdk/kernel/libkernel, function: printfloat, section: .kerneldata_printfloat, start: 0x00192E20, end: 0x00192E50}
+      - {object: sdk/kernel/libkernel, function: _sceSnprintf, section: .kernel__sceSnprintf.rodata, start: 0x00192E80, end: 0x00192FE4}
+      - {object: sdk/kernel/libkernel, function: _sceFs_Rcv_Intr, section: .kernel__sceFs_Rcv_Intr.rodata, start: 0x00193040, end: 0x001930A4}
+      - {object: sdk/mpeg/libmpeg, function: _getpic, section: .mpeg__getpic.rodata, start: 0x00195630, end: 0x00195644}
       - {object: newlib/libm/math/ef_exp, function: __ieee754_expf, section: .libmdata_ef_exp, start: 0x001939A0, end: 0x001939EC}
       - {object: newlib/libm/math/ef_log, function: __ieee754_logf, section: .libmdata_ef_log, start: 0x001939EC, end: 0x00193A1C}
       - {object: newlib/libm/math/ef_log10, function: __ieee754_log10f, section: .libmdata_ef_log10, start: 0x00193A1C, end: 0x00193A34}

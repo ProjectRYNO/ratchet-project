@@ -21,9 +21,9 @@ extern int sdkCdDebug;
 extern int sdkCdCallbackThread;
 extern int sdkCdScmdCurrent;
 extern int sdkCdNcmdCurrent;
-extern int sdkCdCallbackSema;
-extern int sdkCdNcmdSema;
-extern int sdkCdScmdSema;
+extern volatile int sdkCdCallbackSema;
+extern volatile int sdkCdNcmdSema;
+extern volatile int sdkCdScmdSema;
 extern int sdkCdReadSema;
 extern volatile int sdkCdNcmdBusy;
 extern int sdkCdNcmdBound;
@@ -76,6 +76,15 @@ extern const char sdkCdDiskReadyOldMsg[];
 extern const char sdkCdDiskBindMsg[];
 extern const char sdkCdDiskDoneMsg[];
 int sceCdDiskReady_old(int mode);
+/* sceCdInit: the init RPC client (server 0x80000592), its request word, call count and flags. */
+extern int sdkCdSemaphoresReady;
+extern int sdkCdInitUnused; /* written to -1 by sceCdInit; no reader exists in the image */
+extern int sdkCdInitBindState;
+extern int sdkCdInitCallCount;
+extern cdvdRpcClient_t sdkCdInitClient;
+extern int sdkCdInitRequestMode[4];
+extern const char sdkCdInitBindMsg[];
+extern const char sdkCdExitMsg[];
 /* Plain (non-volatile) access to a flag declared volatile, where retail does not reload it. */
 #define CD_PLAIN(x) (*(int *)&(x))
 extern volatile int sdkCdReadFlags;
@@ -95,7 +104,7 @@ extern volatile int sdkCdLastStat;
 extern void (*sdkCdPoffFunc)(int);
 extern int sdkCdPoffGp;
 extern int sdkCdPoffArg;
-extern int sdkCdPoffBusy;
+extern volatile int sdkCdPoffBusy;
 extern int sdkCdPoffInit;
 extern int iSignalSema(int);
 extern int sceSifAddCmdHandler(int, void *, void *);
@@ -132,7 +141,41 @@ void CD_SECTION(_sceCd_cd_callback) _sceCd_cd_callback(volatile int *status)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/cdvd/libcdvd", func_00136EB0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/cdvd/libcdvd", _sceCd_cd_read_intr);
+/* Receive layout of sdkCdReadBuffer for a completed read: the unaligned head and tail
+   bytes of each sector are copied through the uncached mirror and the cache. */
+typedef struct cdvdReadEdge { // 0x90
+	/* 0x00 */ int headCount;
+	/* 0x04 */ int tailCount;
+	/* 0x08 */ unsigned char *headDst;
+	/* 0x0c */ unsigned char *tailDst;
+	/* 0x10 */ unsigned char head[0x40];
+	/* 0x50 */ unsigned char tail[0x40];
+} cdvdReadEdge_t;
+
+void CD_SECTION(_sceCd_cd_read_intr) _sceCd_cd_read_intr(void *arg)
+{
+	cdvdReadEdge_t *p;
+	unsigned char *dst;
+	unsigned char *uncached;
+	int i;
+
+	p = (cdvdReadEdge_t *)((unsigned int)arg | 0x20000000);
+	if (p->headCount > 0) {
+		uncached = (unsigned char *)((unsigned int)p->headDst | 0x20000000);
+		dst = p->headDst;
+		for (i = 0; i < p->headCount; i++) {
+			dst[i] = uncached[i] = p->head[i];
+		}
+	}
+	if (p->tailCount > 0) {
+		uncached = (unsigned char *)((unsigned int)p->tailDst | 0x20000000);
+		dst = p->tailDst;
+		for (i = 0; i < p->tailCount; i++) {
+			dst[i] = uncached[i] = p->tail[i];
+		}
+	}
+	_sceCd_cd_callback(&sdkCdBreakStat);
+}
 
 void CD_SECTION(cmd_sem_init) cmd_sem_init(void)
 {
@@ -302,7 +345,90 @@ int CD_SECTION(_sceCd_scmd_prechk) _sceCd_scmd_prechk(int command)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/cdvd/libcdvd", sceCdInit);
+int CD_SECTION(sceCdInit) sceCdInit(int mode)
+{
+	int status;
+	int result;
+	int delay;
+	int serverStatus;
+	int versionA;
+	int versionB;
+	int *reply;
+
+	if (sceCdSyncS(1) != 0) {
+		return 0;
+	}
+	sceSifInitRpc(0);
+	sdkCdPoffBusy = 1;
+	sdkCdInitUnused = -1;
+	sdkCdNcmdBound = -1;
+	sdkCdScmdBound = -1;
+	sdkCdDiskBound = -1;
+	sdkCdInitBindState = -1;
+	sdkCdPoffInit = -1;
+	sdkCdReadFlags = 0;
+	sdkCdInitCallCount++;
+	while (1) {
+		status = sceSifBindRpc(&sdkCdInitClient, 0x80000592, 0);
+		if (status < 0) {
+			if (sdkCdDebug > 0) {
+				scePrintf(sdkCdInitBindMsg, status, sdkCdInitCallCount);
+			}
+			delay = 0x100000;
+			do {
+				delay--;
+			} while (delay != -1);
+			continue;
+		}
+		if (sdkCdInitClient.server != 0) {
+			sdkCdInitBindState = 0;
+			sdkCdInitRequestMode[0] = mode;
+			sceSifWriteBackDCache(sdkCdInitRequestMode, 4);
+			reply = sdkCdScmdResult;
+			if (sceSifCallRpc(&sdkCdInitClient, 0, 0, sdkCdInitRequestMode, 4, reply, 0x10, 0, 0) < 0) {
+				sdkCdPoffBusy = 0;
+				return 0;
+			}
+			break;
+		}
+		delay = 0x100000;
+		do {
+			delay--;
+		} while (delay != -1);
+	}
+	versionA = *(int *)((unsigned int)&reply[1] | 0x20000000);
+	versionB = *(int *)((unsigned int)&reply[2] | 0x20000000);
+	serverStatus = *(int *)((unsigned int)&reply[3] | 0x20000000);
+	result = 1;
+	if (serverStatus != 0xFF) {
+		if (serverStatus == 0xFE) {
+			sdkCdDebug = 1;
+		} else if (versionA / 256 < 2 || versionB / 256 < 2) {
+			result = 2;
+		}
+	}
+	sdkCdPoffBusy = 0;
+	switch (mode) {
+	case 5:
+		if (sdkCdDebug > 0) {
+			scePrintf(sdkCdExitMsg);
+		}
+		cdvd_exit();
+		sdkCdNcmdSema = -1;
+		sdkCdScmdSema = -1;
+		sdkCdCallbackSema = -1;
+		sdkCdSemaphoresReady = 0;
+		break;
+	case 0:
+	case 1:
+	default:
+		cmd_sem_init();
+		PowerOffCB();
+		sdkCdSemaphoresReady = 1;
+		break;
+	}
+	return result;
+}
 
 int CD_SECTION(sceCdDiskReady_old) sceCdDiskReady_old(int mode)
 {
