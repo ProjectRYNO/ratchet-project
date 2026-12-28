@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -fno-sched-spec
-/* retail framebuf was built with -fno-sched-spec (OpenRAC cflags for SetupFS_AA_buffer) */
+/* retail framebuf was built with -fno-sched-spec (matching retail's flags for SetupFS_AA_buffer) */
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"

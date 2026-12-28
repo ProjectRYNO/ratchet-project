@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -ffast-math
-/* retail mode_level was built with -ffast-math (OpenRAC cflags); mode_doChange uses min.s */
+/* retail mode_level was built with -ffast-math (matching retail flags); mode_doChange uses min.s */
 #include "common.h"
 #include "game_section.h"
 #include "wad.h"

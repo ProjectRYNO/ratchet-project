@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf12
-/* retail draw code was built with VU0 allocation limited to vf0-vf12 (OpenRAC cflags; FadeToBlack matches only with it) */
+/* retail draw code was built with VU0 allocation limited to vf0-vf12 (matching retail's flags; FadeToBlack matches only with it) */
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"

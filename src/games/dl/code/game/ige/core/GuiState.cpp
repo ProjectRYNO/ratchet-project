@@ -1,22 +1,81 @@
+// GAME_EXTRA_FLAGS: -G0
 #include "common.h"
 #include "game_section.h"
+#include "core.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", GuiState);
+GAME_SECTION(GuiState) GuiState *GuiState_GuiState(GuiState *state, GUI_CALLBACK *init, GUI_CALLBACK *deinit,
+	GUI_CALLBACK *update, GUI_CALLBACK *pre_render, GUI_CALLBACK *post_render)
+{
+	state->m_finit = init;
+	state->m_fdeinit = deinit;
+	state->m_fupdate = update;
+	state->m_fpre_render = pre_render;
+	state->m_fpost_render = post_render;
+	ResetState(state);
+	return state;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", ResetState);
+GAME_SECTION(ResetState) void ResetState(GuiState *state)
+{
+	state->mCurrentState = kIDLE;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", GetEngineState);
+GAME_SECTION(GetEngineState) eEngineState GetEngineState(GuiState *state)
+{
+	return state->mCurrentState;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", SetEngineState);
+GAME_SECTION(SetEngineState) void SetEngineState(GuiState *state, eEngineState x)
+{
+	state->mCurrentState = x;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", ExitState);
+GAME_SECTION(ExitState) void ExitState(GuiState *state)
+{
+	SetEngineState(state, kIDLE);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", Init___dupe37);
+GAME_SECTION(Init___dupe37) void GuiState_Init(GuiState *state)
+{
+	GUI_CALLBACK *fp = state->m_finit;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", DeInit___dupe2);
+	if (fp != 0) {
+		fp(*state);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", Update___dupe101);
+GAME_SECTION(DeInit___dupe2) void GuiState_DeInit(GuiState *state)
+{
+	GUI_CALLBACK *fp = state->m_fdeinit;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", PreRender___dupe2);
+	if (fp != 0) {
+		fp(*state);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/GuiState", PostRender);
+GAME_SECTION(Update___dupe101) void GuiState_Update(GuiState *state)
+{
+	GUI_CALLBACK *handler = state->m_fupdate;
+
+	if (handler != 0) {
+		handler(*state);
+	}
+}
+
+GAME_SECTION(PreRender___dupe2) void GuiState_PreRender(GuiState *state)
+{
+	GUI_CALLBACK *fp = state->m_fpre_render;
+
+	if (fp != 0) {
+		fp(*state);
+	}
+}
+
+GAME_SECTION(PostRender) void GuiState_PostRender(GuiState *state)
+{
+	GUI_CALLBACK *fp = state->m_fpost_render;
+
+	if (fp) {
+		fp(*state);
+	}
+}

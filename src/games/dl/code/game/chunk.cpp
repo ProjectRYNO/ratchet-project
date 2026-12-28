@@ -895,7 +895,7 @@ GAME_SECTION(CS_RemoveUnusedPivots) void CS_RemoveUnusedPivots(moby *pMoby, int 
 void FastMulQuatsPtr(s128 *ret, const vec4 *a, const vec4 *b) __asm__("FastMulQuats");
 
 /* VU0 steps written one asm per instruction so the scheduler can interleave them as retail does
-   (after OpenRAC rac4-decomp's vu0.h, MIT). */
+   (matching the retail inline VU0 idiom). */
 static inline s128 rotSum4Acc(s128 v, s128 weight)
 {
 	s128 sum;

@@ -1,14 +1,90 @@
 #include "common.h"
 #include "game_section.h"
+#include "ps2driver.h"
+#include "../../../gameglobals.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", UpdateCurrentToOriginalMaxPixelRatios);
+bool GetFontMaxHeight(float &max_font_height, float &max_height_char_drop, bool capital_a_only) __asm__("GetFontMaxHeight");
+extern SCRN Scrn __asm__("Scrn");
+
+float IGE_DRIVER_PS2_WIDGET_YSCALE_ADJUST GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_WIDGET_XSCALE_ADJUST GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_WIDGET_XPOS_ADJUST GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_WIDGET_YPOS_ADJUST GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_XMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_YMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_CANVAS_XMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_CANVAS_YMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_CANVAS_TO_SCREEN_X GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_CANVAS_TO_SCREEN_Y GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_ORIGINAL_XMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_ORIGINAL_YMAX GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_CURRENT_TO_ORIGINAL_XMAX_RATIO GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_SCREEN_CURRENT_TO_ORIGINAL_YMAX_RATIO GAME_GP_DATA = 0;
+float IGE_DRIVER_PS2_FONT_NORMAL_PARAMETRIC_HEIGHT __asm__("D_220AFC") GAME_GP_DATA = 1.0f;
+float IGE_DRIVER_PS2_FONT_NORMAL_PARAMETRIC_FONTPRINT_OFFSET GAME_GP_DATA = 1.0f;
+
+GAME_SECTION(UpdateCurrentToOriginalMaxPixelRatios) void UpdateCurrentToOriginalMaxPixelRatios(void)
+{
+	IGE_DRIVER_PS2_SCREEN_CURRENT_TO_ORIGINAL_XMAX_RATIO = IGE_DRIVER_PS2_SCREEN_XMAX / IGE_DRIVER_PS2_SCREEN_ORIGINAL_XMAX;
+	IGE_DRIVER_PS2_SCREEN_CURRENT_TO_ORIGINAL_YMAX_RATIO = IGE_DRIVER_PS2_SCREEN_YMAX / IGE_DRIVER_PS2_SCREEN_ORIGINAL_YMAX;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", func_005019C0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", InitIgeDriver);
+GAME_SECTION(InitIgeDriver) void InitIgeDriver(eScreenTypes screenTypes)
+{
+	float max_height;
+	float max_drop;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", UpdateScreenSizes);
+	IGE_DRIVER_PS2_WIDGET_XPOS_ADJUST = 0.0f;
+	IGE_DRIVER_PS2_WIDGET_YSCALE_ADJUST = 1.0f;
+	__asm__("" : : : "memory");
+	IGE_DRIVER_PS2_WIDGET_XSCALE_ADJUST = 1.0f;
+	IGE_DRIVER_PS2_WIDGET_YPOS_ADJUST = 0.0f;
+	switch (screenTypes) {
+	case NTSC_SCREEN:
+		IGE_DRIVER_PS2_SCREEN_XMAX = 512.0f;
+		IGE_DRIVER_PS2_SCREEN_YMAX = 416.0f;
+		IGE_DRIVER_PS2_SCREEN_ORIGINAL_XMAX = IGE_DRIVER_PS2_SCREEN_XMAX;
+		IGE_DRIVER_PS2_SCREEN_ORIGINAL_YMAX = IGE_DRIVER_PS2_SCREEN_YMAX;
+		break;
+	case PAL_SCREEN:
+		IGE_DRIVER_PS2_SCREEN_XMAX = 512.0f;
+		IGE_DRIVER_PS2_SCREEN_YMAX = 448.0f;
+		IGE_DRIVER_PS2_SCREEN_ORIGINAL_XMAX = IGE_DRIVER_PS2_SCREEN_XMAX;
+		IGE_DRIVER_PS2_SCREEN_ORIGINAL_YMAX = IGE_DRIVER_PS2_SCREEN_YMAX;
+		break;
+	default:
+		goto skip;
+	}
+skip:
+	UpdateCurrentToOriginalMaxPixelRatios();
+	max_height = 0.0f;
+	max_drop = 0.0f;
+	GetFontMaxHeight(max_height, max_drop, true);
+	IGE_DRIVER_PS2_FONT_NORMAL_PARAMETRIC_HEIGHT = max_height / IGE_DRIVER_PS2_SCREEN_YMAX;
+	IGE_DRIVER_PS2_FONT_NORMAL_PARAMETRIC_FONTPRINT_OFFSET = (max_drop + max_height * 0.5f) / IGE_DRIVER_PS2_SCREEN_YMAX;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", SetWidgetScaleAdjusts);
+GAME_SECTION(UpdateScreenSizes) void UpdateScreenSizes(void)
+{
+	IGE_DRIVER_PS2_SCREEN_XMAX = Scrn.size_x;
+	IGE_DRIVER_PS2_SCREEN_YMAX = Scrn.size_y;
+	IGE_DRIVER_PS2_CANVAS_TO_SCREEN_X = IGE_DRIVER_PS2_SCREEN_XMAX / IGE_DRIVER_PS2_CANVAS_XMAX * IGE_DRIVER_PS2_WIDGET_XSCALE_ADJUST;
+	IGE_DRIVER_PS2_CANVAS_TO_SCREEN_Y = IGE_DRIVER_PS2_SCREEN_YMAX / IGE_DRIVER_PS2_CANVAS_YMAX * IGE_DRIVER_PS2_WIDGET_YSCALE_ADJUST;
+	UpdateCurrentToOriginalMaxPixelRatios();
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", SetCanvasSizes);
+GAME_SECTION(SetWidgetScaleAdjusts) void SetWidgetScaleAdjusts(float x, float y)
+{
+	IGE_DRIVER_PS2_WIDGET_XSCALE_ADJUST = x;
+	IGE_DRIVER_PS2_WIDGET_YSCALE_ADJUST = y;
+	UpdateScreenSizes();
+}
+
+GAME_SECTION(SetCanvasSizes) void SetCanvasSizes(float x, float y)
+{
+	IGE_DRIVER_PS2_CANVAS_XMAX = x;
+	IGE_DRIVER_PS2_CANVAS_YMAX = y;
+	UpdateScreenSizes();
+}

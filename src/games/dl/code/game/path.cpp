@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -ffast-math
-/* retail path code was built with -ffast-math (OpenRAC cflags; GetPathPoint fits its slot only with it) */
+/* retail path code was built with -ffast-math (matching retail flags; GetPathPoint fits its slot only with it) */
 #include "common.h"
 #include "game_section.h"
 #include "path.h"

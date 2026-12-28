@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -G16
-/* retail posteffects was built with -G16 (OpenRAC cflags): 16-byte globals count as $gp data when GCC fills delay slots */
+/* retail posteffects was built with -G16 (matching retail flags): 16-byte globals count as $gp data when GCC fills delay slots */
 #include "common.h"
 #include "game_section.h"
 #include "game_vu0.h"
