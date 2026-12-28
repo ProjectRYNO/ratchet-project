@@ -4765,14 +4765,18 @@ functions:
   ShadowDrawVolumeClipped: 0x004DE210
   ShadowCapVolume: 0x004DE3B0
   ShadowClipPolyNoNear: 0x004DE628
+  FUN_01ec6770: 0x01EC6770
+  ElementErrorExceedsThreshold: 0x01ECBA88
+  NetConnect_PeerToPeerUDP: 0x01EA2E98
+  PowerOffThread: 0x00159DE0
+  nmsCreate: 0x001629A0
+  nwSetGameSetupFlagsForGameType__Fi: 0x001608D0
 
 objects:
   game/guber/HeroBehavior:
     text_start: 0x005274a0
     text_end: 0x005301f8
     slots:
-      - {object: game/bmain, function: startlevel, section: .game_startlevel.rodata, start: 0x003CFA80, end: 0x003CFAC8}
-      - {object: game/config_util, function: ConfigUtil_ParseLine, section: .game_ConfigUtil_ParseLine.rodata, start: 0x003D33D0, end: 0x003D33E4}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior, start: 0x005274a0, end: 0x0052baf8}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_NonMoving, start: 0x0052baf8, end: 0x0052c240}
       - {object: game/guber/HeroBehavior, section: .game_DoBehavior_Walk, start: 0x0052c240, end: 0x0052cba8}
@@ -8535,6 +8539,612 @@ objects:
       - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7a0, start: 0x0015D7A0, end: 0x0015D7C8}
       - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7c8, start: 0x0015D7C8, end: 0x0015D7F0}
       - {object: game/network/nwMediusCallbacks, section: .game_FUN_0015d7f0, start: 0x0015D7F0, end: 0x0015D818}
+  game/ige/behaviors/iBehavior:
+    text_start: 0x004FEDC8
+    text_end: 0x004FEE68
+    slots:
+      - {object: game/ige/behaviors/iBehavior, section: .game_ValidateExistance, start: 0x004FEDC8, end: 0x004FEE30}
+      - {object: game/ige/behaviors/iBehavior, section: .game_func_004FEE30, start: 0x004FEE30, end: 0x004FEE38}
+      - {object: game/ige/behaviors/iBehavior, section: .game__iObject, start: 0x004FEE38, end: 0x004FEE68}
+  game/ige/behaviors/KeyFramerBehavior2f:
+    text_start: 0x004FEE68
+    text_end: 0x004FF570
+    slots:
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_GetId, start: 0x004FEE68, end: 0x004FEE70}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_DeserializeDataPtrs, start: 0x004FEE70, end: 0x004FEF80}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_KeyFramerBehavior2f, start: 0x004FEF80, end: 0x004FF090}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_SetCurrentFrame, start: 0x004FF090, end: 0x004FF150}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_SetCurrentTime, start: 0x004FF150, end: 0x004FF4C0}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_IsATypeOf, start: 0x004FF4C0, end: 0x004FF4F0}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_SafeDownCast_Widget3d_2D_, start: 0x004FF4F0, end: 0x004FF538}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game__KeyFramerBehavior2f, start: 0x004FF538, end: 0x004FF568}
+      - {object: game/ige/behaviors/KeyFramerBehavior2f, section: .game_CopyFrom, start: 0x004FF568, end: 0x004FF570}
+  game/ige/behaviors/TimeLine:
+    text_start: 0x004FF578
+    text_end: 0x004FF8D0
+    slots:
+      - {object: game/ige/behaviors/TimeLine, section: .game_Update___dupe98, start: 0x004FF578, end: 0x004FF870}
+      - {object: game/ige/behaviors/TimeLine, section: .game_func_004FF870, start: 0x004FF870, end: 0x004FF880}
+      - {object: game/ige/behaviors/TimeLine, section: .game_GetCell, start: 0x004FF880, end: 0x004FF8A8}
+      - {object: game/ige/behaviors/TimeLine, section: .game_func_004FF8A8, start: 0x004FF8A8, end: 0x004FF8D0}
+  game/ige/core/Canvas:
+    text_start: 0x004FF8D0
+    text_end: 0x00500CA8
+    slots:
+      - {object: game/ige/core/Canvas, section: .game_SetIgeData, start: 0x004FF8D0, end: 0x004FF8E0}
+      - {object: game/ige/core/Canvas, section: .game_GetIgeData, start: 0x004FF8E0, end: 0x004FF8F0}
+      - {object: game/ige/core/Canvas, section: .game_SetIgeDataLayer, start: 0x004FF8F0, end: 0x004FF900}
+      - {object: game/ige/core/Canvas, section: .game_GetIgeDataLayer, start: 0x004FF900, end: 0x004FF910}
+      - {object: game/ige/core/Canvas, section: .game_IsObjectIdInUse, start: 0x004FF910, end: 0x004FF930}
+      - {object: game/ige/core/Canvas, section: .game_Canvas, start: 0x004FF930, end: 0x004FF940}
+      - {object: game/ige/core/Canvas, section: .game_GetCanvasData, start: 0x004FF940, end: 0x004FFA48}
+      - {object: game/ige/core/Canvas, section: .game_InitCanvas, start: 0x004FFA48, end: 0x004FFB70}
+      - {object: game/ige/core/Canvas, section: .game_GetCanvasId, start: 0x004FFB70, end: 0x004FFB80}
+      - {object: game/ige/core/Canvas, section: .game_func_004FFB80, start: 0x004FFB80, end: 0x004FFB98}
+      - {object: game/ige/core/Canvas, section: .game_ResetTimeLineMemory, start: 0x004FFB98, end: 0x004FFBC8}
+      - {object: game/ige/core/Canvas, section: .game_ResetStatesAndTheirMemory, start: 0x004FFBC8, end: 0x004FFC68}
+      - {object: game/ige/core/Canvas, section: .game_GetCurrentThread, start: 0x004FFC68, end: 0x004FFC78}
+      - {object: game/ige/core/Canvas, section: .game_func_004FFC78, start: 0x004FFC78, end: 0x004FFC80}
+      - {object: game/ige/core/Canvas, section: .game_SetLayer, start: 0x004FFC80, end: 0x004FFD58}
+      - {object: game/ige/core/Canvas, section: .game_func_004FFD58, start: 0x004FFD58, end: 0x004FFD60}
+      - {object: game/ige/core/Canvas, section: .game_ClearLayer, start: 0x004FFD60, end: 0x004FFDF0}
+      - {object: game/ige/core/Canvas, section: .game_func_004FFDF0, start: 0x004FFDF0, end: 0x004FFDF8}
+      - {object: game/ige/core/Canvas, section: .game_ResetFrameLayerMemory, start: 0x004FFDF8, end: 0x004FFE28}
+      - {object: game/ige/core/Canvas, section: .game_ResetCanvasRect, start: 0x004FFE28, end: 0x004FFE88}
+      - {object: game/ige/core/Canvas, section: .game_Reset___dupe4, start: 0x004FFE88, end: 0x004FFEE0}
+      - {object: game/ige/core/Canvas, section: .game_Update___dupe99, start: 0x004FFEE0, end: 0x005002A8}
+      - {object: game/ige/core/Canvas, section: .game_Render, start: 0x005002A8, end: 0x00500470}
+      - {object: game/ige/core/Canvas, section: .game_StartThread___dupe2, start: 0x00500470, end: 0x00500528}
+      - {object: game/ige/core/Canvas, section: .game_SwapTo, start: 0x00500528, end: 0x005005A0}
+      - {object: game/ige/core/Canvas, section: .game_func_005005A0, start: 0x005005A0, end: 0x005005A8}
+      - {object: game/ige/core/Canvas, section: .game_AddObject, start: 0x005005A8, end: 0x005005D8}
+      - {object: game/ige/core/Canvas, section: .game_GetEventQue, start: 0x005005D8, end: 0x005005E8}
+      - {object: game/ige/core/Canvas, section: .game_GetObject, start: 0x005005E8, end: 0x00500608}
+      - {object: game/ige/core/Canvas, section: .game_GetTimeline, start: 0x00500608, end: 0x00500628}
+      - {object: game/ige/core/Canvas, section: .game_DestroyCB, start: 0x00500628, end: 0x00500818}
+      - {object: game/ige/core/Canvas, section: .game_GetGarbageCollector, start: 0x00500818, end: 0x00500950}
+      - {object: game/ige/core/Canvas, section: .game_Init___dupe35, start: 0x00500950, end: 0x00500988}
+      - {object: game/ige/core/Canvas, section: .game_HashTable, start: 0x00500988, end: 0x005009B8}
+      - {object: game/ige/core/Canvas, section: .game_Init___dupe36, start: 0x005009B8, end: 0x005009F0}
+      - {object: game/ige/core/Canvas, section: .game_HashTable___dupe2, start: 0x005009F0, end: 0x00500A20}
+      - {object: game/ige/core/Canvas, section: .game_Find, start: 0x00500A20, end: 0x00500AA0}
+      - {object: game/ige/core/Canvas, section: .game_SafeDownCast_iFrame_, start: 0x00500AA0, end: 0x00500AE8}
+      - {object: game/ige/core/Canvas, section: .game_Find___dupe2, start: 0x00500AE8, end: 0x00500B58}
+      - {object: game/ige/core/Canvas, section: .game_Insert___dupe2, start: 0x00500B58, end: 0x00500C20}
+      - {object: game/ige/core/Canvas, section: .game_Remove, start: 0x00500C20, end: 0x00500CA0}
+      - {object: game/ige/core/Canvas, section: .game_func_00500CA0, start: 0x00500CA0, end: 0x00500CA8}
+  game/ige/core/Channels:
+    text_start: 0x00500CA8
+    text_end: 0x00500D68
+    slots:
+      - {object: game/ige/core/Channels, section: .game_Interpolate, start: 0x00500CA8, end: 0x00500CE8}
+      - {object: game/ige/core/Channels, section: .game_func_00500CE8, start: 0x00500CE8, end: 0x00500CF0}
+      - {object: game/ige/core/Channels, section: .game_Interpolate___dupe2, start: 0x00500CF0, end: 0x00500D10}
+      - {object: game/ige/core/Channels, section: .game_func_00500D10, start: 0x00500D10, end: 0x00500D30}
+      - {object: game/ige/core/Channels, section: .game_Interpolate___dupe3, start: 0x00500D30, end: 0x00500D60}
+      - {object: game/ige/core/Channels, section: .game_func_00500D60, start: 0x00500D60, end: 0x00500D68}
+  game/ige/core/Engine:
+    text_start: 0x00500D68
+    text_end: 0x00501330
+    slots:
+      - {object: game/ige/core/Engine, section: .game_GetEngineHeap, start: 0x00500D68, end: 0x00500DF0}
+      - {object: game/ige/core/Engine, section: .game_GetCurrentFps, start: 0x00500DF0, end: 0x00500E00}
+      - {object: game/ige/core/Engine, section: .game_SetFps, start: 0x00500E00, end: 0x00500E20}
+      - {object: game/ige/core/Engine, section: .game_RegisterDataSource, start: 0x00500E20, end: 0x00500E68}
+      - {object: game/ige/core/Engine, section: .game_Update___dupe100, start: 0x00500E68, end: 0x00500ED0}
+      - {object: game/ige/core/Engine, section: .game_GetCurrentEventQueue, start: 0x00500ED0, end: 0x00500F00}
+      - {object: game/ige/core/Engine, section: .game_UpdateCurrentCanvas, start: 0x00500F00, end: 0x00500F70}
+      - {object: game/ige/core/Engine, section: .game_RenderPreDraws, start: 0x00500F70, end: 0x00501000}
+      - {object: game/ige/core/Engine, section: .game_RenderPostDraws, start: 0x00501000, end: 0x00501090}
+      - {object: game/ige/core/Engine, section: .game_RenderCurrentCanvas, start: 0x00501090, end: 0x005010E0}
+      - {object: game/ige/core/Engine, section: .game_InitInstance, start: 0x005010E0, end: 0x00501198}
+      - {object: game/ige/core/Engine, section: .game_func_00501198, start: 0x00501198, end: 0x005011A8}
+      - {object: game/ige/core/Engine, section: .game_GetHeap, start: 0x005011A8, end: 0x005011C0}
+      - {object: game/ige/core/Engine, section: .game_RegisterCanvas, start: 0x005011C0, end: 0x005011F8}
+      - {object: game/ige/core/Engine, section: .game_InitHeap, start: 0x005011F8, end: 0x005012C8}
+      - {object: game/ige/core/Engine, section: .game_SetCurrentCanvas, start: 0x005012C8, end: 0x00501330}
+  game/ige/core/GarbageCollector:
+    text_start: 0x00501338
+    text_end: 0x00501458
+    slots:
+      - {object: game/ige/core/GarbageCollector, section: .game_GarbageCollector, start: 0x00501338, end: 0x00501358}
+      - {object: game/ige/core/GarbageCollector, section: .game_ForceFullGarbageCollect, start: 0x00501358, end: 0x005013D0}
+      - {object: game/ige/core/GarbageCollector, section: .game_GarbageCollect, start: 0x005013D0, end: 0x00501458}
+  game/ige/core/GuiState:
+    text_start: 0x00501458
+    text_end: 0x00501598
+    slots:
+      - {object: game/ige/core/GuiState, section: .game_GuiState, start: 0x00501458, end: 0x00501498}
+      - {object: game/ige/core/GuiState, section: .game_ResetState, start: 0x00501498, end: 0x005014A0}
+      - {object: game/ige/core/GuiState, section: .game_GetEngineState, start: 0x005014A0, end: 0x005014A8}
+      - {object: game/ige/core/GuiState, section: .game_SetEngineState, start: 0x005014A8, end: 0x005014B0}
+      - {object: game/ige/core/GuiState, section: .game_ExitState, start: 0x005014B0, end: 0x005014D0}
+      - {object: game/ige/core/GuiState, section: .game_Init___dupe37, start: 0x005014D0, end: 0x005014F8}
+      - {object: game/ige/core/GuiState, section: .game_DeInit___dupe2, start: 0x005014F8, end: 0x00501520}
+      - {object: game/ige/core/GuiState, section: .game_Update___dupe101, start: 0x00501520, end: 0x00501548}
+      - {object: game/ige/core/GuiState, section: .game_PreRender___dupe2, start: 0x00501548, end: 0x00501570}
+      - {object: game/ige/core/GuiState, section: .game_PostRender, start: 0x00501570, end: 0x00501598}
+  game/ige/core/iObject:
+    text_start: 0x00501598
+    text_end: 0x00501600
+    slots:
+      - {object: game/ige/core/iObject, section: .game_iObject, start: 0x00501598, end: 0x005015B0}
+      - {object: game/ige/core/iObject, section: .game_IsATypeOf___dupe2, start: 0x005015B0, end: 0x005015B8}
+      - {object: game/ige/core/iObject, section: .game_CountAsReferenced, start: 0x005015B8, end: 0x005015C8}
+      - {object: game/ige/core/iObject, section: .game_DecreaseAsReferenced, start: 0x005015C8, end: 0x005015E0}
+      - {object: game/ige/core/iObject, section: .game_CopyFrom___dupe2, start: 0x005015E0, end: 0x005015F0}
+      - {object: game/ige/core/iObject, section: .game_func_005015F0, start: 0x005015F0, end: 0x00501600}
+  game/ige/core/Panel:
+    text_start: 0x00501600
+    text_end: 0x00501824
+    slots:
+      - {object: game/ige/core/Panel, section: .game_SetID, start: 0x00501600, end: 0x00501638}
+      - {object: game/ige/core/Panel, section: .game_Create___dupe3, start: 0x00501638, end: 0x00501730}
+      - {object: game/ige/core/Panel, section: .game_SetFrame, start: 0x00501730, end: 0x00501810}
+      - {object: game/ige/core/Panel, section: .game_AllocID, start: 0x00501810, end: 0x00501824}
+  game/ige/deserializers/deserializers:
+    text_start: 0x00502410
+    text_end: 0x00503B58
+    slots:
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetVisitibility, start: 0x00502410, end: 0x00502440}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetInt, start: 0x00502440, end: 0x00502448}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetUInt, start: 0x00502448, end: 0x00502450}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetFloat, start: 0x00502450, end: 0x00502458}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetChar, start: 0x00502458, end: 0x00502460}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetUShort, start: 0x00502460, end: 0x00502468}
+      - {object: game/ige/deserializers/deserializers, section: .game_IGE_GetFps, start: 0x00502468, end: 0x00502478}
+      - {object: game/ige/deserializers/deserializers, section: .game_WalkLiteral, start: 0x00502478, end: 0x005024D0}
+      - {object: game/ige/deserializers/deserializers, section: .game_FetchControlBlock, start: 0x005024D0, end: 0x00502510}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeFrameContainer, start: 0x00502510, end: 0x00502738}
+      - {object: game/ige/deserializers/deserializers, section: .game_ValidateIgeBinaryData, start: 0x00502738, end: 0x005027D0}
+      - {object: game/ige/deserializers/deserializers, section: .game_func_005027D0, start: 0x005027D0, end: 0x005027E0}
+      - {object: game/ige/deserializers/deserializers, section: .game_FindAnimationTOC, start: 0x005027E0, end: 0x00502848}
+      - {object: game/ige/deserializers/deserializers, section: .game_FindAnimationGroup, start: 0x00502848, end: 0x005028C0}
+      - {object: game/ige/deserializers/deserializers, section: .game_FindScreenParentContainer, start: 0x005028C0, end: 0x00502930}
+      - {object: game/ige/deserializers/deserializers, section: .game_func_00502930, start: 0x00502930, end: 0x00502940}
+      - {object: game/ige/deserializers/deserializers, section: .game_CreateScreen, start: 0x00502940, end: 0x005029D0}
+      - {object: game/ige/deserializers/deserializers, section: .game_ExtractVersion, start: 0x005029D0, end: 0x00502A88}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeWidget3d, start: 0x00502A88, end: 0x00502DB8}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeWidgetTextArea, start: 0x00502DB8, end: 0x00502FE0}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeWidgetRectangle, start: 0x00502FE0, end: 0x005031D0}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeWidgetText, start: 0x005031D0, end: 0x005033D0}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeEventStream, start: 0x005033D0, end: 0x00503708}
+      - {object: game/ige/deserializers/deserializers, section: .game_DeserializeHierarchy, start: 0x00503708, end: 0x00503920}
+      - {object: game/ige/deserializers/deserializers, section: .game_SetAnimationId, start: 0x00503920, end: 0x00503A58}
+      - {object: game/ige/deserializers/deserializers, section: .game_AllocateEventBlock_EventResponseTOC_, start: 0x00503A58, end: 0x00503AE8}
+      - {object: game/ige/deserializers/deserializers, section: .game_AllocateEventBlock_EventArray_, start: 0x00503AE8, end: 0x00503B58}
+  game/ige/driver/ps2driver/hardware:
+    text_start: 0x00501B48
+    text_end: 0x00501F58
+    slots:
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_AdjustScissoring, start: 0x00501B48, end: 0x00501BA0}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_RecordScissoring, start: 0x00501BA0, end: 0x00501BC8}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_ApplyScissoring, start: 0x00501BC8, end: 0x00501CB8}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_ResetScissoring, start: 0x00501CB8, end: 0x00501D70}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_SetScissoring, start: 0x00501D70, end: 0x00501DD0}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_PushScissoring, start: 0x00501DD0, end: 0x00501DF8}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_PopScissoring, start: 0x00501DF8, end: 0x00501E20}
+      - {object: game/ige/driver/ps2driver/hardware, section: .game_GetScissoringScreen, start: 0x00501E20, end: 0x00501F58}
+  game/ige/driver/ps2driver/rectangles:
+    text_start: 0x00501F68
+    text_end: 0x0050240C
+    slots:
+      - {object: game/ige/driver/ps2driver/rectangles, section: .game_DrawQuad___dupe5, start: 0x00501F68, end: 0x0050240C}
+  game/ige/driver/ps2driver/renderstate:
+    text_start: 0x00501828
+    text_end: 0x00501988
+    slots:
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_TurnZBufferOff, start: 0x00501828, end: 0x00501850}
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_GetEngineReadyToRender, start: 0x00501850, end: 0x005018D0}
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_PostEngineRender, start: 0x005018D0, end: 0x00501940}
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_SetupTextureUploadTag, start: 0x00501940, end: 0x00501960}
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_DoTextureUploads, start: 0x00501960, end: 0x00501980}
+      - {object: game/ige/driver/ps2driver/renderstate, section: .game_func_00501980, start: 0x00501980, end: 0x00501988}
+  game/ige/driver/ps2driver/ScreenDefs:
+    text_start: 0x00501988
+    text_end: 0x00501B48
+    slots:
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_UpdateCurrentToOriginalMaxPixelRatios, start: 0x00501988, end: 0x005019C0}
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_func_005019C0, start: 0x005019C0, end: 0x005019C8}
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_InitIgeDriver, start: 0x005019C8, end: 0x00501AA0}
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_UpdateScreenSizes, start: 0x00501AA0, end: 0x00501B08}
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_SetWidgetScaleAdjusts, start: 0x00501B08, end: 0x00501B28}
+      - {object: game/ige/driver/ps2driver/ScreenDefs, section: .game_SetCanvasSizes, start: 0x00501B28, end: 0x00501B48}
+  game/ige/Events/Event:
+    text_start: 0x00503B58
+    text_end: 0x00503CFC
+    slots:
+      - {object: game/ige/Events/Event, section: .game_SetEventData, start: 0x00503B58, end: 0x00503B70}
+      - {object: game/ige/Events/Event, section: .game_Event, start: 0x00503B70, end: 0x00503B88}
+      - {object: game/ige/Events/Event, section: .game_EventArray, start: 0x00503B88, end: 0x00503C30}
+      - {object: game/ige/Events/Event, section: .game__EventResponseTOC, start: 0x00503C30, end: 0x00503CFC}
+  game/ige/Events/EventQue:
+    text_start: 0x00503D00
+    text_end: 0x00503EE0
+    slots:
+      - {object: game/ige/Events/EventQue, section: .game_EventQue, start: 0x00503D00, end: 0x00503D70}
+      - {object: game/ige/Events/EventQue, section: .game_func_00503D70, start: 0x00503D70, end: 0x00503D78}
+      - {object: game/ige/Events/EventQue, section: .game_Enqueue, start: 0x00503D78, end: 0x00503E18}
+      - {object: game/ige/Events/EventQue, section: .game_Dequeue, start: 0x00503E18, end: 0x00503E78}
+      - {object: game/ige/Events/EventQue, section: .game_Dequeue___dupe2, start: 0x00503E78, end: 0x00503ED8}
+      - {object: game/ige/Events/EventQue, section: .game_func_00503ED8, start: 0x00503ED8, end: 0x00503EE0}
+  game/ige/facadeapi/facadeApi:
+    text_start: 0x00503EE0
+    text_end: 0x0050BE00
+    slots:
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetWidgetAnimationFrame, start: 0x00503EE0, end: 0x00503FA8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetWidgetAnimationFrame___dupe2, start: 0x00503FA8, end: 0x005040B0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Create_FrameContainer_, start: 0x005040B0, end: 0x00504228}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetFacadeSize, start: 0x00504228, end: 0x00504230}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetFacadeSize, start: 0x00504230, end: 0x00504238}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetPosition, start: 0x00504238, end: 0x00504330}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504330, start: 0x00504330, end: 0x00504338}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetPosX, start: 0x00504338, end: 0x005043F0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetPosY, start: 0x005043F0, end: 0x005044A8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetPosX, start: 0x005044A8, end: 0x00504550}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetPosition, start: 0x00504550, end: 0x00504648}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetScale, start: 0x00504648, end: 0x00504740}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetTextSizes, start: 0x00504740, end: 0x00504838}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504838, start: 0x00504838, end: 0x00504840}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetRectLTRB, start: 0x00504840, end: 0x005048B0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_005048B0, start: 0x005048B0, end: 0x005048B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetInsets, start: 0x005048B8, end: 0x005049B0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_005049B0, start: 0x005049B0, end: 0x005049B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetDropShadowColor, start: 0x005049B8, end: 0x00504AA0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504AA0, start: 0x00504AA0, end: 0x00504AA8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetTextScale, start: 0x00504AA8, end: 0x00504B90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetRotation, start: 0x00504B90, end: 0x00504C78}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504C78, start: 0x00504C78, end: 0x00504C80}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetArtAnimationFrame, start: 0x00504C80, end: 0x00504D68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetControlFlags, start: 0x00504D68, end: 0x00504E60}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504E60, start: 0x00504E60, end: 0x00504E68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetAlignmentFlags, start: 0x00504E68, end: 0x00504F60}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00504F60, start: 0x00504F60, end: 0x00504F68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetVisibility, start: 0x00504F68, end: 0x00505040}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetDropShadow, start: 0x00505040, end: 0x00505118}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetBoundingRectangle, start: 0x00505118, end: 0x00505230}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505230, start: 0x00505230, end: 0x00505238}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetText, start: 0x00505238, end: 0x00505320}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505320, start: 0x00505320, end: 0x00505328}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetColor, start: 0x00505328, end: 0x00505410}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetAlpha, start: 0x00505410, end: 0x005054F8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetTexture2, start: 0x005054F8, end: 0x005055E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetFontText, start: 0x005055E0, end: 0x005056C8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetVertexColors, start: 0x005056C8, end: 0x005057E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetDataSource, start: 0x005057E0, end: 0x005058D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_005058D8, start: 0x005058D8, end: 0x005058E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetScale, start: 0x005058E0, end: 0x005059D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetTextScale2, start: 0x005059D8, end: 0x00505AC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505AC0, start: 0x00505AC0, end: 0x00505AD8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetCurrentCanvas___dupe2, start: 0x00505AD8, end: 0x00505B20}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_GetCurrentCanvas, start: 0x00505B20, end: 0x00505B68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505B68, start: 0x00505B68, end: 0x00505B70}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetCanvasLayer, start: 0x00505B70, end: 0x00505C00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505C00, start: 0x00505C00, end: 0x00505C08}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SwapTo___dupe2, start: 0x00505C08, end: 0x00505C88}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505C88, start: 0x00505C88, end: 0x00505C90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_StartThread___dupe3, start: 0x00505C90, end: 0x00505D10}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505D10, start: 0x00505D10, end: 0x00505D30}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_ClearCanvasLayer, start: 0x00505D30, end: 0x00505DB0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505DB0, start: 0x00505DB0, end: 0x00505DD0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_AddFrameToContainer, start: 0x00505DD0, end: 0x00505EC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00505EC0, start: 0x00505EC0, end: 0x00505ED0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_InsertFrameInContainerAt, start: 0x00505ED0, end: 0x00505F98}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_AddFrameToContainerAfter, start: 0x00505F98, end: 0x00506060}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_RemoveFrameFromContainer, start: 0x00506060, end: 0x00506120}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetRectangleDataSource, start: 0x00506120, end: 0x005061D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetTextAreaAutoScrollControl, start: 0x005061D8, end: 0x00506358}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_ResetTextAreaScroll, start: 0x00506358, end: 0x00506408}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetTextAreaScrollSpeeds, start: 0x00506408, end: 0x005064F8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_005064F8, start: 0x005064F8, end: 0x00506508}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetFrameContainerControlFlags, start: 0x00506508, end: 0x005065D0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_005065D0, start: 0x005065D0, end: 0x005065D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetFrameContainerClipping, start: 0x005065D8, end: 0x005065F8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetWidgetTextAreaAlignment, start: 0x005065F8, end: 0x005066C0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SetWidgetTextAreaControlFlags, start: 0x005066C0, end: 0x00506788}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00506788, start: 0x00506788, end: 0x00506790}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_CreateWidget3d_2D, start: 0x00506790, end: 0x00506860}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_CreateWidgetText, start: 0x00506860, end: 0x00506930}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_CreateWidgetRectangle, start: 0x00506930, end: 0x00506A78}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_CreateWidgetTextArea, start: 0x00506A78, end: 0x00506B70}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_CreateFrameContainer, start: 0x00506B70, end: 0x00506B90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_AlignNextLoc, start: 0x00506B90, end: 0x00506BA8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_IsCreated, start: 0x00506BA8, end: 0x00506C38}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_InitGuiFacade, start: 0x00506C38, end: 0x00507948}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_func_00507948, start: 0x00507948, end: 0x00507958}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_SafeDownCast_FrameContainer_, start: 0x00507958, end: 0x005079A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe3, start: 0x005079A0, end: 0x00507A10}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe4, start: 0x00507A10, end: 0x00507A80}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe5, start: 0x00507A80, end: 0x00507B00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe6, start: 0x00507B00, end: 0x00507B70}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe7, start: 0x00507B70, end: 0x00507BF0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe8, start: 0x00507BF0, end: 0x00507C60}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe9, start: 0x00507C60, end: 0x00507CD0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe10, start: 0x00507CD0, end: 0x00507D40}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe11, start: 0x00507D40, end: 0x00507DB0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe12, start: 0x00507DB0, end: 0x00507E20}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe13, start: 0x00507E20, end: 0x00507E90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe14, start: 0x00507E90, end: 0x00507F00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe15, start: 0x00507F00, end: 0x00507F70}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe16, start: 0x00507F70, end: 0x00507FF0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe17, start: 0x00507FF0, end: 0x00508060}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe18, start: 0x00508060, end: 0x005080D0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe19, start: 0x005080D0, end: 0x00508140}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Find___dupe20, start: 0x00508140, end: 0x005081B0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Create_Widget3d_2D_, start: 0x005081B0, end: 0x00508328}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_iFrame_, start: 0x00508328, end: 0x00508390}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe3, start: 0x00508390, end: 0x00508450}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_iFrame_, start: 0x00508450, end: 0x005084B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe4, start: 0x005084B8, end: 0x00508578}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_iFrame_, start: 0x00508578, end: 0x005085E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_iFrame_, start: 0x005085E0, end: 0x00508648}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetRotationCommand_iFrame_, start: 0x00508648, end: 0x005086A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe5, start: 0x005086A0, end: 0x00508760}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetRotationCommand_iFrame_, start: 0x00508760, end: 0x005087B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe6, start: 0x005087B8, end: 0x00508878}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetColorCommand_iFrame_, start: 0x00508878, end: 0x005088C8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe7, start: 0x005088C8, end: 0x00508988}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlphaCommand_iFrame_, start: 0x00508988, end: 0x005089E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_WidgetText_, start: 0x005089E0, end: 0x00508A48}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_WidgetText_, start: 0x00508A48, end: 0x00508AB0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextCommand_WidgetText_, start: 0x00508AB0, end: 0x00508B00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe8, start: 0x00508B00, end: 0x00508BC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_WidgetText_, start: 0x00508BC0, end: 0x00508C28}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_WidgetText_, start: 0x00508C28, end: 0x00508C90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_WidgetText_, start: 0x00508C90, end: 0x00508D00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe9, start: 0x00508D00, end: 0x00508DC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_WidgetText_, start: 0x00508DC0, end: 0x00508E28}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe10, start: 0x00508E28, end: 0x00508EE8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_WidgetText_, start: 0x00508EE8, end: 0x00508F50}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_WidgetText_, start: 0x00508F50, end: 0x00508FC8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe11, start: 0x00508FC8, end: 0x00509088}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_WidgetText_, start: 0x00509088, end: 0x005090F0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowColorCommand_WidgetText_, start: 0x005090F0, end: 0x00509140}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z10WidgetText_P7iObjectRfN31_b, start: 0x00509140, end: 0x00509228}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe12, start: 0x00509228, end: 0x005092E8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetFontCommand_WidgetText_, start: 0x005092E8, end: 0x00509338}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe13, start: 0x00509338, end: 0x00509410}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_WidgetTextArea_, start: 0x00509410, end: 0x00509478}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_WidgetTextArea_, start: 0x00509478, end: 0x005094E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextCommand_WidgetTextArea_, start: 0x005094E0, end: 0x00509538}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetListTextCommand_WidgetTextArea_, start: 0x00509538, end: 0x005095C8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe14, start: 0x005095C8, end: 0x00509688}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_WidgetTextArea_, start: 0x00509688, end: 0x005096F0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_WidgetTextArea_, start: 0x005096F0, end: 0x00509758}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetTextSizesCommand_WidgetTextArea_, start: 0x00509758, end: 0x005097C0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_WidgetTextArea_, start: 0x005097C0, end: 0x00509830}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_WidgetTextArea_, start: 0x00509830, end: 0x00509898}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_WidgetTextArea_, start: 0x00509898, end: 0x00509900}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_WidgetTextArea_, start: 0x00509900, end: 0x00509978}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_WidgetTextArea_, start: 0x00509978, end: 0x005099E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowColorCommand_WidgetTextArea_, start: 0x005099E0, end: 0x00509A30}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z14WidgetTextArea_P7iObjectRfN31_b, start: 0x00509A30, end: 0x00509B18}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextScrollCommand_WidgetTextArea_, start: 0x00509B18, end: 0x00509B88}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe15, start: 0x00509B88, end: 0x00509C60}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextScaleCommand_WidgetTextArea_, start: 0x00509C60, end: 0x00509CC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe16, start: 0x00509CC0, end: 0x00509D98}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetLineSpacingCommand_WidgetTextArea_, start: 0x00509D98, end: 0x00509DF8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextScrollXYCommand_WidgetTextArea_, start: 0x00509DF8, end: 0x00509E68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetLineSpacingCommand_WidgetTextArea_, start: 0x00509E68, end: 0x00509EC0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetSelectedLinePositionCommand_WidgetTextArea_, start: 0x00509EC0, end: 0x00509F28}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetFontCommand_WidgetTextArea_, start: 0x00509F28, end: 0x00509F80}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_WidgetRectangle_, start: 0x00509F80, end: 0x00509FE8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_WidgetRectangle_, start: 0x00509FE8, end: 0x0050A050}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_WidgetRectangle_, start: 0x0050A050, end: 0x0050A0B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_WidgetRectangle_, start: 0x0050A0B8, end: 0x0050A120}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetTextureCommand_WidgetRectangle_, start: 0x0050A120, end: 0x0050A180}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_WidgetRectangle_, start: 0x0050A180, end: 0x0050A1F0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_WidgetRectangle_, start: 0x0050A1F0, end: 0x0050A258}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_WidgetRectangle_, start: 0x0050A258, end: 0x0050A2C0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_WidgetRectangle_, start: 0x0050A2C0, end: 0x0050A338}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_WidgetRectangle_, start: 0x0050A338, end: 0x0050A3A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowColorCommand_WidgetRectangle_, start: 0x0050A3A0, end: 0x0050A3F0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z15WidgetRectangle_P7iObjectRfN31_b, start: 0x0050A3F0, end: 0x0050A4D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetVertexColorsCommand_WidgetRectangle_, start: 0x0050A4D8, end: 0x0050A560}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe17, start: 0x0050A560, end: 0x0050A620}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetRotationCommand_WidgetRectangle_, start: 0x0050A620, end: 0x0050A678}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetRotationCommand_WidgetRectangle_, start: 0x0050A678, end: 0x0050A6D0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_WidgetHollowRectangle_, start: 0x0050A6D0, end: 0x0050A738}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_WidgetHollowRectangle_, start: 0x0050A738, end: 0x0050A7A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_WidgetHollowRectangle_, start: 0x0050A7A0, end: 0x0050A808}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_WidgetHollowRectangle_, start: 0x0050A808, end: 0x0050A870}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_WidgetHollowRectangle_, start: 0x0050A870, end: 0x0050A8E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_WidgetHollowRectangle_, start: 0x0050A8E0, end: 0x0050A948}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_WidgetHollowRectangle_, start: 0x0050A948, end: 0x0050A9B0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_WidgetHollowRectangle_, start: 0x0050A9B0, end: 0x0050AA28}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_WidgetHollowRectangle_, start: 0x0050AA28, end: 0x0050AA90}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowColorCommand_WidgetHollowRectangle_, start: 0x0050AA90, end: 0x0050AAE0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z21WidgetHollowRectangle_P7iObjectRfN31_b, start: 0x0050AAE0, end: 0x0050ABC8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetInsetsCommand_WidgetHollowRectangle_, start: 0x0050ABC8, end: 0x0050AC30}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_Widget3d_, start: 0x0050AC30, end: 0x0050AC98}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_Widget3d_, start: 0x0050AC98, end: 0x0050AD00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_Widget3d_, start: 0x0050AD00, end: 0x0050AD68}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_Widget3d_, start: 0x0050AD68, end: 0x0050ADD0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDataSourceCommand_Widget3d_, start: 0x0050ADD0, end: 0x0050AE30}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe18, start: 0x0050AE30, end: 0x0050AEF0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_Widget3d_, start: 0x0050AEF0, end: 0x0050AF60}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_Widget3d_, start: 0x0050AF60, end: 0x0050AFC8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_Widget3d_, start: 0x0050AFC8, end: 0x0050B030}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_Widget3d_, start: 0x0050B030, end: 0x0050B0A8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_Widget3d_, start: 0x0050B0A8, end: 0x0050B110}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowColorCommand_Widget3d_, start: 0x0050B110, end: 0x0050B160}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetArtAnimationFrameCommand_Widget3d_, start: 0x0050B160, end: 0x0050B1B8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z8Widget3d_P7iObjectRfN31_b, start: 0x0050B1B8, end: 0x0050B2A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetPositionCommand_Widget3d_2D_, start: 0x0050B2A0, end: 0x0050B308}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetPositionCommand_Widget3d_2D_, start: 0x0050B308, end: 0x0050B370}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_Widget3d_2D_, start: 0x0050B370, end: 0x0050B3D8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_Widget3d_2D_, start: 0x0050B3D8, end: 0x0050B440}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDataSourceCommand_Widget3d_2D_, start: 0x0050B440, end: 0x0050B4A0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_Widget3d_2D_, start: 0x0050B4A0, end: 0x0050B510}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_Widget3d_2D_, start: 0x0050B510, end: 0x0050B578}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_Widget3d_2D_, start: 0x0050B578, end: 0x0050B5E0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_Widget3d_2D_, start: 0x0050B5E0, end: 0x0050B658}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_Widget3d_2D_, start: 0x0050B658, end: 0x0050B6C0}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetBoundingRectangleCommand__H1Z11Widget3d_2D_P7iObjectRfN31_b, start: 0x0050B6C0, end: 0x0050B7A8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetArtAnimationFrameCommand_Widget3d_2D_, start: 0x0050B7A8, end: 0x0050B800}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetRotationCommand_Widget3d_2D_, start: 0x0050B800, end: 0x0050B858}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetBoundingRectangleCommand_FrameContainer_, start: 0x0050B858, end: 0x0050B8E8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe19, start: 0x0050B8E8, end: 0x0050B9A8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_AddContainerFrameCommand_FrameContainer_, start: 0x0050B9A8, end: 0x0050BA00}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_RemoveAllContainerFramesCommand_FrameContainer_, start: 0x0050BA00, end: 0x0050BA50}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Insert___dupe20, start: 0x0050BA50, end: 0x0050BB10}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetControlFlagsCommand_FrameContainer_, start: 0x0050BB10, end: 0x0050BB80}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetControlFlagsCommand_FrameContainer_, start: 0x0050BB80, end: 0x0050BBE8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetAlignmentFlagsCommand_FrameContainer_, start: 0x0050BBE8, end: 0x0050BC50}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetAlignmentFlagsCommand_FrameContainer_, start: 0x0050BC50, end: 0x0050BCC8}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetDropShadowOffsetsCommand_FrameContainer_, start: 0x0050BCC8, end: 0x0050BD30}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_SetScaleCommand_FrameContainer_, start: 0x0050BD30, end: 0x0050BD98}
+      - {object: game/ige/facadeapi/facadeApi, section: .game_Exec_GetScaleCommand_FrameContainer_, start: 0x0050BD98, end: 0x0050BE00}
+  game/ige/frames/Frame:
+    text_start: 0x0050BE90
+    text_end: 0x0050C560
+    slots:
+      - {object: game/ige/frames/Frame, section: .game_iFrame, start: 0x0050BE90, end: 0x0050BFA8}
+      - {object: game/ige/frames/Frame, section: .game_CopyFrom___dupe3, start: 0x0050BFA8, end: 0x0050C058}
+      - {object: game/ige/frames/Frame, section: .game_SetAlignmentFlag, start: 0x0050C058, end: 0x0050C090}
+      - {object: game/ige/frames/Frame, section: .game_ManageActionEvents, start: 0x0050C090, end: 0x0050C100}
+      - {object: game/ige/frames/Frame, section: .game_ManageEvent, start: 0x0050C100, end: 0x0050C2B0}
+      - {object: game/ige/frames/Frame, section: .game_RenderFrame, start: 0x0050C2B0, end: 0x0050C368}
+      - {object: game/ige/frames/Frame, section: .game_RenderDebugRectangle, start: 0x0050C368, end: 0x0050C370}
+      - {object: game/ige/frames/Frame, section: .game_GetBoundingRectangle___dupe2, start: 0x0050C370, end: 0x0050C4B0}
+      - {object: game/ige/frames/Frame, section: .game__iFrame, start: 0x0050C4B0, end: 0x0050C4E0}
+      - {object: game/ige/frames/Frame, section: .game_func_0050C4E0, start: 0x0050C4E0, end: 0x0050C528}
+      - {object: game/ige/frames/Frame, section: .game_GetId___dupe2, start: 0x0050C528, end: 0x0050C530}
+      - {object: game/ige/frames/Frame, section: .game_IsATypeOf___dupe3, start: 0x0050C530, end: 0x0050C560}
+  game/ige/frames/FrameContainer:
+    text_start: 0x0050C568
+    text_end: 0x0050D2E4
+    slots:
+      - {object: game/ige/frames/FrameContainer, section: .game_GetNumberChildren, start: 0x0050C568, end: 0x0050C570}
+      - {object: game/ige/frames/FrameContainer, section: .game_GetChild, start: 0x0050C570, end: 0x0050C5C0}
+      - {object: game/ige/frames/FrameContainer, section: .game_CopyFrom___dupe4, start: 0x0050C5C0, end: 0x0050C630}
+      - {object: game/ige/frames/FrameContainer, section: .game_ManageActionEvents___dupe2, start: 0x0050C630, end: 0x0050C638}
+      - {object: game/ige/frames/FrameContainer, section: .game_ManageEvent___dupe2, start: 0x0050C638, end: 0x0050C740}
+      - {object: game/ige/frames/FrameContainer, section: .game_AddFrame, start: 0x0050C740, end: 0x0050C760}
+      - {object: game/ige/frames/FrameContainer, section: .game_func_0050C760, start: 0x0050C760, end: 0x0050C768}
+      - {object: game/ige/frames/FrameContainer, section: .game_RemoveAllFrames, start: 0x0050C768, end: 0x0050C7D8}
+      - {object: game/ige/frames/FrameContainer, section: .game_AddFrameToContainerAfter___dupe2, start: 0x0050C7D8, end: 0x0050C8C8}
+      - {object: game/ige/frames/FrameContainer, section: .game_RemoveFrameFromContainer___dupe2, start: 0x0050C8C8, end: 0x0050C9A8}
+      - {object: game/ige/frames/FrameContainer, section: .game_RemoveFrameAt, start: 0x0050C9A8, end: 0x0050CAC0}
+      - {object: game/ige/frames/FrameContainer, section: .game_InsertFrameAt, start: 0x0050CAC0, end: 0x0050CC98}
+      - {object: game/ige/frames/FrameContainer, section: .game_FrameContainer, start: 0x0050CC98, end: 0x0050CDB0}
+      - {object: game/ige/frames/FrameContainer, section: .game__FrameContainer, start: 0x0050CDB0, end: 0x0050CE20}
+      - {object: game/ige/frames/FrameContainer, section: .game_SetFrameContainerControlFlags___dupe2, start: 0x0050CE20, end: 0x0050CE48}
+      - {object: game/ige/frames/FrameContainer, section: .game_GetFrameContainerControlFlag, start: 0x0050CE48, end: 0x0050CE58}
+      - {object: game/ige/frames/FrameContainer, section: .game_SetBoundingRectangle, start: 0x0050CE58, end: 0x0050CE70}
+      - {object: game/ige/frames/FrameContainer, section: .game_Render___dupe2, start: 0x0050CE70, end: 0x0050D130}
+      - {object: game/ige/frames/FrameContainer, section: .game_Update___dupe102, start: 0x0050D130, end: 0x0050D280}
+      - {object: game/ige/frames/FrameContainer, section: .game_GetId___dupe3, start: 0x0050D280, end: 0x0050D288}
+      - {object: game/ige/frames/FrameContainer, section: .game_IsATypeOf___dupe4, start: 0x0050D288, end: 0x0050D2C8}
+      - {object: game/ige/frames/FrameContainer, section: .game_FastMemCopy___dupe2, start: 0x0050D2C8, end: 0x0050D2E4}
+  game/ige/frames/Widget3d:
+    text_start: 0x005105A0
+    text_end: 0x00510A78
+    slots:
+      - {object: game/ige/frames/Widget3d, section: .game_Widget3d_2D, start: 0x005105A0, end: 0x00510618}
+      - {object: game/ige/frames/Widget3d, section: .game_IsATypeOf___dupe8, start: 0x00510618, end: 0x00510660}
+      - {object: game/ige/frames/Widget3d, section: .game_GetId___dupe7, start: 0x00510660, end: 0x00510668}
+      - {object: game/ige/frames/Widget3d, section: .game_Render___dupe7, start: 0x00510668, end: 0x00510890}
+      - {object: game/ige/frames/Widget3d, section: .game_GetBoundingRectangle___dupe3, start: 0x00510890, end: 0x00510990}
+      - {object: game/ige/frames/Widget3d, section: .game_Update___dupe106, start: 0x00510990, end: 0x005109A8}
+      - {object: game/ige/frames/Widget3d, section: .game_CopyFrom___dupe9, start: 0x005109A8, end: 0x00510A20}
+      - {object: game/ige/frames/Widget3d, section: .game_func_00510A20, start: 0x00510A20, end: 0x00510A38}
+      - {object: game/ige/frames/Widget3d, section: .game__Widget3d_2D, start: 0x00510A38, end: 0x00510A68}
+      - {object: game/ige/frames/Widget3d, section: .game_func_00510A68, start: 0x00510A68, end: 0x00510A78}
+  game/ige/frames/WidgetHollowRectangle:
+    text_start: 0x0050D2E8
+    text_end: 0x0050DAE0
+    slots:
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_WidgetHollowRectangle, start: 0x0050D2E8, end: 0x0050D348}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_CopyFrom___dupe5, start: 0x0050D348, end: 0x0050D3B8}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_IsATypeOf___dupe5, start: 0x0050D3B8, end: 0x0050D400}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_GetId___dupe4, start: 0x0050D400, end: 0x0050D408}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_Render___dupe3, start: 0x0050D408, end: 0x0050DA58}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_Update___dupe103, start: 0x0050DA58, end: 0x0050DA70}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_ClampValue_float_, start: 0x0050DA70, end: 0x0050DAA8}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game__WidgetHollowRectangle, start: 0x0050DAA8, end: 0x0050DAD8}
+      - {object: game/ige/frames/WidgetHollowRectangle, section: .game_func_0050DAD8, start: 0x0050DAD8, end: 0x0050DAE0}
+  game/ige/frames/WidgetRectangle:
+    text_start: 0x0050DAE0
+    text_end: 0x0050E2A0
+    slots:
+      - {object: game/ige/frames/WidgetRectangle, section: .game_WidgetRectangle, start: 0x0050DAE0, end: 0x0050DB80}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_CopyFrom___dupe6, start: 0x0050DB80, end: 0x0050DC80}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_SetTexture___dupe2, start: 0x0050DC80, end: 0x0050DD18}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_ManageActionEvents___dupe3, start: 0x0050DD18, end: 0x0050DD70}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_IsATypeOf___dupe6, start: 0x0050DD70, end: 0x0050DDB8}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_GetId___dupe5, start: 0x0050DDB8, end: 0x0050DDC0}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_SetDataSource___dupe2, start: 0x0050DDC0, end: 0x0050DE18}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_SetVertexColors___dupe2, start: 0x0050DE18, end: 0x0050DE30}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_func_0050DE30, start: 0x0050DE30, end: 0x0050DE38}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_Render___dupe4, start: 0x0050DE38, end: 0x0050E208}
+      - {object: game/ige/frames/WidgetRectangle, section: .game_Update___dupe104, start: 0x0050E208, end: 0x0050E270}
+      - {object: game/ige/frames/WidgetRectangle, section: .game__WidgetRectangle, start: 0x0050E270, end: 0x0050E2A0}
+  game/ige/frames/WidgetText:
+    text_start: 0x0050E2A8
+    text_end: 0x0050EA80
+    slots:
+      - {object: game/ige/frames/WidgetText, section: .game_GetId___dupe6, start: 0x0050E2A8, end: 0x0050E2B0}
+      - {object: game/ige/frames/WidgetText, section: .game_CopyFrom___dupe7, start: 0x0050E2B0, end: 0x0050E360}
+      - {object: game/ige/frames/WidgetText, section: .game_WidgetText, start: 0x0050E360, end: 0x0050E3F0}
+      - {object: game/ige/frames/WidgetText, section: .game_SetWidgetTextControlFlags, start: 0x0050E3F0, end: 0x0050E420}
+      - {object: game/ige/frames/WidgetText, section: .game_GetWidgetTextControlFlags, start: 0x0050E420, end: 0x0050E438}
+      - {object: game/ige/frames/WidgetText, section: .game_func_0050E438, start: 0x0050E438, end: 0x0050E440}
+      - {object: game/ige/frames/WidgetText, section: .game_ManageActionEvents___dupe4, start: 0x0050E440, end: 0x0050E470}
+      - {object: game/ige/frames/WidgetText, section: .game_Render___dupe5, start: 0x0050E470, end: 0x0050E7E0}
+      - {object: game/ige/frames/WidgetText, section: .game_FUN_0050e7e0, start: 0x0050E7E0, end: 0x0050E9E8}
+      - {object: game/ige/frames/WidgetText, section: .game_func_0050E9E8, start: 0x0050E9E8, end: 0x0050EA00}
+      - {object: game/ige/frames/WidgetText, section: .game_IsATypeOf6, start: 0x0050EA00, end: 0x0050EA48}
+      - {object: game/ige/frames/WidgetText, section: .game_FUN_0050ea48, start: 0x0050EA48, end: 0x0050EA78}
+      - {object: game/ige/frames/WidgetText, section: .game_func_0050EA78, start: 0x0050EA78, end: 0x0050EA80}
+  game/ige/frames/WidgetTextArea:
+    text_start: 0x0050EA80
+    text_end: 0x005105A0
+    slots:
+      - {object: game/ige/frames/WidgetTextArea, section: .game_CopyFrom___dupe8, start: 0x0050EA80, end: 0x0050EB00}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_WidgetTextArea, start: 0x0050EB00, end: 0x0050ECE8}
+      - {object: game/ige/frames/WidgetTextArea, section: .game__WidgetTextArea, start: 0x0050ECE8, end: 0x0050ED88}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_ResetScrollState, start: 0x0050ED88, end: 0x0050EDC8}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetText___dupe2, start: 0x0050EDC8, end: 0x0050EE28}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetTextScale___dupe2, start: 0x0050EE28, end: 0x0050EE40}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetListText, start: 0x0050EE40, end: 0x0050EE68}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetLineSpacing, start: 0x0050EE68, end: 0x0050EE80}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_GetLineSpacing, start: 0x0050EE80, end: 0x0050EE98}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_GetSelectedLinePosition, start: 0x0050EE98, end: 0x0050EEB8}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetTextScroll, start: 0x0050EEB8, end: 0x0050EEF8}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetTextScrollSpeed, start: 0x0050EEF8, end: 0x0050EF08}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetTextScrollFirstDelay, start: 0x0050EF08, end: 0x0050EF18}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetTextScrollRepeatDelay, start: 0x0050EF18, end: 0x0050EF28}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetWidgetTextAreaControlFlags___dupe2, start: 0x0050EF28, end: 0x0050EF68}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_GetWidgetTextAreaControlFlag, start: 0x0050EF68, end: 0x0050EF80}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_func_0050EF80, start: 0x0050EF80, end: 0x0050EF88}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetWidgetTextAreaAlignment___dupe2, start: 0x0050EF88, end: 0x0050F018}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_SetFont, start: 0x0050F018, end: 0x0050F030}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_GetTextSizes___dupe2, start: 0x0050F030, end: 0x0050F080}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_FUN_0050f080, start: 0x0050F080, end: 0x0050F438}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_UpdateScrolling, start: 0x0050F438, end: 0x0050F598}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_Render___dupe6, start: 0x0050F598, end: 0x00510458}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_Update___dupe105, start: 0x00510458, end: 0x00510528}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_IsATypeOf___dupe7, start: 0x00510528, end: 0x00510570}
+      - {object: game/ige/frames/WidgetTextArea, section: .game_func_00510570, start: 0x00510570, end: 0x005105A0}
+  game/ige/memory/ConstantBlockSize:
+    text_start: 0x00510A78
+    text_end: 0x00510BB8
+    slots:
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_Construct___dupe2, start: 0x00510A78, end: 0x00510A98}
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_ConstantBlockSizeMemoryManager, start: 0x00510A98, end: 0x00510AC8}
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_Allocate, start: 0x00510AC8, end: 0x00510B30}
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_Allocate___dupe2, start: 0x00510B30, end: 0x00510B68}
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_Free___dupe3, start: 0x00510B68, end: 0x00510B90}
+      - {object: game/ige/memory/ConstantBlockSize, section: .game_func_00510B90, start: 0x00510B90, end: 0x00510BB8}
+  game/ige/mixins/Lockable:
+    text_start: 0x00510BB8
+    text_end: 0x00510BE8
+    slots:
+      - {object: game/ige/mixins/Lockable, section: .game_Lockable, start: 0x00510BB8, end: 0x00510BC8}
+      - {object: game/ige/mixins/Lockable, section: .game_func_00510BC8, start: 0x00510BC8, end: 0x00510BD0}
+      - {object: game/ige/mixins/Lockable, section: .game_IsLocked, start: 0x00510BD0, end: 0x00510BE0}
+      - {object: game/ige/mixins/Lockable, section: .game_func_00510BE0, start: 0x00510BE0, end: 0x00510BE8}
   sdk/mrpc/libmrpc:
     text_start: 0x00155AE0
     text_end: 0x00156390
@@ -12154,14 +12764,16 @@ rodata:
       - {object: game/mobyutil, function: MB_UpdateColorFlash, section: .game_MB_UpdateColorFlash.rodata, start: 0x003D0DA0, end: 0x003D0DBC}
       - {object: game/pad, function: UpdatePad, section: .game_UpdatePad.rodata, start: 0x003D1000, end: 0x003D113C}
       - {object: game/partupd, function: UpdatePart_089, section: .game_UpdatePart_089.rodata, start: 0x003D1140, end: 0x003D115C}
+      - {object: game/bmain, function: startlevel, section: .game_startlevel.rodata, start: 0x003CFA80, end: 0x003CFAC8}
+      - {object: game/config_util, function: ConfigUtil_ParseLine, section: .game_ConfigUtil_ParseLine.rodata, start: 0x003D33D0, end: 0x003D33E4}
+      - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}
   asm/build/core.data/091E80.rodata:
     slots:
       - {object: game/network/ss_poweroff, function: PowerOffThread, section: .game_PowerOffThread.rodata, start: 0x001A4CD0, end: 0x001A4CEC}
-      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
+      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType__Fi, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
       - {object: game/network/nellymoser_wrapper, function: nmsCreate, section: .game_nmsCreate.rodata, start: 0x001A4D70, end: 0x001A4E74}
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}
       - {object: sdk/graph/libgraph, function: sceGsExecStoreImage, section: .graph_sceGsExecStoreImage.rodata, start: 0x00194D40, end: 0x00194E2C}
-      - {object: game/guber/GameController, function: FUN_00542168, section: .game_FUN_00542168.rodata, start: 0x003d4cb0, end: 0x003d4cc4}
       - {object: sdk/kernel/libkernel, function: printfloat, section: .kerneldata_printfloat, start: 0x00192E20, end: 0x00192E50}
       - {object: newlib/libm/math/ef_exp, function: __ieee754_expf, section: .libmdata_ef_exp, start: 0x001939A0, end: 0x001939EC}
       - {object: newlib/libm/math/ef_log, function: __ieee754_logf, section: .libmdata_ef_log, start: 0x001939EC, end: 0x00193A1C}
