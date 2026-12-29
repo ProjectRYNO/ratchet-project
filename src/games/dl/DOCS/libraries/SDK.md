@@ -109,7 +109,7 @@ Store orders that resist reasoning can be swept with `build/svo-library-work/b/p
 - `$gp` swaps stay as one two-instruction asm statement (`changeGp`, `LOAD_GP`). Splitting them loses the match.
 - libgraph now runs `svo3_rodata_sections.py`: jump tables get `.graph_<fn>.rodata`, filling slots 0x00194B30..0x00194C1C (`sceGsSetDefLoadImage`) and 0x00194D40..0x00194E2C (`sceGsExecStoreImage`).
 - `sceGsSyncPath` moved from `lib_after_kernel` to its own object, `sdk/graph/libgspath`, at 0x00131A08.
-- Store-order misses often come from alias classes, not statement order. `sceSifInitCmd`, `scePadInit2` and `sceSifMUnBindRpc` needed individual stores through `int`/pointer views, and `sceFsInit` needed `fsPoffData_t`'s first field to be a pointer. The compare tool masks relocations and sees test-file prototypes, so only the 726-byte checkpoint proves a match: `sceSifGetReg(int)` cost 22 words in `sceSifInitCmd` until it became `unsigned int`.
+- Store-order misses often come from alias classes, not statement order. `sceSifInitCmd`, `scePadInit2` and `sceSifMUnBindRpc` needed individual stores through `int`/pointer views, and `sceFsInit` needed `fsPoffData_t`'s first field to be a pointer. The compare tool masks relocations and sees test-file prototypes, so verify the linked bytes against retail (D31). For example, `sceSifGetReg(int)` cost 22 words in `sceSifInitCmd` until it became `unsigned int`.
 - D17 allows `InitTLB32MB` and `iWakeupThread` beyond D16. D18, below, covers the larger asm conversions.
 
 

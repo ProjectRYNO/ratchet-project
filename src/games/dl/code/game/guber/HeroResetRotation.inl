@@ -8,8 +8,8 @@ static inline void RESET_ROTATION(MobyInstance *moby, vec4f &trig)
 	register s32 zero __asm__("$10") = 0;
 #endif
 	vec4f *rotation = &out->rot;
-	register s128 angle __asm__("$4") = vecFromFloat(rotation->x);
-	register s128 x __asm__("$4") = vecSinCos(angle);
+	register s128 angle __asm__("$4") = vecFromFloatFree(rotation->x);
+	register s128 x __asm__("$4") = vecSinCosFree(angle);
 	s128 xCos = wordsYzx(x);
 	register float sx __asm__(RESET_REG("$f9", "$f8"));
 	VEC_LOW_ORDERED(sx, x);
@@ -23,19 +23,21 @@ static inline void RESET_ROTATION(MobyInstance *moby, vec4f &trig)
 	register float sy __asm__("$f0");
 	VEC_LOW_ORDERED(sy, y);
 	register float cy __asm__("$f6");
-	VEC_LOW_ORDERED(cy, yCos);
+	cy = vecLowFloat(yCos);
 	trig.x = sy;
 	trig.y = cy;
-	register float sxsy __asm__("$f3") = sx * sy;
+	register float sxsy __asm__("$f3") = sx * trig.x;
 	register float cxsy __asm__("$f5") = cx * sy;
 	register s32 padding __asm__("$2") = 0;
 	register float minusSy __asm__("$f0") = -sy;
-	register s128 zAngle __asm__("$5") = vecFromFloat(rotation->z);
-	register float z1 __asm__("$f2") = cy * sx;
+	register s32 zAngle __asm__("$5");
+	FLOAT_BITS_ORDERED(zAngle, rotation->z);
+	register float z1 __asm__("$f2") = trig.y * sx;
+	register s128 arg __asm__("vf15") = vecFromBits(zAngle);
 	register float z2 __asm__(RESET_REG("$f8", "$f9")) = cx * cy;
 	register s32 z0Bits __asm__(RESET_REG("$6", "$8"));
-	FLOAT_BITS_REG(z0Bits, minusSy);
-	register s128 z __asm__("$5") = vecSinCos(zAngle);
+	FLOAT_BITS_ORDERED(z0Bits, minusSy);
+	register s128 z __asm__("$5") = vecSinCos(arg);
 	register s128 row0 __asm__(RESET_REG("$8", "$6"));
 	MMI_ASM("pextlw %0, %1, %2" : "=r"(row0) : "r"(padding), "r"(z0Bits));
 	float sz;
@@ -47,7 +49,13 @@ static inline void RESET_ROTATION(MobyInstance *moby, vec4f &trig)
 	VEC_LOW_ORDERED(cz, zCos);
 	register float cross1 __asm__("$f10") = sxsy * sz;
 	register float neg __asm__("$f1") = -cz;
+#ifdef RESET_FINAL
 	register s128 row1 __asm__(RESET_REG("$7", "$5")) = wordsMergeLowNew(zero, z1Bits);
+#else
+	// The shared merge loses the spawn path t2 binding for the zero lane.
+	register s128 row1 __asm__("$7");
+	MMI_ASM("pextlw %0, %1, %2" : "=&r"(row1) : "r"(zero), "r"(z1Bits));
+#endif
 	float cross2 = cx * sz;
 	trig.y = cz;
 	sxsy = cz * sxsy;

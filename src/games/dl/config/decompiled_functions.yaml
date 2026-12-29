@@ -1,6 +1,12 @@
 # Compiled replacements have no fallback symbols and retain original entry addresses.
 # Slots also place retained assembly; only registered functions may change loaded bytes.
 functions:
+  PowerOffThread: 0x00159de0
+  nwSetGameSetupFlagsForGameType__Fi: 0x001608d0
+  nmsCreate: 0x001629a0
+  NetConnect_PeerToPeerUDP: 0x01ea2e98
+  FUN_01ec6770: 0x01ec6770
+  ElementErrorExceedsThreshold: 0x01ecba88
   FUN_00542168: 0x00542168
   FUN_00516c30: 0x00516c30
   RelativeZAngle: 0x00523b40
@@ -12157,7 +12163,7 @@ rodata:
   asm/build/core.data/091E80.rodata:
     slots:
       - {object: game/network/ss_poweroff, function: PowerOffThread, section: .game_PowerOffThread.rodata, start: 0x001A4CD0, end: 0x001A4CEC}
-      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
+      - {object: game/network/nwObjects, function: nwSetGameSetupFlagsForGameType__Fi, section: .game_nwSetGameSetupFlagsForGameType.rodata, start: 0x001A4D50, end: 0x001A4D64}
       - {object: game/network/nellymoser_wrapper, function: nmsCreate, section: .game_nmsCreate.rodata, start: 0x001A4D70, end: 0x001A4E74}
       - {object: sdk/graph/libgraph, function: sceGsSetDefLoadImage, section: .graph_sceGsSetDefLoadImage.rodata, start: 0x00194B30, end: 0x00194C1C}
       - {object: sdk/graph/libgraph, function: sceGsExecStoreImage, section: .graph_sceGsExecStoreImage.rodata, start: 0x00194D40, end: 0x00194E2C}
