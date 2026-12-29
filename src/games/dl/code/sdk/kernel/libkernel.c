@@ -191,6 +191,8 @@ extern void InsertAlarm(timerCounter_t *);
 extern int FreeTimerCounter(int);
 extern void kprintf(const char *, ...);
 extern int _sceSnprintf(kernelPrintfChar, void *, unsigned int, const char *, va_list);
+extern const char kprintfHexDigitsLower[];
+extern const char kprintfHexDigitsUpper[];
 extern int sdkLibcSema;
 extern int sdkLibcEhSema;
 extern const char sdkLibcSemaName[];
@@ -335,6 +337,9 @@ extern int _StartThread(int, void *);
 extern int QueryIntrContext(void);
 extern int sdkFsAsyncSema[32];
 extern const char sdkFsLseekSemaName[];
+extern const char sdkFsReadSemaName[];
+extern const char sdkFsWriteSemaName[];
+extern int sdkFsRcvBankIndex;
 char *_sceRpcGetFPacket(sifRpcData_t *rpc);
 void _sceFsSemInit(void);
 void _sceFsIobSemaMK(void);
@@ -1271,7 +1276,324 @@ int KERNEL_SECTION(printfloat) printfloat(kernelPrintfChar func, void *context, 
 	return count;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/kernel/libkernel", _sceSnprintf);
+/* Minimal printf engine: formats fmt with the arguments at ap, sending each character (and a
+   final 0) to the put callback. Handles flags, width, precision and d i u o x X e f s c p.
+   Returns the number of characters counted. */
+int KERNEL_SECTION(_sceSnprintf) _sceSnprintf(kernelPrintfChar put, void *cookie, unsigned int remaining, const char *fmt, va_list ap)
+{
+	char buf[32];
+	char prefix[32];
+	char *ep = &buf[31];
+	int flags, width, precision, prefix_length;
+	int count = 0;
+	int len, i;
+	int pad_char;
+	unsigned long n;
+	long sn;
+	char *cp, *start;
+	const char *tab;
+	float f;
+
+	while (*fmt) {
+		flags = 0;
+		width = 0;
+		precision = 0;
+		prefix_length = 0;
+		if (*fmt == '%') {
+		reswitch:
+			switch (*++fmt) {
+			case '-':
+				flags |= 1;
+				goto reswitch;
+			case '+':
+				flags |= 2;
+				goto reswitch;
+			case '0':
+				flags |= 4;
+				goto reswitch;
+			case '1': case '2': case '3': case '4': case '5':
+			case '6': case '7': case '8': case '9':
+				i = 0;
+				do {
+					i = i * 10 + (*fmt - '0');
+					fmt++;
+				} while (*fmt >= '0' && *fmt <= '9');
+				width = i;
+				if (*fmt == 0) goto next;
+				fmt--;
+				goto reswitch;
+			case '.':
+				fmt++;
+				flags |= 0x20;
+				if (*fmt == '*') {
+					i = (ap += 8, *(int *)(ap - 8));
+					precision = i >= -1 ? i : -1;
+					goto reswitch;
+				}
+				i = 0;
+				if (*fmt >= '0' && *fmt <= '9') {
+					do {
+						i = i * 10 + (*fmt - '0');
+						fmt++;
+					} while (*fmt >= '0' && *fmt <= '9');
+				}
+				precision = i >= -1 ? i : -1;
+				if (*fmt == 0) goto next;
+				fmt--;
+				goto reswitch;
+			case ' ':
+				flags |= 8;
+				goto reswitch;
+			case '#':
+				flags |= 0x10;
+				goto reswitch;
+			case 'l':
+				flags |= 0x40;
+				goto reswitch;
+			case 'h':
+				flags |= 0x80;
+				goto reswitch;
+			case 'o':
+				if (flags & 0x40) {
+					n = (ap += 8, *(unsigned long *)(ap - 8));
+				} else if (flags & 0x80) {
+					n = (unsigned short)(ap += 8, *(unsigned int *)(ap - 8));
+				} else {
+					n = (ap += 8, *(unsigned int *)(ap - 8));
+				}
+				cp = ep;
+				if (n == 0) {
+					if (!(flags & 0x20) || precision != 0) {
+						*cp-- = '0';
+					}
+				} else {
+					do {
+						*cp-- = (n & 7) + '0';
+						n >>= 3;
+					} while (n);
+					if (flags & 0x10) {
+						*cp-- = '0';
+					}
+				}
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			case 'x':
+				tab = kprintfHexDigitsLower;
+				if (flags & 0x10) {
+					prefix[0] = '0';
+					prefix[1] = 'x';
+					prefix_length = 2;
+				}
+				goto hex;
+			case 'X':
+				tab = kprintfHexDigitsUpper;
+				if (flags & 0x10) {
+					prefix[0] = '0';
+					prefix[1] = 'X';
+					prefix_length = 2;
+				}
+			hex:
+				if (flags & 0x40) {
+					n = (ap += 8, *(unsigned long *)(ap - 8));
+				} else if (flags & 0x80) {
+					n = (unsigned short)(ap += 8, *(unsigned int *)(ap - 8));
+				} else {
+					n = (ap += 8, *(unsigned int *)(ap - 8));
+				}
+				cp = ep;
+				if (n == 0) {
+					prefix_length = 0;
+					if (!(flags & 0x20) || precision != 0) {
+						*cp-- = '0';
+					}
+				} else {
+					do {
+						*cp-- = tab[(int)(n & 0xF)];
+						n >>= 4;
+					} while (n);
+				}
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			case 'd':
+			case 'i':
+				if (flags & 0x40) {
+					sn = (ap += 8, *(long *)(ap - 8));
+				} else if (flags & 0x80) {
+					sn = (short)(ap += 8, *(int *)(ap - 8));
+				} else {
+					sn = (ap += 8, *(int *)(ap - 8));
+				}
+				cp = ep;
+				if (sn >= 0) {
+					if (flags & 2) {
+						prefix[0] = '+';
+						prefix_length = 1;
+					} else if (flags & 8) {
+						prefix[0] = ' ';
+						prefix_length = 1;
+					}
+				} else {
+					prefix[0] = '-';
+					prefix_length = 1;
+				}
+				if (sn == 0) {
+					if (!(flags & 0x20) || precision != 0) {
+						*cp-- = '0';
+					}
+				} else {
+					if (sn < 0) {
+						sn = -sn;
+					}
+					while (sn) {
+						*cp-- = sn % 10 + '0';
+						sn = sn / 10;
+					}
+				}
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			case 'u':
+				if (flags & 0x40) {
+					n = (ap += 8, *(unsigned long *)(ap - 8));
+				} else if (flags & 0x80) {
+					n = (unsigned short)(ap += 8, *(unsigned int *)(ap - 8));
+				} else {
+					n = (ap += 8, *(unsigned int *)(ap - 8));
+				}
+				cp = ep;
+				if (n == 0) {
+					if (!(flags & 0x20) || precision != 0) {
+						*cp-- = '0';
+					}
+				} else {
+					do {
+						*cp-- = n % 10 + '0';
+						n = n / 10;
+					} while (n);
+				}
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			case 'e':
+			case 'f':
+				f = (ap += 8, *(double *)(ap - 8));
+				if (f == 0.0f) {
+					count += put(cookie, &remaining, '0');
+				} else {
+					count += printfloat(put, cookie, &remaining, f);
+				}
+				goto next;
+			case 's': {
+				char *str = (ap += 8, *(char **)(ap - 8));
+
+				if (str == 0) {
+					put(cookie, &remaining, '(');
+					put(cookie, &remaining, 'n');
+					put(cookie, &remaining, 'u');
+					put(cookie, &remaining, 'l');
+					put(cookie, &remaining, 'l');
+					put(cookie, &remaining, ')');
+					goto next;
+				}
+				cp = str;
+				if (flags & 0x20) {
+					for (i = 0; i < precision && *cp++; i++) {
+					}
+					len = i;
+				} else {
+					len = 0;
+					while (*cp) {
+						cp++;
+						len++;
+					}
+				}
+				start = str;
+				break;
+			}
+			case 'c':
+				cp = ep;
+				n = (char)(ap += 8, *(int *)(ap - 8));
+				flags |= 0x100;
+				precision = 1;
+				*cp-- = n;
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			case 'p':
+				n = (ap += 8, *(unsigned int *)(ap - 8));
+				tab = kprintfHexDigitsLower;
+				cp = ep;
+				if (n == 0) {
+					if (!(flags & 0x20) || precision != 0) {
+						*cp-- = '0';
+					}
+				} else {
+					do {
+						*cp-- = tab[(int)(n & 0xF)];
+						n >>= 4;
+					} while (n);
+				}
+				prefix[0] = '0';
+				prefix[1] = 'x';
+				start = cp + 1;
+				len = ep - cp;
+				prefix_length = 2;
+				break;
+			default:
+				if (*fmt == 0) goto next;
+				cp = ep;
+				flags |= 0x100;
+				precision = 1;
+				*cp-- = *fmt;
+				start = cp + 1;
+				len = ep - cp;
+				break;
+			}
+
+			if (len < precision) {
+				precision -= len;
+			} else {
+				precision = 0;
+			}
+			width = width - len - prefix_length - precision;
+			cp = start + len;
+			if (flags & 0x100) {
+				pad_char = ((flags & 4) && width > 0) ? '0' : ' ';
+			} else {
+				pad_char = ((flags & 0x24) == 4 && width > 0) ? '0' : ' ';
+			}
+			if (flags & 1) {
+				for (i = 0; i < prefix_length; i++) count += put(cookie, &remaining, prefix[i]);
+				for (i = 0; i < precision; i++) count += put(cookie, &remaining, '0');
+				while (start < cp) count += put(cookie, &remaining, *start++);
+				for (i = 0; i < width; i++) count += put(cookie, &remaining, ' ');
+			} else if (flags & 4) {
+				if (pad_char == '0') {
+					for (i = 0; i < prefix_length; i++) count += put(cookie, &remaining, prefix[i]);
+					for (i = 0; i < width; i++) count += put(cookie, &remaining, pad_char);
+				} else {
+					for (i = 0; i < width; i++) count += put(cookie, &remaining, pad_char);
+					for (i = 0; i < prefix_length; i++) count += put(cookie, &remaining, prefix[i]);
+				}
+				for (i = 0; i < precision; i++) count += put(cookie, &remaining, '0');
+				while (start < cp) count += put(cookie, &remaining, *start++);
+			} else {
+				for (i = 0; i < width; i++) count += put(cookie, &remaining, pad_char);
+				for (i = 0; i < prefix_length; i++) count += put(cookie, &remaining, prefix[i]);
+				for (i = 0; i < precision; i++) count += put(cookie, &remaining, '0');
+				while (start < cp) count += put(cookie, &remaining, *start++);
+			}
+		} else if (*fmt != 0) {
+			count += put(cookie, &remaining, *fmt);
+		}
+	next:
+		if (*fmt) fmt++;
+	}
+	put(cookie, &remaining, 0);
+	return count;
+}
 
 int KERNEL_SECTION(snprintf_char) snprintf_char(char **buffer, int *size, int c)
 {
@@ -1990,7 +2312,106 @@ fsIob_t *KERNEL_SECTION(get_iob) get_iob(unsigned int fd)
 	return iob;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/kernel/libkernel", _sceFs_Rcv_Intr);
+/* Handle a file completion command: copy returned data and any operation-specific fragments,
+   then release a waiter or retire an asynchronous request. */
+void KERNEL_SECTION(_sceFs_Rcv_Intr) _sceFs_Rcv_Intr(void *command, void *data)
+{
+	fsReplyHeader_t header;
+	fsReplyHeader_t *incoming;
+	fsReplySpan_t *span;
+	union {
+		fsReplyPointer_t pointer;
+		fsReplySpan_t span;
+	} target;
+	fsReadFragments_t *edges;
+	unsigned char *packet;
+	unsigned char *buffers;
+	unsigned char *destination;
+	unsigned char *uncached;
+	int *activeBank = &sdkFsRcvBankIndex;
+	int bankIndex;
+	int index;
+	long result;
+	unsigned int length;
+	unsigned int address;
+
+	bankIndex = sdkFsIsNew ? ((int *)command)[3] : 0;
+	*activeBank = bankIndex;
+	buffers = (unsigned char *)sdkFsBuffer;
+	address = (unsigned int)buffers;
+	address += (unsigned int)bankIndex * 0x440;
+	packet = (unsigned char *)(address | 0x20000000);
+	incoming = (fsReplyHeader_t *)packet;
+	header.semaphore = incoming->semaphore;
+	header.operation = incoming->operation;
+	header.destination = incoming->destination;
+	header.size = incoming->size;
+	if (header.semaphore.value >= 0) {
+		memcpy((void *)header.destination.value, packet + 0x10, header.size.value);
+	}
+	switch (header.operation.value) {
+	/* Read DMA handles whole cache lines. Copy both edge fragments through cached and
+	   uncached addresses. */
+	case 2:
+		edges = (fsReadFragments_t *)(packet + 0x14);
+		if (edges->headSize > 0) {
+			destination = edges->headDestination;
+			uncached = (unsigned char *)((unsigned int)destination | 0x20000000);
+			for (index = 0; index < edges->headSize; index++) {
+				unsigned char byte = edges->head[index];
+				uncached[index] = byte;
+				destination[index] = byte;
+			}
+		}
+		if (edges->tailSize > 0) {
+			destination = edges->tailDestination;
+			uncached = (unsigned char *)((unsigned int)destination | 0x20000000);
+			for (index = 0; index < edges->tailSize; index++) {
+				unsigned char byte = edges->tail[index];
+				uncached[index] = byte;
+				destination[index] = byte;
+			}
+		}
+		break;
+	case 11:
+		if (*(int *)header.destination.value > 0) {
+			target.pointer = *(fsReplyPointer_t *)(packet + 0x14);
+			*(fsDirentBytes_t *)target.pointer.destination = *(fsDirentBytes_t *)(packet + 0x18);
+		}
+		break;
+	case 12:
+		target.pointer = *(fsReplyPointer_t *)(packet + 0x14);
+		*(fsStatBytes_t *)target.pointer.destination = *(fsStatBytes_t *)(packet + 0x18);
+		break;
+	case 23:
+	case 25:
+	case 26:
+		span = (fsReplySpan_t *)(packet + 0x14);
+		target.span.destination = span->destination;
+		target.span.size = span->size;
+		length = target.span.size.value;
+		if (length > 0x400) {
+			target.span.size.value = 0x400;
+			length = 0x400;
+		}
+		memcpy((void *)target.span.destination.value, packet + 0x1C, length);
+		break;
+	}
+	/* A negative semaphore identifies a pending asynchronous request. */
+	if (header.semaphore.value < 0) {
+		unsigned int semaphore = 0u - (unsigned int)header.semaphore.value;
+		result = (int)semaphore;
+		header.semaphore.value = (int)semaphore;
+		for (index = 0; index < 32; index++) {
+			if (((int *)sdkFsAsyncSema)[index] == result) {
+				((volatile int *)sdkFsAsyncSema)[index] = -1;
+				break;
+			}
+		}
+		return;
+	}
+	iSignalSema(header.semaphore.value);
+}
 
 void KERNEL_SECTION(_sceFsSemInit) _sceFsSemInit(void)
 {
@@ -2255,9 +2676,184 @@ int KERNEL_SECTION(sceLseek) sceLseek(int fd, int offset, int whence)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/kernel/libkernel", sceRead);
+/* Reads size bytes from an IOP file into buf, writing back the buffer's cache first. With the
+   no-wait flag (0x8000) it returns 0 at once; otherwise it waits and returns the result. */
+int KERNEL_SECTION(sceRead) sceRead(int fd, void *buf, int size)
+{
+	fsIob_t *iob;
+	kernelSemaParam_t param;
+	int reply;
+	int sema;
+	int ok;
+	int flags;
+	int no_wait;
+	int i;
+	int t;
+	int *slot;
+	fsReadRequest_t *request = &sdkFsRequest.read;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/kernel/libkernel", sceWrite);
+	iob = get_iob(fd);
+	_sceFsWaitS(2);
+	if (!sdkFsInitialized || !iob || (flags = iob->mode) == 0) {
+		_sceFsSigSema();
+		return -9;
+	}
+	request->fd = iob->unk00;
+	request->index = iob - sdkFsIob;
+	param.maxCount = 1;
+	param.option = sdkFsReadSemaName;
+	request->buffer = buf;
+	request->size = size;
+	param.initCount = 0;
+	sema = CreateSema(&param);
+	request->result = &reply;
+	request->resultSize = 4;
+	request->sema = sema;
+	if (flags & 0x8000) {
+		WaitSema(sdkFsIobSema2);
+		slot = sdkFsAsyncSema;
+		do {
+			i = 0;
+			do {
+				no_wait = flags & 0x8000;
+			} while (0);
+		} while (0);
+		for (; i < 0x20; i++) {
+			if (sdkFsAsyncSema[i] == -1) {
+				slot = &sdkFsAsyncSema[i];
+				t = request->sema;
+				*slot = t;
+				request->sema = -t;
+				break;
+			}
+		}
+		SignalSema(sdkFsIobSema2);
+	} else {
+		slot = sdkFsReceive;
+		no_wait = 0;
+	}
+	if (!(flags & 0x20000000)) {
+		sceSifWriteBackDCache(buf, size);
+	}
+	sceSifWriteBackDCache(request, 0x20);
+	if (sceFsSifCallRpc(sdkFsClient, 2, 0, &sdkFsRequest, 0x20, sdkFsReceive, 4, 0, 0, no_wait) < 0) {
+		DeleteSema(sema);
+		_sceFsSigSema();
+		return -11;
+	}
+	ok = *(int *)((unsigned int)sdkFsReceive | 0x20000000);
+	_sceFsSigSema();
+	if (ok == 0) {
+		DeleteSema(sema);
+		return -11;
+	}
+	if (no_wait) {
+		DeleteSema(sema);
+		return 0;
+	}
+	WaitSema(sema);
+	DeleteSema(sema);
+	return reply;
+}
+
+/* Writes size bytes from buffer to descriptor. Sends the unaligned prefix inline and the rest
+   by DMA. Returns bytes written, zero when queued asynchronously, or a negative error. */
+int KERNEL_SECTION(sceWrite) sceWrite(int descriptor, void *buffer, int size)
+{
+	fsIob_t *iob;
+	kernelSemaParam_t param;
+	int result;
+	int sema;
+	int accepted;
+	int flags;
+	int async;
+	int index;
+	int prefixLength;
+	int byte;
+	unsigned int start;
+	int *slot;
+	int token;
+	fsWriteRequest_t *request = &sdkFsRequest.write;
+
+	iob = get_iob(descriptor);
+	_sceFsWaitS(3);
+	if (!sdkFsInitialized || !iob || (flags = iob->mode) == 0) {
+		_sceFsSigSema();
+		return -9;
+	}
+	request->fd = iob->unk00;
+	request->index = iob - sdkFsIob;
+	param.maxCount = 1;
+	param.option = sdkFsWriteSemaName;
+	request->size = size;
+	request->buffer = buffer;
+	param.initCount = 0;
+	sema = CreateSema(&param);
+	request->result = &result;
+	request->resultSize = 4;
+	request->sema = sema;
+	/* Use the negated semaphore ID as an asynchronous completion token. */
+	if (flags & 0x8000) {
+		WaitSema(sdkFsIobSema2);
+		/* Dead store and nested loops keep the pending-slot address and async flag as in retail. */
+		slot = sdkFsAsyncSema;
+		do {
+			index = 0;
+			do {
+				async = flags & 0x8000;
+			} while (0);
+		} while (0);
+		for (; index < 0x20; index++) {
+			if (sdkFsAsyncSema[index] == -1) {
+				slot = &sdkFsAsyncSema[index];
+				token = request->sema;
+				*slot = token;
+				request->sema = -token;
+				break;
+			}
+		}
+		SignalSema(sdkFsIobSema2);
+	} else {
+		/* Dead store; it lets the compiler compute buffer & 0xF here, before async = 0. */
+		prefixLength = (unsigned int)buffer & 0xF;
+		async = 0;
+	}
+	if (((unsigned int)buffer & 0xF) == 0) {
+		prefixLength = 0;
+	} else {
+		start = (unsigned int)buffer - 16;
+		prefixLength = (((unsigned int)buffer >> 4) << 4) - start;
+	}
+	if (size < prefixLength) {
+		prefixLength = size;
+	}
+	if (!(flags & 0x20000000)) {
+		sceSifWriteBackDCache(buffer, size);
+	}
+	buffer = (void *)((unsigned int)buffer | 0x20000000);
+	request->prefixLength = prefixLength;
+	for (byte = 0; byte < prefixLength; byte++) {
+		request->prefix[byte] = ((unsigned char *)buffer)[byte];
+	}
+	if (sceFsSifCallRpc(sdkFsClient, 3, 0, &sdkFsRequest, 0x30, sdkFsReceive, 4, 0, 0, async) < 0) {
+		DeleteSema(sema);
+		_sceFsSigSema();
+		return -11;
+	}
+	accepted = *(int *)((unsigned int)sdkFsReceive | 0x20000000);
+	_sceFsSigSema();
+	if (accepted == 0) {
+		DeleteSema(sema);
+		return -11;
+	}
+	if (async) {
+		DeleteSema(sema);
+		return 0;
+	}
+	WaitSema(sema);
+	DeleteSema(sema);
+	return result;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/kernel/libkernel", func_0012BEB0);
 

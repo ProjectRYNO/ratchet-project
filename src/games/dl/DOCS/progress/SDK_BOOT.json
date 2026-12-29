@@ -1,48 +1,32 @@
 {
   "scope": "Identified named SDK functions in retail boot ELF, including verified SDK C helpers; incomplete inventory, not all SDK code",
   "tracked_functions": 387,
-  "compiled_matching_functions": 379,
-  "compiled_matching_percent": 97.93,
+  "compiled_matching_functions": 387,
+  "compiled_matching_percent": 100.0,
   "groups": {
-    "CD/DVD": {
-      "tracked": 14,
-      "compiled_matching": 13
-    },
-    "DMA": {
-      "tracked": 8,
-      "compiled_matching": 8
-    },
-    "IPU": {
-      "tracked": 4,
-      "compiled_matching": 4
-    },
-    "MPEG": {
-      "tracked": 11,
-      "compiled_matching": 10
+    "kernel/runtime": {
+      "tracked": 180,
+      "compiled_matching": 180
     },
     "SIF": {
       "tracked": 50,
       "compiled_matching": 50
     },
-    "VU0": {
-      "tracked": 4,
-      "compiled_matching": 4
-    },
-    "configuration": {
-      "tracked": 16,
-      "compiled_matching": 16
-    },
     "file I/O": {
       "tracked": 18,
-      "compiled_matching": 15
+      "compiled_matching": 18
     },
     "graphics": {
       "tracked": 15,
+      "compiled_matching": 15
+    },
+    "CD/DVD": {
+      "tracked": 14,
       "compiled_matching": 14
     },
-    "kernel/runtime": {
-      "tracked": 180,
-      "compiled_matching": 179
+    "DMA": {
+      "tracked": 8,
+      "compiled_matching": 8
     },
     "memory card": {
       "tracked": 17,
@@ -52,14 +36,33 @@
       "tracked": 8,
       "compiled_matching": 8
     },
+    "pad": {
+      "tracked": 22,
+      "compiled_matching": 22
+    },
+    "VU0": {
+      "tracked": 4,
+      "compiled_matching": 4
+    },
+    "MPEG": {
+      "tracked": 11,
+      "compiled_matching": 11
+    },
+    "IPU": {
+      "tracked": 4,
+      "compiled_matching": 4
+    },
+    "configuration": {
+      "tracked": 16,
+      "compiled_matching": 16
+    },
     "networking/localization": {
       "tracked": 20,
       "compiled_matching": 20
-    },
-    "pad": {
-      "tracked": 22,
-      "compiled_matching": 21
     }
   },
-  "excluded": "Unnamed/unclassified entries, instruction fragments, overlays, libc/libm/libgcc, Medius/SVO3 and other third-party libraries"
+  "excluded": "Unnamed/unclassified entries, instruction fragments, overlays, libc/libm/libgcc, Medius/SVO3 and other third-party libraries",
+  "compiled_functions": 387,
+  "nonmatching_compiled_functions": 0,
+  "note": "All tracked functions are compiled in code/sdk/ and byte-match retail. _sceSnprintf reaches exact bytes with the sdk_asm_compat.py FP-compare hazard-nop pass."
 }
