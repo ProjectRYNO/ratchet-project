@@ -564,45 +564,12 @@ typedef struct trFog {
 	/* 0x24 */ float farIntensity;
 } trFog_t;
 
-static inline void tlwKeepAlive()
-{
-	if (g_gameType == 1) {
-		VoiceProcess();
-		nwUpdate();
-	}
-}
 #define TLW_PAIR_CONST(loWord, hiWord) __extension__({ s128 pair_; int hi_, lo_; \
 	__asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %0, %1" : "=r"(hi_), "=r"(lo_), "=r"(pair_) : "i"(hiWord), "i"(loWord)); \
 	pair_; })
-#define TLW_JOIN(xy, zw) __extension__({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
 #define TLW_LOAD_PAIR(lo, hi) __extension__({ s128 pair_; int hi_, lo_; \
 	__asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); \
 	pair_; })
-static inline s128 tlwSetXyz(s128 v, s128 xyz)
-{
-	__asm__("vmove.xyz %0, %1" : "+j"(v) : "j"(xyz));
-	return v;
-}
-static inline s128 tlwQuadFloats(float lo, float hi)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
-	return pair;
-}
-static inline s128 tlwZAndZero(float z)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
-	return pair;
-}
-static inline float tlwVecX(s128 v)
-{
-	float r;
-	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
-	return r;
-}
 #define TLW_CALL_C60(angle, vf15) __extension__({ s128 lanes_; \
 	__asm__("mfc1 %0, %1" : "=r"(lanes_) : "f"(angle)); \
 	__asm__("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes_) : "vf15"); \
@@ -611,9 +578,9 @@ static inline float tlwVecX(s128 v)
 static inline void tlwLanesXy(s128 lanes, float *pair)
 {
 	s128 y;
-	pair[0] = tlwVecX(lanes);
+	pair[0] = vecXFloat(lanes);
 	__asm__("prot3w %0, %1" : "=r"(y) : "r"(lanes));
-	pair[1] = tlwVecX(y);
+	pair[1] = vecXFloat(y);
 }
 #define TLW_SIN_COS(angle, pair, vf15) tlwLanesXy(TLW_CALL_C60(angle, vf15), pair)
 static inline int tlwPlzcw(int x)
@@ -639,9 +606,9 @@ static inline void tlwEulerBasis(moby *pMoby, const float *angle)
 	cz = sc[1];
 	sxsy = sx * sy;
 	cxsy = cx * sy;
-	pMoby->rMtx.m_v0.v = TLW_JOIN(tlwQuadFloats(cy * cz, cy * sz), tlwZAndZero(-sy));
-	pMoby->rMtx.m_v1.v = TLW_JOIN(tlwQuadFloats(cz * sxsy - cx * sz, cx * cz + sxsy * sz), tlwZAndZero(cy * sx));
-	pMoby->rMtx.m_v2.v = TLW_JOIN(tlwQuadFloats(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), tlwZAndZero(cx * cy));
+	pMoby->rMtx.m_v0.v = WORDS_JOIN_XY_ZW(floatsJoinXy(cy * cz, cy * sz), floatsJoinZ0(-sy));
+	pMoby->rMtx.m_v1.v = WORDS_JOIN_XY_ZW(floatsJoinXy(cz * sxsy - cx * sz, cx * cz + sxsy * sz), floatsJoinZ0(cy * sx));
+	pMoby->rMtx.m_v2.v = WORDS_JOIN_XY_ZW(floatsJoinXy(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), floatsJoinZ0(cx * cy));
 }
 
 GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool bNeedRatchet_)
@@ -668,7 +635,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 			s128 xy = TLW_PAIR_CONST(0, 0);
 			s128 zw = TLW_PAIR_CONST(0xbf800000, 0);
 
-			pLoopHero->ground.gravity.v = tlwSetXyz(pLoopHero->ground.gravity.v, TLW_JOIN(xy, zw));
+			pLoopHero->ground.gravity.v = vecCopyXyzFree(pLoopHero->ground.gravity.v, WORDS_JOIN_XY_ZW(xy, zw));
 			pLoopHero->pMoby = 0;
 		}
 	}
@@ -678,7 +645,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 	}
 	vu1_bufSize = 0xe0000;
 	InitMemSlots();
-	tlwKeepAlive();
+	NetUpdate();
 	ResetLevelData();
 	GSbase = GSloc = GSmem.perm_bank;
 	FastMemSet(MobyClassLookup, -1, 0x2800);
@@ -688,21 +655,21 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 	InitViewContext();
 	UpdateViewContext();
 	VU1_initChain();
-	tlwKeepAlive();
+	NetUpdate();
 	AbortMissionLoad();
 	Fs::Sync(1);
 	Fs::LoadAsync(0, (unsigned int)((char *)MemSlots.level_base + 0x400000), g_wad.space.transition_wads[Space.wad_index].offset + g_wad.space.sector,
 		g_wad.space.transition_wads[Space.wad_index].length, 0, 0, 0);
-	tlwKeepAlive();
+	NetUpdate();
 	FadeToBlack(6, 0);
-	tlwKeepAlive();
+	NetUpdate();
 	while (Fs::IsLoading()) {
 		sceGsSyncV(0);
 		Fs::Update(NtscPalFrameTimeInSecondsFloat);
-		tlwKeepAlive();
+		NetUpdate();
 	}
 	size = FastDecompress((char *)MemSlots.level_base + 0x400000, MemSlots.level_base);
-	tlwKeepAlive();
+	NetUpdate();
 	pSpawnW = TransitionSpawnW;
 	pMainData = (int *)MemSlots.level_base;
 	pHeap = (char *)pMainData + size;
@@ -735,7 +702,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 	if (g_TransitionFlags & 1) {
 		ParseSky(data + pMainData[9]);
 	}
-	tlwKeepAlive();
+	NetUpdate();
 	addr = (unsigned int)(GSmem.stash_mobys + pMainData[21] * 4) >> 8;
 	tex0lo = (long)addr | 0x1db08000;
 	tex0hi = ((long)(int)((unsigned int)(GSmem.perm_bank + pMainData[22]) >> 8) << 37) | ((long)0xb800 << 19);
@@ -754,11 +721,11 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 			}
 		}
 	}
-	tlwKeepAlive();
+	NetUpdate();
 	if (g_TransitionFlags & 2) {
 		ParseTfrag((char *)(MemSlots.level_tfrag = data + pMainData[6]), (short *)((char *)pMainData + pMainData[8]));
 	}
-	tlwKeepAlive();
+	NetUpdate();
 	if (g_TransitionFlags & 0x10) {
 		ParseParticleTexs((int *)((char *)pMainData + pMainData[16]), data + pMainData[24], (int *)((char *)pMainData + pMainData[18]), pMainData[17]);
 	}
@@ -769,7 +736,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 	FastMemZero16(PointLightData, 0x180);
 	FastMemZero16(DirLights, 0x400);
 	FastMemCopy16(DirLights, DefaultDirLights, 0x40);
-	tlwKeepAlive();
+	NetUpdate();
 	if (g_TransitionFlags & 0xc) {
 		int count = 0x40;
 		moby *pMoby;
@@ -791,7 +758,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 			pMoby->updateDist = 0xff;
 			xy = TLW_LOAD_PAIR(spawn->x, spawn->y);
 			zw = TLW_LOAD_PAIR(spawn->z, *pSpawnW);
-			pMoby->pos.v = tlwSetXyz(pMoby->pos.v, TLW_JOIN(xy, zw));
+			pMoby->pos.v = vecCopyXyzFree(pMoby->pos.v, WORDS_JOIN_XY_ZW(xy, zw));
 			pMoby->rot.x = spawn->rot[0];
 			pMoby->rot.y = spawn->rot[1];
 			pMoby->rot.z = spawn->rot[2];
@@ -804,7 +771,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 			SetMobyLights(pMoby, spawn->lights, 0, 0, 0);
 			*(int *)&pMoby->lights = spawn->color;
 			SetMobyLights(pMoby, 0x303030, 0, 0, 0);
-			tlwKeepAlive();
+			NetUpdate();
 			spawn++;
 			pMoby++;
 		}
@@ -859,7 +826,7 @@ GAME_SECTION(Transition_LoadWad) void Transition_LoadWad(bool bNeedShip_, bool b
 	g_LightCuboidCnt = 0;
 	g_pLightCuboids = 0;
 	g_pLightCuboidMats = 0;
-	tlwKeepAlive();
+	NetUpdate();
 	ResetDrawGlobals();
 	pSlots->level_end = pHeap;
 	TfragDrawDist = 983040.0f;

@@ -593,23 +593,8 @@ typedef struct freezeMat {
 	/* 0x00 */ s128 r[4];
 } freezeMat_t;
 
-static inline float fzVecX(s128 v) { float r; __asm__("mtc1 %1, %0" : "=f"(r) : "r"(v)); return r; }
-static inline float fzVecY(s128 v) { float r; s128 t; __asm__("prot3w %1, %2\n\tmtc1 %1, %0" : "=f"(r), "=&r"(t) : "r"(v)); return r; }
-static inline float fzVecZ(s128 v) { float r; s128 t; __asm__("pextuw %1, $0, %2\n\tmtc1 %1, %0" : "=f"(r), "=&r"(t) : "r"(v)); return r; }
-static inline float fzReadX(s128 v) { float x; s128 bits; __asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v)); return x; }
 static inline float fzLaneX(s128 v) { float r; __asm__("lwc1 %0, %1" : "=f"(r) : "m*r"(v)); return r; }
 static inline s128 fzFromQuad(s128 raw) { s128 v; __asm__("qmtc2 %1, %0" : "=j"(v) : "r"(raw)); return v; }
-static inline s128 fzOnes() { s128 v; __asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(v)); return v; }
-static inline s128 fzMul(s128 a, s128 b) { s128 p; __asm__("vmul.xyzw %0, %1, %2" : "=j"(p) : "j"(a), "j"(b)); return p; }
-static inline s128 fzSquare(s128 v) { s128 p; __asm__("vmul.xyzw %0, %1, %1" : "=j"(p) : "j"(v)); return p; }
-static inline s128 fzAxisW() { s128 v; __asm__("qmfc2 %0, $vf0" : "=r"(v)); return v; }
-static inline s128 fzSetX(s128 v, s128 x) { __asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x)); return v; }
-static inline s128 fzSetY(s128 v, s128 y) { __asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y)); return v; }
-static inline s128 fzAddXyz(s128 a, s128 b) { __asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b)); return a; }
-static inline s128 fzSubXyz(s128 a, s128 b) { __asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b)); return a; }
-static inline s128 fzScaleXyz(s128 v, s128 s) { __asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(s)); return v; }
-static inline s128 fzFloatX(float value) { s128 x; __asm__("move %0, %1" : "=r"(x) : "r"(value)); return x; }
-#define fzConstX(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 
 /* v turned by the three rows of m */
 static inline s128 fzTurn(s128 v, const s128 *m)
@@ -625,20 +610,12 @@ static inline s128 fzTurn(s128 v, const s128 *m)
 
 #define fzSumAcc(v, weight, acc) __extension__({ s128 sum_, v_ = (v), weight_ = (weight); __asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v_)); __asm__("vmaddz.x %0, %1, %2z" : "=j"(sum_) : "j"(weight_), "j"(v_), "l"(acc)); sum_; }) /* x + y + z of v in the x lane */
 
-static inline s128 fzSqrt(s128 sum, s128 *saved)
-{
-	s128 root;
-	int q;
-	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
-	return root;
-}
-
 /* the length of v in the x lane */
 static inline s128 fzLengthOf(s128 v)
 {
 	s128 saved[2];
 	int acc;
-	return fzSqrt(fzSumAcc(fzSquare(v), fzOnes(), acc), saved);
+	return vecSqrtXSaved(fzSumAcc(vecSquareFree(v), vecOneFree(), acc), saved);
 }
 
 static inline void fzStoreXStar(float *dst, s128 v) { s128 a; __asm__("sw %2, %0" : "=m"(*dst), "=r"(a) : "*r"(v)); }
@@ -651,8 +628,8 @@ static inline s128 fzResizeOwn(s128 v, float length)
 	s128 saved[2];
 	int bits, word, acc, q;
 
-	weight = fzOnes();
-	product = fzMul(v, v);
+	weight = vecOneFree();
+	product = vecProductFree(v, v);
 	__asm__("mfc1 %0, %1" : "=r"(word) : "f"(length));
 	__asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(product));
 	__asm__("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight), "j"(product), "l"(acc));
@@ -668,10 +645,7 @@ static inline s128 fzResizeOwn(s128 v, float length)
 	return out;
 }
 
-static inline void fzLanesXy(s128 lanes, float *pair) { s128 y; pair[0] = fzVecX(lanes); __asm__("prot3w %0, %1" : "=r"(y) : "r"(lanes)); pair[1] = fzVecX(y); }
-static inline s128 fzQuadFloats(float lo, float hi) { s128 pair; int a, b; __asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo)); return pair; }
-#define fzJoin(xy, zw) __extension__({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
-#define fzLoadPair(lo, hi) __extension__({ s128 pair_; int hi_, lo_; __asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); pair_; })
+static inline void fzLanesXy(s128 lanes, float *pair) { s128 y; pair[0] = vecXFloat(lanes); __asm__("prot3w %0, %1" : "=r"(y) : "r"(lanes)); pair[1] = vecXFloat(y); }
 static inline s128 fzZeroAndY(float y) { s128 pair; int a, b; __asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,r"(y), "r,!F"(0.0f)); return pair; }
 
 static inline s128 fzLowPair(s128 hi, s128 lo) { s128 r; __asm__("pextlw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi)); return r; }
@@ -700,16 +674,16 @@ static inline void fzTransposeRows(freezeMat_t *d, const s128 *m)
 	d->r[0] = m[0];
 	d->r[1] = m[1];
 	d->r[2] = m[2];
-	d->r[3] = fzAxisW();
+	d->r[3] = vecUnitWGpr();
 	fzTranspose(d->r, d->r);
 }
 
-static inline int fzIsZeroYz(s128 v) { int zero = fzVecY(v) == 0.0f && fzVecZ(v) == 0.0f; return (unsigned char)zero; }
+static inline int fzIsZeroYz(s128 v) { int zero = vecYFloat(v) == 0.0f && vecZFloat(v) == 0.0f; return (unsigned char)zero; }
 static inline int fzBelow(float a, float b) { int r = a < b; return (unsigned char)r; }
 static inline void fzToLength(s128 *v, float length) { *v = fzFromQuad(VecLimitLen3(*v, length)); }
-static inline void fzScaleBy(s128 *v, s128 s) { *v = fzScaleXyz(*v, s); }
-static inline s128 fzPack(s128 xy, s128 zw) { return fzJoin(xy, zw); }
-static inline s128 fzMake(float x, float y, float z, float w) { return fzJoin(fzQuadFloats(x, y), fzQuadFloats(z, w)); }
+static inline void fzScaleBy(s128 *v, s128 s) { *v = vecScale3Free(*v, s); }
+static inline s128 fzPack(s128 xy, s128 zw) { return WORDS_JOIN_XY_ZW(xy, zw); }
+static inline s128 fzMake(float x, float y, float z, float w) { return WORDS_JOIN_XY_ZW(floatsJoinXy(x, y), floatsJoinXy(z, w)); }
 
 /* the quaternion of three turns from the sine and cosine of each half angle */
 static inline s128 fzQuatOf(s128 a, s128 b, s128 c, float *sc)
@@ -1092,11 +1066,11 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 				OcclMode = 3;
 			}
 			sub = Camera.pos.v;
-			sub = fzSubXyz(sub, SphericalCenter.v);
+			sub = vecSub3Free(sub, SphericalCenter.v);
 			fzStoreXStar(&distance, fzLengthOf(sub));
 			OrganicDelt(distance, (float)SPHERE_MAP_HEIGHT, Freeze.updFloats[0], 0.041666668f, 0.041666668f, 5.0000005f);
 			pos = fzResizeOwn(sub, distance);
-			pos = fzAddXyz(pos, SphericalCenter.v);
+			pos = vecAdd3Free(pos, SphericalCenter.v);
 			Camera.pos.v = pos;
 			Freeze_SphereMap_OrientDown(Freeze.updFloats[1], 0);
 			if ((float)SPHERE_MAP_HEIGHT <= distance) {
@@ -1109,10 +1083,10 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 				OcclMode = 3;
 			}
 			if (pPad0->hudAnalog[2] != 0.0f || pPad0->hudAnalog[3] != 0.0f) {
-				offset = fzPack(fzZeroAndY(pPad0->hudAnalog[2]), fzLoadPair(pPad0->hudAnalog[3], 0.0f));
+				offset = fzPack(fzZeroAndY(pPad0->hudAnalog[2]), FLOATS_LOAD_PAIR(pPad0->hudAnalog[3], 0.0f));
 				offset = fzTurn(offset, (s128 *)&Camera.uMtx);
 				fzToLength(&offset, 1.0f);
-				fzScaleBy(&offset, fzFloatX((float)-SPHERE_MAP_HEIGHT * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f)));
+				fzScaleBy(&offset, wordsFromFloat((float)-SPHERE_MAP_HEIGHT * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f)));
 				Freeze_SphereMap_Strafe((vec4 *)&offset);
 			}
 			Freeze_SphereMap_OrientDown(Freeze.updFloats[1], 1);
@@ -1129,22 +1103,22 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 			a = (float)SPHERE_MAP_HEIGHT;
 			turnStep = a * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f);
 			sub = Freeze.oldCamPos.v;
-			sub = fzSubXyz(sub, SphericalCenter.v);
+			sub = vecSub3Free(sub, SphericalCenter.v);
 			pos = fzResizeOwn(sub, a);
-			pos = fzAddXyz(pos, SphericalCenter.v);
-			pos = fzSubXyz(pos, Camera.pos.v);
+			pos = vecAdd3Free(pos, SphericalCenter.v);
+			pos = vecSub3Free(pos, Camera.pos.v);
 			dir = pos;
 			fzTransposeRows(&basis, (s128 *)&Camera.uMtx);
 			dir = fzTurn(pos, basis.r);
-			dir = fzSetX(dir, fzConstX(0));
+			dir = vecSetXFree(dir, WORDS_CONST_X(0));
 			if (fzIsZeroYz(dir)) {
-				dir = fzSetY(dir, fzConstX(0x3f800000));
+				dir = vecSetYFree(dir, WORDS_CONST_X(0x3f800000));
 			}
 			dir = fzFromQuad(VecLimitLen3(dir, turnStep));
 			dir = fzTurn(dir, (s128 *)&Camera.uMtx);
 			Freeze_SphereMap_Strafe((vec4 *)&dir);
 			Freeze_SphereMap_OrientDown(Freeze.updFloats[1], 1);
-			length = fzReadX(fzLengthOf(dir));
+			length = vecXFloatVu(fzLengthOf(dir));
 			if (fzBelow(length, turnStep - 0.01f)) {
 				s128 *start;
 				OcclUpdate = 2;
@@ -1164,7 +1138,7 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 				int acc, vf15;
 				float pair[2];
 
-				Camera.pos.v = fzLerpAcc(Freeze.interpCamPos.v, Freeze.oldCamPos.v, fzFloatX(Freeze.updFloats[0]), acc);
+				Camera.pos.v = fzLerpAcc(Freeze.interpCamPos.v, Freeze.oldCamPos.v, wordsFromFloat(Freeze.updFloats[0]), acc);
 				fzMatrixFromQuat((s128 *)&Camera.uMtx, QuatSlerp(fzEulerQuat((float *)&Freeze.interpCamRot), fzEulerQuat((float *)&Freeze.oldCamRot), Freeze.updFloats[0]));
 			}
 			if (1.0f <= Freeze.updFloats[0]) {
@@ -1319,14 +1293,6 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 void OrganicDeltSpeed(float target, float &speed, float accel, float deccel, float limit) __asm__("OrganicDeltSpeed");
 extern vec3 *D_21ED80 __asm__("D_21ED80");
 
-/* (x, y, z, 0) built in GPRs. */
-static inline s128 orientRow(float x, float y, float z)
-{
-	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
-	s128 zw = wordsMergeLowNew(0, floatBits(z));
-	return wordsJoinLow(zw, xy);
-}
-
 /* m0 * v.x + m1 * v.y + m2 * v.z. */
 static inline s128 orientMul(s128 m0, s128 m1, s128 m2, s128 v)
 {
@@ -1373,7 +1339,7 @@ GAME_SECTION(Freeze_SphereMap_OrientDown) void Freeze_SphereMap_OrientDown(float
 	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->z)));
 	sz = vecXFloat(sc);
 	cz = vecYFloat(sc);
-	r0 = orientRow(cy * cz, cy * sz, -sy);
+	r0 = vecRowXyz0(cy * cz, cy * sz, -sy);
 	axis = orientMul(Camera.uMtx.m_v0.v, Camera.uMtx.m_v1.v, Camera.uMtx.m_v2.v, r0);
 	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(axis) : "j"(dir), "0"(axis));
 	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(sq) : "j"(axis), "j"(one));
@@ -1475,12 +1441,6 @@ GAME_SECTION(Freeze_SphereMap_Spin) void Freeze_SphereMap_Spin(float *input)
 	pm[2].v = n2;
 }
 
-static inline s128 vecCopyFreeT(s128 v)
-{
-	s128 res;
-	VU0_OP("vmove.xyzw %0, %1" : "=j"(res) : "j"(v));
-	return res;
-}
 static inline void qRsqrtT(s128 num, s128 v)
 {
 	int tok;
@@ -1495,10 +1455,10 @@ static inline void vecSetLengthT(vec4 *self, float len)
 {
 	s128 lenSq[1];
 	vec4 lenRet[1];
-	register s128 v __asm__("vf5") = vecCopyFreeT(self->v);
+	register s128 v __asm__("vf5") = vecCopyFree(self->v);
 	register s128 h __asm__("vf4") = vecFromBitsFree(floatBits(len));
 	register s128 one __asm__("vf3") = vecOneFree();
-	register s128 ret __asm__("vf2") = vecCopyFreeT(v);
+	register s128 ret __asm__("vf2") = vecCopyFree(v);
 	s128 sq = vecSquareFree(ret);
 	s128 acc = accSum2Free(sq);
 	one = accAddZ(one, sq, acc);
@@ -1507,7 +1467,7 @@ static inline void vecSetLengthT(vec4 *self, float len)
 	lenSq[0] = one;
 	if (bits) {
 		qWaitT();
-		ret = vecCopyFreeT(v);
+		ret = vecCopyFree(v);
 		ret = qScale3Free(ret);
 	} else {
 		ret = vecClear3Free(ret);

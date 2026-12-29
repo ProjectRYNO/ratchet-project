@@ -610,13 +610,6 @@ struct LinePart {
 	/* 0x30 */ int update[4];
 };
 
-/* v.w = 1.0f, taken from vf0. */
-static inline s128 partVecSetW1Free(s128 v)
-{
-	VU0_OP("vmove.w %0, vf0" : "+j"(v));
-	return v;
-}
-
 /* A zero vector in partupd's data. */
 extern vec4 D_21F420 __asm__("D_21F420");
 struct Part028 { // 0x20
@@ -787,7 +780,7 @@ GAME_SECTION(SpawnPart_029) LinePart *SpawnPart_029(vec4 &pos, vec4 &vel, u8 fra
 	int sw = part029_styles[(u8)pLine->pad * 4];
 	VU0_ASM("vsub.xyz %0, %0, %1" : "+j"(p) : "j"(g));
 	pLine->pos2 = p;
-	p = partVecSetW1Free(p);
+	p = vecSetW1Free(p);
 	register s128 q __asm__("vf1") = pLine->pos;
 	pLine->pos2 = p;
 	s128 _tmp3;
@@ -1552,30 +1545,16 @@ void GetMobyJointMatrix(MobyInstance *pMoby, int index, mtx4 &mtx) __asm__("GetM
 extern int screenMode __asm__("screenMode");
 void UpdatePart_089(part *pPart_) __asm__("UpdatePart_089");
 
-/* x = dot3(a, b); the other lanes keep one. */
-static inline s128 p089Dot(s128 a, s128 b, s128 one)
-{
-	s128 sq;
-	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(sq) : "j"(a), "j"(b), "j"(one));
-	return sq;
-}
-
 /* v / |v|, or zero when v has no length. */
 static inline s128 p089Normalize(s128 v, s128 one)
 {
-	s128 sq = p089Dot(v, v, one);
+	s128 sq = vecDot3(v, v, one);
 	qInvSqrt(sq);
 	if (vecBits(sq)) {
 		qWait();
 		return qScale3Free(v);
 	}
 	return vecZero3Free();
-}
-
-static inline s128 p089Neg(s128 v)
-{
-	VU0_OP("vsub.xyz %0, vf0, %0" : "+j"(v));
-	return v;
 }
 
 /* Particle stuck to a moby (or one of its joints) at a local offset; optionally fades by how edge-on its
@@ -1624,7 +1603,7 @@ GAME_SECTION(UpdatePart_089) void UpdatePart_089(part *pPart_)
 		pPart->pos = mpos;
 		if (pVar->rotWithCam) {
 			s128 one = vecOneFree();
-			s128 d = p089Dot(vecSub3(mpos, Camera.pos.v), Camera.uMtx.m_v0.v, one);
+			s128 d = vecDot3(vecSub3(mpos, Camera.pos.v), Camera.uMtx.m_v0.v, one);
 			pPart->rot = (int)(vecXFloat(d) * 6.0f);
 		}
 		mode = pVar->iUseNormal;
@@ -1640,22 +1619,22 @@ GAME_SECTION(UpdatePart_089) void UpdatePart_089(part *pPart_)
 				normal = pMoby->rMtx.m_v0.v;
 				break;
 			case 3:
-				normal = p089Neg(pMoby->rMtx.m_v0.v);
+				normal = vecNeg3Free(pMoby->rMtx.m_v0.v);
 				break;
 			case 4:
 				normal = pMoby->rMtx.m_v1.v;
 				break;
 			case 5:
-				normal = p089Neg(pMoby->rMtx.m_v1.v);
+				normal = vecNeg3Free(pMoby->rMtx.m_v1.v);
 				break;
 			case 6:
 				normal = pMoby->rMtx.m_v2.v;
 				break;
 			case 7:
-				normal = p089Neg(pMoby->rMtx.m_v2.v);
+				normal = vecNeg3Free(pMoby->rMtx.m_v2.v);
 				break;
 			}
-			normal = p089Dot(p089Normalize(vecSub3(pPart->pos, Camera.pos.v), one), normal, one);
+			normal = vecDot3(p089Normalize(vecSub3(pPart->pos, Camera.pos.v), one), normal, one);
 			f = -vecXFloat(normal) * 1.25f + 0.05f;
 			if (f < 0.0f) {
 				pPart->rgba &= 0x5ffffff;
@@ -1674,7 +1653,7 @@ GAME_SECTION(UpdatePart_089) void UpdatePart_089(part *pPart_)
 	if (screenMode == 0) {
 		s128 one = vecOneFree();
 		s128 toCam = vecSub3(Camera.pos.v, pPart->pos);
-		s128 sq = p089Dot(toCam, toCam, one);
+		s128 sq = vecDot3(toCam, toCam, one);
 		qRsqrt(vecFromBits(floatBits(pVar->pushOfs)), sq);
 		if (vecBits(sq)) {
 			qWait();
@@ -2093,7 +2072,7 @@ GAME_SECTION(SpawnPart_111) part *SpawnPart_111(vec4 &pos, vec4 &vel, int frames
 			register s128 w1 __asm__("vf2") = vecFromBitsFree(tmp);
 			register s128 p2 __asm__("vf3") = pLine->pos2;
 			pLine->tex = *PartClassTexs[0x6f];
-			p2 = partVecSetW1Free(p2);
+			p2 = vecSetW1Free(p2);
 			float w = factor * 0.013f;
 			register s128 v __asm__("vf1") = vel.v;
 			s128 _tmp2b;

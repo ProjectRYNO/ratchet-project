@@ -94,4 +94,160 @@ static inline float vecLowFloatOrdered(s128 value)
 #define FLOAT_BITS_ORDERED(out, value) __asm__ volatile("mfc1 %0, %1" : "=r"(out) : "f"(value))
 #define FLOAT_BITS_REG(out, value) __asm__("mfc1 %0, %1" : "=r"(out) : "f"(value))
 
+/*
+ * Shared VU0/MMI helpers. These replace identical per-file copies in the game root sources; each
+ * keeps the exact asm, constraints and line layout the copies had, so the code they produce is
+ * unchanged. Helpers built on mathfunc_inline.h helpers are at the end of that file.
+ */
+
+/* (x, y) packed into the low 64 bits of a GPR with pextlw. */
+static inline s128 floatsJoinXy(float x, float y)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(y), "r"(x));
+	return pair;
+}
+
+/* (z, 0) packed into the low 64 bits of a GPR with pextlw (the zero may come from $0). */
+static inline s128 floatsJoinZ0(float z)
+{
+	s128 pair;
+	int a, b;
+	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
+	return pair;
+}
+
+/* The 64-bit halves xy (low) and zw (high) joined into one quadword with pcpyld; WORDS_JOIN_XY_ZW takes halves of any GPR type. */
+static inline s128 wordsJoinXyZw(s128 xy, s128 zw)
+{
+	s128 v;
+	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
+	return v;
+}
+
+/* wordsJoinXyZw, taking a zero half from $0. */
+static inline s128 wordsJoinXyZwOrZero(s128 xy, s128 zw)
+{
+	s128 r;
+	__asm__("pcpyld %0, %z1, %z2" : "=r"(r) : "rJ"(zw), "rJ"(xy));
+	return r;
+}
+
+#define WORDS_JOIN_XY_ZW(xy, zw) __extension__({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
+
+/* The 32-bit constant word loaded into the low word of a GPR with li; WORDS_CONST_X is the macro form. */
+static inline s128 wordsConstX(int word)
+{
+	s128 x;
+	__asm__("li %0, %1" : "=r"(x) : "i"(word));
+	return x;
+}
+
+#define WORDS_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
+
+#define FLOATS_LOAD_PAIR(lo, hi) __extension__({ s128 pair_; int hi_, lo_; __asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); pair_; })
+
+/* A float's bits in the low word of a GPR. FLOATS_LOAD_PAIR(lo, hi) above loads two floats and packs them (lo low) with lw, lw, pextlw. */
+static inline s128 wordsFromFloat(float value)
+{
+	s128 x;
+	__asm__("move %0, %1" : "=r"(x) : "r"(value));
+	return x;
+}
+
+/* v.x as a float, moved out of VU0 with qmfc2 + mtc1. */
+static inline float vecXFloatVu(s128 v)
+{
+	float x;
+	s128 bits;
+	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
+	return x;
+}
+
+/* vf0 = (0, 0, 0, 1) as a GPR quadword. */
+static inline s128 vecUnitWGpr(void)
+{
+	s128 v;
+	__asm__("qmfc2 %0, $vf0" : "=r"(v));
+	return v;
+}
+
+/* x = a.xyz . b.xyz; the other lanes keep one. */
+static inline s128 vecDot3(s128 a, s128 b, s128 one)
+{
+	s128 t;
+	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
+	return t;
+}
+
+/* x = |v.xyz|^2; the other lanes keep one. */
+static inline s128 vecLengthSq3(s128 v, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	return sq;
+}
+
+/* a x b over xyz. */
+static inline s128 vecCross3(s128 a, s128 b)
+{
+	s128 r;
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(r) : "j"(a), "j"(b));
+	return r;
+}
+
+/* x = sqrt(sum.x) by Q; the sum and the root are both stored to saved[0] and saved[1], as retail does. */
+static inline s128 vecSqrtXSaved(s128 sum, s128 *saved)
+{
+	s128 root;
+	int q;
+	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
+	return root;
+}
+
+/* v.x = x.x (non-volatile). */
+static inline s128 vecSetXFree(s128 v, s128 x)
+{
+	__asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x));
+	return v;
+}
+
+/* v.y = y.x (non-volatile). */
+static inline s128 vecSetYFree(s128 v, s128 y)
+{
+	__asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y));
+	return v;
+}
+
+/* x = v.x + v.y, in a new register. */
+static inline s128 vecSumXyNew(s128 v)
+{
+	s128 sum;
+	__asm__("vaddy.x %0, %1, %1y" : "=j"(sum) : "j"(v));
+	return sum;
+}
+
+/* v.w = 1.0f, taken from vf0. */
+static inline s128 vecSetW1Free(s128 v)
+{
+	VU0_OP("vmove.w %0, vf0" : "+j"(v));
+	return v;
+}
+
+/* v.xyz = -v.xyz. */
+static inline s128 vecNeg3Free(s128 v)
+{
+	VU0_OP("vsub.xyz %0, vf0, %0" : "+j"(v));
+	return v;
+}
+
+/* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count. */
+static inline int fastLog2(int value)
+{
+	int res;
+	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
+	return 0x1e - res;
+}
+
 #endif /* GAME_VU0_H */

@@ -6,6 +6,7 @@
 #include "gameglobals.h"
 #include "draw.h"
 #include "snow_c.h"
+#include "mathfunc_inline.h"
 
 
 extern int *vu1_bufPtr __asm__("vu1_bufPtr");
@@ -282,13 +283,6 @@ void PostEffects_RegisterEngine_AddBloomAccum(unsigned long *&, int &, int, int,
 static inline unsigned long gsSetAlpha(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned long fix)
 {
 	return a | (b << 2) | (c << 4) | (d << 6) | (fix << 32);
-}
-/* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count */
-static inline int fastLog2(int value)
-{
-	int res;
-	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
-	return 0x1e - res;
 }
 
 /* rounded up for sizes that are not a power of two */
@@ -780,20 +774,6 @@ static inline float pssRandUnit()
 {
 	return ((rand() >> 16) & 0x7fff) * (1.0f / 32768.0f);
 }
-static inline s128 pssQuadFloats(float lo, float hi)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
-	return pair;
-}
-#define pssJoin(xy, zw) ({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
-/* pssJoin: xy in the low and zw in the high doubleword */
-static inline s128 pssSetW(s128 v, s128 other)
-{
-	__asm__("vmove.w %0, %1" : "+j"(v) : "j"(other));
-	return v;
-}
 static inline u64 pssPairFloats(float lo, float hi)
 {
 	u64 pair;
@@ -807,10 +787,10 @@ static inline u64 pssPairFloats(float lo, float hi)
 static inline s128 pssColorQuad(int color)
 {
 	int a = (color >> 24) & 0xff, b = (color >> 16) & 0xff, g = (color >> 8) & 0xff, r = color & 0xff;
-	s128 xy = pssQuadFloats(r, g);
+	s128 xy = floatsJoinXy(r, g);
 	u64 zw = pssPairFloats(b, a);
 
-	return pssJoin(xy, zw);
+	return WORDS_JOIN_XY_ZW(xy, zw);
 }
 /* Takes the scroll layers, the timers, the wind and the particle settings of the level's sandstorm over into the globals. */
 GAME_SECTION(PostEffects_SandStorm_Init_Globals) void PostEffects_SandStorm_Init_Globals()
@@ -860,7 +840,7 @@ GAME_SECTION(PostEffects_SandStorm_Init_Globals) void PostEffects_SandStorm_Init
 	ComposeCameraMatrix();
 	InitSnowParticles();
 	snow.rate = PE_pSandStorm->iPartDensity;
-	snow.frustum.v = pssSetW(snow.frustum.v, pssLoadW(PE_pSandStorm->fPartFarDist));
+	snow.frustum.v = vecCopyWFree(snow.frustum.v, pssLoadW(PE_pSandStorm->fPartFarDist));
 	snow.RGBA.v = pssColorQuad(PE_pSandStorm->iPartColor);
 	snow.motion_fade = PE_pSandStorm->fPartMotionFade;
 	snow.flake_radius = PE_pSandStorm->fPartRadius;

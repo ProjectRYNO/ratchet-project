@@ -8,25 +8,10 @@
 float FastArcSin(float) __asm__("FastArcSin");
 float Lerp___dupe2(float, float, float) __asm__("Lerp___dupe2");
 
-/* x = a.xyz . b.xyz. */
-static inline s128 slDot3(s128 a, s128 b, s128 one)
-{
-	s128 t;
-	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
-	return t;
-}
-
-/* sqrt(v.x) as a float. */
-static inline float slSqrt(s128 v)
-{
-	qSqrt(v);
-	return vecXFloat(vecToGprFree(qWaitRead()));
-}
-
 /* v.xyz scaled to length len, or zeroed when v has no length. */
 static inline s128 slScaleTo(s128 v, float len, s128 one)
 {
-	s128 sq = slDot3(v, v, one);
+	s128 sq = vecDot3(v, v, one);
 	qRsqrt(vecFromBits(floatBits(len)), sq);
 	if (vecBits(sq)) {
 		qWait();
@@ -57,7 +42,7 @@ GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float 
 	float fRot;
 
 	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(perp) : "j"(from), "j"(to));
-	sq = slDot3(perp, perp, one);
+	sq = vecDot3(perp, perp, one);
 	qInvSqrt(sq);
 	if (vecBits(sq)) {
 		qWait();
@@ -65,11 +50,11 @@ GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float 
 	} else {
 		VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(perp));
 	}
-	fDot = vecXFloat(vecToGprFree(slDot3(from, to, one)));
+	fDot = vecXFloat(vecToGprFree(vecDot3(from, to, one)));
 	if (!bNormalized) {
 		float fDiv;
-		fFromLen = slSqrt(slDot3(from, from, one));
-		fToLen = slSqrt(slDot3(to, to, one));
+		fFromLen = vecSqrtXFloat(vecDot3(from, from, one));
+		fToLen = vecSqrtXFloat(vecDot3(to, to, one));
 		fDiv = fFromLen * fToLen;
 		if (fDiv == 0.0f)
 			return to;

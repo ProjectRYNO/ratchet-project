@@ -24,13 +24,6 @@ extern "C" int sceGsSyncPath(int, unsigned short);
 struct sceGsLoadImage { // 0x60
 	/* 0x00 */ u64 data[12];
 } __attribute__((aligned(16)));
-/* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count */
-static inline int pifLog2(int value)
-{
-	int res;
-	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
-	return 0x1e - res;
-}
 void LoadDebugFont() __asm__("LoadDebugFont");
 
 
@@ -78,8 +71,8 @@ GAME_SECTION(LoadPifAsPSMT8H) void LoadPifAsPSMT8H(PifHeader *pPif, unsigned lon
 	pp.pClut = pPif + 1;
 	if (pPif->clutFormat == 0) pp.cSize = 0x400;
 	else pp.cSize = 0x200;
-	pp.uLog = pifLog2(pPif->uSize);
-	pp.vLog = pifLog2(pPif->vSize);
+	pp.uLog = fastLog2(pPif->uSize);
+	pp.vLog = fastLog2(pPif->vSize);
 	pp.pTex[0] = (char *)(pPif + 1) + pp.cSize;
 	pp.tSize[0] = pPif->uSize * pPif->vSize;
 	sceGsSetDefLoadImage(&image, pal_loc >> 8, 1, pPif->clutFormat, 0, 0, 0x10, 0x10);

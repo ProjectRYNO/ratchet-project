@@ -149,37 +149,11 @@ GAME_SECTION(SkyUpdateNightSprites) void SkyUpdateNightSprites()
 extern s128 SkyShellMatrix[4] __asm__("SkyShellMatrix");
 /* sin/cos of an angle from the VU0 microprogram at 0xc60 (vf15.x in; vf15.x = sin, vf15.y = cos out) */
 #define ussmSinCos(out, angle, vf15) { s128 lanes_; __asm__("mfc1 %0, %1" : "=r"(lanes_) : "f"(angle)); __asm__("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes_) : "vf15"); __asm__("vcallms 0xC60\n\tqmfc2.i %0, $vf15" : "=r"(lanes_), "=h"(vf15) : "h"(vf15) : "vf15", "lo"); out = lanes_; }
-static inline float ussmVecX(s128 v)
-{
-	float r;
-	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
-	return r;
-}
-static inline s128 ussmQuadFloats(float lo, float hi)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
-	return pair;
-}
-static inline s128 ussmZAndZero(float z)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
-	return pair;
-}
-static inline s128 ussmJoin(s128 xy, s128 zw)
-{
-	s128 v;
-	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
-	return v;
-}
 static inline s128 ussmRow(float x, float y, float z)
 {
-	s128 zw = ussmZAndZero(z);
-	s128 xy = ussmQuadFloats(x, y);
-	return ussmJoin(xy, zw);
+	s128 zw = floatsJoinZ0(z);
+	s128 xy = floatsJoinXy(x, y);
+	return wordsJoinXyZw(xy, zw);
 }
 static inline void ussmEuler(s128 *m, float *angles)
 {
@@ -192,16 +166,16 @@ static inline void ussmEuler(s128 *m, float *angles)
 	ussmSinCos(q0, angles[0], vf15);
 	ussmSinCos(q1, angles[1], vf15);
 	ussmSinCos(q2, angles[2], vf15);
-	pair[1] = ussmVecX(__builtin_prot3w(q0));
-	pair[0] = ussmVecX(q0);
+	pair[1] = vecXFloat(__builtin_prot3w(q0));
+	pair[0] = vecXFloat(q0);
 	sa = pair[0];
 	ca = pair[1];
-	pair[0] = ussmVecX(q1);
-	pair[1] = ussmVecX(__builtin_prot3w(q1));
+	pair[0] = vecXFloat(q1);
+	pair[1] = vecXFloat(__builtin_prot3w(q1));
 	sb = pair[0];
 	cb = pair[1];
-	pair[0] = ussmVecX(q2);
-	pair[1] = ussmVecX(__builtin_prot3w(q2));
+	pair[0] = vecXFloat(q2);
+	pair[1] = vecXFloat(__builtin_prot3w(q2));
 	sc = pair[0];
 	cc = pair[1];
 	m[0] = ussmRow(cb * cc, cc * (sa * sb) + ca * sc, -(ca * sb) * cc + sa * sc);

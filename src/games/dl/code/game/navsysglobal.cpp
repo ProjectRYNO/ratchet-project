@@ -625,49 +625,26 @@ GAME_SECTION(navg_LoadSectors) int navg_LoadSectors(char *fileData, char *&dataM
 extern int CuboidCnt;
 void *NAVG_LoadFile(void *fileMemory, void *systemMemory, void *endMemory) __asm__("NAVG_LoadFile");
 
-static inline s128 nlfJoin(s128 xy, s128 zw)
-{
-	s128 r;
-	__asm__("pcpyld %0, %z1, %z2" : "=r"(r) : "rJ"(zw), "rJ"(xy));
-	return r;
-}
 #define NLF_XY_CONST(xWord, yWord) __extension__({ s128 pair_; int x_, y_; \
 	__asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %1, %0" : "=r"(x_), "=r"(y_), "=r"(pair_) : "i"(xWord), "i"(yWord)); \
 	pair_; })
 #define NLF_Z_CONST(zWord) __extension__({ s128 pair_; int z_; \
 	__asm__("li %1, %2\n\tpextlw %0, $0, %1" : "=r"(pair_), "=r"(z_) : "i"(zWord)); \
 	pair_; })
-#define NLF_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
-static inline s128 nlfAddXyz(s128 a, s128 b)
-{
-	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
-static inline s128 nlfScaleXyz(s128 v, s128 scale)
-{
-	__asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(scale));
-	return v;
-}
-static inline s128 nlfFloatX(float value)
-{
-	s128 x;
-	__asm__("move %0, %1" : "=r"(x) : "r"(value));
-	return x;
-}
 static inline void nlfAddTo(s128 *sum, s128 *v)
 {
-	*sum = nlfAddXyz(*sum, *v);
+	*sum = vecAdd3Free(*sum, *v);
 }
 /* the mean of a path's points */
 static inline s128 nlfMiddle(Path *path)
 {
-	s128 sum = nlfJoin(NLF_XY_CONST(0, 0), NLF_Z_CONST(0));
+	s128 sum = wordsJoinXyZwOrZero(NLF_XY_CONST(0, 0), NLF_Z_CONST(0));
 	int i;
 
 	for (i = 0; i < path->nNodes; i++) {
 		nlfAddTo(&sum, &path->nodes[i].v);
 	}
-	return nlfScaleXyz(sum, nlfFloatX(1.0f / i));
+	return vecScale3Free(sum, wordsFromFloat(1.0f / i));
 }
 /* whether a and b differ by more than the tolerance in x, y or z; the MAC flags are read five vnops after vsubx */
 static inline int nlfMoved(s128 a, s128 b, s128 tolerance)
@@ -686,7 +663,7 @@ static inline int nlfMoved(s128 a, s128 b, s128 tolerance)
 /* whether two points differ by more than 0.01 on an axis */
 static inline int nlfApart(s128 a, s128 b)
 {
-	return nlfMoved(a, b, NLF_CONST_X(0x3c23d70a));
+	return nlfMoved(a, b, WORDS_CONST_X(0x3c23d70a));
 }
 static inline int nlfFindCuboid(navg_node *node)
 {
@@ -1277,12 +1254,9 @@ GAME_SECTION(NAVG_SetTargetWp) int NAVG_SetTargetWp(NavigationVars *navVars, vec
 }
 
 /* |a - b|^2 over xyz. */
-static inline float navgUmDist2(s128 a, s128 b, s128 one)
+static inline float vecDistSq3(s128 a, s128 b, s128 one)
 {
-	s128 d = vecSub3(a, b);
-	s128 sq;
-	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(d), "j"(one));
-	return vecXFloat(sq);
+	return vecXFloat(vecLengthSq3(vecSub3(a, b), one));
 }
 
 /* Moves navVars' waypoint along as myPos advances: point by point along a 3D spline node's path, or
@@ -1301,7 +1275,7 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 		Path *p = Paths[NAVG_NodeGet3DSpline(navVars->nextNode)];
 		s128 one = vecOneFree();
 		s128 pos = myPos.v;
-		if (navgUmDist2(pos, p->nodes[0].v, one) < navgUmDist2(pos, p->nodes[p->nNodes - 1].v, one))
+		if (vecDistSq3(pos, p->nodes[0].v, one) < vecDistSq3(pos, p->nodes[p->nNodes - 1].v, one))
 			navVars->pathCurIndex = 0;
 		else
 			navVars->pathCurIndex = p->nNodes - 1;
@@ -1322,7 +1296,7 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 			vec4 center;
 			short oldDest = navVars->pathDestIndex;
 			NAVG_NodeGetCenter(navVars->nextNode, center);
-			if (navgUmDist2(center.v, p->nodes[p->nNodes - 1].v, one) < navgUmDist2(center.v, p->nodes[0].v, one))
+			if (vecDistSq3(center.v, p->nodes[p->nNodes - 1].v, one) < vecDistSq3(center.v, p->nodes[0].v, one))
 				navVars->pathDestIndex = p->nNodes - 1;
 			else
 				navVars->pathDestIndex = 0;
@@ -1339,7 +1313,7 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 			}
 		}
 		cur = navVars->pathCurIndex;
-		if (navgUmDist2(p->nodes[cur].v, myPos.v, one) < navVars->toleranceSqr) {
+		if (vecDistSq3(p->nodes[cur].v, myPos.v, one) < navVars->toleranceSqr) {
 			if (navVars->pathDestIndex < cur)
 				navVars->pathCurIndex--;
 			else if (cur < navVars->pathDestIndex)
@@ -1370,11 +1344,11 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 		}
 		inside = navg_TestInside(node, myPos, lpoint);
 		if (inside)
-			dist2 = navgUmDist2(myPos.v, node->centroid.v, vecOneFree());
+			dist2 = vecDistSq3(myPos.v, node->centroid.v, vecOneFree());
 		else
 			dist2 = navg_NodeGetDistSqr(node, myPos, lpoint);
 		if (navg_TestInside(next, myPos, lpoint)) {
-			if (!inside || navgUmDist2(myPos.v, next->centroid.v, vecOneFree()) < dist2)
+			if (!inside || vecDistSq3(myPos.v, next->centroid.v, vecOneFree()) < dist2)
 				curNode = navVars->nextNode;
 		} else if (!inside && navg_NodeGetDistSqr(next, myPos, lpoint) < dist2) {
 			curNode = navVars->nextNode;

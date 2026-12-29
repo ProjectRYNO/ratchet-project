@@ -112,37 +112,6 @@ JUNK_ASM(func_0048F000,
 
 int NAVL_ProcessEffectors(vec4 &accumulatedPush, vec4 &goalPos, vec4 &myPos, moby **pEffectorList, int nEffectors, float reachedGoalRange, float goalAttractStrength, moby *pIgnoreEffector, bool ThreeDCheck) __asm__("NAVL_ProcessEffectors");
 
-/* x = a.xyz . b.xyz. */
-static inline float effDot3(s128 a, s128 b, s128 one)
-{
-	s128 t;
-	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(t) : "j"(a), "j"(b), "j"(one));
-	return vecXFloat(vecToGprFree(t));
-}
-
-/* v.xyz scaled to length len, or zeroed when v has no length. */
-static inline s128 effScaleTo(s128 v, float len, s128 one)
-{
-	s128 sq;
-	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
-	qRsqrt(vecFromBits(floatBits(len)), sq);
-	if (vecBits(sq)) {
-		qWait();
-		v = qScale3Free(v);
-	} else {
-		v = vecZero3Free();
-	}
-	return v;
-}
-
-/* a x b. */
-static inline s128 effCross(s128 a, s128 b)
-{
-	s128 r;
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(r) : "j"(a), "j"(b));
-	return r;
-}
-
 /* Sums the pushes of nearby effectors (inverse-square repulsion, plus a sideways steer around close bunkers) and the pull
    toward goalPos into accumulatedPush; returns 1 once goalPos is within reachedGoalRange (2D unless ThreeDCheck). */
 /* Not byte-exact yet: 261 instruction words differ from retail (register allocation/scheduling only). */
@@ -170,28 +139,28 @@ GAME_SECTION(NAVL_ProcessEffectors) int NAVL_ProcessEffectors(vec4 &accumulatedP
 		if (!ev)
 			continue;
 		d = vecSub3(myPos.v, e->pos.v);
-		distSq = effDot3(d, d, one);
+		distSq = vecDot3Float(d, d, one);
 		if (ev->strength * 32.0f < distSq || distSq <= 0.0f)
 			continue;
 		s = ev->strength / distSq;
 		if ((ev->type & 1) && (ev->type & 0x10))
 			s = -s;
-		accumulatedPush.v = vecAdd3(accumulatedPush.v, effScaleTo(d, s, one));
+		accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(d, s, one));
 		if ((ev->type & 1) && ev->effectorMode == 0 && distSq < ev->strength * ev->strength) {
-			s128 tang = effCross(effCross(d, toGoal), d);
+			s128 tang = vecCross3(vecCross3(d, toGoal), d);
 			float k = fastAbs(s);
-			if (effDot3(tang, toGoal, one) < 0.0f)
+			if (vecDot3Float(tang, toGoal, one) < 0.0f)
 				k = -k * 0.15f;
 			else
 				k = k * 0.15f;
-			accumulatedPush.v = vecAdd3(accumulatedPush.v, effScaleTo(tang, k, one));
+			accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(tang, k, one));
 		}
 	}
 	if (ThreeDCheck) {
-		dSq = effDot3(toGoal, toGoal, one);
+		dSq = vecDot3Float(toGoal, toGoal, one);
 		if (dSq < rangeSq)
 			return 1;
-		accumulatedPush.v = vecAdd3(accumulatedPush.v, effScaleTo(toGoal, goalAttractStrength, one));
+		accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(toGoal, goalAttractStrength, one));
 	} else {
 		s128 sq;
 		s128 v = toGoal;

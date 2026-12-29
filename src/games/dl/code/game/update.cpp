@@ -10,6 +10,7 @@
 #include "guber/Hero.h"
 #include "fastfunc.h"
 #include "gameglobals.h"
+#include "mathfunc_inline.h"
 
 
 
@@ -276,13 +277,6 @@ static inline s128 msuSetZ(s128 v, float z)
 	__asm__("vaddx.z %0, $vf0, %1x" : "+j"(v) : "j"(x));
 	return v;
 }
-static inline float msuVecZ(s128 v)
-{
-	s128 bits;
-	float z;
-	__asm__("pextuw %1, $0, %2\n\tmtc1 %1, %0" : "=f"(z), "=&r"(bits) : "r"(v));
-	return z;
-}
 #define msuConst(value) ({ float c_; __asm__ volatile("li.s %0, %1" : "=f"(c_) : "F"((float)(value))); c_; })
 /* msuConst: a float constant loaded where it is used: retail leaves it in the loop, where SN GCC would hoist it */
 void mode_sceneUnInit() __asm__("mode_sceneUnInit");
@@ -342,7 +336,7 @@ GAME_SECTION(mode_sceneUnInit) void mode_sceneUnInit()
 				if (ground > 2.0f) {
 					s128 pos = pHero->pos.v;
 					float limit = msuConst(4.5f);
-					if (fastAbs(msuVecZ(pos) - ground) < limit) {
+					if (fastAbs(vecZFloat(pos) - ground) < limit) {
 						pHero->pos.v = msuSetZ(pHero->pos.v, ground);
 					}
 				}
@@ -350,7 +344,7 @@ GAME_SECTION(mode_sceneUnInit) void mode_sceneUnInit()
 				MakeVisible(pHero);
 				if (Scene.hero_warp_active != 0) {
 					float floor = GetGroundZ(Scene.hero_warp_pos.v, 0, 0.5f, 0, 32.0f);
-					if (floor > 2.0f && fastAbs(msuVecZ(Scene.hero_warp_pos.v) - floor) < 2.0f) {
+					if (floor > 2.0f && fastAbs(vecZFloat(Scene.hero_warp_pos.v) - floor) < 2.0f) {
 						Scene.hero_warp_pos.v = msuSetZ(Scene.hero_warp_pos.v, floor);
 					}
 					Warp(pHero, Scene.hero_warp_pos, Scene.hero_warp_rot, 0, 1, 1, 0, 1);

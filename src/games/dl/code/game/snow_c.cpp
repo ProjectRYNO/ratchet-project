@@ -3,6 +3,7 @@
 #include "draw.h"
 #include "camera.h"
 #include "snow_c.h"
+#include "game_vu0.h"
 
 extern ViewContext VC __asm__("VC");
 extern CAMERA CameraState __asm__("D_229A80");
@@ -11,27 +12,12 @@ extern int worldUpdateTime[1] __asm__("worldUpdateTime");
 extern unsigned char snowDrawState[0x40] __asm__("D_26EFF0");
 extern "C" int rand();
 void FastMemSet(void *, int, int) __asm__("FastMemSet");
-#define ispConstX(word) ({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 #define ispPairConst(loWord, hiWord) ({ u64 pair_; int hi_, lo_; __asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %0, %1" : "=r"(hi_), "=r"(lo_), "=r"(pair_) : "i"(hiWord), "i"(loWord)); pair_; })
-#define ispLoadPair(lo, hi) ({ s128 pair_; int hi_, lo_; __asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); pair_; })
 static inline s128 ispPack(u64 xy, u64 zw)
 {
 	s128 v;
 	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
 	return v;
-}
-static inline s128 ispJoin(s128 xy, s128 zw)
-{
-	s128 r;
-	__asm__("pcpyld %0, %z1, %z2" : "=r"(r) : "rJ"(zw), "rJ"(xy));
-	return r;
-}
-static inline s128 ispQuadFloats(float lo, float hi)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
-	return pair;
 }
 static inline s128 ispScale(s128 a, s128 b)
 {
@@ -57,13 +43,13 @@ static inline s128 ispRandomVector()
 	s128 least, range;
 	float x, y, z, w;
 
-	range = ispConstX(0x30000000);
-	least = ispConstX(0x3f800000);
+	range = WORDS_CONST_X(0x30000000);
+	least = WORDS_CONST_X(0x3f800000);
 	x = rand();
 	y = rand();
 	z = rand();
 	w = rand();
-	return ispAddToAll(ispScale(ispJoin(ispQuadFloats(x, y), ispQuadFloats(z, w)), range), least);
+	return ispAddToAll(ispScale(wordsJoinXyZwOrZero(floatsJoinXy(x, y), floatsJoinXy(z, w)), range), least);
 }
 /* Sets up the snow: links all the cubes in one list at random seeds and fills in the default settings. */
 GAME_SECTION(InitSnowParticles) void InitSnowParticles()
@@ -86,7 +72,7 @@ GAME_SECTION(InitSnowParticles) void InitSnowParticles()
 	snow.p_head = 0;
 	snow.p_garbage = snow.cubes;
 	vc = &VC;
-	snow.frustum.v = ispJoin(ispLoadPair(vc->xratio, vc->yratio), ispLoadPair(vc->D, 10000.0f));
+	snow.frustum.v = wordsJoinXyZwOrZero(FLOATS_LOAD_PAIR(vc->xratio, vc->yratio), FLOATS_LOAD_PAIR(vc->D, 10000.0f));
 	snow.cube_size = 3500.0f;
 	snow.cube_size_recip = 1.0f / 3500.0f;
 	snow.grid_size = 28000.0f;
@@ -100,7 +86,7 @@ GAME_SECTION(InitSnowParticles) void InitSnowParticles()
 	snow.hMtx[1] = CameraState.hMtx;
 	snow.rotation[1] = CameraState.rMtx;
 	eye = CameraState.pos.v;
-	eye = ispScaleXyz(eye, ispConstX(0x44800000));
+	eye = ispScaleXyz(eye, WORDS_CONST_X(0x44800000));
 	snow.view_pos[1].v = eye;
 	snow.time[1] = worldUpdateTime[0];
 	snow.user_plane.v = unit;

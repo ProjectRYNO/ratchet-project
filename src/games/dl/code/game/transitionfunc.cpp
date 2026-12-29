@@ -384,23 +384,6 @@ extern vec4 Camera_pos __asm__("Camera");
 /* the planet picture's quad corners and texture coordinates */
 vec4 *TransitionPlanetCorners __asm__("D_2209B0") GAME_GP_DATA = 0;
 extern float TransitionPlanetUVs[4][2] __asm__("D_3DC030");
-static inline s128 tsdpSubXyz(s128 a, s128 b)
-{
-	__asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
-static inline s128 tsdpMul(s128 a, s128 b)
-{
-	s128 product;
-	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
-	return product;
-}
-static inline s128 tsdpOnes()
-{
-	s128 v;
-	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(v));
-	return v;
-}
 #define tsdpSumAcc(sum, v, weight, acc) { s128 v_ = (v), weight_ = (weight); __asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v_)); __asm__("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight_), "j"(v_), "l"(acc)); }
 static inline s128 tsdpTurn4(s128 v, const s128 *m)
 {
@@ -420,12 +403,6 @@ static inline s128 tsdpTurned(s128 v, const s128 *m)
 	return r[0];
 }
 #define tsdpPairConstQ(out, loWord, hiWord) { int hi_, lo_; __asm__("li %0, %3\n\tli %1, %4\n\tpextlw %2, %0, %1" : "=r"(hi_), "=r"(lo_), "=r"(out) : "i"(hiWord), "i"(loWord)); }
-static inline s128 tsdpJoin(s128 xy, s128 zw)
-{
-	s128 v;
-	__asm__("pcpyld %0, %1, %2" : "=r"(v) : "r"(zw), "r"(xy));
-	return v;
-}
 static inline s128 tsdpCrossXyz(s128 old, s128 a, s128 b)
 {
 	s128 r;
@@ -433,17 +410,6 @@ static inline s128 tsdpCrossXyz(s128 old, s128 a, s128 b)
 	__asm__("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
 	__asm__("vopmsub.xyz %0, %2, %3" : "=j"(r) : "l"(acc), "j"(b), "j"(a), "0"(old));
 	return r;
-}
-static inline s128 tsdpScaleXyz(s128 v, s128 scale)
-{
-	__asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(scale));
-	return v;
-}
-static inline s128 tsdpConstX(int word)
-{
-	s128 x;
-	__asm__("li %0, %1" : "=r"(x) : "i"(word));
-	return x;
 }
 /* vf0 is (0, 0, 0, 1), the last row of the matrix */
 register s128 tsdpVf0 __asm__("vf0");
@@ -477,14 +443,14 @@ GAME_SECTION(TransitionSpace_DrawMobyPlanet) void TransitionSpace_DrawMobyPlanet
 		quad.alpha = 0x8000000044;
 		FastMemCopy16(quad.st, TransitionPlanetUVs, 0x20);
 		VU1_addGSregister(0x47, 0x5360b, 0);
-		dir = tsdpSubXyz(Camera_pos.v, pos);
+		dir = vecSub3Free(Camera_pos.v, pos);
 		/* dir scaled to length 1; a zero vector stays zero */
 		{
 			s128 saved[2], sum;
 			int bits, acc, q;
 
 			r = dir;
-			tsdpSumAcc(sum, tsdpMul(dir, dir), tsdpOnes(), acc);
+			tsdpSumAcc(sum, vecProductFree(dir, dir), vecOneFree(), acc);
 			saved[0] = sum;
 			__asm__("vrsqrt Q, $vf0w, %1x" : "=h"(q) : "j"(sum));
 			__asm__("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sum));
@@ -503,17 +469,17 @@ GAME_SECTION(TransitionSpace_DrawMobyPlanet) void TransitionSpace_DrawMobyPlanet
 		}
 		tsdpPairConstQ(xy, 0, 0);
 		tsdpPairConstQ(zw, 0xbf800000, 0);
-		rows[0] = tsdpJoin(xy, zw);
+		rows[0] = wordsJoinXyZw(xy, zw);
 		rows[1] = dir;
 		rows[2] = tsdpCrossXyz(rows[0], dir, rows[0]);
 		rows[3] = tsdpVf0;
 		matrix[0] = rows[2];
 		matrix[1] = rows[1];
-		matrix[2] = tsdpScaleXyz(rows[0], tsdpConstX(0xbf800000));
+		matrix[2] = vecScale3Free(rows[0], wordsConstX(0xbf800000));
 		matrix[3] = pos;
 		for (i = 0; i < 4; i++) {
 			quad.rgba[i] = 0x80808080;
-			quad.xyzw[i].v = tsdpScaleXyz(TransitionPlanetCorners[i].v, tsdpConstX(0x41c80000));
+			quad.xyzw[i].v = vecScale3Free(TransitionPlanetCorners[i].v, wordsConstX(0x41c80000));
 			quad.xyzw[i].v = tsdpTurned(quad.xyzw[i].v, matrix);
 		}
 		DrawQuad((FXRegistrySystemInternal *)&FXReg, &quad, 0, 0);

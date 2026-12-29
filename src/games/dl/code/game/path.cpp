@@ -30,37 +30,15 @@ GAME_SECTION(StepPathNode) int StepPathNode(Path *path, int node, int step, int 
 	return node;
 }
 
-static inline float gppLaneW(s128 v)
+static inline float vecMemWFloat(s128 v)
 {
 	float r;
 	s128 a, b;
 	__asm__("lwc1 %0, 12+%3" : "=f"(r), "=r"(a), "=r"(b) : "m*r"(v));
 	return r;
 }
-#define gppNodeLen(path, node) gppLaneW(((vec4 *)(path))[(node) + 1].v)
-static inline s128 gppSubXyz(s128 a, s128 b)
-{
-	__asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
-static inline s128 gppAddXyz(s128 a, s128 b)
-{
-	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
-static inline s128 gppOnes()
-{
-	s128 v;
-	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(v));
-	return v;
-}
-static inline s128 gppMul(s128 a, s128 b)
-{
-	s128 product;
-	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
-	return product;
-}
-static inline s128 gppSumLoXyz(s128 v, s128 weight)
+#define PATH_NODE_LENGTH(path, node) vecMemWFloat(((vec4 *)(path))[(node) + 1].v)
+static inline s128 vecSumXyzAcc(s128 v, s128 weight)
 {
 	s128 sum;
 	int acc;
@@ -69,15 +47,15 @@ static inline s128 gppSumLoXyz(s128 v, s128 weight)
 	return sum;
 }
 /* one source line, like retail's macro: debug line labels between these instructions change the assembler's VU0 hazard padding */
-#define gppResizeBegin(v, length, squared, r, out, sum, q) { s128 scale_; int word_; r = *(v); __asm__("mfc1 %0, %1" : "=r"(word_) : "f"(length)); __asm__("qmtc2.ni %1, %0" : "=j"(scale_) : "r"(word_)); out = r; sum = squared; __asm__("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale_), "j"(sum)); }
+#define VEC_RESIZE_BEGIN(v, length, squared, r, out, sum, q) { s128 scale_; int word_; r = *(v); __asm__("mfc1 %0, %1" : "=r"(word_) : "f"(length)); __asm__("qmtc2.ni %1, %0" : "=j"(scale_) : "r"(word_)); out = r; sum = squared; __asm__("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale_), "j"(sum)); }
 /* v scaled to a length; a zero vector stays zero */
-static inline s128 gppResizeAt(const s128 *v, float length)
+static inline s128 vecResizeTo(const s128 *v, float length)
 {
 	s128 out, r, sum;
 	s128 saved[2];
 	int bits, q;
 
-	gppResizeBegin(v, length, gppSumLoXyz(gppMul(out, out), gppOnes()), r, out, sum, q);
+	VEC_RESIZE_BEGIN(v, length, vecSumXyzAcc(vecProductFree(out, out), vecOneFree()), r, out, sum, q);
 	saved[0] = sum;
 	__asm__("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sum));
 	if (bits) {
@@ -93,7 +71,7 @@ GAME_SECTION(GetPathPoint) int GetPathPoint(Path *path, vec4 &out, int &segment,
 	int passedEnd = 0;
 	int direction = 1;
 	int node;
-	float old;
+	float prevOffset;
 	int next;
 	int here;
 	int there;
@@ -109,27 +87,27 @@ GAME_SECTION(GetPathPoint) int GetPathPoint(Path *path, vec4 &out, int &segment,
 		if (node == path->nNodes - 1 && !wrap) {
 			break;
 		}
-		next = direction == 1 ? gppNodeLen(path, node) < offset + distance : offset < distance;
-		old = offset;
+		next = direction == 1 ? PATH_NODE_LENGTH(path, node) < offset + distance : offset < distance;
+		prevOffset = offset;
 		if (next) {
 			next = node + direction;
 			if (next >= path->nNodes || next < 0) {
 				next = (next + path->nNodes) % path->nNodes;
 			}
 			if (direction == 1) {
-				distance -= gppNodeLen(path, segment) - old;
+				distance -= PATH_NODE_LENGTH(path, segment) - prevOffset;
 				offset = 0.0f;
 				distance = distance < offset ? offset : distance;
 			} else {
-				distance -= old;
-				offset = gppNodeLen(path, next);
+				distance -= prevOffset;
+				offset = PATH_NODE_LENGTH(path, next);
 			}
 			if ((direction == 1 && segment == path->nNodes - 1) || (direction == -1 && segment == 0)) {
 				passedEnd = 1;
 			}
 			segment = next;
 		} else {
-			offset = direction == 1 ? old + distance : old - distance;
+			offset = direction == 1 ? prevOffset + distance : prevOffset - distance;
 			distance = 0.0f;
 		}
 		node = segment;
@@ -149,9 +127,9 @@ GAME_SECTION(GetPathPoint) int GetPathPoint(Path *path, vec4 &out, int &segment,
 		there %= path->nNodes;
 	}
 	from = ((vec4 *)path)[here + 1].v;
-	step = gppSubXyz(((vec4 *)path)[there + 1].v, from);
-	step = gppResizeAt(&step, offset);
-	out.v = gppAddXyz(out.v, step);
+	step = vecSub3Free(((vec4 *)path)[there + 1].v, from);
+	step = vecResizeTo(&step, offset);
+	out.v = vecAdd3Free(out.v, step);
 	return passedEnd;
 }
 
@@ -207,14 +185,14 @@ GAME_SECTION(DistBetweenPoints) float DistBetweenPoints(vec4 a, vec4 b, float us
 float ClosestPointOnSegment2D(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1) __asm__("ClosestPointOnSegment2D");
 
 /* VU0 square root of x (vsqrt Q). */
-static inline float cpsSqrt(float x)
+static inline float vuSqrtf(float x)
 {
 	qSqrt(vecFromBits(floatBits(x)));
 	return vecXFloat(vecToGprFree(qWaitRead()));
 }
 
 /* VU0 reciprocal square root of x (vrsqrt Q, vf0w). */
-static inline float cpsInvSqrt(float x)
+static inline float vuInvSqrtf(float x)
 {
 	qInvSqrt(vecFromBits(floatBits(x)));
 	return vecXFloat(vecToGprFree(qWaitRead()));
@@ -224,134 +202,134 @@ static inline float cpsInvSqrt(float x)
 /* Not byte-exact yet: 207 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(ClosestPointOnSegment2D) float ClosestPointOnSegment2D(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1)
 {
-	vec4f &q = *(vec4f *)&Q;
-	vec4f &p = *(vec4f *)&P;
-	vec4f &a = *(vec4f *)&p0;
-	vec4f &b = *(vec4f *)&p1;
-	float nx = -(a.y - b.y);
-	float ny = a.x - b.x;
-	float lenSq = nx * nx + ny * ny;
-	float t;
+	vec4f &closest = *(vec4f *)&Q;
+	vec4f &point = *(vec4f *)&P;
+	vec4f &start = *(vec4f *)&p0;
+	vec4f &end = *(vec4f *)&p1;
+	float normX = -(start.y - end.y);
+	float normY = start.x - end.x;
+	float lenSq = normX * normX + normY * normY;
+	float offset;
 	float dx;
 	float dy;
 	int i;
 
 	if (lenSq != 0.0f) {
-		float inv = cpsInvSqrt(lenSq);
-		nx *= inv;
-		ny *= inv;
+		float invLen = vuInvSqrtf(lenSq);
+		normX *= invLen;
+		normY *= invLen;
 	} else {
-		nx = 0.0f;
-		ny = 0.0f;
+		normX = 0.0f;
+		normY = 0.0f;
 	}
-	t = (nx * p.x + ny * p.y) - (nx * a.x + ny * a.y);
-	*(s128 *)&q = *(s128 *)&p;
-	q.x = p.x - nx * t;
-	q.y = p.y - ny * t;
-	q.z = 0.0f;
+	offset = (normX * point.x + normY * point.y) - (normX * start.x + normY * start.y);
+	*(s128 *)&closest = *(s128 *)&point;
+	closest.x = point.x - normX * offset;
+	closest.y = point.y - normY * offset;
+	closest.z = 0.0f;
 	for (i = 0; i < 2; i++) {
-		float qi = (&q.x)[i];
-		if ((&a.x)[i] + 0.001f < qi && (&b.x)[i] + 0.001f < qi)
+		float closestI = (&closest.x)[i];
+		if ((&start.x)[i] + 0.001f < closestI && (&end.x)[i] + 0.001f < closestI)
 			break;
-		if (qi < (&a.x)[i] - 0.001f && qi < (&b.x)[i] - 0.001f)
+		if (closestI < (&start.x)[i] - 0.001f && closestI < (&end.x)[i] - 0.001f)
 			break;
 	}
 	if (i < 2) {
-		float d0;
-		float d1;
-		dx = q.x - a.x;
-		dy = q.y - a.y;
-		d0 = cpsSqrt(dx * dx + dy * dy);
-		dx = q.x - b.x;
-		dy = q.y - b.y;
-		d1 = cpsSqrt(dx * dx + dy * dy);
-		if (d0 < d1)
-			*(s128 *)&q = *(s128 *)&a;
+		float distStart;
+		float distEnd;
+		dx = closest.x - start.x;
+		dy = closest.y - start.y;
+		distStart = vuSqrtf(dx * dx + dy * dy);
+		dx = closest.x - end.x;
+		dy = closest.y - end.y;
+		distEnd = vuSqrtf(dx * dx + dy * dy);
+		if (distStart < distEnd)
+			*(s128 *)&closest = *(s128 *)&start;
 		else
-			*(s128 *)&q = *(s128 *)&b;
-		q.z = 0.0f;
+			*(s128 *)&closest = *(s128 *)&end;
+		closest.z = 0.0f;
 	}
-	dx = p.x - q.x;
-	dy = p.y - q.y;
-	return cpsSqrt(dx * dx + dy * dy);
+	dx = point.x - closest.x;
+	dy = point.y - closest.y;
+	return vuSqrtf(dx * dx + dy * dy);
 }
 
 /* Projects P onto the segment p0-p1. When both ends sit within zTol of P in z the 2D projection is used and z is
    interpolated along the segment; otherwise Q is the 3D projection, snapped to the nearer end when off the segment. */
 /* Not byte-exact yet: 258 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(ClosestPointOnSegment) float ClosestPointOnSegment(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1, float zTol)
+GAME_SECTION(ClosestPointOnSegment) float ClosestPointOnSegment(vec4 &Q, vec4 &P, vec4 &p0, vec4 &p1, float use2Dthresh)
 {
-	vec4f &q = *(vec4f *)&Q;
-	vec4f &p = *(vec4f *)&P;
-	vec4f &a = *(vec4f *)&p0;
-	vec4f &b = *(vec4f *)&p1;
+	vec4f &closest = *(vec4f *)&Q;
+	vec4f &point = *(vec4f *)&P;
+	vec4f &start = *(vec4f *)&p0;
+	vec4f &end = *(vec4f *)&p1;
 	float dx;
 	float dy;
 	float dz;
 	float t;
 	int i;
 
-	if (zTol > 0.0f) {
-		if (fabsf(p.z - a.z) < zTol && fabsf(p.z - b.z) < zTol) {
-			float ret = ClosestPointOnSegment2D(Q, P, p0, p1);
-			float d0;
-			float len;
-			dx = a.x - q.x;
-			dy = a.y - q.y;
-			d0 = cpsSqrt(dx * dx + dy * dy);
-			dx = a.x - b.x;
-			dy = a.y - b.y;
-			len = cpsSqrt(dx * dx + dy * dy);
-			t = d0 / len;
-			q.x = a.x + (b.x - a.x) * t;
-			q.y = a.y + (b.y - a.y) * t;
-			q.z = a.z + (b.z - a.z) * t;
-			q.w = a.w;
-			return ret;
+	if (use2Dthresh > 0.0f) {
+		if (fabsf(point.z - start.z) < use2Dthresh && fabsf(point.z - end.z) < use2Dthresh) {
+			float dist2D = ClosestPointOnSegment2D(Q, P, p0, p1);
+			float distStart;
+			float segLen;
+			dx = start.x - closest.x;
+			dy = start.y - closest.y;
+			distStart = vuSqrtf(dx * dx + dy * dy);
+			dx = start.x - end.x;
+			dy = start.y - end.y;
+			segLen = vuSqrtf(dx * dx + dy * dy);
+			t = distStart / segLen;
+			closest.x = start.x + (end.x - start.x) * t;
+			closest.y = start.y + (end.y - start.y) * t;
+			closest.z = start.z + (end.z - start.z) * t;
+			closest.w = start.w;
+			return dist2D;
 		}
 	}
 	{
-		float nx = b.x - a.x;
-		float ny = b.y - a.y;
-		float nz = b.z - a.z;
-		float lenSq = nx * nx + ny * ny + nz * nz;
+		float dirX = end.x - start.x;
+		float dirY = end.y - start.y;
+		float dirZ = end.z - start.z;
+		float lenSq = dirX * dirX + dirY * dirY + dirZ * dirZ;
 		if (lenSq != 0.0f) {
-			float inv = cpsInvSqrt(lenSq);
-			nx *= inv;
-			ny *= inv;
-			nz *= inv;
+			float invLen = vuInvSqrtf(lenSq);
+			dirX *= invLen;
+			dirY *= invLen;
+			dirZ *= invLen;
 		} else {
-			nx = 0.0f;
-			ny = 0.0f;
-			nz = 0.0f;
+			dirX = 0.0f;
+			dirY = 0.0f;
+			dirZ = 0.0f;
 		}
-		t = ((nx * p.x + ny * p.y + nz * p.z) - (nx * a.x + ny * a.y + nz * a.z)) / (nx * nx + ny * ny + nz * nz);
-		q.x = a.x + nx * t;
-		q.y = a.y + ny * t;
-		q.z = a.z + nz * t;
+		t = ((dirX * point.x + dirY * point.y + dirZ * point.z) - (dirX * start.x + dirY * start.y + dirZ * start.z)) / (dirX * dirX + dirY * dirY + dirZ * dirZ);
+		closest.x = start.x + dirX * t;
+		closest.y = start.y + dirY * t;
+		closest.z = start.z + dirZ * t;
 	}
 	for (i = 0; i < 3; i++) {
-		float qi = (&q.x)[i];
-		float ai = (&a.x)[i];
-		float bi = (&b.x)[i];
-		if ((ai < qi && bi < qi) || (qi < ai && qi < bi))
+		float closestI = (&closest.x)[i];
+		float startI = (&start.x)[i];
+		float endI = (&end.x)[i];
+		if ((startI < closestI && endI < closestI) || (closestI < startI && closestI < endI))
 			break;
 	}
 	if (i < 3) {
-		float d0;
-		float d1;
-		dx = q.x - a.x;
-		dy = q.y - a.y;
-		dz = q.z - a.z;
-		d0 = cpsSqrt(dx * dx + dy * dy + dz * dz);
-		dx = q.x - b.x;
-		dy = q.y - b.y;
-		dz = q.z - b.z;
-		d1 = cpsSqrt(dx * dx + dy * dy + dz * dz);
-		if (d0 < d1)
-			*(s128 *)&q = *(s128 *)&a;
+		float distStart;
+		float distEnd;
+		dx = closest.x - start.x;
+		dy = closest.y - start.y;
+		dz = closest.z - start.z;
+		distStart = vuSqrtf(dx * dx + dy * dy + dz * dz);
+		dx = closest.x - end.x;
+		dy = closest.y - end.y;
+		dz = closest.z - end.z;
+		distEnd = vuSqrtf(dx * dx + dy * dy + dz * dz);
+		if (distStart < distEnd)
+			*(s128 *)&closest = *(s128 *)&start;
 		else
-			*(s128 *)&q = *(s128 *)&b;
+			*(s128 *)&closest = *(s128 *)&end;
 	}
 	return DistBetweenPoints(P, Q, 0.0f);
 }

@@ -999,4 +999,53 @@ static inline s128 vecFromFloatStrict(float value)
 	return v;
 }
 
+/*
+ * Shared helpers built on the ones above (the self-contained ones are at the end of game_vu0.h).
+ * Each replaces identical per-file copies and keeps their exact form.
+ */
+
+/* vecCopy, non-volatile. */
+static inline s128 vecCopyFree(s128 v)
+{
+	s128 res;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(res) : "j"(v));
+	return res;
+}
+
+/* a.xyz . b.xyz as a float. */
+static inline float vecDot3Float(s128 a, s128 b, s128 one)
+{
+	return vecXFloat(vecToGprFree(vecDot3(a, b, one)));
+}
+
+/* sqrt(v.x) as a float. */
+static inline float vecSqrtXFloat(s128 v)
+{
+	qSqrt(v);
+	return vecXFloat(vecToGprFree(qWaitRead()));
+}
+
+/* v.xyz scaled to length len, or zeroed when v has no length. */
+static inline s128 vecScaleTo3(s128 v, float len, s128 one)
+{
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(v), "j"(one));
+	qRsqrt(vecFromBits(floatBits(len)), sq);
+	if (vecBits(sq)) {
+		qWait();
+		v = qScale3Free(v);
+	} else {
+		v = vecZero3Free();
+	}
+	return v;
+}
+
+/* A matrix row (x, y, z, 0) built in GPRs. */
+static inline s128 vecRowXyz0(float x, float y, float z)
+{
+	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
+	s128 zw = wordsMergeLowNew(0, floatBits(z));
+	return wordsJoinLow(zw, xy);
+}
+
 #endif

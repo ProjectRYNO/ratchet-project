@@ -158,59 +158,16 @@ static inline int padLesser(int value, int limit)
 	return value > limit ? limit : value;
 }
 
-static inline s128 padMul(s128 a, s128 b)
-{
-	s128 product;
-	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
-	return product;
-}
-
-static inline s128 padSumXy(s128 v)
-{
-	s128 sum;
-	__asm__("vaddy.x %0, %1, %1y" : "=j"(sum) : "j"(v));
-	return sum;
-}
-
-/* the square root of v.x by Q; the sum and the root are both stored, as retail does */
-static inline s128 padSqrtX(s128 sum, s128 *saved)
-{
-	s128 root;
-	int q;
-	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
-	return root;
-}
-
-static inline float padReadX(s128 v)
-{
-	float x;
-	s128 bits;
-	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
-	return x;
-}
-
 static inline float padStickSize(s128 v)
 {
 	s128 saved[2];
-	return padReadX(padSqrtX(padSumXy(padMul(v, v)), saved));
-}
-
-static inline s128 padSetX(s128 v, s128 x)
-{
-	__asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x));
-	return v;
-}
-
-static inline s128 padSetY(s128 v, s128 y)
-{
-	__asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y));
-	return v;
+	return vecXFloatVu(vecSqrtXSaved(vecSumXyNew(vecProductFree(v, v)), saved));
 }
 
 static inline s128 padSetXy(s128 v, s128 x, s128 y)
 {
-	v = padSetX(v, x);
-	v = padSetY(v, y);
+	v = vecSetXFree(v, x);
+	v = vecSetYFree(v, y);
 	return v;
 }
 

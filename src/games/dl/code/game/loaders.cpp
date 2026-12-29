@@ -16,6 +16,7 @@
 #include "snow_c.h"
 #include "tfragfunc.h"
 #include "sound.h"
+#include "game_vu0.h"
 
 
 struct MobyClass;
@@ -200,13 +201,6 @@ void LoadHudBanks() __asm__("LoadHudBanks");
 extern skyDef_t *SkyPtr[1] __asm__("Sky");
 extern int Level __asm__("Level");
 void ParseSky(char *data) __asm__("ParseSky");
-/* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count */
-static inline int skyLog2(int value)
-{
-	int res;
-	MMI_OP("plzcw %0, %1" : "=r"(res) : "r"(value));
-	return 0x1e - res;
-}
 
 /* one-element array: retail reloads the end pointer after every store in the loop, as for an aggregate */
 extern MobyInstance *MobyInstanceEndView[1] __asm__("MobyInstanceEnd");
@@ -281,7 +275,7 @@ GAME_SECTION(ParseParticleTexs) void ParseParticleTexs(int *part_defs, char *tex
 		int tex_loc = *tex_defs++;
 		int uv_size = *tex_defs++;
 		PartTexs[PartTexCnt].pal = (int)(tex_base + pal_loc) * 16 + pal_fmt;
-		PartTexs[PartTexCnt].tex = (int)(tex_base + tex_loc) * 16 + skyLog2(uv_size);
+		PartTexs[PartTexCnt].tex = (int)(tex_base + tex_loc) * 16 + fastLog2(uv_size);
 	}
 }
 
@@ -358,8 +352,8 @@ GAME_SECTION(ParseSky) void ParseSky(char *data)
 		int tex_ofs = *tex_defs++;
 		int u_size = *tex_defs++;
 		int v_size = *tex_defs++;
-		int u_log = skyLog2(u_size);
-		int v_log = skyLog2(v_size);
+		int u_log = fastLog2(u_size);
+		int v_log = fastLog2(v_size);
 		SkyPtr[0]->tex_defs[itex].pal_ofs = pal_ofs >> 4;
 		SkyPtr[0]->tex_defs[itex].tex_ofs = tex_ofs >> 4;
 		SkyPtr[0]->tex_defs[itex].u_log = u_log;
@@ -428,7 +422,7 @@ GAME_SECTION(LoadArmor) void LoadArmor(int armor_index, int armor_slot)
 		value = pif->uSize;
 		tbw = value >> 6;
 		if (tbw < 1) tbw = 1;
-		res = skyLog2(value);
+		res = fastLog2(value);
 		sceGsSetDefLoadImage(&image, tex_loc >> 8, tbw, 0x1b, 0, 0, pif->uSize, pif->vSize);
 		FlushCache(0);
 		sceGsExecLoadImage(&image, pal + 0x100);
@@ -518,7 +512,7 @@ GAME_SECTION(AttachPaintJobTextures) int AttachPaintJobTextures2(int tex_loc, in
 		sceGsSyncPath(0, 0);
 		tbw = pif->uSize >> 6;
 		if (tbw <= 0) tbw = 1;
-		u_log = skyLog2(pif->uSize);
+		u_log = fastLog2(pif->uSize);
 		sceGsSetDefLoadImage(&image, tex_loc >> 8, tbw, 0x1b, 0, 0, pif->uSize, pif->vSize);
 		FlushCache(0);
 		sceGsExecLoadImage(&image, (char *)pif + 0x420);
@@ -646,8 +640,8 @@ GAME_SECTION(SetUpVisGif) void SetUpVisGif(int *pGif, short *tex_def, int mip_di
 	int gs_loc = GSmem.perm_bank >> 8;
 	int mip_2_loc = tex_def[6];
 	int pal_loc = tex_def[5];
-	int u_log = skyLog2(tex_def[3]);
-	int v_log = skyLog2(packed >> 16);
+	int u_log = fastLog2(tex_def[3]);
+	int v_log = fastLog2(packed >> 16);
 	long tbw_1 = packed >> 23;
 	if (tbw_1 < 1) tbw_1 = 1;
 	long tbw_0 = packed >> 22;
@@ -936,7 +930,7 @@ GAME_SECTION(ParseTfrag) void ParseTfrag(char *data, short *tex_defs)
 			int tbw1 = res >> 23;
 			if (0 < tbw0) mip = tbw0;
 			ofs += 0x50;
-			pgif[0] = mip << 14 | (long)0x13 << 20 | (long)skyLog2(res >> 16) << 26 | (long)skyLog2(tex_def[3]) << 30 | (long)1 << 34 | (long)(tex_def[5] + bank) << 37 | (long)4 << 61;
+			pgif[0] = mip << 14 | (long)0x13 << 20 | (long)fastLog2(res >> 16) << 26 | (long)fastLog2(tex_def[3]) << 30 | (long)1 << 34 | (long)(tex_def[5] + bank) << 37 | (long)4 << 61;
 			mip = 1;
 			if (0 < tbw1) mip = tbw1;
 			pgif[2] = (long)(tex_def[4] - 1) << 2 | (long)((int *)pgif)[5] << 6 | 0x20 | (long)((int *)pgif)[4] << 32;
@@ -1319,7 +1313,7 @@ GAME_SECTION(PushMobyStack) void PushMobyStack(int class_id, void *main_data, vo
 			pLoc = &MobyTexLocs[MobyTexCnt];
 			tex_data = pif + 0x420;
 			*pLoc = (int)tex_data;
-			*pLoc = (int)tex_data + (skyLog2(*(int *)(pif + 8)) << 28);
+			*pLoc = (int)tex_data + (fastLog2(*(int *)(pif + 8)) << 28);
 			SwizzleTextureInPlace(tex_data, *(int *)(pif + 0x10), *(int *)(pif + 8), *(int *)(pif + 0xc));
 			if (*(int *)(pif + 0x1c) >= 2)
 				SwizzleTextureInPlace(pif + *(int *)(pif + 8) * *(int *)(pif + 0xc) + 0x420, *(int *)(pif + 0x10), *(int *)(pif + 8) >> 1, *(int *)(pif + 0xc) >> 1);
@@ -1440,8 +1434,8 @@ GAME_SECTION(QueuePifLoad) unsigned long QueuePifLoad(PifHeader *pPif)
 	Format = pPif->texFormat & 0x7f;
 	int cSize = 0x400;
 	if (Format == 0x14) cSize = 0x40;
-	int uLog = skyLog2(pPif->uSize);
-	int vLog = skyLog2(pPif->vSize);
+	int uLog = fastLog2(pPif->uSize);
+	int vLog = fastLog2(pPif->vSize);
 	pp.pClut = (char *)pPif + 0x20;
 	pp.pTex[0] = (char *)pPif + 0x20 + cSize;
 	pp.cSize = cSize;
