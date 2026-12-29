@@ -242,6 +242,50 @@ static inline s128 vecNeg3Free(s128 v)
 	return v;
 }
 
+/* v.x += x.x (non-volatile). */
+static inline s128 vecAddXFree(s128 v, s128 x)
+{
+	__asm__("vaddx.x %0, %0, %1x" : "+j"(v) : "j"(x));
+	return v;
+}
+
+/* v.xyz turned by the three rows of m (m[0] * x + m[1] * y + m[2] * z); w is kept. */
+static inline s128 vecRotate3Rows(s128 v, const s128 *m)
+{
+	s128 r;
+	int acc;
+	__asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(m[0]), "j"(v));
+	__asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(m[1]), "j"(v));
+	__asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(m[2]), "j"(v));
+	__asm__("vmaddw.xyzw %0, $vf0, %2w" : "=&j"(r) : "l"(acc), "j"(v));
+	return r;
+}
+
+/* pextlw of hi and lo (low words interleaved, lo first); a zero hi comes from $0. */
+static inline s128 wordsMergeLowZ(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pextlw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
+	return r;
+}
+
+/* pextuw of hi and lo (high words interleaved, lo first); a zero hi comes from $0. */
+static inline s128 wordsMergeHighZ(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pextuw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
+	return r;
+}
+
+/* pcpyld hi, lo (lo's low half low, hi's high); wordsJoinLowFree with the operands listed lo first,
+   which some callers need for retail's register choice. */
+static inline s128 wordsJoinLowLoHi(s128 hi, s128 lo)
+{
+	s128 r;
+	__asm__("pcpyld %0, %2, %1" : "=r"(r) : "r"(lo), "r"(hi));
+	return r;
+}
+
 /* fastfunc_inline.h-style log2 of a power-of-two size from the leading-zero count. */
 static inline int fastLog2(int value)
 {

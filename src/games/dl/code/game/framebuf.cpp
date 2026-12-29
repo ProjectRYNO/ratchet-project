@@ -130,17 +130,17 @@ static inline u64 aaWithFbp(u64 fb, u64 fbp)
 
 GAME_SECTION(SetupFS_AA_buffer) void SetupFS_AA_buffer(int bx, int by, int sx, int sy, int ofx, int ofy)
 {
-	u64 *reg;
-	u64 *p2;
-	u64 *p3;
-	u64 *p4;
-	u64 *p5;
-	fsAABuff *aa;
-	int i2;
-	int i3;
-	int i4;
-	int i5;
-	int addr;
+	u64 *regs;
+	u64 *blurOut;
+	u64 *clearOut;
+	u64 *screenOut;
+	u64 *frameOut;
+	fsAABuff *buf;
+	int blurStrip;
+	int clearStrip;
+	int screenStrip;
+	int frameStrip;
+	int drawAddr;
 
 	aaBuff.drawW = bx;
 	aaBuff.drawH = by;
@@ -160,20 +160,20 @@ GAME_SECTION(SetupFS_AA_buffer) void SetupFS_AA_buffer(int bx, int by, int sx, i
 	sceGsSetDefDispEnv(&aaBuff, 1, sx, sy, ofx, ofy);
 	AA_REG(pAAbuff->disp, 0x10) = aaWithFbp(AA_REG(pAAbuff->disp, 0x10), aaBuff.dispFBP);
 	if (progressiveScan) AA_REG(pAAbuff->disp, 0x18) = 0x001bf4ff00834140ULL;
-	aa = pAAbuff;
-	displayX = AA_REG(aa->disp, 0x18) & 0xfff;
-	displayY = (AA_REG(aa->disp, 0x18) >> 12) & 0x7ff;
-	dispMagH = (AA_REG(aa->disp, 0x18) >> 23) & 0xf;
-	dispMagV = (AA_REG(aa->disp, 0x18) >> 27) & 0x3;
-	dispWidth = (AA_REG(aa->disp, 0x18) >> 32) & 0xfff;
-	dispHeight = (AA_REG(aa->disp, 0x18) >> 44) & 0x7ff;
+	buf = pAAbuff;
+	displayX = AA_REG(buf->disp, 0x18) & 0xfff;
+	displayY = (AA_REG(buf->disp, 0x18) >> 12) & 0x7ff;
+	dispMagH = (AA_REG(buf->disp, 0x18) >> 23) & 0xf;
+	dispMagV = (AA_REG(buf->disp, 0x18) >> 27) & 0x3;
+	dispWidth = (AA_REG(buf->disp, 0x18) >> 32) & 0xfff;
+	dispHeight = (AA_REG(buf->disp, 0x18) >> 44) & 0x7ff;
 	defaultDispX = displayX;
 	defaultDispY = displayY;
 	defaultDispMagH = dispMagH;
 	defaultDispMagV = dispMagV;
 	defaultDispWidth = dispWidth;
 	defaultDispHeight = dispHeight;
-	sceGsSetDefDrawEnv(aa->drawLarge, aaBuff.drawPSM, aaBuff.drawW, aaBuff.drawH, 3, aaBuff.zPSM);
+	sceGsSetDefDrawEnv(buf->drawLarge, aaBuff.drawPSM, aaBuff.drawW, aaBuff.drawH, 3, aaBuff.zPSM);
 	AA_REG(pAAbuff->drawLarge, 0x0) = aaWithFbp(AA_REG(pAAbuff->drawLarge, 0x0), aaBuff.drawFBP);
 	AA_REG(pAAbuff->drawLarge, 0x10) = (u64)aaBuff.zFBP | ((u64)(aaBuff.zPSM & 0xf) << 24);
 	*(u128 *)&pAAbuff->giftagDrawLarge = 0;
@@ -190,119 +190,119 @@ GAME_SECTION(SetupFS_AA_buffer) void SetupFS_AA_buffer(int bx, int by, int sx, i
 	*(u64 *)&pAAbuff->giftagDrawSmall = (*(u64 *)&pAAbuff->giftagDrawSmall & 0x0fffffffffffffffULL) | 0x1000000000000000ULL;
 	((u64 *)&pAAbuff->giftagDrawSmall)[1] = (((u64 *)&pAAbuff->giftagDrawSmall)[1] & ~0xfULL) | 0xe;
 
-	reg = (u64 *)aaDisplayRegs;
-	reg[0] = 0x40ab400000000001ULL;
-	reg[1] = 0xeeee;
-	reg[2] = 0x30000;
-	reg[3] = 0x47;
-	reg[4] = 5;
-	reg[5] = 8;
-	reg[6] = 0x100000261ULL;
-	reg[7] = 0x14;
-	reg[8] = ((u64)pAAbuff->drawFBP << 5) | ((u64)(((unsigned short)pAAbuff->drawW >> 6) & 0x3f) << 14) | ((u64)pAAbuff->drawPSM << 20) | 0xea8000000ULL;
-	reg[9] = 6;
-	reg[10] = 0x4400000000008010ULL;
-	reg[11] = 0x5353;
+	regs = (u64 *)aaDisplayRegs;
+	regs[0] = 0x40ab400000000001ULL;
+	regs[1] = 0xeeee;
+	regs[2] = 0x30000;
+	regs[3] = 0x47;
+	regs[4] = 5;
+	regs[5] = 8;
+	regs[6] = 0x100000261ULL;
+	regs[7] = 0x14;
+	regs[8] = ((u64)pAAbuff->drawFBP << 5) | ((u64)(((unsigned short)pAAbuff->drawW >> 6) & 0x3f) << 14) | ((u64)pAAbuff->drawPSM << 20) | 0xea8000000ULL;
+	regs[9] = 6;
+	regs[10] = 0x4400000000008010ULL;
+	regs[11] = 0x5353;
 	if (progressiveScan) {
-		int k = 12;
-		int x;
-		for (x = 0; x < 16;) {
-			int next = x + 1;
-			int x0;
-			int x1;
-			reg[k++] = x * pAAbuff->drawW;
-			x0 = x * 0x280 + 0x7ff8;
-			reg[k++] = (x0 - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
-			reg[k++] = (next * pAAbuff->drawW) | ((u64)pAAbuff->drawH << 20);
-			x1 = next * 0x280 + 0x7ff8;
-			reg[k++] = (x1 - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
-			x = next;
+		int regIndex = 12;
+		int strip;
+		for (strip = 0; strip < 16;) {
+			int nextStrip = strip + 1;
+			int stripLeft;
+			int stripRight;
+			regs[regIndex++] = strip * pAAbuff->drawW;
+			stripLeft = strip * 0x280 + 0x7ff8;
+			regs[regIndex++] = (stripLeft - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
+			regs[regIndex++] = (nextStrip * pAAbuff->drawW) | ((u64)pAAbuff->drawH << 20);
+			stripRight = nextStrip * 0x280 + 0x7ff8;
+			regs[regIndex++] = (stripRight - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
+			strip = nextStrip;
 		}
 	} else {
-		int k = 12;
-		int x;
-		for (x = 0; x < 16;) {
-			int next = x + 1;
-			int x0;
-			int x1;
-			reg[k++] = x * pAAbuff->drawW;
-			x0 = x * pAAbuff->dispW + 0x7ff8;
-			reg[k++] = (x0 - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
-			reg[k++] = (next * pAAbuff->drawW) | ((u64)pAAbuff->drawH << 20);
-			x1 = next * pAAbuff->dispW + 0x7ff8;
-			reg[k++] = (x1 - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
-			x = next;
+		int regIndex = 12;
+		int strip;
+		for (strip = 0; strip < 16;) {
+			int nextStrip = strip + 1;
+			int stripLeft;
+			int stripRight;
+			regs[regIndex++] = strip * pAAbuff->drawW;
+			stripLeft = strip * pAAbuff->dispW + 0x7ff8;
+			regs[regIndex++] = (stripLeft - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
+			regs[regIndex++] = (nextStrip * pAAbuff->drawW) | ((u64)pAAbuff->drawH << 20);
+			stripRight = nextStrip * pAAbuff->dispW + 0x7ff8;
+			regs[regIndex++] = (stripRight - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
+			strip = nextStrip;
 		}
 	}
-	reg[76] = 0x4400000000008001ULL;
-	reg[77] = 0x4410;
-	reg[78] = 0x181;
-	reg[79] = 0x80000000ULL;
-	reg[80] = (0x7ff8 - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
-	reg[81] = (0x7ff8 - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
+	regs[76] = 0x4400000000008001ULL;
+	regs[77] = 0x4410;
+	regs[78] = 0x181;
+	regs[79] = 0x80000000ULL;
+	regs[80] = (0x7ff8 - (pAAbuff->dispW << 3)) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
+	regs[81] = (0x7ff8 - (pAAbuff->dispW << 3)) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
 	SetMovieDrawSmallVIFChain(0, 0);
 
-	reg = (u64 *)aaBlurRegs;
-	reg[0] = 0x408b400000000001ULL;
-	reg[1] = 0xeeee;
-	reg[2] = 0x31001;
-	reg[3] = 0x47;
-	reg[4] = 5;
-	reg[5] = 8;
-	reg[6] = 0x100000261ULL;
-	reg[7] = 0x14;
-	reg[8] = ((u64)pAAbuff->drawFBP << 5) | ((u64)(((unsigned short)pAAbuff->drawW >> 6) & 0x3f) << 14) | ((u64)pAAbuff->drawPSM << 20) | 0xea8000000ULL;
-	reg[9] = 6;
-	reg[10] = 0x4400000000008010ULL;
-	reg[11] = 0x5353;
-	p2 = reg + 12;
-	for (i2 = 0; i2 < 16; i2++) {
-		*p2++ = i2 << 9;
-		*p2++ = ((i2 << 9) + 0x6ffc) | ((u64)(0x7ffc - (pAAbuff->drawH << 3)) << 16);
-		*p2++ = ((i2 + 1) << 9) | ((u64)pAAbuff->drawH << 20);
-		*p2++ = (((i2 + 1) << 9) + 0x6ffc) | ((u64)((pAAbuff->drawH << 3) + 0x7ffc) << 16);
+	regs = (u64 *)aaBlurRegs;
+	regs[0] = 0x408b400000000001ULL;
+	regs[1] = 0xeeee;
+	regs[2] = 0x31001;
+	regs[3] = 0x47;
+	regs[4] = 5;
+	regs[5] = 8;
+	regs[6] = 0x100000261ULL;
+	regs[7] = 0x14;
+	regs[8] = ((u64)pAAbuff->drawFBP << 5) | ((u64)(((unsigned short)pAAbuff->drawW >> 6) & 0x3f) << 14) | ((u64)pAAbuff->drawPSM << 20) | 0xea8000000ULL;
+	regs[9] = 6;
+	regs[10] = 0x4400000000008010ULL;
+	regs[11] = 0x5353;
+	blurOut = regs + 12;
+	for (blurStrip = 0; blurStrip < 16; blurStrip++) {
+		*blurOut++ = blurStrip << 9;
+		*blurOut++ = ((blurStrip << 9) + 0x6ffc) | ((u64)(0x7ffc - (pAAbuff->drawH << 3)) << 16);
+		*blurOut++ = ((blurStrip + 1) << 9) | ((u64)pAAbuff->drawH << 20);
+		*blurOut++ = (((blurStrip + 1) << 9) + 0x6ffc) | ((u64)((pAAbuff->drawH << 3) + 0x7ffc) << 16);
 	}
 
-	reg = (u64 *)aaClearRegs;
-	reg[0] = 0x1000000000000001ULL;
-	reg[1] = 0xe;
-	reg[2] = 0x30000;
-	reg[3] = 0x47;
-	reg[4] = 0x2400000000008001ULL;
-	reg[5] = 0x10;
-	reg[6] = 0x106;
-	reg[7] = 0x80000000ULL;
-	reg[8] = 0x2400000000008010ULL;
-	reg[9] = 0x44;
-	p3 = reg + 10;
-	for (i3 = 0; i3 < 16; i3++) {
-		*p3++ = ((i3 << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->drawH << 3)) << 16);
-		*p3++ = (((i3 + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->drawH << 3) + 0x7ff8) << 16);
+	regs = (u64 *)aaClearRegs;
+	regs[0] = 0x1000000000000001ULL;
+	regs[1] = 0xe;
+	regs[2] = 0x30000;
+	regs[3] = 0x47;
+	regs[4] = 0x2400000000008001ULL;
+	regs[5] = 0x10;
+	regs[6] = 0x106;
+	regs[7] = 0x80000000ULL;
+	regs[8] = 0x2400000000008010ULL;
+	regs[9] = 0x44;
+	clearOut = regs + 10;
+	for (clearStrip = 0; clearStrip < 16; clearStrip++) {
+		*clearOut++ = ((clearStrip << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->drawH << 3)) << 16);
+		*clearOut++ = (((clearStrip + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->drawH << 3) + 0x7ff8) << 16);
 	}
 	FastMemCopy(aaClearRegsCopy, aaClearRegs, 0x150);
 
-	reg = (u64 *)gif_clear_screen;
-	p4 = reg + 8;
-	for (i4 = 0; i4 < 16; i4++) {
-		*p4++ = ((i4 << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->drawH << 3)) << 16);
-		*p4++ = (((i4 + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->drawH << 3) + 0x7ff8) << 16);
+	regs = (u64 *)gif_clear_screen;
+	screenOut = regs + 8;
+	for (screenStrip = 0; screenStrip < 16; screenStrip++) {
+		*screenOut++ = ((screenStrip << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->drawH << 3)) << 16);
+		*screenOut++ = (((screenStrip + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->drawH << 3) + 0x7ff8) << 16);
 	}
 
-	reg = (u64 *)gif_clear_frame_buf;
-	p5 = reg + 8;
-	for (i5 = 0; i5 < 16; i5++) {
+	regs = (u64 *)gif_clear_frame_buf;
+	frameOut = regs + 8;
+	for (frameStrip = 0; frameStrip < 16; frameStrip++) {
 		if (progressiveScan) {
-			*p5++ = (i5 * 0x280 + 0x6bf8) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
-			*p5++ = ((i5 + 1) * 0x280 + 0x6bf8) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
+			*frameOut++ = (frameStrip * 0x280 + 0x6bf8) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
+			*frameOut++ = ((frameStrip + 1) * 0x280 + 0x6bf8) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
 		} else {
-			*p5++ = ((i5 << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
-			*p5++ = (((i5 + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
+			*frameOut++ = ((frameStrip << 9) + 0x6ff8) | ((u64)(0x7ff8 - (pAAbuff->dispH << 3)) << 16);
+			*frameOut++ = (((frameStrip + 1) << 9) + 0x6ff8) | ((u64)((pAAbuff->dispH << 3) + 0x7ff8) << 16);
 		}
 	}
 
-	addr = GSmem.draw;
-	shadow_init_gs_regs[2] = ((long)addr >> 13) | 0xffffff00080000ULL;
-	shadow_init_gs_regs[10] = (u64)((addr >> 8) | 0x24020000) | 0x640000000ULL;
+	drawAddr = GSmem.draw;
+	shadow_init_gs_regs[2] = ((long)drawAddr >> 13) | 0xffffff00080000ULL;
+	shadow_init_gs_regs[10] = (u64)((drawAddr >> 8) | 0x24020000) | 0x640000000ULL;
 	FlushCache(0);
 }
 

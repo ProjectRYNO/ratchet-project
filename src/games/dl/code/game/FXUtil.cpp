@@ -928,37 +928,37 @@ GAME_SECTION(FXU_BuildCubicLineGeometry) int FXU_BuildCubicLineGeometry(vec4 *vL
 		int iEndPoint;
 		int iSegmentPoint;
 		float fLerpStep;
-		s128 c0;
-		s128 k1;
-		s128 k2;
-		s128 k3;
+		s128 control;
+		s128 coefT;
+		s128 coefT2;
+		s128 coefT3;
 		s128 jitter;
 
 		if (pCurr->style)
 			pStyle = CubicLineStylesTable[pCurr->style];
 		iNumSegmentPoints = pStyle->iNumPoints;
 		if (iNumSegmentPoints < 0) {
-			s128 d = vecSub3(pNext->pos.v, pCurr->pos.v);
+			s128 delta = vecSub3(pNext->pos.v, pCurr->pos.v);
 			s128 one = vecOneFree();
-			float len;
-			VU0_OP("vmul.xyzw %0, %0, %0\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(d) : "j"(one));
-			qSqrt(d);
-			len = vecXFloat(vecToGprFree(qWaitRead()));
-			iNumSegmentPoints = (int)(len / ((float)iNumSegmentPoints * -0.1f));
+			float segLen;
+			VU0_OP("vmul.xyzw %0, %0, %0\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(delta) : "j"(one));
+			qSqrt(delta);
+			segLen = vecXFloat(vecToGprFree(qWaitRead()));
+			iNumSegmentPoints = (int)(segLen / ((float)iNumSegmentPoints * -0.1f));
 			if (iNumSegmentPoints > 64)
 				iNumSegmentPoints = 64;
 			if (iNumSegmentPoints <= 2)
 				iNumSegmentPoints = 3;
 		}
 		if (iCurrSegment == 0)
-			c0 = vecSub3(pCurr->pos.v, pCurr->vTangent.v);
+			control = vecSub3(pCurr->pos.v, pCurr->vTangent.v);
 		else
-			c0 = vecAdd3(pCurr->pos.v, pCurr->vTangent.v);
+			control = vecAdd3(pCurr->pos.v, pCurr->vTangent.v);
 		jitter = vecFromBits(floatBits(pStyle->fPointRandomOfs));
-		k1 = vecSub3(pNext->pos.v, c0);
-		k2 = vecSub3(c0, pCurr->pos.v);
-		k3 = vecSub3(vecSub3(vecSub3(pNext->pos.v, pNext->vTangent.v), pNext->pos.v), k2);
-		k2 = vecSub3(k2, k3);
+		coefT = vecSub3(pNext->pos.v, control);
+		coefT2 = vecSub3(control, pCurr->pos.v);
+		coefT3 = vecSub3(vecSub3(vecSub3(pNext->pos.v, pNext->vTangent.v), pNext->pos.v), coefT2);
+		coefT2 = vecSub3(coefT2, coefT3);
 		iStartPoint = pCurr->iNumSkipPoints ? pCurr->iNumSkipPoints : 1;
 		if (pNext->iNumSkipPoints)
 			iEndPoint = iNumSegmentPoints - pNext->iNumSkipPoints + 1;
@@ -966,22 +966,22 @@ GAME_SECTION(FXU_BuildCubicLineGeometry) int FXU_BuildCubicLineGeometry(vec4 *vL
 			iEndPoint = iNumSegmentPoints - 1;
 		fLerpStep = 1.0f / (float)(iNumSegmentPoints - 1);
 		for (iSegmentPoint = iStartPoint; iSegmentPoint < iEndPoint; iSegmentPoint++) {
-			float t = (float)iSegmentPoint * fLerpStep;
-			float t2 = t * t;
-			s128 p = vecScale3(k3, vecFromBits(floatBits(t2 * t)));
-			p = vecAdd3(p, vecScale3(k2, vecFromBits(floatBits(t2))));
-			p = vecAdd3(p, vecScale3(k1, vecFromBits(floatBits(t))));
-			p = vecAdd3(p, pCurr->pos.v);
+			float fLerp = (float)iSegmentPoint * fLerpStep;
+			float fLerpSq = fLerp * fLerp;
+			s128 point = vecScale3(coefT3, vecFromBits(floatBits(fLerpSq * fLerp)));
+			point = vecAdd3(point, vecScale3(coefT2, vecFromBits(floatBits(fLerpSq))));
+			point = vecAdd3(point, vecScale3(coefT, vecFromBits(floatBits(fLerp))));
+			point = vecAdd3(point, pCurr->pos.v);
 			if (0.0f < pStyle->fPointRandomOfs) {
-				int a = rand() & 0x3f;
-				int b = rand() & 0x3f;
-				float ca = pfCircleCos[a];
-				s128 xy = wordsMergeLowNew(floatBits(pfCircleSin[b] * ca), floatBits(pfCircleCos[b] * ca));
-				s128 zw = wordsMergeLowNew(0, floatBits(pfCircleSin[a]));
-				s128 r = vecScale3(wordsJoinLow(zw, xy), jitter);
-				p = vecAdd3(p, r);
+				int iPitch = rand() & 0x3f;
+				int iYaw = rand() & 0x3f;
+				float cosPitch = pfCircleCos[iPitch];
+				s128 xy = wordsMergeLowNew(floatBits(pfCircleSin[iYaw] * cosPitch), floatBits(pfCircleCos[iYaw] * cosPitch));
+				s128 zw = wordsMergeLowNew(0, floatBits(pfCircleSin[iPitch]));
+				s128 ofs = vecScale3(wordsJoinLow(zw, xy), jitter);
+				point = vecAdd3(point, ofs);
 			}
-			pvLinePoint->v = p;
+			pvLinePoint->v = point;
 			pvLinePoint++;
 			iNumPoints++;
 		}

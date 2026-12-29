@@ -52,16 +52,16 @@ static inline int npcStepCondition(npcStep *pStep)
    A step with a condition (enough bolts, an item owned) then jumps to its true or false step. */
 GAME_SECTION(UpdateNPCState) void UpdateNPCState(MobyInstance *pMoby, npcVars *vars, int end_of_scene)
 {
-	char buf[256];
+	char offerText[256];
 	npcLanguageNames langStr;
-	char num[32];
+	char priceText[32];
 	npcStep *pStep;
 	npcStep *steps;
 	short step;
 	short condType;
 	int cond;
 	int dest;
-	char *c;
+	char *placeholder;
 	int price;
 
 	step = vars->step;
@@ -99,15 +99,15 @@ GAME_SECTION(UpdateNPCState) void UpdateNPCState(MobyInstance *pMoby, npcVars *v
 	if (condType == 6) {
 		langStr = npcThousandsSeparators;
 		strcpy((char *)0x70000000, msg_string(pStep->offer));
-		c = strstr((char *)0x70000000, npcPricePlaceholder);
-		if (c != 0) {
-			c[1] = 's';
+		placeholder = strstr((char *)0x70000000, npcPricePlaceholder);
+		if (placeholder != 0) {
+			placeholder[1] = 's';
 		}
 		price = GadgetBox::GetGadgetDef(pStep->cond_val, 0).gadgetPrices.gold_price;
-		sprintf(num, npcPriceFormat, price / 1000, langStr.name[SettingsLanguage[0] % 6], price % 1000);
-		sprintf(buf, (char *)0x70000000, num);
+		sprintf(priceText, npcPriceFormat, price / 1000, langStr.name[SettingsLanguage[0] % 6], price % 1000);
+		sprintf(offerText, (char *)0x70000000, priceText);
 	} else {
-		sprintf(buf, msg_string(pStep->offer));
+		sprintf(offerText, msg_string(pStep->offer));
 	}
 	if (pStep->cond_type == 0) {
 		return;

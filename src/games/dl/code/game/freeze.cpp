@@ -222,16 +222,16 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 	VU1_addGSregister(0x47, 0x5360b, 0);
 	switch (Freeze.mode) {
 	case 4: {
-		unsigned char *s = (unsigned char *)0x70000000;
-		unsigned char *p;
-		int id;
+		unsigned char *scratch = (unsigned char *)0x70000000;
+		unsigned char *msgText;
+		int promptId;
 		char *prompt;
 		if (Freeze.updTimers[0] <= 0) break;
-		strncpy((char *)s, msg_string_mtap(0x194), 0x400);
-		p = s;
-		while (*p >= 2) p++;
-		while (*p == 1) { *p = 0; p++; }
-		id = Freeze.countdown ? 0 : 0x2f12;
+		strncpy((char *)scratch, msg_string_mtap(0x194), 0x400);
+		msgText = scratch;
+		while (*msgText >= 2) msgText++;
+		while (*msgText == 1) { *msgText = 0; msgText++; }
+		promptId = Freeze.countdown ? 0 : 0x2f12;
 		memset(&message_box, 0, 0x1c);
 		message_box.win_bot = Scrn.size_y;
 		message_box.win_left = 0x4c;
@@ -241,18 +241,18 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 		message_box.line_spacing = 0x10;
 		message_box.flags = 1;
 		box = message_box;
-		prompt = id ? msg_string_mtap(id) : 0;
+		prompt = promptId ? msg_string_mtap(promptId) : 0;
 		FontSet(0);
-		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, (char *)p, 1, 1, -1, 0, prompt, 0, 0);
+		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, (char *)msgText, 1, 1, -1, 0, prompt, 0, 0);
 		break;
 	}
 	case 5: {
-		char *t;
-		int id;
+		char *stateText;
+		int promptId;
 		char *prompt;
 		if (Freeze.updTimers[0] <= 0) break;
-		t = msg_string_mtap(Freeze.data0 ? 0x1b3 : 0x1b2);
-		id = Freeze.countdown ? 0 : 0x2f12;
+		stateText = msg_string_mtap(Freeze.data0 ? 0x1b3 : 0x1b2);
+		promptId = Freeze.countdown ? 0 : 0x2f12;
 		memset(&choice_box, 0, 0x1c);
 		choice_box.win_bot = Scrn.size_y;
 		choice_box.win_left = 0x4c;
@@ -262,9 +262,9 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 		choice_box.line_spacing = 0x10;
 		choice_box.flags = 1;
 		box = choice_box;
-		prompt = id ? msg_string_mtap(id) : 0;
+		prompt = promptId ? msg_string_mtap(promptId) : 0;
 		FontSet(0);
-		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, t, 1, 1, -1, 0, prompt, 0, 0);
+		Gui_DrawDecoratedWindow(box, 0x80d6cbbe, stateText, 1, 1, -1, 0, prompt, 0, 0);
 		break;
 	}
 	case 1: {
@@ -348,18 +348,18 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 				break;
 			}
 			if (InFrontEnd) {
-				char *fmt = freezeTwoLineFormat;
+				char *format = freezeTwoLineFormat;
 				text = msg_string_mtap(0x198);
 				prompt_id = 0x8e2;
 				second_prompt_id = 0x8df;
-				sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x19a));
+				sprintf(text_buffer, format, text, 1, 1, msg_string_mtap(0x19a));
 				text = text_buffer;
 				break;
 			} else if (g_gameType == 0) {
-				char *fmt = freezeTwoLineFormat;
+				char *format = freezeTwoLineFormat;
 				text = msg_string_mtap(0x198);
 				prompt_id = 0x8e2;
-				sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x19a));
+				sprintf(text_buffer, format, text, 1, 1, msg_string_mtap(0x19a));
 				text = text_buffer;
 				break;
 			} else {
@@ -382,11 +382,11 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 			text = msg_string_mtap(0x1b1);
 			break;
 		case 27: {
-			char *fmt = freezeTwoLineFormat;
+			char *format = freezeTwoLineFormat;
 			text = msg_string_mtap(0x1a1);
 			prompt_id = 0x8e2;
 			second_prompt_id = 0x8df;
-			sprintf(text_buffer, fmt, text, 1, 1, msg_string_mtap(0x11e8));
+			sprintf(text_buffer, format, text, 1, 1, msg_string_mtap(0x11e8));
 			text = text_buffer;
 			break;
 		}
@@ -446,27 +446,27 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 		break;
 	}
 	case 3: {
-		float t;
-		int col;
+		float fade;
+		int textColor;
 		int color;
-		t = 1.0f - (float)Freeze.countdown / 30.0f;
-		DrawTextShadow(0x64, 0x12c, 0x60, 0x1a0, (int)(t * 80.0f), 0x40404);
-		color = FastTweenColor(0x20ffff, 0x8020ffff, t);
+		fade = 1.0f - (float)Freeze.countdown / 30.0f;
+		DrawTextShadow(0x64, 0x12c, 0x60, 0x1a0, (int)(fade * 80.0f), 0x40404);
+		color = FastTweenColor(0x20ffff, 0x8020ffff, fade);
 		switch (Freeze.state) {
 		case 0:
 		case 1:
-			col = color;
-			FontPrintCenter(0xca, 0x118, col, msg_string_mtap(0x8e2), -1);
-			FontPrintCenter(0x135, 0x118, col, msg_string_mtap(0x8df), -1);
+			textColor = color;
+			FontPrintCenter(0xca, 0x118, textColor, msg_string_mtap(0x8e2), -1);
+			FontPrintCenter(0x135, 0x118, textColor, msg_string_mtap(0x8df), -1);
 			break;
 		case 2:
-			col = color;
-			FontPrintCenter(0xca, 0x118, col, msg_string_mtap(0x8e2), -1);
-			FontPrintCenter(0x135, 0x118, col, msg_string_mtap(0x8df), -1);
+			textColor = color;
+			FontPrintCenter(0xca, 0x118, textColor, msg_string_mtap(0x8e2), -1);
+			FontPrintCenter(0x135, 0x118, textColor, msg_string_mtap(0x8df), -1);
 			break;
 		case 3:
-			col = color;
-			FontPrintCenter(0x100, 0x118, col, msg_string_mtap(0x2f12), -1);
+			textColor = color;
+			FontPrintCenter(0x100, 0x118, textColor, msg_string_mtap(0x2f12), -1);
 			break;
 		}
 		break;
@@ -474,33 +474,33 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 	case 8: {
 		int v;
 		FontWindow *screen_box;
-		char *a, *b, *c;
-		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		char *firstPrompt, *secondPrompt, *message;
+		{ float zeroA = 0.0f, zeroB = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? zeroA : zeroB)); }
 		screen_box = &box;
 		SetFontWindow(screen_box, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
-		if ((a = freezeFirstPrompt) == 0) a = msg_string_mtap(0x8e2);
-		if ((b = freezeSecondPrompt) == 0) b = msg_string_mtap(0x8df);
-		if ((c = freezeMessageText) == 0) c = msg_string_mtap(0x17c);
+		if ((firstPrompt = freezeFirstPrompt) == 0) firstPrompt = msg_string_mtap(0x8e2);
+		if ((secondPrompt = freezeSecondPrompt) == 0) secondPrompt = msg_string_mtap(0x8df);
+		if ((message = freezeMessageText) == 0) message = msg_string_mtap(0x17c);
 		FontSet(0);
-		Gui_DrawDecoratedWindow(*screen_box, 0x80f0f0f0, c, 1, 1, -1, 0, a, b, freezeNoAnswers);
+		Gui_DrawDecoratedWindow(*screen_box, 0x80f0f0f0, message, 1, 1, -1, 0, firstPrompt, secondPrompt, freezeNoAnswers);
 		break;
 	}
 	case 9: {
 		int v;
-		char *a, *c;
-		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		char *firstPrompt, *message;
+		{ float zeroA = 0.0f, zeroB = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? zeroA : zeroB)); }
 		box_ptr = &box;
 		SetFontWindow(box_ptr, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
-		if ((a = freezeFirstPrompt) == 0) a = msg_string_mtap(0x8e2);
-		if ((c = freezeMessageText) == 0) c = msg_string_mtap(0x17c);
+		if ((firstPrompt = freezeFirstPrompt) == 0) firstPrompt = msg_string_mtap(0x8e2);
+		if ((message = freezeMessageText) == 0) message = msg_string_mtap(0x17c);
 		FontSet(0);
-		Gui_DrawDecoratedWindow(*box_ptr, 0x80f0f0f0, c, 1, 1, -1, 0, a, 0, freezeNoAnswers);
+		Gui_DrawDecoratedWindow(*box_ptr, 0x80f0f0f0, message, 1, 1, -1, 0, firstPrompt, 0, freezeNoAnswers);
 		break;
 	}
 	case 10: {
 		int v;
 		char *left, *right;
-		{ float z0 = 0.0f, z1 = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? z0 : z1)); }
+		{ float zeroA = 0.0f, zeroB = 0.0f; v = (int)(freezeProgress * 100.0f + 0.5f + (freezeProgressMode == 1 ? zeroA : zeroB)); }
 		SetFontWindow(&box, 0xf0, 0x1e0, 0x4c, 0x1b4, 0x100, v, 0x10, 3);
 		switch (Freeze.state) {
 		case 0:
@@ -516,14 +516,14 @@ GAME_SECTION(DrawDialogText) void DrawDialogText()
 		case 2:
 			break;
 		case 3: {
-			char *t1, *first_prompt, *second_prompt;
-			char *fmt = freezeCountdownFormat;
+			char *title, *first_prompt, *second_prompt;
+			char *format = freezeCountdownFormat;
 			char *text = progress_text;
 			Freeze.updTimers[1] = Freeze.updTimers[0] / 60 + 1;
-			t1 = msg_string_mtap(0x511);
+			title = msg_string_mtap(0x511);
 			first_prompt = msg_string_mtap(0x512);
 			second_prompt = msg_string_mtap(0x513);
-			sprintf(text, fmt, t1, first_prompt, Freeze.updTimers[1], second_prompt);
+			sprintf(text, format, title, first_prompt, Freeze.updTimers[1], second_prompt);
 			left = msg_string_mtap(0x8e3);
 			right = msg_string_mtap(0x8df);
 			FontSet(0);
@@ -596,18 +596,6 @@ typedef struct freezeMat {
 static inline float fzLaneX(s128 v) { float r; __asm__("lwc1 %0, %1" : "=f"(r) : "m*r"(v)); return r; }
 static inline s128 fzFromQuad(s128 raw) { s128 v; __asm__("qmtc2 %1, %0" : "=j"(v) : "r"(raw)); return v; }
 
-/* v turned by the three rows of m */
-static inline s128 fzTurn(s128 v, const s128 *m)
-{
-	s128 r;
-	int acc;
-	__asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(m[0]), "j"(v));
-	__asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(m[1]), "j"(v));
-	__asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(m[2]), "j"(v));
-	__asm__("vmaddw.xyzw %0, $vf0, %2w" : "=&j"(r) : "l"(acc), "j"(v));
-	return r;
-}
-
 #define fzSumAcc(v, weight, acc) __extension__({ s128 sum_, v_ = (v), weight_ = (weight); __asm__("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v_)); __asm__("vmaddz.x %0, %1, %2z" : "=j"(sum_) : "j"(weight_), "j"(v_), "l"(acc)); sum_; }) /* x + y + z of v in the x lane */
 
 /* the length of v in the x lane */
@@ -648,24 +636,19 @@ static inline s128 fzResizeOwn(s128 v, float length)
 static inline void fzLanesXy(s128 lanes, float *pair) { s128 y; pair[0] = vecXFloat(lanes); __asm__("prot3w %0, %1" : "=r"(y) : "r"(lanes)); pair[1] = vecXFloat(y); }
 static inline s128 fzZeroAndY(float y) { s128 pair; int a, b; __asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,r"(y), "r,!F"(0.0f)); return pair; }
 
-static inline s128 fzLowPair(s128 hi, s128 lo) { s128 r; __asm__("pextlw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi)); return r; }
-static inline s128 fzHighPair(s128 hi, s128 lo) { s128 r; __asm__("pextuw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi)); return r; }
-static inline s128 fzUpperPair(s128 hi, s128 lo) { s128 r; __asm__("pcpyud %0, %2, %1" : "=r"(r) : "r"(hi), "r"(lo)); return r; }
-static inline s128 fzLowerPair(s128 hi, s128 lo) { s128 r; __asm__("pcpyld %0, %2, %1" : "=r"(r) : "r"(lo), "r"(hi)); return r; }
-
 static inline void fzTranspose(s128 *out, const s128 *in)
 {
 	s128 a = in[0], b = in[1], c = in[2], d = in[3];
 	s128 ab, cd, ab2, cd2;
 
-	cd = fzLowPair(d, c);
-	ab = fzLowPair(b, a);
-	cd2 = fzHighPair(d, c);
-	ab2 = fzHighPair(b, a);
-	out[0] = fzLowerPair(cd, ab);
-	out[1] = fzUpperPair(cd, ab);
-	out[2] = fzLowerPair(cd2, ab2);
-	out[3] = fzUpperPair(cd2, ab2);
+	cd = wordsMergeLowZ(d, c);
+	ab = wordsMergeLowZ(b, a);
+	cd2 = wordsMergeHighZ(d, c);
+	ab2 = wordsMergeHighZ(b, a);
+	out[0] = wordsJoinLowLoHi(cd, ab);
+	out[1] = wordsJoinHighFree(cd, ab);
+	out[2] = wordsJoinLowLoHi(cd2, ab2);
+	out[3] = wordsJoinHighFree(cd2, ab2);
 }
 
 /* the inverse of a rotation: the three rows of m as columns */
@@ -726,7 +709,7 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 {
 	float distance;
 	s128 offset;
-	s128 sub;
+	s128 fromCenter;
 	s128 pos;
 	s128 dir;
 	float volume;
@@ -948,13 +931,13 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 		case 21:
 			if (InFrontEnd != 0 && MCSTATE_lastOpLoad == 0) {
 				if (Freeze.updTimers[1] == 0) {
-					int pad = pPad0->bitsOn;
-					if (pad & 0x40) {
+					int buttons = pPad0->bitsOn;
+					if (buttons & 0x40) {
 						memcard_ResetGame();
 						MCSTATE_ClearCommand(0);
 						Freeze.userResponse = 2;
 						RestartGame();
-					} else if (g_gameType == 0 && (pad & 0x10)) {
+					} else if (g_gameType == 0 && (buttons & 0x10)) {
 						MCSTATE_ClearCommand(0);
 						Freeze.userResponse = 1;
 						mode_pop(0, 0);
@@ -984,14 +967,14 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 		case 26:
 		case 27:
 			if (Freeze.updTimers[1] == 0) {
-				int pad = pPad0->bitsOn;
-				if (pad & 0x40) {
+				int buttons = pPad0->bitsOn;
+				if (buttons & 0x40) {
 					memcard_ResetGame();
 					MCSTATE_ClearCommand(0);
 					MCSTATE_SetResponse(3);
 					Freeze.userResponse = 2;
 					RestartGame();
-				} else if (pad & 0x10) {
+				} else if (buttons & 0x10) {
 					MCSTATE_SetResponse(3);
 					Freeze.userResponse = 1;
 					mode_pop(0, 0);
@@ -1065,11 +1048,11 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 			if (Level != 0xb) {
 				OcclMode = 3;
 			}
-			sub = Camera.pos.v;
-			sub = vecSub3Free(sub, SphericalCenter.v);
-			fzStoreXStar(&distance, fzLengthOf(sub));
+			fromCenter = Camera.pos.v;
+			fromCenter = vecSub3Free(fromCenter, SphericalCenter.v);
+			fzStoreXStar(&distance, fzLengthOf(fromCenter));
 			OrganicDelt(distance, (float)SPHERE_MAP_HEIGHT, Freeze.updFloats[0], 0.041666668f, 0.041666668f, 5.0000005f);
-			pos = fzResizeOwn(sub, distance);
+			pos = fzResizeOwn(fromCenter, distance);
 			pos = vecAdd3Free(pos, SphericalCenter.v);
 			Camera.pos.v = pos;
 			Freeze_SphereMap_OrientDown(Freeze.updFloats[1], 0);
@@ -1084,7 +1067,7 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 			}
 			if (pPad0->hudAnalog[2] != 0.0f || pPad0->hudAnalog[3] != 0.0f) {
 				offset = fzPack(fzZeroAndY(pPad0->hudAnalog[2]), FLOATS_LOAD_PAIR(pPad0->hudAnalog[3], 0.0f));
-				offset = fzTurn(offset, (s128 *)&Camera.uMtx);
+				offset = vecRotate3Rows(offset, (s128 *)&Camera.uMtx);
 				fzToLength(&offset, 1.0f);
 				fzScaleBy(&offset, wordsFromFloat((float)-SPHERE_MAP_HEIGHT * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f)));
 				Freeze_SphereMap_Strafe((vec4 *)&offset);
@@ -1095,27 +1078,27 @@ GAME_SECTION(UpdateModeFreeze) void UpdateModeFreeze()
 		case 3: {
 			freezeMat_t basis;
 			float turnStep;
-			float a;
+			float height;
 			float length;
 			if (Level != 0xb) {
 				OcclMode = 3;
 			}
-			a = (float)SPHERE_MAP_HEIGHT;
-			turnStep = a * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f);
-			sub = Freeze.oldCamPos.v;
-			sub = vecSub3Free(sub, SphericalCenter.v);
-			pos = fzResizeOwn(sub, a);
+			height = (float)SPHERE_MAP_HEIGHT;
+			turnStep = height * (SPHERE_MAP_ROTSPEED * 0.0174532924f * 0.016666668f);
+			fromCenter = Freeze.oldCamPos.v;
+			fromCenter = vecSub3Free(fromCenter, SphericalCenter.v);
+			pos = fzResizeOwn(fromCenter, height);
 			pos = vecAdd3Free(pos, SphericalCenter.v);
 			pos = vecSub3Free(pos, Camera.pos.v);
 			dir = pos;
 			fzTransposeRows(&basis, (s128 *)&Camera.uMtx);
-			dir = fzTurn(pos, basis.r);
+			dir = vecRotate3Rows(pos, basis.r);
 			dir = vecSetXFree(dir, WORDS_CONST_X(0));
 			if (fzIsZeroYz(dir)) {
 				dir = vecSetYFree(dir, WORDS_CONST_X(0x3f800000));
 			}
 			dir = fzFromQuad(VecLimitLen3(dir, turnStep));
-			dir = fzTurn(dir, (s128 *)&Camera.uMtx);
+			dir = vecRotate3Rows(dir, (s128 *)&Camera.uMtx);
 			Freeze_SphereMap_Strafe((vec4 *)&dir);
 			Freeze_SphereMap_OrientDown(Freeze.updFloats[1], 1);
 			length = vecXFloatVu(fzLengthOf(dir));
@@ -1308,63 +1291,63 @@ GAME_SECTION(Freeze_SphereMap_OrientDown) void Freeze_SphereMap_OrientDown(float
 {
 	s128 one = vecOneFree();
 	s128 dir = vecSub3(Camera.pos.v, SphericalCenter.v);
-	s128 sq;
-	s128 sc;
+	s128 lenSq;
+	s128 sinCos;
 	s128 axis;
-	s128 q;
-	s128 r0;
-	float sx, cx, sy, cy, sz, cz;
-	float half;
-	float sa;
-	register s128 q15 __asm__("vf15");
-	register s128 m0 __asm__("vf27");
-	register s128 m1 __asm__("vf28");
-	register s128 m2 __asm__("vf29");
+	s128 quat;
+	s128 forward;
+	float sinX, cosX, sinY, cosY, sinZ, cosZ;
+	float halfAngle;
+	float sinHalf;
+	register s128 quatIn __asm__("vf15");
+	register s128 rot0 __asm__("vf27");
+	register s128 rot1 __asm__("vf28");
+	register s128 rot2 __asm__("vf29");
 	s128 row;
 
-	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(dir), "j"(one));
-	qInvSqrt(sq);
-	if (vecBits(sq)) {
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(lenSq) : "j"(dir), "j"(one));
+	qInvSqrt(lenSq);
+	if (vecBits(lenSq)) {
 		qWait();
 		dir = qScale3Free(dir);
 	} else {
 		dir = vecZero3Free();
 	}
-	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->x)));
-	sx = vecXFloat(sc);
-	cx = vecYFloat(sc);
-	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->y)));
-	sy = vecXFloat(sc);
-	cy = vecYFloat(sc);
-	sc = vecSinCos(vecFromBits(floatBits(D_21ED80->z)));
-	sz = vecXFloat(sc);
-	cz = vecYFloat(sc);
-	r0 = vecRowXyz0(cy * cz, cy * sz, -sy);
-	axis = orientMul(Camera.uMtx.m_v0.v, Camera.uMtx.m_v1.v, Camera.uMtx.m_v2.v, r0);
+	sinCos = vecSinCos(vecFromBits(floatBits(D_21ED80->x)));
+	sinX = vecXFloat(sinCos);
+	cosX = vecYFloat(sinCos);
+	sinCos = vecSinCos(vecFromBits(floatBits(D_21ED80->y)));
+	sinY = vecXFloat(sinCos);
+	cosY = vecYFloat(sinCos);
+	sinCos = vecSinCos(vecFromBits(floatBits(D_21ED80->z)));
+	sinZ = vecXFloat(sinCos);
+	cosZ = vecYFloat(sinCos);
+	forward = vecRowXyz0(cosY * cosZ, cosY * sinZ, -sinY);
+	axis = orientMul(Camera.uMtx.m_v0.v, Camera.uMtx.m_v1.v, Camera.uMtx.m_v2.v, forward);
 	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(axis) : "j"(dir), "0"(axis));
-	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(sq) : "j"(axis), "j"(one));
-	half = fastSqrt(vecXFloat(vecToGprFree(sq))) * 0.5f;
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddaz.x ACC, %2, %0z\n\tvmaddw.x %0, %2, %0w" : "=&j"(lenSq) : "j"(axis), "j"(one));
+	halfAngle = fastSqrt(vecXFloat(vecToGprFree(lenSq))) * 0.5f;
 	if (snap) {
-		sa = -half;
+		sinHalf = -halfAngle;
 	} else {
-		OrganicDeltSpeed(half, speed, 0.000581776432f, 0.000581776432f, 0.0523598827f);
-		sa = -speed;
+		OrganicDeltSpeed(halfAngle, speed, 0.000581776432f, 0.000581776432f, 0.0523598827f);
+		sinHalf = -speed;
 	}
-	qRsqrt(vecFromBits(floatBits(sa)), sq);
-	q = vecFromBits(0);
-	if (vecBits(sq)) {
+	qRsqrt(vecFromBits(floatBits(sinHalf)), lenSq);
+	quat = vecFromBits(0);
+	if (vecBits(lenSq)) {
 		qWait();
-		VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(q) : "j"(axis));
+		VU0_OP("vmulq.xyzw %0, %1, Q" : "=j"(quat) : "j"(axis));
 	}
-	VU0_OP("vmulx.w %0, vf0, %1x" : "+j"(q) : "j"(vecFromBits(floatBits(fastSqrt(1.0f - sa * sa)))));
-	q15 = q;
-	VU0_OP("vcallms %3\n\tvnop" : "=j"(m0), "=j"(m1), "=j"(m2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15));
+	VU0_OP("vmulx.w %0, vf0, %1x" : "+j"(quat) : "j"(vecFromBits(floatBits(fastSqrt(1.0f - sinHalf * sinHalf)))));
+	quatIn = quat;
+	VU0_OP("vcallms %3\n\tvnop" : "=j"(rot0), "=j"(rot1), "=j"(rot2) : "i"(VU0_QUAT_TO_MATRIX), "j"(quatIn));
 	row = Camera.uMtx.m_v0.v;
-	Camera.uMtx.m_v0.v = orientMul(m0, m1, m2, row);
+	Camera.uMtx.m_v0.v = orientMul(rot0, rot1, rot2, row);
 	row = Camera.uMtx.m_v1.v;
-	Camera.uMtx.m_v1.v = orientMul(m0, m1, m2, row);
+	Camera.uMtx.m_v1.v = orientMul(rot0, rot1, rot2, row);
 	row = Camera.uMtx.m_v2.v;
-	Camera.uMtx.m_v2.v = orientMul(m0, m1, m2, row);
+	Camera.uMtx.m_v2.v = orientMul(rot0, rot1, rot2, row);
 }
 
 float SPHERE_MAP_TILTSPEED __asm__("SPHERE_MAP_TILTSPEED") GAME_GP_DATA = 40.0f;

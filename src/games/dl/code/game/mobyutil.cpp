@@ -999,12 +999,6 @@ static inline float fastMaxV(float a, float b)
 	__asm__ __volatile__("max.s %0, %1, %2" : "=f"(res) : "f"(a), "f"(b));
 	return res;
 }
-static inline s128 vecCopyFreeT(s128 v)
-{
-	s128 res;
-	VU0_OP("vmove.xyzw %0, %1" : "=j"(res) : "j"(v));
-	return res;
-}
 int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
 extern COLLOUTPUT CollOutput __asm__("CollOutput");
 /* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
@@ -1019,7 +1013,7 @@ GAME_SECTION(GetGroundZ) float GetGroundZ(s128 pos, int flags, float up, moby *p
 	s128 p = vecFromBitsFree(pos);
 	lo = fastMax(vecZFloat(pos) - down, 0.01f);
 	end[0] = p;
-	e = vecCopyFreeT(p);
+	e = vecCopyFree(p);
 	start[0] = p;
 	{
 		register int ib __asm__("$2") = floatBits(up);
@@ -1463,55 +1457,55 @@ GAME_SECTION(CollMovingSphere) float CollMovingSphere(vec4 p0, vec4 p1, float ra
 {
 	s128 one = vecOneFree();
 	vec4 mid;
-	float len;
-	float t;
-	int numTris;
-	int hitHero = (flags >> 16) & 1;
-	int hitCamera = (flags >> 17) & 1;
-	float sphereRad;
+	float segLen;
+	float best_t;
+	int poly_cnt;
+	int movingHero = (flags >> 16) & 1;
+	int movingCamera = (flags >> 17) & 1;
+	float brad;
 
 	mid.v = vecScale3(vecAdd3(p0.v, p1.v), vecFromBits(floatBits(0.5f)));
-	len = cmsDist(p0.v, p1.v, one);
+	segLen = cmsDist(p0.v, p1.v, one);
 	CollPolyList = (vec4 *)(vu1_DmaBuffers[vu1_bufId] + vu1_bufSize - 0x8000);
-	sphereRad = radius + len * 0.5f;
-	t = 1.0f;
+	brad = radius + segLen * 0.5f;
+	best_t = 1.0f;
 	if ((char *)CollPolyList < vu1_bufPtr + 0x1000) {
 		VU1_syncChain(1);
 		CollPolyList = (vec4 *)(vu1_DmaBuffers[1 - vu1_bufId] + vu1_bufSize - 0x8000);
 	}
-	numTris = CollSphere_Fix(&mid, (flags & 0x2fb7) | 0x1040, pSkip, sphereRad);
-	if (hitHero) {
-		int n = CollHeroSphere(&mid, CollPolyList, sphereRad);
-		numTris += n;
-		CollPolyList -= n * 4;
+	poly_cnt = CollSphere_Fix(&mid, (flags & 0x2fb7) | 0x1040, pSkip, brad);
+	if (movingHero) {
+		int hero_poly_cnt = CollHeroSphere(&mid, CollPolyList, brad);
+		poly_cnt += hero_poly_cnt;
+		CollPolyList -= hero_poly_cnt * 4;
 	}
-	if (hitCamera) {
-		int n = CollCameraSphere(&mid, CollPolyList, sphereRad);
-		numTris += n;
-		CollPolyList -= n * 4;
+	if (movingCamera) {
+		int cam_poly_cnt = CollCameraSphere(&mid, CollPolyList, brad);
+		poly_cnt += cam_poly_cnt;
+		CollPolyList -= cam_poly_cnt * 4;
 	}
-	if (numTris) {
-		vec4 *pTri;
+	if (poly_cnt) {
+		vec4 *ptri;
 		CollOutput.normal.v = 0;
-		if (CollLineTriListOfs(&p0, &p1, numTris, radius)) {
-			t = cmsDist(CollOutput.ip.v, p0.v, one) / len;
+		if (CollLineTriListOfs(&p0, &p1, poly_cnt, radius)) {
+			best_t = cmsDist(CollOutput.ip.v, p0.v, one) / segLen;
 			cmsNormalizeHit(one);
 		}
-		for (pTri = CollPolyList; numTris > 0; numTris--, pTri += 4) {
-			if (CollMovingSphereVsTri(&p0, &p1, pTri, radius, t)) {
-				t = cmsDist(CollOutput.ip.v, p0.v, one) / len;
+		for (ptri = CollPolyList; poly_cnt > 0; poly_cnt--, ptri += 4) {
+			if (CollMovingSphereVsTri(&p0, &p1, ptri, radius, best_t)) {
+				best_t = cmsDist(CollOutput.ip.v, p0.v, one) / segLen;
 				cmsNormalizeHit(one);
 			}
 		}
 	}
-	if (t < 1.0f) {
-		s128 ip = CollOutput.ip.v;
-		CollOutput.ip.v = vecAdd3(vecScale3(CollOutput.normal.v, vecFromBits(floatBits(-radius))), ip);
-		CollOutput.push.v = ip;
+	if (best_t < 1.0f) {
+		s128 hitPos = CollOutput.ip.v;
+		CollOutput.ip.v = vecAdd3(vecScale3(CollOutput.normal.v, vecFromBits(floatBits(-radius))), hitPos);
+		CollOutput.push.v = hitPos;
 		if ((void *)CollOutput.pMoby == CollOutput.grid)
 			CollOutput.pMoby = 0;
 	}
-	return t;
+	return best_t;
 }
 
 extern int LameShadowCnt __asm__("LameShadowCnt");
@@ -2105,12 +2099,6 @@ float MB_randRot() __asm__("MB_randRot");
 PartInstance *SpawnPart_097(vec4 &pos, vec4 &vel, int frames, int rgb, int rotSp, int initAlpha, int endAlpha, float initScale, float endScale, float gravity, int texID) __asm__("SpawnPart_097");
 void MB_MistDeathEffect(moby *pMoby, vec4 kickVel, int primMask, int color, int lifetimeMin, int lifetimeMax, int partTexIdMajor, int partTexIdMinor, int pBlendMode, float speed) __asm__("MB_MistDeathEffect") GAME_SAVE_GPR128;
 
-static inline s128 mmdeSetW1(s128 v)
-{
-	VU0_OP("vmove.w %0, vf0" : "+j"(v));
-	return v;
-}
-
 /* Random mist velocity of the given size plus the kick, nudged upward by lift. */
 static inline s128 mmdeVel(float size, vec4 &kickVel, float lift)
 {
@@ -2141,14 +2129,14 @@ GAME_SECTION(MB_MistDeathEffect) void MB_MistDeathEffect(moby *pMoby, vec4 kickV
 	vec4 partPos;
 	vec4 vel;
 	PartInstance *pPart;
-	int n;
+	int numPrims;
 
-	n = GetMobyShadowVolumes(pMoby, 0);
-	if (n != 0) {
+	numPrims = GetMobyShadowVolumes(pMoby, 0);
+	if (numPrims != 0) {
 		vec4 *prims = (vec4 *)0x70000000;
-		for (; n > 0; n--, prims += 2) {
+		for (; numPrims > 0; numPrims--, prims += 2) {
 			if (((vec4f *)&prims[1])->w == 0.0f) {
-				partPos.v = mmdeSetW1(prims[0].v);
+				partPos.v = vecSetW1Free(prims[0].v);
 				MB_randSphere(outRad, 0.0f, ((vec4f *)&prims[0])->w);
 				partPos.v = vecAdd3(partPos.v, outRad.v);
 				vel.v = mmdeVel(speed * 0.016666668f, kickVel, 0.0033333336f);
@@ -2156,21 +2144,21 @@ GAME_SECTION(MB_MistDeathEffect) void MB_MistDeathEffect(moby *pMoby, vec4 kickV
 				if (pPart)
 					mmdeFinish(pPart, pBlendMode, 2, PartClassTexs[partTexIdMajor], partTexIdMinor);
 			} else {
-				s128 b = mmdeSetW1(prims[1].v);
-				s128 p = prims[0].v;
-				float f = MB_randRange(0.0f, 1.0f);
-				float r;
-				float jx, jy, jz;
-				p = mmdeSetW1(p);
-				VU0_OP("vaddax.xyz ACC, %0, vf0x\n\tvmsubax.xyz ACC, %0, %1x\n\tvmaddx.xyz %0, %2, %1x" : "+j"(p) : "j"(vecFromBits(floatBits(f))), "j"(b));
-				partPos.v = p;
-				r = ((vec4f *)&prims[0])->w * 0.4f;
-				jx = MB_randRange(-r, r);
-				jy = MB_randRange(-r, r);
-				jz = MB_randRange(-r, r);
+				s128 segEnd = vecSetW1Free(prims[1].v);
+				s128 segPos = prims[0].v;
+				float along = MB_randRange(0.0f, 1.0f);
+				float jitter;
+				float jitterX, jitterY, jitterZ;
+				segPos = vecSetW1Free(segPos);
+				VU0_OP("vaddax.xyz ACC, %0, vf0x\n\tvmsubax.xyz ACC, %0, %1x\n\tvmaddx.xyz %0, %2, %1x" : "+j"(segPos) : "j"(vecFromBits(floatBits(along))), "j"(segEnd));
+				partPos.v = segPos;
+				jitter = ((vec4f *)&prims[0])->w * 0.4f;
+				jitterX = MB_randRange(-jitter, jitter);
+				jitterY = MB_randRange(-jitter, jitter);
+				jitterZ = MB_randRange(-jitter, jitter);
 				{
-					s128 xy = wordsMergeLowNew(floatBits(jy), floatBits(jx));
-					s128 zw = wordsMergeLowNew(0, floatBits(jz));
+					s128 xy = wordsMergeLowNew(floatBits(jitterY), floatBits(jitterX));
+					s128 zw = wordsMergeLowNew(0, floatBits(jitterZ));
 					partPos.v = vecAdd3(partPos.v, vecFromBits(wordsJoinLow(zw, xy)));
 				}
 				vel.v = mmdeVel(speed * 0.016666668f, kickVel, 0.0033333336f);
@@ -2189,10 +2177,10 @@ GAME_SECTION(MB_MistDeathEffect) void MB_MistDeathEffect(moby *pMoby, vec4 kickV
 				__asm__ volatile("nop\n\tnop\n\tnop\n\tnop" : : "r"(delay));
 			} while (delay != -1);
 		}
-		n = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
-		if (n == 0)
+		numPrims = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
+		if (numPrims == 0)
 			return;
-		for (i = 0; i < n; i++) {
+		for (i = 0; i < numPrims; i++) {
 			vel.v = mmdeVel(0.03f, kickVel, 0.0066666673f);
 			pPart = SpawnPart_097(points[i], vel, MB_randRangeInt(12, 18), color, 1, 0x2f, 0, 84000.0f, 168000.0f, 0.0f, 1);
 			if (pPart)
@@ -2837,38 +2825,6 @@ struct TrackVars { // 0x40
 int MB_TrackMoby_OneFrame(MobyInstance *pMoby, MobyInstance *pTrack, vec4 oldPos, vec4f &oldRot, vec4 &newPos, vec4f &newRot) __asm__("MB_TrackMoby_OneFrame");
 int MB_TrackMoby_OneFrame_Vel(MobyInstance *pMoby, MobyInstance *pTrack, vec4 &pos, vec4 &vel) __asm__("MB_TrackMoby_OneFrame_Vel");
 #define trkSinCos(angle, vf15) ({ s128 lanes_; __asm__("mfc1 %0, %1" : "=r"(lanes_) : "f"(angle)); __asm__("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes_) : "vf15"); __asm__("vcallms 0xc60\n\tqmfc2.i %0, $vf15" : "=r"(lanes_), "=h"(vf15) : "h"(vf15) : "vf15", "lo"); lanes_; })
-/* trkSinCos: sin and cos of an angle by the VU0 microprogram at 0xc60, in the low two words */
-static inline float trkLowFloat(s128 v)
-{
-	float r;
-	__asm__("mtc1 %1, %0" : "=f"(r) : "r"(v));
-	return r;
-}
-static inline s128 trkQuadFloats(float lo, float hi)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=r"(a), "=r"(b), "=r"(pair) : "r"(hi), "r"(lo));
-	return pair;
-}
-static inline s128 trkZAndZero(float z)
-{
-	s128 pair;
-	int a, b;
-	__asm__("pextlw %2, %3, %4" : "=&r,&r"(a), "=&r,&r"(b), "=r,r"(pair) : "r,!F"(0.0f), "r,r"(z));
-	return pair;
-}
-#define trkJoin(xy, zw) ({ s128 v_; __asm__("pcpyld %0, %1, %2" : "=r"(v_) : "r"(zw), "r"(xy)); v_; })
-static inline s128 trkAddXyz(s128 a, s128 b)
-{
-	__asm__("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
-static inline s128 trkSubXyz(s128 a, s128 b)
-{
-	__asm__("vsub.xyz %0, %0, %1" : "+j"(a) : "j"(b));
-	return a;
-}
 static inline s128 trkTurnSelf(s128 v, const s128 *m)
 {
 	int acc;
@@ -2878,47 +2834,23 @@ static inline s128 trkTurnSelf(s128 v, const s128 *m)
 	__asm__("vmaddw.xyzw %0, $vf0, %0w" : "+j"(v) : "l"(acc));
 	return v;
 }
-static inline s128 trkLowPair(s128 hi, s128 lo)
-{
-	s128 r;
-	__asm__("pextlw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
-	return r;
-}
-static inline s128 trkHighPair(s128 hi, s128 lo)
-{
-	s128 r;
-	__asm__("pextuw %0, %z2, %1" : "=r"(r) : "r"(lo), "rJ"(hi));
-	return r;
-}
-static inline s128 trkLowerPair(s128 hi, s128 lo)
-{
-	s128 r;
-	__asm__("pcpyld %0, %2, %1" : "=r"(r) : "r"(lo), "r"(hi));
-	return r;
-}
-static inline s128 trkUpperPair(s128 hi, s128 lo)
-{
-	s128 r;
-	__asm__("pcpyud %0, %2, %1" : "=r"(r) : "r"(hi), "r"(lo));
-	return r;
-}
 static inline void trkTranspose(s128 *out, const s128 *in)
 {
 	s128 a = in[0], b = in[1], c = in[2], d = in[3];
 	s128 ab, cd, ab2, cd2;
 
-	cd = trkLowPair(d, c);
-	ab = trkLowPair(b, a);
-	cd2 = trkHighPair(d, c);
-	ab2 = trkHighPair(b, a);
-	out[0] = trkLowerPair(cd, ab);
-	out[1] = trkUpperPair(cd, ab);
-	out[2] = trkLowerPair(cd2, ab2);
-	out[3] = trkUpperPair(cd2, ab2);
+	cd = wordsMergeLowZ(d, c);
+	ab = wordsMergeLowZ(b, a);
+	cd2 = wordsMergeHighZ(d, c);
+	ab2 = wordsMergeHighZ(b, a);
+	out[0] = wordsJoinLowLoHi(cd, ab);
+	out[1] = wordsJoinHighFree(cd, ab);
+	out[2] = wordsJoinLowLoHi(cd2, ab2);
+	out[3] = wordsJoinHighFree(cd2, ab2);
 }
 static inline s128 trkRow(float x, float y, float z)
 {
-	return trkJoin(trkQuadFloats(x, y), trkZAndZero(z));
+	return WORDS_JOIN_XY_ZW(floatsJoinXy(x, y), floatsJoinZ0(z));
 }
 /* the rotation rows of x, y and z angles */
 static inline void trkEulerBasis(s128 *m, const float *angle)
@@ -2929,25 +2861,25 @@ static inline void trkEulerBasis(s128 *m, const float *angle)
 	s128 lanes;
 
 	lanes = trkSinCos(angle[0], vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sx = sc[0];
 	cx = sc[1];
 	lanes = trkSinCos(angle[1], vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sy = sc[0];
 	cy = sc[1];
 	lanes = trkSinCos(angle[2], vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sz = sc[0];
 	cz = sc[1];
 	sxsy = sx * sy;
 	cxsy = cx * sy;
-	m[0] = trkJoin(trkQuadFloats(cy * cz, cy * sz), trkZAndZero(-sy));
-	m[1] = trkJoin(trkQuadFloats(cz * sxsy - cx * sz, cx * cz + sxsy * sz), trkZAndZero(cy * sx));
-	m[2] = trkJoin(trkQuadFloats(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), trkZAndZero(cx * cy));
+	m[0] = WORDS_JOIN_XY_ZW(floatsJoinXy(cy * cz, cy * sz), floatsJoinZ0(-sy));
+	m[1] = WORDS_JOIN_XY_ZW(floatsJoinXy(cz * sxsy - cx * sz, cx * cz + sxsy * sz), floatsJoinZ0(cy * sx));
+	m[2] = WORDS_JOIN_XY_ZW(floatsJoinXy(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), floatsJoinZ0(cx * cy));
 }
 /* the same rows from three angle values */
 static inline void trkEulerValues(s128 *m, float x, float y, float z)
@@ -2958,18 +2890,18 @@ static inline void trkEulerValues(s128 *m, float x, float y, float z)
 	s128 lanes;
 
 	lanes = trkSinCos(x, vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sx = sc[0];
 	cx = sc[1];
 	lanes = trkSinCos(y, vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sy = sc[0];
 	cy = sc[1];
 	lanes = trkSinCos(z, vf15);
-	sc[0] = trkLowFloat(lanes);
-	sc[1] = trkLowFloat(__builtin_prot3w(lanes));
+	sc[0] = vecXFloat(lanes);
+	sc[1] = vecXFloat(__builtin_prot3w(lanes));
 	sz = sc[0];
 	cz = sc[1];
 	sxsy = sx * sy;
@@ -2978,25 +2910,7 @@ static inline void trkEulerValues(s128 *m, float x, float y, float z)
 	m[1] = trkRow(cz * sxsy - cx * sz, cx * cz + sxsy * sz, cy * sx);
 	m[2] = trkRow(cxsy * cz + sx * sz, -cz * sx + cxsy * sz, cx * cy);
 }
-static inline s128 trkTurn(s128 v, const s128 *m)
-{
-	s128 r;
-	int acc;
-	__asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(m[0]), "j"(v));
-	__asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(m[1]), "j"(v));
-	__asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(m[2]), "j"(v));
-	__asm__("vmaddw.xyzw %0, $vf0, %2w" : "=&j"(r) : "l"(acc), "j"(v));
-	return r;
-}
 #define trkTurn4Row(v, x, y, z, w, acc) ({ s128 r_; __asm__("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v)); __asm__("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v)); __asm__("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(z), "j"(v)); __asm__("vmaddw.xyzw %0, %2, %3w" : "=j"(r_) : "l"(acc), "j"(w), "j"(v)); r_; })
-/* trkTurn4Row: v by the rows x, y, z and w */
-/* the last matrix row, (0, 0, 0, 1), as a GPR value */
-static inline s128 trkAxisW()
-{
-	s128 v;
-	__asm__("qmfc2 %0, $vf0" : "=r"(v));
-	return v;
-}
 /* vf0 is (0, 0, 0, 1), the last row of a matrix */
 register s128 trkVf0 __asm__("vf0");
 /* the same row as a value: inside a function the compiler copies vf0 to another register */
@@ -3007,7 +2921,7 @@ static inline s128 trkUnitRow()
 }
 static inline void trkCopyRows(s128 *out, const s128 *in)
 {
-	s128 w = trkAxisW();
+	s128 w = vecUnitWGpr();
 
 	out[0] = in[0];
 	out[1] = in[1];
@@ -3027,11 +2941,11 @@ static inline void trkMultiply(s128 *out, const s128 *a, const s128 *b)
 }
 static inline void trkTakeFrom(s128 *p, s128 v)
 {
-	*p = trkSubXyz(*p, v);
+	*p = vecSub3Free(*p, v);
 }
 static inline void trkAddTo(s128 *p, s128 v)
 {
-	*p = trkAddXyz(*p, v);
+	*p = vecAdd3Free(*p, v);
 }
 /* pos in the frame the track moby carries; m gets the frame's rows */
 static inline void trkMovePoint(s128 *out, s128 *m, const TrackVars *trVars, const MobyInstance *pTrack, s128 pos)
@@ -3052,15 +2966,15 @@ static inline void trkMovePoint(s128 *out, s128 *m, const TrackVars *trVars, con
 		tilt[3] = trkVf0;
 		trkCopyRows(inverse, tilt);
 		trkTranspose(inverse, inverse);
-		*out = trkTurn(pos, inverse);
-		*out = trkTurn(*out, (const s128 *)&pTrack->rMtx);
+		*out = vecRotate3Rows(pos, inverse);
+		*out = vecRotate3Rows(*out, (const s128 *)&pTrack->rMtx);
 	} else {
 		p = pos;
 		p = trkTurnSelf(p, m);
 		*out = p;
 	}
 	pos = pTrack->pos.v;
-	p = trkAddXyz(*out, pos);
+	p = vecAdd3Free(*out, pos);
 	*out = p;
 }
 /* Moves a position and a set of angles by the track moby's frame (its displacement and turn since the last frame).
@@ -3068,20 +2982,20 @@ static inline void trkMovePoint(s128 *out, s128 *m, const TrackVars *trVars, con
 GAME_SECTION(MB_TrackMoby_OneFrame) int MB_TrackMoby_OneFrame(MobyInstance *pMoby, MobyInstance *pTrack, vec4 oldPos, vec4f &oldRot, vec4 &newPos, vec4f &newRot)
 {
 	TrackVars *trVars = (TrackVars *)MB_getTrackVars(pTrack);
-	s128 m[4];
+	s128 trackMtx[4];
 
 	if (trVars == 0) {
 		newPos.v = oldPos.v;
 		*(s128 *)&newRot = *(s128 *)&oldRot;
 		return 0;
 	}
-	trkMovePoint(&newPos.v, m, trVars, pTrack, oldPos.v);
+	trkMovePoint(&newPos.v, trackMtx, trVars, pTrack, oldPos.v);
 	{
 		s128 turned[4];
 
 		trkEulerValues(turned, oldRot.x, oldRot.y, oldRot.z);
 		turned[3] = trkVf0;
-		trkMultiply(turned, turned, m);
+		trkMultiply(turned, turned, trackMtx);
 		DecomposeMtx4ToAng(*(mtx4 *)turned, newRot);
 	}
 	return 1;
@@ -3101,8 +3015,8 @@ GAME_SECTION(MB_TrackMoby_OneFrame_Vel) int MB_TrackMoby_OneFrame_Vel(MobyInstan
 	}
 	trkEulerBasis(rotMat, &trVars->rot.x);
 	rotMat[3] = trkVf0;
-	newPos = trkAddXyz(pos.v, trVars->disp.v);
-	newPos = trkSubXyz(newPos, pTrack->pos.v);
+	newPos = vecAdd3Free(pos.v, trVars->disp.v);
+	newPos = vecSub3Free(newPos, pTrack->pos.v);
 	if (trVars->flags & 2) {
 		s128 invMtx[4];
 		s128 oldMtx[4];
@@ -3119,8 +3033,8 @@ GAME_SECTION(MB_TrackMoby_OneFrame_Vel) int MB_TrackMoby_OneFrame_Vel(MobyInstan
 	} else {
 		newPos = trkTurnSelf(newPos, rotMat);
 	}
-	newPos = trkAddXyz(newPos, pTrack->pos.v);
-	vel.v = trkSubXyz(newPos, pos.v);
+	newPos = vecAdd3Free(newPos, pTrack->pos.v);
+	vel.v = vecSub3Free(newPos, pos.v);
 	return 1;
 }
 
@@ -5174,26 +5088,10 @@ GAME_SECTION(MB_GetShadowSurface) float MB_GetShadowSurface(MobyInstance *pMoby)
 
 s128 MB_GetRandomShadowSurfacePoint(moby *pMoby, int shadowMask) __asm__("MB_GetRandomShadowSurfacePoint");
 
-/* x = dot3(a, b); the other lanes keep one. */
-static inline s128 mgrsDot(s128 a, s128 b, s128 one)
-{
-	s128 sq;
-	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(sq) : "j"(a), "j"(b), "j"(one));
-	return sq;
-}
-
 static inline s128 mgrsNeg3(s128 v)
 {
 	VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(vecFromBits(0xbf800000)));
 	return v;
-}
-
-/* (x, y, z, 0) built in GPRs. */
-static inline s128 mgrsRow(float x, float y, float z)
-{
-	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
-	s128 zw = wordsMergeLowNew(0, floatBits(z));
-	return wordsJoinLow(zw, xy);
 }
 
 int MB_GetRandomShadowPoints(moby *pMoby, vec4 *points, int numPoints, int shadowMask) __asm__("MB_GetRandomShadowPoints");
@@ -5206,8 +5104,8 @@ GAME_SECTION(MB_GetRandomShadowPoints) int MB_GetRandomShadowPoints(moby *pMoby,
 {
 	vec4 *prims = (vec4 *)0x70000000;
 	int shadowCount;
-	float shadowArea[64][4];
-	float totalShadowArea;
+	float shadowVolume[64][4];
+	float totalShadowVolume;
 	int i;
 	int k;
 	s128 one;
@@ -5223,96 +5121,96 @@ GAME_SECTION(MB_GetRandomShadowPoints) int MB_GetRandomShadowPoints(moby *pMoby,
 		}
 		return 0;
 	}
-	totalShadowArea = 0.0f;
+	totalShadowVolume = 0.0f;
 	one = vecOneFree();
 	for (i = 0; i < shadowCount; i++) {
-		float r0;
-		float r1;
-		shadowArea[i][0] = 0.0f;
+		float rad0;
+		float rad1;
+		shadowVolume[i][0] = 0.0f;
 		if (!((shadowMask >> i) & 1))
 			continue;
-		r1 = ((vec4f *)&prims[i * 2 + 1])->w;
-		r0 = ((vec4f *)&prims[i * 2])->w;
-		if (r1 == 0.0f) {
-			float a = r0 * 4.18877983f * r0 * r0;
-			shadowArea[i][1] = a;
-			shadowArea[i][0] = a + shadowArea[i][0];
+		rad1 = ((vec4f *)&prims[i * 2 + 1])->w;
+		rad0 = ((vec4f *)&prims[i * 2])->w;
+		if (rad1 == 0.0f) {
+			float sphereVol = rad0 * 4.18877983f * rad0 * rad0;
+			shadowVolume[i][1] = sphereVol;
+			shadowVolume[i][0] = sphereVol + shadowVolume[i][0];
 		} else {
-			float a0 = r0 * 2.09440565f * r0 * r0;
-			float a1 = r1 * 2.09440565f * r1 * r1;
-			float avg = (r0 + r1) * 0.5f;
-			s128 d = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
-			s128 len;
-			float side;
-			shadowArea[i][1] = a0;
-			shadowArea[i][2] = a1;
-			shadowArea[i][0] = a0 + shadowArea[i][0] + a1;
-			qSqrt(mgrsDot(d, d, one));
+			float capVol0 = rad0 * 2.09440565f * rad0 * rad0;
+			float capVol1 = rad1 * 2.09440565f * rad1 * rad1;
+			float avgRad = (rad0 + rad1) * 0.5f;
+			s128 axisDelta = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
+			s128 axisLen;
+			float cylVol;
+			shadowVolume[i][1] = capVol0;
+			shadowVolume[i][2] = capVol1;
+			shadowVolume[i][0] = capVol0 + shadowVolume[i][0] + capVol1;
+			qSqrt(vecDot3(axisDelta, axisDelta, one));
 			qWait();
-			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(len));
-			side = vecXFloat(len) * 3.1415927f;
-			side = side * avg * avg;
-			shadowArea[i][0] = shadowArea[i][0] + side;
-			shadowArea[i][3] = side;
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(axisLen));
+			cylVol = vecXFloat(axisLen) * 3.1415927f;
+			cylVol = cylVol * avgRad * avgRad;
+			shadowVolume[i][0] = shadowVolume[i][0] + cylVol;
+			shadowVolume[i][3] = cylVol;
 		}
-		totalShadowArea += shadowArea[i][0];
+		totalShadowVolume += shadowVolume[i][0];
 	}
 	one = vecOneFree();
 	for (k = 0; k < numPoints; k++) {
-		vec4 *res = &points[k];
+		vec4 *out = &points[k];
 		vec4 *v0;
 		vec4 *v1;
-		float r0;
-		float r1;
-		float pickArea = MB_randRange(0.0f, totalShadowArea);
+		float rad0;
+		float rad1;
+		float pickVolume = MB_randRange(0.0f, totalShadowVolume);
 		for (i = 0; i < shadowCount; i++) {
-			if (pickArea < shadowArea[i][0])
+			if (pickVolume < shadowVolume[i][0])
 				break;
-			pickArea -= shadowArea[i][0];
+			pickVolume -= shadowVolume[i][0];
 		}
 		v0 = &prims[i * 2];
 		v1 = &prims[i * 2 + 1];
-		r0 = ((vec4f *)v0)->w;
-		r1 = ((vec4f *)v1)->w;
-		if (r1 == 0.0f) {
-			MB_randSphere(*res, 0.0f, r0);
-			res->v = vecAdd3(res->v, v0->v);
+		rad0 = ((vec4f *)v0)->w;
+		rad1 = ((vec4f *)v1)->w;
+		if (rad1 == 0.0f) {
+			MB_randSphere(*out, 0.0f, rad0);
+			out->v = vecAdd3(out->v, v0->v);
 			continue;
 		}
 		{
-			float cap0 = shadowArea[i][1];
-			float cap1 = shadowArea[i][2];
-			float pick = MB_randRange(0.0f, shadowArea[i][0]);
+			float capVol0 = shadowVolume[i][1];
+			float capVol1 = shadowVolume[i][2];
+			float pickShadow = MB_randRange(0.0f, shadowVolume[i][0]);
 			vec4 axis;
 			vec4 perp;
 			vec4 side;
 			vec4 center;
-			float t;
-			float rad;
+			float normHeight;
+			float radius;
 			float ang;
-			s128 sc;
-			if (pick < cap0) {
-				MB_randSphere(*res, 0.0f, r0);
-				if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res->v, one)) > 0.0f)
-					res->v = mgrsNeg3(res->v);
-				res->v = vecAdd3(res->v, v0->v);
+			s128 sinCos;
+			if (pickShadow < capVol0) {
+				MB_randSphere(*out, 0.0f, rad0);
+				if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out->v, one)) > 0.0f)
+					out->v = mgrsNeg3(out->v);
+				out->v = vecAdd3(out->v, v0->v);
 				continue;
 			}
-			pick -= cap0;
-			if (pick < cap1) {
-				MB_randSphere(*res, 0.0f, r1);
-				if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res->v, one)) < 0.0f)
-					res->v = mgrsNeg3(res->v);
-				res->v = vecAdd3(res->v, v1->v);
+			pickShadow -= capVol0;
+			if (pickShadow < capVol1) {
+				MB_randSphere(*out, 0.0f, rad1);
+				if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out->v, one)) < 0.0f)
+					out->v = mgrsNeg3(out->v);
+				out->v = vecAdd3(out->v, v1->v);
 				continue;
 			}
-			t = MB_randRange(0.0f, 1.0f);
+			normHeight = MB_randRange(0.0f, 1.0f);
 			axis.v = vecSub3(v1->v, v0->v);
 			((vec4f *)&axis)->w = 0.0f;
 			{
-				s128 sq = mgrsDot(axis.v, axis.v, one);
-				qInvSqrt(sq);
-				if (vecBits(sq)) {
+				s128 lenSq = vecDot3(axis.v, axis.v, one);
+				qInvSqrt(lenSq);
+				if (vecBits(lenSq)) {
 					qWait();
 					axis.v = qScale3Free(axis.v);
 				} else {
@@ -5320,28 +5218,28 @@ GAME_SECTION(MB_GetRandomShadowPoints) int MB_GetRandomShadowPoints(moby *pMoby,
 				}
 			}
 			if (((vec4f *)&axis)->z < 1.0f) {
-				float a = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
-				sc = vecSinCos(vecFromBits(floatBits(a)));
-				perp.v = mgrsRow(vecYFloat(sc), vecXFloat(sc), 0.0f);
+				float perpAngle = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
+				sinCos = vecSinCos(vecFromBits(floatBits(perpAngle)));
+				perp.v = vecRowXyz0(vecYFloat(sinCos), vecXFloat(sinCos), 0.0f);
 			} else {
-				perp.v = mgrsRow(1.0f, 0.0f, 0.0f);
+				perp.v = vecRowXyz0(1.0f, 0.0f, 0.0f);
 			}
 			((vec4f *)&perp)->w = 0.0f;
 			VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(side.v) : "j"(perp.v), "j"(axis.v));
 			((vec4f *)&side)->w = 0.0f;
-			center.v = Lerp___dupe3(v0->v, v1->v, t);
+			center.v = Lerp___dupe3(v0->v, v1->v, normHeight);
 			((vec4f *)&center)->w = 1.0f;
-			rad = MB_randRange(0.0f, Lerp___dupe2(r0, r1, t));
+			radius = MB_randRange(0.0f, Lerp___dupe2(rad0, rad1, normHeight));
 			ang = MB_randRot();
-			sc = vecSinCos(vecFromBits(floatBits(ang)));
+			sinCos = vecSinCos(vecFromBits(floatBits(ang)));
 			{
-				s128 c = mgrsRow(vecYFloat(sc) * rad, vecXFloat(sc) * rad, 0.0f);
-				accMulX(perp.v, c);
-				accMaddY(side.v, c);
-				accMaddZ(axis.v, c);
-				res->v = accAddW(c);
+				s128 ringPos = vecRowXyz0(vecYFloat(sinCos) * radius, vecXFloat(sinCos) * radius, 0.0f);
+				accMulX(perp.v, ringPos);
+				accMaddY(side.v, ringPos);
+				accMaddZ(axis.v, ringPos);
+				out->v = accAddW(ringPos);
 			}
-			res->v = vecAdd3(res->v, center.v);
+			out->v = vecAdd3(out->v, center.v);
 		}
 	}
 	return 1;
@@ -5353,7 +5251,7 @@ GAME_SECTION(MB_GetRandomShadowPoints) int MB_GetRandomShadowPoints(moby *pMoby,
 /* Not byte-exact yet: 358 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(MB_GetRandomShadowSurfacePoint) s128 MB_GetRandomShadowSurfacePoint(moby *pMoby, int shadowMask)
 {
-	vec4 res;
+	vec4 out;
 	vec4 *prims = (vec4 *)0x70000000;
 	int shadowCount;
 	float shadowArea[64][4];
@@ -5362,18 +5260,18 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoint) s128 MB_GetRandomShadowSurfacePoint
 	int i;
 	vec4 *v0;
 	vec4 *v1;
-	float r0;
-	float r1;
+	float rad0;
+	float rad1;
 	s128 one;
 
 	if (!pMoby)
-		return res.v;
+		return out.v;
 	shadowCount = GetMobyShadowVolumes(pMoby, prims);
 	if ((unsigned int)(shadowCount - 1) >= 0x40 || !shadowMask || !(shadowMask & ((unsigned int)0xffffffff << (32 - shadowCount) >> (32 - shadowCount)))) {
-		float r = pMoby->bSphere.rad * 0.0009765625f;
-		MB_randSphere(res, r, r);
-		res.v = vecAdd3(res.v, vecScale3(*(s128 *)&pMoby->bSphere, vecFromBits(0x3a800000)));
-		return res.v;
+		float boundRad = pMoby->bSphere.rad * 0.0009765625f;
+		MB_randSphere(out, boundRad, boundRad);
+		out.v = vecAdd3(out.v, vecScale3(*(s128 *)&pMoby->bSphere, vecFromBits(0x3a800000)));
+		return out.v;
 	}
 	totalShadowArea = 0.0f;
 	one = vecOneFree();
@@ -5381,29 +5279,29 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoint) s128 MB_GetRandomShadowSurfacePoint
 		shadowArea[i][0] = 0.0f;
 		if (!((shadowMask >> i) & 1))
 			continue;
-		r1 = ((vec4f *)&prims[i * 2 + 1])->w;
-		r0 = ((vec4f *)&prims[i * 2])->w;
-		if (r1 == 0.0f) {
-			float a = r0 * 12.566371f * r0;
-			shadowArea[i][1] = a;
-			shadowArea[i][0] = a + shadowArea[i][0];
+		rad1 = ((vec4f *)&prims[i * 2 + 1])->w;
+		rad0 = ((vec4f *)&prims[i * 2])->w;
+		if (rad1 == 0.0f) {
+			float sphereArea = rad0 * 12.566371f * rad0;
+			shadowArea[i][1] = sphereArea;
+			shadowArea[i][0] = sphereArea + shadowArea[i][0];
 		} else {
-			float a0 = r0 * 6.2831855f * r0;
-			float a1 = r1 * 6.2831855f * r1;
-			float avg = (r0 + r1) * 0.5f;
-			s128 d = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
-			s128 len;
-			float side;
-			shadowArea[i][1] = a0;
-			shadowArea[i][2] = a1;
-			shadowArea[i][0] = a0 + shadowArea[i][0] + a1;
-			qSqrt(mgrsDot(d, d, one));
+			float capArea0 = rad0 * 6.2831855f * rad0;
+			float capArea1 = rad1 * 6.2831855f * rad1;
+			float avgRad = (rad0 + rad1) * 0.5f;
+			s128 axisDelta = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
+			s128 axisLen;
+			float cylArea;
+			shadowArea[i][1] = capArea0;
+			shadowArea[i][2] = capArea1;
+			shadowArea[i][0] = capArea0 + shadowArea[i][0] + capArea1;
+			qSqrt(vecDot3(axisDelta, axisDelta, one));
 			qWait();
-			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(len));
-			side = vecXFloat(len) * 3.1415927f;
-			side = (side + side) * avg;
-			shadowArea[i][0] = shadowArea[i][0] + side;
-			shadowArea[i][3] = side;
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(axisLen));
+			cylArea = vecXFloat(axisLen) * 3.1415927f;
+			cylArea = (cylArea + cylArea) * avgRad;
+			shadowArea[i][0] = shadowArea[i][0] + cylArea;
+			shadowArea[i][3] = cylArea;
 		}
 		totalShadowArea += shadowArea[i][0];
 	}
@@ -5415,48 +5313,48 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoint) s128 MB_GetRandomShadowSurfacePoint
 	}
 	v0 = &prims[i * 2];
 	v1 = &prims[i * 2 + 1];
-	r0 = ((vec4f *)v0)->w;
-	r1 = ((vec4f *)v1)->w;
-	if (r1 == 0.0f) {
-		MB_randSphere(res, r0, r0);
-		res.v = vecAdd3(res.v, v0->v);
-		return res.v;
+	rad0 = ((vec4f *)v0)->w;
+	rad1 = ((vec4f *)v1)->w;
+	if (rad1 == 0.0f) {
+		MB_randSphere(out, rad0, rad0);
+		out.v = vecAdd3(out.v, v0->v);
+		return out.v;
 	}
 	{
-		float cap0 = shadowArea[i][1];
-		float cap1 = shadowArea[i][2];
-		float pick = MB_randRange(0.0f, shadowArea[i][0]);
+		float capArea0 = shadowArea[i][1];
+		float capArea1 = shadowArea[i][2];
+		float pickShadow = MB_randRange(0.0f, shadowArea[i][0]);
 		vec4 axis;
 		vec4 perp;
 		vec4 side;
 		vec4 center;
-		float t;
-		float rad;
+		float normHeight;
+		float radius;
 		float ang;
-		s128 sc;
-		if (pick < cap0) {
-			MB_randSphere(res, r0, r0);
-			if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res.v, vecOneFree())) > 0.0f)
-				res.v = mgrsNeg3(res.v);
-			res.v = vecAdd3(res.v, v0->v);
-			return res.v;
+		s128 sinCos;
+		if (pickShadow < capArea0) {
+			MB_randSphere(out, rad0, rad0);
+			if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out.v, vecOneFree())) > 0.0f)
+				out.v = mgrsNeg3(out.v);
+			out.v = vecAdd3(out.v, v0->v);
+			return out.v;
 		}
-		pick -= cap0;
-		if (pick < cap1) {
-			MB_randSphere(res, r1, r1);
-			if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res.v, vecOneFree())) < 0.0f)
-				res.v = mgrsNeg3(res.v);
-			res.v = vecAdd3(res.v, v1->v);
-			return res.v;
+		pickShadow -= capArea0;
+		if (pickShadow < capArea1) {
+			MB_randSphere(out, rad1, rad1);
+			if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out.v, vecOneFree())) < 0.0f)
+				out.v = mgrsNeg3(out.v);
+			out.v = vecAdd3(out.v, v1->v);
+			return out.v;
 		}
-		t = MB_randRange(0.0f, 1.0f);
+		normHeight = MB_randRange(0.0f, 1.0f);
 		one = vecOneFree();
 		axis.v = vecSub3(v1->v, v0->v);
 		((vec4f *)&axis)->w = 0.0f;
 		{
-			s128 sq = mgrsDot(axis.v, axis.v, one);
-			qInvSqrt(sq);
-			if (vecBits(sq)) {
+			s128 lenSq = vecDot3(axis.v, axis.v, one);
+			qInvSqrt(lenSq);
+			if (vecBits(lenSq)) {
 				qWait();
 				axis.v = qScale3Free(axis.v);
 			} else {
@@ -5464,29 +5362,29 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoint) s128 MB_GetRandomShadowSurfacePoint
 			}
 		}
 		if (((vec4f *)&axis)->z < 1.0f) {
-			float a = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
-			sc = vecSinCos(vecFromBits(floatBits(a)));
-			perp.v = mgrsRow(vecYFloat(sc), vecXFloat(sc), 0.0f);
+			float perpAngle = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
+			sinCos = vecSinCos(vecFromBits(floatBits(perpAngle)));
+			perp.v = vecRowXyz0(vecYFloat(sinCos), vecXFloat(sinCos), 0.0f);
 		} else {
-			perp.v = mgrsRow(1.0f, 0.0f, 0.0f);
+			perp.v = vecRowXyz0(1.0f, 0.0f, 0.0f);
 		}
 		((vec4f *)&perp)->w = 0.0f;
 		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(side.v) : "j"(perp.v), "j"(axis.v));
 		((vec4f *)&side)->w = 0.0f;
-		center.v = Lerp___dupe3(v0->v, v1->v, t);
+		center.v = Lerp___dupe3(v0->v, v1->v, normHeight);
 		((vec4f *)&center)->w = 1.0f;
-		rad = Lerp___dupe2(r0, r1, t);
+		radius = Lerp___dupe2(rad0, rad1, normHeight);
 		ang = MB_randRot();
-		sc = vecSinCos(vecFromBits(floatBits(ang)));
+		sinCos = vecSinCos(vecFromBits(floatBits(ang)));
 		{
-			s128 c = mgrsRow(vecYFloat(sc) * rad, vecXFloat(sc) * rad, 0.0f);
-			accMulX(perp.v, c);
-			accMaddY(side.v, c);
-			accMaddZ(axis.v, c);
-			res.v = accAddW(c);
+			s128 ringPos = vecRowXyz0(vecYFloat(sinCos) * radius, vecXFloat(sinCos) * radius, 0.0f);
+			accMulX(perp.v, ringPos);
+			accMaddY(side.v, ringPos);
+			accMaddZ(axis.v, ringPos);
+			out.v = accAddW(ringPos);
 		}
-		res.v = vecAdd3(res.v, center.v);
-		return res.v;
+		out.v = vecAdd3(out.v, center.v);
+		return out.v;
 	}
 }
 
@@ -5512,8 +5410,8 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoints) int MB_GetRandomShadowSurfacePoint
 	if ((unsigned int)(shadowCount - 1) >= 0x40 || !shadowMask || !(shadowMask & ((unsigned int)0xffffffff << (32 - shadowCount) >> (32 - shadowCount)))) {
 		vec4 *p = points;
 		for (k = numPoints; k > 0; k--, p++) {
-			float r = pMoby->bSphere.rad * 0.0009765625f;
-			MB_randSphere(*p, r, r);
+			float boundRad = pMoby->bSphere.rad * 0.0009765625f;
+			MB_randSphere(*p, boundRad, boundRad);
 			p->v = vecAdd3(p->v, vecScale3(*(s128 *)&pMoby->bSphere, vecFromBits(0x3a800000)));
 		}
 		return 0;
@@ -5521,44 +5419,44 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoints) int MB_GetRandomShadowSurfacePoint
 	totalShadowArea = 0.0f;
 	one = vecOneFree();
 	for (i = 0; i < shadowCount; i++) {
-		float r0;
-		float r1;
+		float rad0;
+		float rad1;
 		shadowArea[i][0] = 0.0f;
 		if (!((shadowMask >> i) & 1))
 			continue;
-		r1 = ((vec4f *)&prims[i * 2 + 1])->w;
-		r0 = ((vec4f *)&prims[i * 2])->w;
-		if (r1 == 0.0f) {
-			float a = r0 * 12.566371f * r0;
-			shadowArea[i][1] = a;
-			shadowArea[i][0] = a + shadowArea[i][0];
+		rad1 = ((vec4f *)&prims[i * 2 + 1])->w;
+		rad0 = ((vec4f *)&prims[i * 2])->w;
+		if (rad1 == 0.0f) {
+			float sphereArea = rad0 * 12.566371f * rad0;
+			shadowArea[i][1] = sphereArea;
+			shadowArea[i][0] = sphereArea + shadowArea[i][0];
 		} else {
-			float a0 = r0 * 6.2831855f * r0;
-			float a1 = r1 * 6.2831855f * r1;
-			float avg = (r0 + r1) * 0.5f;
-			s128 d = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
-			s128 len;
-			float side;
-			shadowArea[i][1] = a0;
-			shadowArea[i][2] = a1;
-			shadowArea[i][0] = a0 + shadowArea[i][0] + a1;
-			qSqrt(mgrsDot(d, d, one));
+			float capArea0 = rad0 * 6.2831855f * rad0;
+			float capArea1 = rad1 * 6.2831855f * rad1;
+			float avgRad = (rad0 + rad1) * 0.5f;
+			s128 axisDelta = vecSub3(prims[i * 2].v, prims[i * 2 + 1].v);
+			s128 axisLen;
+			float cylArea;
+			shadowArea[i][1] = capArea0;
+			shadowArea[i][2] = capArea1;
+			shadowArea[i][0] = capArea0 + shadowArea[i][0] + capArea1;
+			qSqrt(vecDot3(axisDelta, axisDelta, one));
 			qWait();
-			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(len));
-			side = vecXFloat(len) * 3.1415927f;
-			side = (side + side) * avg;
-			shadowArea[i][0] = shadowArea[i][0] + side;
-			shadowArea[i][3] = side;
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(axisLen));
+			cylArea = vecXFloat(axisLen) * 3.1415927f;
+			cylArea = (cylArea + cylArea) * avgRad;
+			shadowArea[i][0] = shadowArea[i][0] + cylArea;
+			shadowArea[i][3] = cylArea;
 		}
 		totalShadowArea += shadowArea[i][0];
 	}
 	one = vecOneFree();
 	for (k = 0; k < numPoints; k++) {
-		vec4 *res = &points[k];
+		vec4 *out = &points[k];
 		vec4 *v0;
 		vec4 *v1;
-		float r0;
-		float r1;
+		float rad0;
+		float rad1;
 		float pickArea = MB_randRange(0.0f, totalShadowArea);
 		for (i = 0; i < shadowCount; i++) {
 			if (pickArea < shadowArea[i][0])
@@ -5567,47 +5465,47 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoints) int MB_GetRandomShadowSurfacePoint
 		}
 		v0 = &prims[i * 2];
 		v1 = &prims[i * 2 + 1];
-		r0 = ((vec4f *)v0)->w;
-		r1 = ((vec4f *)v1)->w;
-		if (r1 == 0.0f) {
-			MB_randSphere(*res, r0, r0);
-			res->v = vecAdd3(res->v, v0->v);
+		rad0 = ((vec4f *)v0)->w;
+		rad1 = ((vec4f *)v1)->w;
+		if (rad1 == 0.0f) {
+			MB_randSphere(*out, rad0, rad0);
+			out->v = vecAdd3(out->v, v0->v);
 			continue;
 		}
 		{
-			float cap0 = shadowArea[i][1];
-			float cap1 = shadowArea[i][2];
-			float pick = MB_randRange(0.0f, shadowArea[i][0]);
+			float capArea0 = shadowArea[i][1];
+			float capArea1 = shadowArea[i][2];
+			float pickShadow = MB_randRange(0.0f, shadowArea[i][0]);
 			vec4 axis;
 			vec4 perp;
 			vec4 side;
 			vec4 center;
-			float t;
-			float rad;
+			float normHeight;
+			float radius;
 			float ang;
-			s128 sc;
-			if (pick < cap0) {
-				MB_randSphere(*res, r0, r0);
-				if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res->v, one)) > 0.0f)
-					res->v = mgrsNeg3(res->v);
-				res->v = vecAdd3(res->v, v0->v);
+			s128 sinCos;
+			if (pickShadow < capArea0) {
+				MB_randSphere(*out, rad0, rad0);
+				if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out->v, one)) > 0.0f)
+					out->v = mgrsNeg3(out->v);
+				out->v = vecAdd3(out->v, v0->v);
 				continue;
 			}
-			pick -= cap0;
-			if (pick < cap1) {
-				MB_randSphere(*res, r1, r1);
-				if (vecXFloat(mgrsDot(vecSub3(v1->v, v0->v), res->v, one)) < 0.0f)
-					res->v = mgrsNeg3(res->v);
-				res->v = vecAdd3(res->v, v1->v);
+			pickShadow -= capArea0;
+			if (pickShadow < capArea1) {
+				MB_randSphere(*out, rad1, rad1);
+				if (vecXFloat(vecDot3(vecSub3(v1->v, v0->v), out->v, one)) < 0.0f)
+					out->v = mgrsNeg3(out->v);
+				out->v = vecAdd3(out->v, v1->v);
 				continue;
 			}
-			t = MB_randRange(0.0f, 1.0f);
+			normHeight = MB_randRange(0.0f, 1.0f);
 			axis.v = vecSub3(v1->v, v0->v);
 			((vec4f *)&axis)->w = 0.0f;
 			{
-				s128 sq = mgrsDot(axis.v, axis.v, one);
-				qInvSqrt(sq);
-				if (vecBits(sq)) {
+				s128 lenSq = vecDot3(axis.v, axis.v, one);
+				qInvSqrt(lenSq);
+				if (vecBits(lenSq)) {
 					qWait();
 					axis.v = qScale3Free(axis.v);
 				} else {
@@ -5615,28 +5513,28 @@ GAME_SECTION(MB_GetRandomShadowSurfacePoints) int MB_GetRandomShadowSurfacePoint
 				}
 			}
 			if (((vec4f *)&axis)->z < 1.0f) {
-				float a = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
-				sc = vecSinCos(vecFromBits(floatBits(a)));
-				perp.v = mgrsRow(vecYFloat(sc), vecXFloat(sc), 0.0f);
+				float perpAngle = FastAddRots(FastArcTan(((vec4f *)&axis)->x, ((vec4f *)&axis)->y), 1.5707964f);
+				sinCos = vecSinCos(vecFromBits(floatBits(perpAngle)));
+				perp.v = vecRowXyz0(vecYFloat(sinCos), vecXFloat(sinCos), 0.0f);
 			} else {
-				perp.v = mgrsRow(1.0f, 0.0f, 0.0f);
+				perp.v = vecRowXyz0(1.0f, 0.0f, 0.0f);
 			}
 			((vec4f *)&perp)->w = 0.0f;
 			VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(side.v) : "j"(perp.v), "j"(axis.v));
 			((vec4f *)&side)->w = 0.0f;
-			center.v = Lerp___dupe3(v0->v, v1->v, t);
+			center.v = Lerp___dupe3(v0->v, v1->v, normHeight);
 			((vec4f *)&center)->w = 1.0f;
-			rad = Lerp___dupe2(r0, r1, t);
+			radius = Lerp___dupe2(rad0, rad1, normHeight);
 			ang = MB_randRot();
-			sc = vecSinCos(vecFromBits(floatBits(ang)));
+			sinCos = vecSinCos(vecFromBits(floatBits(ang)));
 			{
-				s128 c = mgrsRow(vecYFloat(sc) * rad, vecXFloat(sc) * rad, 0.0f);
-				accMulX(perp.v, c);
-				accMaddY(side.v, c);
-				accMaddZ(axis.v, c);
-				res->v = accAddW(c);
+				s128 ringPos = vecRowXyz0(vecYFloat(sinCos) * radius, vecXFloat(sinCos) * radius, 0.0f);
+				accMulX(perp.v, ringPos);
+				accMaddY(side.v, ringPos);
+				accMaddZ(axis.v, ringPos);
+				out->v = accAddW(ringPos);
 			}
-			res->v = vecAdd3(res->v, center.v);
+			out->v = vecAdd3(out->v, center.v);
 		}
 	}
 	return 1;

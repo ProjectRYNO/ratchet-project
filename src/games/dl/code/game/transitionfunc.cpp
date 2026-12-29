@@ -423,13 +423,13 @@ GAME_SECTION(TransitionSpace_DrawMobyPlanet) void TransitionSpace_DrawMobyPlanet
 		s128 dir;
 		s128 xy, zw;
 		int i;
-		s128 r;
+		s128 unitDir;
 		s128 *unit;
 
 		Transition_InitPlanetTex(g_TransitionData_Space.m_pPlanetTex, g_TransitionData_Space.m_PlanetTex0);
 		pos = pMoby->pos.v;
 		/* retail reads the vector it normalizes back through this address, held from here */
-		unit = &r;
+		unit = &unitDir;
 		__asm__("" : "+r"(unit));
 		{
 			int k;
@@ -449,23 +449,23 @@ GAME_SECTION(TransitionSpace_DrawMobyPlanet) void TransitionSpace_DrawMobyPlanet
 			s128 saved[2], sum;
 			int bits, acc, q;
 
-			r = dir;
+			unitDir = dir;
 			tsdpSumAcc(sum, vecProductFree(dir, dir), vecOneFree(), acc);
 			saved[0] = sum;
 			__asm__("vrsqrt Q, $vf0w, %1x" : "=h"(q) : "j"(sum));
 			__asm__("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sum));
 			if (bits) {
-				s128 t;
+				s128 scaled;
 				__asm__("vwaitq" : : );
-				t = *unit;
-				__asm__("vmulq.xyz %0, %0, Q" : "+j"(t), "=h"(q) : "1"(q));
-				*unit = t;
+				scaled = *unit;
+				__asm__("vmulq.xyz %0, %0, Q" : "+j"(scaled), "=h"(q) : "1"(q));
+				*unit = scaled;
 			} else {
 				s128 zero;
 				__asm__("vsub.xyz %0, $vf0, $vf0" : "=j"(zero));
-				r = saved[1] = zero;
+				unitDir = saved[1] = zero;
 			}
-			dir = r;
+			dir = unitDir;
 		}
 		tsdpPairConstQ(xy, 0, 0);
 		tsdpPairConstQ(zw, 0xbf800000, 0);

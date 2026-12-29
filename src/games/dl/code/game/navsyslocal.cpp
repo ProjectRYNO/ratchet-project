@@ -128,32 +128,32 @@ GAME_SECTION(NAVL_ProcessEffectors) int NAVL_ProcessEffectors(vec4 &accumulatedP
 		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(toGoal) : "j"(vecFromBits(0)));
 	rangeSq = reachedGoalRange * reachedGoalRange;
 	for (; nEffectors > 0; nEffectors--, pEffectorList++) {
-		moby *e = *pEffectorList;
-		EffectorVars *ev;
-		s128 d;
+		moby *effector = *pEffectorList;
+		EffectorVars *effVars;
+		s128 toEffector;
 		float distSq;
-		float s;
-		if (!e || e == pIgnoreEffector)
+		float strength;
+		if (!effector || effector == pIgnoreEffector)
 			continue;
-		ev = (EffectorVars *)MB_GetEffectorVars(e);
-		if (!ev)
+		effVars = (EffectorVars *)MB_GetEffectorVars(effector);
+		if (!effVars)
 			continue;
-		d = vecSub3(myPos.v, e->pos.v);
-		distSq = vecDot3Float(d, d, one);
-		if (ev->strength * 32.0f < distSq || distSq <= 0.0f)
+		toEffector = vecSub3(myPos.v, effector->pos.v);
+		distSq = vecDot3Float(toEffector, toEffector, one);
+		if (effVars->strength * 32.0f < distSq || distSq <= 0.0f)
 			continue;
-		s = ev->strength / distSq;
-		if ((ev->type & 1) && (ev->type & 0x10))
-			s = -s;
-		accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(d, s, one));
-		if ((ev->type & 1) && ev->effectorMode == 0 && distSq < ev->strength * ev->strength) {
-			s128 tang = vecCross3(vecCross3(d, toGoal), d);
-			float k = fastAbs(s);
+		strength = effVars->strength / distSq;
+		if ((effVars->type & 1) && (effVars->type & 0x10))
+			strength = -strength;
+		accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(toEffector, strength, one));
+		if ((effVars->type & 1) && effVars->effectorMode == 0 && distSq < effVars->strength * effVars->strength) {
+			s128 tang = vecCross3(vecCross3(toEffector, toGoal), toEffector);
+			float tangentStrength = fastAbs(strength);
 			if (vecDot3Float(tang, toGoal, one) < 0.0f)
-				k = -k * 0.15f;
+				tangentStrength = -tangentStrength * 0.15f;
 			else
-				k = k * 0.15f;
-			accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(tang, k, one));
+				tangentStrength = tangentStrength * 0.15f;
+			accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(tang, tangentStrength, one));
 		}
 	}
 	if (ThreeDCheck) {
@@ -162,19 +162,19 @@ GAME_SECTION(NAVL_ProcessEffectors) int NAVL_ProcessEffectors(vec4 &accumulatedP
 			return 1;
 		accumulatedPush.v = vecAdd3(accumulatedPush.v, vecScaleTo3(toGoal, goalAttractStrength, one));
 	} else {
-		s128 sq;
-		s128 v = toGoal;
-		VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(toGoal));
-		if (vecXFloat(vecToGprFree(sq)) < rangeSq)
+		s128 lenSq;
+		s128 push = toGoal;
+		VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(lenSq) : "j"(toGoal));
+		if (vecXFloat(vecToGprFree(lenSq)) < rangeSq)
 			return 1;
-		qRsqrt(vecFromBits(floatBits(goalAttractStrength)), sq);
-		if (vecBits(sq)) {
+		qRsqrt(vecFromBits(floatBits(goalAttractStrength)), lenSq);
+		if (vecBits(lenSq)) {
 			qWait();
-			v = qScale2(v);
+			push = qScale2(push);
 		} else {
-			VU0_OP("vsub.xy %0, vf0, vf0" : "+j"(v));
+			VU0_OP("vsub.xy %0, vf0, vf0" : "+j"(push));
 		}
-		accumulatedPush.v = vecAdd3(accumulatedPush.v, v);
+		accumulatedPush.v = vecAdd3(accumulatedPush.v, push);
 		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(accumulatedPush.v) : "j"(vecFromBits(0)));
 	}
 	return 0;

@@ -795,7 +795,7 @@ static inline s128 pssColorQuad(int color)
 /* Takes the scroll layers, the timers, the wind and the particle settings of the level's sandstorm over into the globals. */
 GAME_SECTION(PostEffects_SandStorm_Init_Globals) void PostEffects_SandStorm_Init_Globals()
 {
-	float r;
+	float zoom;
 	int iLayer, iSubLayer, iCorner;
 
 	for (iLayer = 0; iLayer < 2; iLayer++) {
@@ -808,9 +808,9 @@ GAME_SECTION(PostEffects_SandStorm_Init_Globals) void PostEffects_SandStorm_Init
 		for (iSubLayer = 0; iSubLayer < 2; iSubLayer++) {
 			PE_sandStormScroll[iLayer][iSubLayer].s = pssRandUnit();
 			PE_sandStormScroll[iLayer][iSubLayer].t = pssRandUnit();
-			r = pssRandUnit();
-			PE_fSandStormZoom[iLayer] = r;
-			PE_fSandStormLastZoom[iLayer] = r;
+			zoom = pssRandUnit();
+			PE_fSandStormZoom[iLayer] = zoom;
+			PE_fSandStormLastZoom[iLayer] = zoom;
 		}
 	}
 	PE_fSandStormTexRoll[0] = pssRandUnit();

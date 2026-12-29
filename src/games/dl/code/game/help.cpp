@@ -224,15 +224,15 @@ GAME_SECTION(Help_Update) void Help_Update()
 			if (bootSettings.HelpVoiceOn) {
 				unsigned short vag = HelpMsgs[Help.message_index].vag;
 				if ((short)vag != -1 && (HelpMsgs[Help.message_index].id != 0x3337 || *bootSettings.FirstPersonModeOn)) {
-					int id = vag & 0x7fff;
+					int streamId = vag & 0x7fff;
 					unsigned int flag = ((unsigned int)vag << 16) >> 31;
 					void *pMoby = HelpQueue.queue[index].pMoby;
 					int available;
 					int size;
 
-					StreamSys.GetLocs(id, 2, &available, &size, 0);
+					StreamSys.GetLocs(streamId, 2, &available, &size, 0);
 					if (available) {
-						Help.streamHandle = StreamSys.Play(id, 2, (MobyInstance *)pMoby, flag);
+						Help.streamHandle = StreamSys.Play(streamId, 2, (MobyInstance *)pMoby, flag);
 						if ((int)Help.streamHandle != -1 && pMoby) {
 							StreamSys.SetMinMaxVolume(Help.streamHandle, HelpQueue.queue[index].min_volume, HelpQueue.queue[index].max_volume);
 							StreamSys.SetMinMaxRange(Help.streamHandle, HelpQueue.queue[index].min_range, HelpQueue.queue[index].max_range);

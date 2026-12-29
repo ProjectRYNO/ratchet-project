@@ -206,7 +206,7 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 {
 	int name_buffer[5];
 	char path[0x40];
-	int t;
+	int totalSize;
 
 	if (g_memcard.sync != 0) {
 		g_memcard.sync = sceMcSync(1, &g_memcard.cmd, &g_memcard.res) == 0;
@@ -465,10 +465,10 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 					}
 					break;
 				case 3: {
-						int *ptr;
-						ptr = (int *)MemSlotsUpperView.moby_joint_cache;
+						int *saveWad;
+						saveWad = (int *)MemSlotsUpperView.moby_joint_cache;
 						Fs::Sync(1);
-						Fs::Load(0, (int)ptr, g_wadMisc.misc.savegame.offset + g_wadMisc.misc.sector, g_wadMisc.misc.savegame.length, 0, 0, 0);
+						Fs::Load(0, (int)saveWad, g_wadMisc.misc.savegame.offset + g_wadMisc.misc.sector, g_wadMisc.misc.savegame.length, 0, 0, 0);
 						g_memcard.substage = 4;
 						g_memcard.sync = 0;
 						break;
@@ -493,17 +493,17 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 					break;
 				case 6: case 10: case 14: case 18: case 22: case 27:
 					if (g_memcard.res >= 0) {
-						int *ptr = (int *)MemSlotsUpperView.moby_joint_cache;
+						int *saveWad = (int *)MemSlotsUpperView.moby_joint_cache;
 						if (g_memcard.file < 0) g_memcard.file = g_memcard.res;
 						switch (g_memcard.substage) {
 							case 6:
 								g_memcard.size = 0x3C4;
-								g_memcard.addr = (char *)ptr + ptr[0];
+								g_memcard.addr = (char *)saveWad + saveWad[0];
 								g_memcard.savesize++;
 								break;
 							case 10:
-								g_memcard.size = ptr[3];
-								g_memcard.addr = (char *)ptr + ptr[2];
+								g_memcard.size = saveWad[3];
+								g_memcard.addr = (char *)saveWad + saveWad[2];
 								g_memcard.savesize += (g_memcard.size + 0x3FF) >> 10;
 								break;
 							case 27:
@@ -528,7 +528,7 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 									int n = memcard_GetDataSize(mc_gamedata);
 									n += memcard_GetDataSize(mc_leveldata) * 15;
 									g_memcard.size = n + 8;
-									g_memcard.addr = (char *)ptr + ptr[4];
+									g_memcard.addr = (char *)saveWad + saveWad[4];
 									g_memcard.savesize += (g_memcard.size + 0x3FF) >> 10;
 									break;
 								}
@@ -930,20 +930,20 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 			}
 			break;
 		case 17: {
-				int *ptr;
-				ptr = (int *)MemSlotsUpperView.moby_joint_cache;
+				int *saveWad;
+				saveWad = (int *)MemSlotsUpperView.moby_joint_cache;
 				Fs::Sync(1);
-				Fs::Load(0, (int)ptr, g_wadMisc.misc.savegame.offset + g_wadMisc.misc.sector, g_wadMisc.misc.savegame.length, 0, 0, 0);
+				Fs::Load(0, (int)saveWad, g_wadMisc.misc.savegame.offset + g_wadMisc.misc.sector, g_wadMisc.misc.savegame.length, 0, 0, 0);
 				g_memcard.substage = 0x12;
 				g_memcard.sync = 0;
 				break;
 			}
 		case 18:
 			if (Music.loading == 0) {
-				int *ptr;
-				ptr = (int *)MemSlotsUpperView.moby_joint_cache;
+				int *saveWad;
+				saveWad = (int *)MemSlotsUpperView.moby_joint_cache;
 				g_memcard.substage = 0x13;
-				g_memcard.addr = (char *)ptr + ptr[4];
+				g_memcard.addr = (char *)saveWad + saveWad[4];
 			}
 			g_memcard.sync = 0;
 			break;
@@ -974,9 +974,9 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 				case 1:
 					if (g_memcard.res >= 0) {
 						g_memcard.file = g_memcard.res;
-						t = memcard_GetDataSize(mc_gamedata);
-						t += memcard_GetDataSize(mc_leveldata) * 15;
-						g_memcard.size = t + 8;
+						totalSize = memcard_GetDataSize(mc_gamedata);
+						totalSize += memcard_GetDataSize(mc_leveldata) * 15;
+						g_memcard.size = totalSize + 8;
 						if (sceMcWrite(g_memcard.file, g_memcard.addr, g_memcard.size) == 0) g_memcard.substage = 2;
 					} else {
 						g_memcard.err = 0x2B;
@@ -1155,12 +1155,12 @@ GAME_SECTION(memcard_Update) void memcard_Update()
 			g_memcard.substage = 0;
 			g_memcard.memcards[g_memcard.slot].RC1and2_weapons_checked = 1;
 		case 25: {
-				int q = g_memcard.substage / 5;
-				int m = g_memcard.substage % 5;
-				switch (q) {
-					case 0: sprintf((char *)name_buffer, mcRC3SaveUS, m); break;
-					case 1: sprintf((char *)name_buffer, mcRC3SaveEU, m); break;
-					case 2: sprintf((char *)name_buffer, mcRC3SaveJP, m); break;
+				int region = g_memcard.substage / 5;
+				int saveNumber = g_memcard.substage % 5;
+				switch (region) {
+					case 0: sprintf((char *)name_buffer, mcRC3SaveUS, saveNumber); break;
+					case 1: sprintf((char *)name_buffer, mcRC3SaveEU, saveNumber); break;
+					case 2: sprintf((char *)name_buffer, mcRC3SaveJP, saveNumber); break;
 					case 3: *(unsigned char *)name_buffer = 0; break;
 				}
 				if (*(unsigned char *)name_buffer == 0) {

@@ -179,9 +179,9 @@ GAME_SECTION(ProcessPadInput) void ProcessPadInput(PAD &pad, unsigned char *rdat
 	vec4 v;
 	int i, n, j, ival, b;
 	float mag, angle;
-	unsigned char c, r;
-	int q;
-	int b2;
+	unsigned char repeatCount, repeatSpeed;
+	int back;
+	int heldBits;
 
 	pad.bits_Lagged[pad.lagIndex] = ((rdata[2] << 8) | rdata[3]) ^ 0xffff;
 	pad.digitalBits_Lagged[pad.lagIndex] = pad.bits_Lagged[pad.lagIndex];
@@ -304,8 +304,8 @@ GAME_SECTION(ProcessPadInput) void ProcessPadInput(PAD &pad, unsigned char *rdat
 	pad.analogMagRing[pad.ringIndex] = mag;
 	pad.analogAngRing[pad.ringIndex] = angle;
 	if (mag > 0.9f) {
-		for (q = 1; q < 4; q++) {
-			j = (pad.ringIndex - q + 30) % 30;
+		for (back = 1; back < 4; back++) {
+			j = (pad.ringIndex - back + 30) % 30;
 			if (pad.analogMagRing[j] > 0.9f) {
 				break;
 			}
@@ -328,14 +328,14 @@ GAME_SECTION(ProcessPadInput) void ProcessPadInput(PAD &pad, unsigned char *rdat
 		pad.ringIndex = (pad.ringIndex + 1) % 30;
 		pad.ringValidSize = pad.ringValidSize + 1 > 30 ? 30 : pad.ringValidSize + 1;
 	}
-	r = pad.repeatSpeed;
-	if (r) {
-		b2 = pad.bits;
-		if (b2 != 0 && b2 == pad.bitsPrev) {
-			c = --pad.repeatCounter;
-			if (c == 0 || c == 0xff) {
-				pad.repeatCounter = r;
-				pad.bitsOn = b2;
+	repeatSpeed = pad.repeatSpeed;
+	if (repeatSpeed) {
+		heldBits = pad.bits;
+		if (heldBits != 0 && heldBits == pad.bitsPrev) {
+			repeatCount = --pad.repeatCounter;
+			if (repeatCount == 0 || repeatCount == 0xff) {
+				pad.repeatCounter = repeatSpeed;
+				pad.bitsOn = heldBits;
 			}
 		} else {
 			pad.repeatCounter = pad.repeatDelay;

@@ -1146,7 +1146,7 @@ void wad_GetLevelHeaders(int, char *) __asm__("wad_GetLevelHeaders");
 /* Not byte-exact yet: 335 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(Transition_Pre) bool Transition_Pre()
 {
-	int lvl;
+	int newLevel;
 	int i;
 	int type;
 	int reserve;
@@ -1169,11 +1169,11 @@ GAME_SECTION(Transition_Pre) bool Transition_Pre()
 			pendingGameMode = -2;
 			g_SpaceScene = 0;
 		}
-		lvl = g_newlevelnum;
-		if ((unsigned int)(lvl - 1) < 0x27) {
+		newLevel = g_newlevelnum;
+		if ((unsigned int)(newLevel - 1) < 0x27) {
 			int oldLevel = Level;
 			int tex;
-			Level = lvl;
+			Level = newLevel;
 			InitMemSlots();
 			Level = oldLevel;
 			ArmorLoad.armor_ram_base = (int *)MemSlots.perm_armor;
@@ -1232,14 +1232,14 @@ GAME_SECTION(Transition_Pre) bool Transition_Pre()
 	g_SpaceScene = 0;
 	{
 		int from = Level;
-		int to = g_newlevelnum;
+		int toLevel = g_newlevelnum;
 		g_LevelTransitions_LevelFrom = from;
-		g_LevelTransitions_LevelTo = to;
+		g_LevelTransitions_LevelTo = toLevel;
 		pLookup = TransitionLookups;
 		for (i = 0; i < 0x66; i++, pLookup++) {
-			if (pLookup->levelFrom == -1 && pLookup->levelTo == to)
+			if (pLookup->levelFrom == -1 && pLookup->levelTo == toLevel)
 				break;
-			if (pLookup->levelFrom == from && (pLookup->levelTo == -1 || pLookup->levelTo == to))
+			if (pLookup->levelFrom == from && (pLookup->levelTo == -1 || pLookup->levelTo == toLevel))
 				break;
 		}
 	}
@@ -1284,10 +1284,10 @@ GAME_SECTION(Transition_Pre) bool Transition_Pre()
 	VC.fogFarIntensity = 128.0f;
 	SetBackgroundColor(0, 0, 0);
 	{
-		s128 g = g_TransitionGroundGravity.v;
+		s128 gravity = g_TransitionGroundGravity.v;
 		GameCamera[0].camHeroData.groundGravity.v = 0;
-		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(g) : "j"(vecFromBits(0xbf800000)));
-		GameCamera[0].camHeroData.groundGravity.v = g;
+		VU0_OP("vaddx.z %0, vf0, %1x" : "+j"(gravity) : "j"(vecFromBits(0xbf800000)));
+		GameCamera[0].camHeroData.groundGravity.v = gravity;
 	}
 	reserve = 0;
 	if (g_newlevelnum == 0 || (g_gameType == 1 && g_newlevelnum != -1))

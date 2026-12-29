@@ -1577,19 +1577,19 @@ GAME_SECTION(UpdatePart_089) void UpdatePart_089(part *pPart_)
 		DeletePart(pPart_);
 		return;
 	} else if (pVar->jointIdx >= 0) {
-		mtx4 mat;
+		mtx4 jointMtx;
 		s128 ofs;
-		s128 p;
-		GetMobyJointMatrix(pMoby, pVar->jointIdx, mat);
+		s128 worldPos;
+		GetMobyJointMatrix(pMoby, pVar->jointIdx, jointMtx);
 		ofs = pVar->posOfs.v;
-		accMulX(mat.m_v0.v, ofs);
-		accMaddY(mat.m_v1.v, ofs);
-		accMaddZ(mat.m_v2.v, ofs);
-		p = accAddW(ofs);
-		p = vecAdd3(p, mat.m_v3.v);
-		pPart->pos = p;
-		p = vecCopyWFree(p, vecFromBits(0));
-		pPart->pos = p;
+		accMulX(jointMtx.m_v0.v, ofs);
+		accMaddY(jointMtx.m_v1.v, ofs);
+		accMaddZ(jointMtx.m_v2.v, ofs);
+		worldPos = accAddW(ofs);
+		worldPos = vecAdd3(worldPos, jointMtx.m_v3.v);
+		pPart->pos = worldPos;
+		worldPos = vecCopyWFree(worldPos, vecFromBits(0));
+		pPart->pos = worldPos;
 	} else {
 		s128 mpos = pMoby->pos.v;
 		s128 ofs;

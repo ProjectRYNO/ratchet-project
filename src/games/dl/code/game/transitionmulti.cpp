@@ -882,7 +882,7 @@ GAME_SECTION(TransitionMP_DrawWeaponsAndVehicleIcons) void TransitionMP_DrawWeap
 	float stepX;
 	float stepY;
 	float y;
-	float x0;
+	float vehicleX;
 	int weaponTex[8];
 	int vehicleTex[4];
 	bool weaponOn[8];
@@ -926,11 +926,11 @@ GAME_SECTION(TransitionMP_DrawWeaponsAndVehicleIcons) void TransitionMP_DrawWeap
 	vehicleOn[2] = g_LocalGameOptions.gameFlags[1] > 0;
 	vehicleOn[3] = g_LocalGameOptions.gameFlags[3] > 0;
 	y = incY * 5.75f;
-	x0 = incX * 4.75f;
-	FontPrintScaled(x0, y, 0x80808080, g_TransitionData_Multiplayer.m_sVehiclesLbl, -1, D_221048);
+	vehicleX = incX * 4.75f;
+	FontPrintScaled(vehicleX, y, 0x80808080, g_TransitionData_Multiplayer.m_sVehiclesLbl, -1, D_221048);
 	y += iconH;
 	for (row = 0; row < 2; row++) {
-		float x = x0 + gapX;
+		float x = vehicleX + gapX;
 		float rowY = y + (float)row * stepY;
 		for (col = 0; col < 2; col++) {
 			if (vehicleOn[row * 2 + col])

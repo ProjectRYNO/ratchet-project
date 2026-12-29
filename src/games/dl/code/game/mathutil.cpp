@@ -11,9 +11,9 @@ float Lerp___dupe2(float, float, float) __asm__("Lerp___dupe2");
 /* v.xyz scaled to length len, or zeroed when v has no length. */
 static inline s128 slScaleTo(s128 v, float len, s128 one)
 {
-	s128 sq = vecDot3(v, v, one);
-	qRsqrt(vecFromBits(floatBits(len)), sq);
-	if (vecBits(sq)) {
+	s128 lenSq = vecDot3(v, v, one);
+	qRsqrt(vecFromBits(floatBits(len)), lenSq);
+	if (vecBits(lenSq)) {
 		qWait();
 		v = qScale3Free(v);
 	} else {
@@ -30,10 +30,10 @@ GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float 
 	s128 to = vTo.v;
 	s128 one = vecOneFree();
 	s128 perp;
-	s128 sq;
-	s128 sc;
-	s128 q;
-	s128 t;
+	s128 lenSq;
+	s128 sinCos;
+	s128 quat;
+	s128 rotated;
 	s128 res;
 	float fDot;
 	float fFromLen;
@@ -42,9 +42,9 @@ GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float 
 	float fRot;
 
 	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(perp) : "j"(from), "j"(to));
-	sq = vecDot3(perp, perp, one);
-	qInvSqrt(sq);
-	if (vecBits(sq)) {
+	lenSq = vecDot3(perp, perp, one);
+	qInvSqrt(lenSq);
+	if (vecBits(lenSq)) {
 		qWait();
 		perp = qScale3Free(perp);
 	} else {
@@ -78,13 +78,13 @@ GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float 
 	} else {
 		fRot = fAngle * fInterp;
 	}
-	sc = vecSinCos(vecFromBits(floatBits(fRot * 0.5f)));
-	q = perp;
-	VU0_OP("vmulx.xyz %0, %0, %1x\n\tvmuly.w %0, vf0, %1y" : "+j"(q) : "j"(sc));
-	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(vecFromBitsFree(0x3fb504f3)));
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %2, %1w\n\tvopmsub.xyz %0, %2, %1" : "=&j"(t) : "j"(q), "j"(from));
+	sinCos = vecSinCos(vecFromBits(floatBits(fRot * 0.5f)));
+	quat = perp;
+	VU0_OP("vmulx.xyz %0, %0, %1x\n\tvmuly.w %0, vf0, %1y" : "+j"(quat) : "j"(sinCos));
+	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(quat) : "j"(vecFromBitsFree(0x3fb504f3)));
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %2, %1w\n\tvopmsub.xyz %0, %2, %1" : "=&j"(rotated) : "j"(quat), "j"(from));
 	res = from;
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %0, vf0w\n\tvopmsub.xyz %0, %2, %1" : "+j"(res) : "j"(q), "j"(t));
+	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %0, vf0w\n\tvopmsub.xyz %0, %2, %1" : "+j"(res) : "j"(quat), "j"(rotated));
 	if (!bClamp || bNormalized)
 		return res;
 	return slScaleTo(res, Lerp___dupe2(fFromLen, fToLen, fInterp), one);

@@ -90,17 +90,17 @@ static inline s128 frozenRotate(s128 v, s128 q)
 GAME_SECTION(FXS_DrawFrozen) void FXS_DrawFrozen(moby *pMoby)
 {
 	vec4 points[32];
-	mtx4 mtx;
-	float r = pMoby->bSphere.rad * 0.0009765625f;
-	int num = (int)(r * 4.18877983f * r * r * 0.3f);
+	mtx4 mat;
+	float rad = pMoby->bSphere.rad * 0.0009765625f;
+	int numFreezeEffects = (int)(rad * 4.18877983f * rad * rad * 0.3f);
 	int i;
 
-	if (num > 32)
-		num = 32;
-	if (num <= 0)
-		num = 1;
+	if (numFreezeEffects > 32)
+		numFreezeEffects = 32;
+	if (numFreezeEffects <= 0)
+		numFreezeEffects = 1;
 	srand((unsigned int)pMoby);
-	if (MB_GetRandomShadowSurfacePoints(pMoby, points, num, -1)) {
+	if (MB_GetRandomShadowSurfacePoints(pMoby, points, numFreezeEffects, -1)) {
 		s128 zero;
 		s128 one = vecOneFree();
 		SetTexture(&FXRegStripXYZ, 0x3c);
@@ -111,37 +111,37 @@ GAME_SECTION(FXS_DrawFrozen) void FXS_DrawFrozen(moby *pMoby)
 		D_221274[3] = 0x30ffb0b0;
 		FastMemCopy(D_221278, D_3D0030 + 0x60, 0x20);
 		VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(zero));
-		for (i = 0; i < num; i++) {
+		for (i = 0; i < numFreezeEffects; i++) {
 			float scale = MB_randRange(0.2f, 0.3f);
-			s128 sc = vecSinCos(vecFromBits(floatBits(MB_randRot() * 0.5f)));
-			s128 q = Camera.uMtx.m_v0.v;
-			s128 sq;
+			s128 sinCos = vecSinCos(vecFromBits(floatBits(MB_randRot() * 0.5f)));
+			s128 quat = Camera.uMtx.m_v0.v;
+			s128 lenSq;
 			s128 ofs;
-			s128 s = vecFromBits(floatBits(scale));
+			s128 scaleV = vecFromBits(floatBits(scale));
 			int j;
-			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(q) : "j"(sc));
-			VU0_OP("vsuby.w %0, %1, %2y" : "+j"(q) : "j"(zero), "j"(sc));
-			VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(vecFromBitsFree(0x3fb504f3)));
-			mtx.m_v0.v = frozenRotate(Camera.uMtx.m_v0.v, q);
-			mtx.m_v1.v = vecScale3(frozenRotate(Camera.uMtx.m_v1.v, q), s);
-			mtx.m_v2.v = vecScale3(frozenRotate(Camera.uMtx.m_v2.v, q), s);
-			ofs = mtx.m_v0.v;
-			VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(sq) : "j"(ofs), "j"(one));
-			qRsqrt(vecFromBits(floatBits(-0.1f)), sq);
-			if (vecBits(sq)) {
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(quat) : "j"(sinCos));
+			VU0_OP("vsuby.w %0, %1, %2y" : "+j"(quat) : "j"(zero), "j"(sinCos));
+			VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(quat) : "j"(vecFromBitsFree(0x3fb504f3)));
+			mat.m_v0.v = frozenRotate(Camera.uMtx.m_v0.v, quat);
+			mat.m_v1.v = vecScale3(frozenRotate(Camera.uMtx.m_v1.v, quat), scaleV);
+			mat.m_v2.v = vecScale3(frozenRotate(Camera.uMtx.m_v2.v, quat), scaleV);
+			ofs = mat.m_v0.v;
+			VU0_OP("vmul.xyzw %0, %1, %1\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %2, %0z" : "=&j"(lenSq) : "j"(ofs), "j"(one));
+			qRsqrt(vecFromBits(floatBits(-0.1f)), lenSq);
+			if (vecBits(lenSq)) {
 				qWait();
 				ofs = qScale3Free(ofs);
 			} else {
 				ofs = vecZero3Free();
 			}
-			mtx.m_v3.v = vecAdd3(ofs, points[i].v);
-			((vec4f *)&mtx.m_v3)->w = 1.0f;
+			mat.m_v3.v = vecAdd3(ofs, points[i].v);
+			((vec4f *)&mat.m_v3)->w = 1.0f;
 			for (j = 0; j < 4; j++) {
-				s128 c = D_3CFFF0[j];
-				accMulX(mtx.m_v0.v, c);
-				accMaddY(mtx.m_v1.v, c);
-				accMaddZ(mtx.m_v2.v, c);
-				FXRegStripXYZ[j] = accMaddW(mtx.m_v3.v, c);
+				s128 corner = D_3CFFF0[j];
+				accMulX(mat.m_v0.v, corner);
+				accMaddY(mat.m_v1.v, corner);
+				accMaddZ(mat.m_v2.v, corner);
+				FXRegStripXYZ[j] = accMaddW(mat.m_v3.v, corner);
 			}
 			DrawQuad___dupe3(&FXRegStripXYZ, 1);
 		}
@@ -206,12 +206,6 @@ PartInstance *SpawnPart_127(vec4 &pos, vec4 &vel, int frames, int rotSp, int sta
 extern MathUtilities MU __asm__("D_222010");
 void ShadowVolume_Electric(void *self, moby *pMoby, vec4 kickVel, int primMask, int color, int lifetimeMin, int lifetimeMax, float intensity) __asm__("ShadowVolume_Electric");
 
-static inline s128 sveSetW1(s128 v)
-{
-	VU0_OP("vmove.w %0, vf0" : "+j"(v));
-	return v;
-}
-
 /* Random spark velocity: a small random direction plus the kick, nudged upward. */
 static inline s128 sveVel(vec4 &kickVel)
 {
@@ -234,36 +228,36 @@ GAME_SECTION(ShadowVolume_Electric) void ShadowVolume_Electric(void *self, moby 
 	vec4 vel;
 	PartInstance *pPart;
 	int rgb = color & 0xffffff;
-	int n;
+	int numPrims;
 	int life;
 	int rotSp;
 	int tex;
 
-	n = GetMobyShadowVolumes(pMoby, 0);
-	if (n != 0) {
+	numPrims = GetMobyShadowVolumes(pMoby, 0);
+	if (numPrims != 0) {
 		vec4 *prims = (vec4 *)0x70000000;
-		for (; n > 0; n--, prims += 2) {
+		for (; numPrims > 0; numPrims--, prims += 2) {
 			if (intensity < 1.0f && !(MB_randRange(0.0f, 1.0f) < intensity))
 				continue;
 			if (((vec4f *)&prims[1])->w == 0.0f) {
-				partPos.v = sveSetW1(prims[0].v);
+				partPos.v = vecSetW1Free(prims[0].v);
 				MB_randSphere(outRad, 0.0f, ((vec4f *)&prims[0])->w);
 				partPos.v = vecAdd3(partPos.v, outRad.v);
 			} else {
-				s128 b = sveSetW1(prims[1].v);
-				s128 p = prims[0].v;
-				float f = MB_randRange(0.0f, 1.0f);
-				float r = ((vec4f *)&prims[0])->w * 0.4f;
-				float jx, jy, jz;
-				p = sveSetW1(p);
-				VU0_OP("vaddax.xyz ACC, %0, vf0x\n\tvmsubax.xyz ACC, %0, %1x\n\tvmaddx.xyz %0, %2, %1x" : "+j"(p) : "j"(vecFromBits(floatBits(f))), "j"(b));
-				partPos.v = p;
-				jx = MB_randRange(-r, r);
-				jy = MB_randRange(-r, r);
-				jz = MB_randRange(-r, r);
+				s128 segEnd = vecSetW1Free(prims[1].v);
+				s128 segPos = prims[0].v;
+				float along = MB_randRange(0.0f, 1.0f);
+				float jitter = ((vec4f *)&prims[0])->w * 0.4f;
+				float jitterX, jitterY, jitterZ;
+				segPos = vecSetW1Free(segPos);
+				VU0_OP("vaddax.xyz ACC, %0, vf0x\n\tvmsubax.xyz ACC, %0, %1x\n\tvmaddx.xyz %0, %2, %1x" : "+j"(segPos) : "j"(vecFromBits(floatBits(along))), "j"(segEnd));
+				partPos.v = segPos;
+				jitterX = MB_randRange(-jitter, jitter);
+				jitterY = MB_randRange(-jitter, jitter);
+				jitterZ = MB_randRange(-jitter, jitter);
 				{
-					s128 xy = wordsMergeLowNew(floatBits(jy), floatBits(jx));
-					s128 zw = wordsMergeLowNew(0, floatBits(jz));
+					s128 xy = wordsMergeLowNew(floatBits(jitterY), floatBits(jitterX));
+					s128 zw = wordsMergeLowNew(0, floatBits(jitterZ));
 					partPos.v = vecAdd3(partPos.v, vecFromBits(wordsJoinLow(zw, xy)));
 				}
 			}
@@ -288,10 +282,10 @@ GAME_SECTION(ShadowVolume_Electric) void ShadowVolume_Electric(void *self, moby 
 				__asm__ volatile("nop\n\tnop\n\tnop\n\tnop" : : "r"(delay));
 			} while (delay != -1);
 		}
-		n = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
-		if (n == 0)
+		numPrims = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
+		if (numPrims == 0)
 			return;
-		for (i = 0; i < n; i++) {
+		for (i = 0; i < numPrims; i++) {
 			if (intensity < 1.0f && !(MB_randRange(0.0f, 1.0f) < intensity))
 				continue;
 			vel.v = sveVel(kickVel);

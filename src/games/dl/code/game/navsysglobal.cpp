@@ -994,31 +994,31 @@ GAME_SECTION(navg_FindBestInterClusterPath) void navg_FindBestInterClusterPath(n
 			continue;
 		if (source == cp->exitNode) {
 			if (destination == cp->entryNode) {
-				int d = cp->dist;
-				if (d > 0xffff)
-					d = 0xffff;
-				if (d < shortestDist && (cp->traversalFlags & traversalFlags) == cp->traversalFlags) {
+				int dist = cp->dist;
+				if (dist > 0xffff)
+					dist = 0xffff;
+				if (dist < shortestDist && (cp->traversalFlags & traversalFlags) == cp->traversalFlags) {
 					bestPath = cp->nextNode;
 					bestEdge = cp->nextEdge;
-					shortestDist = d;
+					shortestDist = dist;
 				}
 			} else {
 				navg_pathList *pl = navgIntraPaths((navg_cluster *)(dstNode->cluster * 12 + (int)g_navSys->clusterArray), cp->entryNode, destination);
 				navg_path *p = &((navg_path *)g_navSys->pathArray2)[pl->firstPath];
 				navg_path *pEnd = p + pl->numPaths;
 				for (; p < pEnd; p++) {
-					int d;
-					int fl;
+					int dist;
+					int flags;
 					if (p->nextNode == 0xffff)
 						continue;
-					d = cp->dist + p->dist;
-					if (d > 0xffff)
-						d = 0xffff;
-					fl = cp->traversalFlags | p->traversalFlags;
-					if (d < shortestDist && (fl & traversalFlags) == fl) {
+					dist = cp->dist + p->dist;
+					if (dist > 0xffff)
+						dist = 0xffff;
+					flags = cp->traversalFlags | p->traversalFlags;
+					if (dist < shortestDist && (flags & traversalFlags) == flags) {
 						bestPath = cp->nextNode;
 						bestEdge = cp->nextEdge;
-						shortestDist = d;
+						shortestDist = dist;
 					}
 				}
 			}
@@ -1030,33 +1030,33 @@ GAME_SECTION(navg_FindBestInterClusterPath) void navg_FindBestInterClusterPath(n
 				if (p1->nextNode == 0xffff)
 					continue;
 				if (destination == cp->entryNode) {
-					int d = p1->dist + cp->dist;
-					int fl;
-					if (d > 0xffff)
-						d = 0xffff;
-					fl = p1->traversalFlags | cp->traversalFlags;
-					if (d < shortestDist && (fl & traversalFlags) == fl) {
+					int dist = p1->dist + cp->dist;
+					int flags;
+					if (dist > 0xffff)
+						dist = 0xffff;
+					flags = p1->traversalFlags | cp->traversalFlags;
+					if (dist < shortestDist && (flags & traversalFlags) == flags) {
 						bestPath = p1->nextNode;
 						bestEdge = p1->nextEdge;
-						shortestDist = d;
+						shortestDist = dist;
 					}
 				} else {
 					navg_pathList *pl2 = navgIntraPaths((navg_cluster *)(dstNode->cluster * 12 + (int)g_navSys->clusterArray), cp->entryNode, destination);
 					navg_path *p2 = &((navg_path *)g_navSys->pathArray2)[pl2->firstPath];
 					navg_path *p2End = p2 + pl2->numPaths;
 					for (; p2 < p2End; p2++) {
-						int d;
-						int fl;
+						int dist;
+						int flags;
 						if (p2->nextNode == 0xffff)
 							continue;
-						d = p1->dist + cp->dist + p2->dist;
-						if (d > 0xffff)
-							d = 0xffff;
-						fl = p1->traversalFlags | cp->traversalFlags | p2->traversalFlags;
-						if (d < shortestDist && (fl & traversalFlags) == fl) {
+						dist = p1->dist + cp->dist + p2->dist;
+						if (dist > 0xffff)
+							dist = 0xffff;
+						flags = p1->traversalFlags | cp->traversalFlags | p2->traversalFlags;
+						if (dist < shortestDist && (flags & traversalFlags) == flags) {
 							bestPath = p1->nextNode;
 							bestEdge = p1->nextEdge;
-							shortestDist = d;
+							shortestDist = dist;
 						}
 					}
 				}
@@ -1265,39 +1265,39 @@ static inline float vecDistSq3(s128 a, s128 b, s128 one)
 GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myPos)
 {
 	unsigned short curNode;
-	vec4 &wp = navVars->location;
+	vec4 &waypoint = navVars->location;
 
 	if (g_navSys == 0) {
 		navVars->waypointPos = myPos;
 		return 1;
 	}
 	if (NAVG_NodeGetType(navVars->nextNode) == 5 && navVars->pathCurIndex < 0) {
-		Path *p = Paths[NAVG_NodeGet3DSpline(navVars->nextNode)];
+		Path *spline = Paths[NAVG_NodeGet3DSpline(navVars->nextNode)];
 		s128 one = vecOneFree();
 		s128 pos = myPos.v;
-		if (vecDistSq3(pos, p->nodes[0].v, one) < vecDistSq3(pos, p->nodes[p->nNodes - 1].v, one))
+		if (vecDistSq3(pos, spline->nodes[0].v, one) < vecDistSq3(pos, spline->nodes[spline->nNodes - 1].v, one))
 			navVars->pathCurIndex = 0;
 		else
-			navVars->pathCurIndex = p->nNodes - 1;
+			navVars->pathCurIndex = spline->nNodes - 1;
 		curNode = navVars->nextNode;
 	} else {
-		curNode = NAVG_WpGetNode(wp);
+		curNode = NAVG_WpGetNode(waypoint);
 	}
 	if (navVars->pathCurIndex >= 0) {
-		Path *p;
+		Path *spline;
 		s128 one;
-		int cur;
+		int curIndex;
 		if (NAVG_NodeGet3DSpline(curNode) < 0)
 			goto reset;
 		one = vecOneFree();
-		p = Paths[NAVG_NodeGet3DSpline(curNode)];
-		NAVG_WpSet(wp, myPos, curNode);
+		spline = Paths[NAVG_NodeGet3DSpline(curNode)];
+		NAVG_WpSet(waypoint, myPos, curNode);
 		if (curNode != navVars->nextNode) {
 			vec4 center;
 			short oldDest = navVars->pathDestIndex;
 			NAVG_NodeGetCenter(navVars->nextNode, center);
-			if (vecDistSq3(center.v, p->nodes[p->nNodes - 1].v, one) < vecDistSq3(center.v, p->nodes[0].v, one))
-				navVars->pathDestIndex = p->nNodes - 1;
+			if (vecDistSq3(center.v, spline->nodes[spline->nNodes - 1].v, one) < vecDistSq3(center.v, spline->nodes[0].v, one))
+				navVars->pathDestIndex = spline->nNodes - 1;
 			else
 				navVars->pathDestIndex = 0;
 			if (oldDest >= 0 && oldDest != navVars->pathDestIndex) {
@@ -1308,15 +1308,15 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 				} else {
 					navVars->pathCurIndex = -1;
 					navVars->pathDestIndex = -1;
-					NAVG_WpSet(wp, myPos, navVars->nextNode);
+					NAVG_WpSet(waypoint, myPos, navVars->nextNode);
 				}
 			}
 		}
-		cur = navVars->pathCurIndex;
-		if (vecDistSq3(p->nodes[cur].v, myPos.v, one) < navVars->toleranceSqr) {
-			if (navVars->pathDestIndex < cur)
+		curIndex = navVars->pathCurIndex;
+		if (vecDistSq3(spline->nodes[curIndex].v, myPos.v, one) < navVars->toleranceSqr) {
+			if (navVars->pathDestIndex < curIndex)
 				navVars->pathCurIndex--;
-			else if (cur < navVars->pathDestIndex)
+			else if (curIndex < navVars->pathDestIndex)
 				navVars->pathCurIndex++;
 			else
 				goto reset;
@@ -1325,11 +1325,11 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 	reset:
 		navVars->pathCurIndex = -1;
 		navVars->pathDestIndex = -1;
-		NAVG_WpSet(wp, myPos, navVars->nextNode);
+		NAVG_WpSet(waypoint, myPos, navVars->nextNode);
 		return 1;
 	}
 	if (curNode == 0xffff || navVars->nextNode == 0xffff || navVars->edge == 0xffff) {
-		NAVG_WpMovePos(wp, myPos);
+		NAVG_WpMovePos(waypoint, myPos);
 		return 1;
 	}
 	{
@@ -1339,7 +1339,7 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 		float dist2;
 		int inside;
 		if (!(next->flags & g_navSys->edgeArray[navVars->edge].flags & node->flags & 1)) {
-			NAVG_WpMovePos(wp, myPos);
+			NAVG_WpMovePos(waypoint, myPos);
 			return 1;
 		}
 		inside = navg_TestInside(node, myPos, lpoint);
@@ -1353,7 +1353,7 @@ GAME_SECTION(NAVG_UpdateMe) int NAVG_UpdateMe(NavigationVars *navVars, vec4 &myP
 		} else if (!inside && navg_NodeGetDistSqr(next, myPos, lpoint) < dist2) {
 			curNode = navVars->nextNode;
 		}
-		NAVG_WpSet(wp, myPos, curNode);
+		NAVG_WpSet(waypoint, myPos, curNode);
 	}
 	return 1;
 }

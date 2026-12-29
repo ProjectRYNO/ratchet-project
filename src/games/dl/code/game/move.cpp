@@ -432,11 +432,11 @@ static inline float mvePassDepth(float z, vec4 &pos, float radius)
 GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V2 *pMoveVars, vec4 &pos, float checkDist)
 {
 	vec4 top;
-	vec4 btm;
+	vec4 bottom;
 	int collFlags;
 	int restore;
-	int hs;
-	float s;
+	int hotspot;
+	float passDepth;
 
 	top.v = mveAddZ(pos.v, pMoveVars->maxStepUp + 0.1f);
 	if (checkDist <= 0.0f) {
@@ -447,7 +447,7 @@ GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V
 			extra = 2.0f;
 		checkDist = pMoveVars->maxStepDown + extra;
 	}
-	btm.v = mveSubZ(pos.v, checkDist);
+	bottom.v = mveSubZ(pos.v, checkDist);
 	collFlags = 4;
 	if (pMoveVars->reaction_state < 3) {
 		if (pMoveVars->flags & 0x2000)
@@ -466,7 +466,7 @@ GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V
 	pMoveVars->groundHotspot = -1;
 	pMoveVars->passThruSurface = 0.0f;
 	pMoveVars->numColl++;
-	if (!CollLine_Fix(&top, &btm, collFlags, pMoby, 0)) {
+	if (!CollLine_Fix(&top, &bottom, collFlags, pMoby, 0)) {
 		pMoveVars->passThruSurfaceType = -1;
 		pMoveVars->groundNormal.v = 0;
 		pMoveVars->groundZ = 0.0f;
@@ -474,17 +474,17 @@ GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V
 		pMoveVars->groundHotspot = -1;
 		pMoveVars->groundSlope = 0.0f;
 	} else {
-		hs = CollHotspot();
-		pMoveVars->groundHotspot = hs;
-		if ((pMoveVars->flags & 0x1000) && hs >= 0 && ((pMoveVars->passThruHotspots >> hs) & 1)) {
-			pMoveVars->passThruSurfaceType = hs;
-			s = mvePassDepth(((vec4f *)&CollOutput.ip)->z, pos, pMoveVars->collRadius);
-			pMoveVars->passThruSurface = s;
+		hotspot = CollHotspot();
+		pMoveVars->groundHotspot = hotspot;
+		if ((pMoveVars->flags & 0x1000) && hotspot >= 0 && ((pMoveVars->passThruHotspots >> hotspot) & 1)) {
+			pMoveVars->passThruSurfaceType = hotspot;
+			passDepth = mvePassDepth(((vec4f *)&CollOutput.ip)->z, pos, pMoveVars->collRadius);
+			pMoveVars->passThruSurface = passDepth;
 			pMoveVars->passThruNormal = CollOutput.normal;
 			pMoveVars->passThruPoint = CollOutput.ip;
-			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->passThruSurface = (passDepth <? 1.0f) >? 0.0f;
 			pMoveVars->numColl++;
-			if (CollLine_Fix(&top, &btm, collFlags | 0x20 | hs << 8, pMoby, 0)) {
+			if (CollLine_Fix(&top, &bottom, collFlags | 0x20 | hotspot << 8, pMoby, 0)) {
 				pMoveVars->groundZ = ((vec4f *)&CollOutput.ip)->z;
 				pMoveVars->pGroundMoby = CollOutput.pMoby;
 				pMoveVars->groundSlope = mveSlope(CollOutput.normal.v);
@@ -505,10 +505,10 @@ GAME_SECTION(MVE_GetGroundInfo2) void MVE_GetGroundInfo2(moby *pMoby, MoveVars_V
 		if (pMoveVars->groundHotspot == 14) {
 			pMoveVars->groundNormal = CollOutput.normal;
 			pMoveVars->passThruSurfaceType = pMoveVars->groundHotspot;
-			s = mvePassDepth(pMoveVars->groundZ + 0.2f, pos, pMoveVars->collRadius);
-			pMoveVars->passThruSurface = s;
+			passDepth = mvePassDepth(pMoveVars->groundZ + 0.2f, pos, pMoveVars->collRadius);
+			pMoveVars->passThruSurface = passDepth;
 			pMoveVars->passThruNormal = CollOutput.normal;
-			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->passThruSurface = (passDepth <? 1.0f) >? 0.0f;
 			pMoveVars->passThruPoint.v = CollOutput.ip.v;
 			pMoveVars->passThruPoint.v = mveAddZ(CollOutput.ip.v, 0.2f);
 			goto done;
@@ -528,18 +528,10 @@ void MB_HeroOnlyCollOn() __asm__("MB_HeroOnlyCollOn");
 void MB_HeroOnlyCollOff() __asm__("MB_HeroOnlyCollOff");
 bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMoveVars, bool bounce) __asm__("MVE_Collision2");
 
-/* x = dot3(a, b); the other lanes keep one. */
-static inline s128 mvcDot(s128 a, s128 b, s128 one)
-{
-	s128 sq;
-	VU0_OP("vmul.xyzw %0, %1, %2\n\tvadday.x ACC, %0, %0y\n\tvmaddz.x %0, %3, %0z" : "=&j"(sq) : "j"(a), "j"(b), "j"(one));
-	return sq;
-}
-
 /* n scaled by num / |n|, or zero when n has no length. */
 static inline s128 mvcScaleTo(s128 n, float num, s128 one)
 {
-	s128 sq = mvcDot(n, n, one);
+	s128 sq = vecDot3(n, n, one);
 	qRsqrt(vecFromBits(floatBits(num)), sq);
 	if (vecBits(sq)) {
 		qWait();
@@ -558,7 +550,7 @@ GAME_SECTION(MVE_Collision2) bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMove
 	int coll;
 	int hit;
 	int i;
-	int hs;
+	int hotspot;
 	s128 one;
 	moby *pIgnore;
 
@@ -592,45 +584,45 @@ GAME_SECTION(MVE_Collision2) bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMove
 		pMoveVars->numColl++;
 		if (!CollSphere_Fix(&spherePos, collFlags, pMoby, pMoveVars->collRadius))
 			break;
-		hs = CollHotspot();
-		if ((pMoveVars->flags & 0x1000) && !(collFlags & 0x20) && hs >= 0 && ((pMoveVars->passThruHotspots >> hs) & 1)) {
-			s128 d;
-			s128 nn;
-			s128 len;
-			float s;
-			pMoveVars->passThruSurfaceType = hs;
-			d = mvcDot(vecSub3(spherePos.v, CollOutput.ip.v), CollOutput.normal.v, one);
-			nn = mvcDot(CollOutput.normal.v, CollOutput.normal.v, one);
-			qSqrt(nn);
+		hotspot = CollHotspot();
+		if ((pMoveVars->flags & 0x1000) && !(collFlags & 0x20) && hotspot >= 0 && ((pMoveVars->passThruHotspots >> hotspot) & 1)) {
+			s128 depth;
+			s128 normLenSq;
+			s128 normLen;
+			float passDepth;
+			pMoveVars->passThruSurfaceType = hotspot;
+			depth = vecDot3(vecSub3(spherePos.v, CollOutput.ip.v), CollOutput.normal.v, one);
+			normLenSq = vecDot3(CollOutput.normal.v, CollOutput.normal.v, one);
+			qSqrt(normLenSq);
 			qWait();
-			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(len));
-			s = 1.0f - vecXFloat(d) / vecXFloat(len) / pMoveVars->collRadius;
-			collFlags |= 0x20 | hs << 8;
-			pMoveVars->passThruSurface = s;
+			VU0_OP("vaddq.x %0, vf0, Q" : "=j"(normLen));
+			passDepth = 1.0f - vecXFloat(depth) / vecXFloat(normLen) / pMoveVars->collRadius;
+			collFlags |= 0x20 | hotspot << 8;
+			pMoveVars->passThruSurface = passDepth;
 			pMoveVars->passThruNormal = CollOutput.normal;
-			pMoveVars->passThruSurface = (s <? 1.0f) >? 0.0f;
+			pMoveVars->passThruSurface = (passDepth <? 1.0f) >? 0.0f;
 			pMoveVars->passThruPoint = CollOutput.ip;
 		} else if (bounce) {
 			s128 n = CollOutput.normal.v;
-			s128 sq = mvcDot(n, n, one);
+			s128 lenSq = vecDot3(n, n, one);
 			s128 vel;
-			float dot;
-			qInvSqrt(sq);
-			if (vecBits(sq)) {
+			float velDot;
+			qInvSqrt(lenSq);
+			if (vecBits(lenSq)) {
 				qWait();
 				n = qScale3Free(n);
 			} else {
 				n = vecZero3Free();
 			}
 			vel = pMoveVars->vel.v;
-			dot = vecXFloat(mvcDot(vel, n, one));
-			if (dot < 0.0f) {
+			velDot = vecXFloat(vecDot3(vel, n, one));
+			if (velDot < 0.0f) {
 				if (vecZFloat(n) >= 0.707f) {
 					pMoveVars->hitGroundSpeed = vecZFloat(vel) * 1.5f;
-					pMoveVars->vel.v = vecSub3(pMoveVars->vel.v, mvcScaleTo(n, dot, one));
+					pMoveVars->vel.v = vecSub3(pMoveVars->vel.v, mvcScaleTo(n, velDot, one));
 				} else {
 					ReactVars *pRVars = MB_getReactVars(pMoby);
-					float k = dot * -(pRVars->bounceDamp + 1.0f);
+					float k = velDot * -(pRVars->bounceDamp + 1.0f);
 					pMoveVars->vel.v = vecAdd3(pMoveVars->vel.v, mvcScaleTo(n, k, one));
 				}
 			}
@@ -649,11 +641,11 @@ GAME_SECTION(MVE_Collision2) bool MVE_Collision2(moby *pMoby, MoveVars_V2 *pMove
 		coll |= hit;
 	}
 	if (coll) {
-		s128 sq;
+		s128 lenSq;
 		s128 h;
 		float speed;
-		VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(pMoveVars->vel.v));
-		qSqrt(sq);
+		VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(lenSq) : "j"(pMoveVars->vel.v));
+		qSqrt(lenSq);
 		qWait();
 		VU0_OP("vaddq.x %0, vf0, Q" : "=j"(h));
 		speed = vecXFloat(h);
@@ -812,23 +804,7 @@ GAME_SECTION(MB_SwitchToDeathState) void MB_SwitchToDeathState(moby *pMoby)
 	}
 }
 
-static inline s128 deathFloatX(float value)
-{
-	s128 x;
-	__asm__("move %0, %1" : "=r"(x) : "r"(value));
-	return x;
-}
-
-#define DEATH_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 /* a constant float word as the x lane of a quadword */
-
-static inline s128 deathSetX(s128 v, s128 x) { __asm__("vaddx.x %0, $vf0, %1x" : "+j"(v) : "j"(x)); return v; }
-static inline s128 deathSetY(s128 v, s128 y) { __asm__("vaddx.y %0, $vf0, %1x" : "+j"(v) : "j"(y)); return v; }
-static inline s128 deathSetZ(s128 v, s128 z) { __asm__("vaddx.z %0, $vf0, %1x" : "+j"(v) : "j"(z)); return v; }
-static inline s128 deathAddX(s128 v, s128 x) { __asm__("vaddx.x %0, %0, %1x" : "+j"(v) : "j"(x)); return v; }
-static inline s128 deathAddY(s128 v, s128 y) { __asm__("vaddx.y %0, %0, %1x" : "+j"(v) : "j"(y)); return v; }
-static inline s128 deathAddZ(s128 v, s128 z) { __asm__("vaddx.z %0, %0, %1x" : "+j"(v) : "j"(z)); return v; }
-static inline s128 deathScaleXyz(s128 v, s128 s) { __asm__("vmulx.xyz %0, %0, %1x" : "+j"(v) : "j"(s)); return v; }
 
 static inline float deathLarger(float a, float b)
 {
@@ -840,16 +816,16 @@ static inline float deathBounds(moby *pMoby, moby *pOther, vec4 *pos)
 {
 	float scale;
 
-	pos->v = deathSetX(pos->v, deathFloatX(pMoby->bSphere.x * 0.0009765625f));
-	pos->v = deathSetY(pos->v, deathFloatX(pMoby->bSphere.y * 0.0009765625f));
-	pos->v = deathSetZ(pos->v, deathFloatX(pMoby->bSphere.z * 0.0009765625f));
+	pos->v = vecSetXFree(pos->v, wordsFromFloat(pMoby->bSphere.x * 0.0009765625f));
+	pos->v = vecSetYFree(pos->v, wordsFromFloat(pMoby->bSphere.y * 0.0009765625f));
+	pos->v = vecSetZFree(pos->v, wordsFromFloat(pMoby->bSphere.z * 0.0009765625f));
 	scale = pMoby->bSphere.rad * 0.0009765625f;
 	if (pOther != 0) {
-		pos->v = deathAddX(pos->v, deathFloatX(pOther->bSphere.x * 0.0009765625f));
-		pos->v = deathAddY(pos->v, deathFloatX(pOther->bSphere.y * 0.0009765625f));
-		pos->v = deathAddZ(pos->v, deathFloatX(pOther->bSphere.z * 0.0009765625f));
+		pos->v = vecAddXFree(pos->v, wordsFromFloat(pOther->bSphere.x * 0.0009765625f));
+		pos->v = vecAddYFree(pos->v, wordsFromFloat(pOther->bSphere.y * 0.0009765625f));
+		pos->v = vecAddZFree(pos->v, wordsFromFloat(pOther->bSphere.z * 0.0009765625f));
 		scale = deathLarger(scale, pOther->bSphere.rad * 0.0009765625f);
-		pos->v = deathScaleXyz(pos->v, DEATH_CONST_X(0x3f000000));
+		pos->v = vecScale3Free(pos->v, WORDS_CONST_X(0x3f000000));
 	}
 	return scale;
 }
@@ -1147,9 +1123,9 @@ GAME_SECTION(MVE_SpawnWaterSplash) void MVE_SpawnWaterSplash(moby *pMoby, MoveVa
 	vec4 vel1;
 	int ringClr;
 	int drops = 0;
-	float vz;
-	s128 sq;
-	s128 h;
+	float fallSpeed;
+	s128 horizSq;
+	s128 horizSpeed;
 
 	ringClr = Level == 4 ? 0x18204030 : 0x18808080;
 	pos.v = pMoveVars->passThruPoint.v;
@@ -1158,17 +1134,17 @@ GAME_SECTION(MVE_SpawnWaterSplash) void MVE_SpawnWaterSplash(moby *pMoby, MoveVa
 		MB_RandomizeVectorRange(-pMoveVars->collRadius * 0.5f, pMoveVars->collRadius * 0.5f);
 		SpawnPart_045(pos, pMoveVars->collRadius * MB_randRange(0.4f, 0.6f), 0, ringClr, 5250.0f);
 	}
-	vz = fastAbs(((vec4f *)&pMoveVars->vel)->z);
-	if (vz > 0.016666668f) {
+	fallSpeed = fastAbs(((vec4f *)&pMoveVars->vel)->z);
+	if (fallSpeed > 0.016666668f) {
 		if (!(pMoveVars->internalFlags & 0x80000)) {
-			float size = pMoveVars->collRadius * 40.0f * vz;
+			float size = pMoveVars->collRadius * 40.0f * fallSpeed;
 			if (pMoveVars->passThruSurfaceType == 14)
 				size *= 0.5f;
 			if (pMoveVars->collRadius < size) {
 				do {
-					int clr = Level == 4 ? 0x80204030 : 0x80462828;
+					int color = Level == 4 ? 0x80204030 : 0x80462828;
 					*(s128 *)&rot = 0;
-					SpawnMoby_775_V2(pos, rot, pMoveVars->collRadius, size, clr);
+					SpawnMoby_775_V2(pos, rot, pMoveVars->collRadius, size, color);
 					size -= 2.0f;
 					SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, (size - pMoveVars->collRadius) * 210000.0f * 0.0333333f);
 					drops += (int)(fastAbs(((vec4f *)&pMoveVars->vel)->z) * 30.0f * pMoveVars->collRadius);
@@ -1178,11 +1154,11 @@ GAME_SECTION(MVE_SpawnWaterSplash) void MVE_SpawnWaterSplash(moby *pMoby, MoveVa
 		SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, MB_randRange(10500.0f, 21000.0f));
 		drops += (int)(fastAbs(((vec4f *)&pMoveVars->vel)->z) * 30.0f * pMoveVars->collRadius);
 	}
-	VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(sq) : "j"(pMoveVars->vel.v));
-	qSqrt(sq);
+	VU0_OP("vmul.xyzw %0, %1, %1\n\tvaddy.x %0, %0, %0y" : "=&j"(horizSq) : "j"(pMoveVars->vel.v));
+	qSqrt(horizSq);
 	qWait();
-	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(h));
-	if (vecXFloat(h) > 0.016666668f) {
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(horizSpeed));
+	if (vecXFloat(horizSpeed) > 0.016666668f) {
 		if ((worldUpdateTime & 1) == (((int)pMoby >> 8) & 1)) {
 			MB_RandomizeVectorRange(-pMoveVars->collRadius * 0.5f, pMoveVars->collRadius * 0.5f);
 			SpawnPart_045(pos, pMoveVars->collRadius, 0, ringClr, 10500.0f);
@@ -1191,40 +1167,40 @@ GAME_SECTION(MVE_SpawnWaterSplash) void MVE_SpawnWaterSplash(moby *pMoby, MoveVa
 	}
 	for (; drops > 0; drops--) {
 		float ang = MB_randRot();
-		float spd = MB_randRange(0.0f, pMoveVars->linearSpeed * 0.5f + 0.033333335f);
-		s128 sc = vecSinCos(vecFromBits(floatBits(ang)));
-		float s = vecXFloat(sc);
-		float c = vecYFloat(sc);
+		float speed = MB_randRange(0.0f, pMoveVars->linearSpeed * 0.5f + 0.033333335f);
+		s128 sinCos = vecSinCos(vecFromBits(floatBits(ang)));
+		float sinA = vecXFloat(sinCos);
+		float cosA = vecYFloat(sinCos);
 		float up = MB_randRange(0.0f, fastAbs(((vec4f *)&pMoveVars->vel)->z) * 0.8f) + 0.033333335f;
-		float w = MB_randRange(0.1f, 0.3f);
+		float lifeW = MB_randRange(0.1f, 0.3f);
 		int slow;
 		int fade;
-		int c0;
-		int c1;
+		int color0;
+		int color1;
 		{
-			s128 xy = wordsMergeLowNew(floatBits(s * spd), floatBits(c * spd));
-			s128 zw = wordsMergeLowNew(floatBits(w), floatBits(up));
+			s128 xy = wordsMergeLowNew(floatBits(sinA * speed), floatBits(cosA * speed));
+			s128 zw = wordsMergeLowNew(floatBits(lifeW), floatBits(up));
 			vel0.v = wordsJoinLow(zw, xy);
 		}
 		rPos = pos;
-		VU0_OP("vaddx.x %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, c * pMoveVars->collRadius * 0.5f)))));
-		VU0_OP("vaddx.y %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, s * pMoveVars->collRadius * 0.5f)))));
+		VU0_OP("vaddx.x %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, cosA * pMoveVars->collRadius * 0.5f)))));
+		VU0_OP("vaddx.y %0, %0, %1x" : "+j"(rPos.v) : "j"(vecFromBits(floatBits(MB_randRange(0.0f, sinA * pMoveVars->collRadius * 0.5f)))));
 		slow = MB_randRangeInt(40, 80);
 		fade = MB_randRangeInt(10, 30);
 		vel1.v = vecScale3(vel0.v, vecFromBits(0x3e800000));
 		VU0_OP("vaddx.z %0, %0, %1x" : "+j"(vel1.v) : "j"(vecFromBits(floatBits(-(pMoveVars->gravity * 0.00027777778f) * (float)(slow + 1)))));
 		if (pMoveVars->passThruSurfaceType == 14) {
-			c0 = 0x80688040;
-			c1 = 0x80688040;
+			color0 = 0x80688040;
+			color1 = 0x80688040;
 		} else {
-			c0 = 0x80806060;
-			c1 = 0x60808080;
+			color0 = 0x80806060;
+			color1 = 0x60808080;
 		}
 		if (Level == 4) {
-			c0 = 0x80204030;
-			c1 = 0x80204030;
+			color0 = 0x80204030;
+			color1 = 0x80204030;
 		}
-		SpawnPart_002(rPos, vel0, vel1, c0, c1, 1, slow, fade, 0x23);
+		SpawnPart_002(rPos, vel0, vel1, color0, color1, 1, slow, fade, 0x23);
 	}
 }
 
@@ -1278,7 +1254,7 @@ static inline s128 mveSetW(s128 v, float value)
 /* Not byte-exact yet: 207 instruction words differ from retail (register allocation/scheduling only). */
 GAME_SECTION(MVE_SpawnHitGroundDust) void MVE_SpawnHitGroundDust(moby *pMoby, MoveVars_V2 *pMoveVars)
 {
-	vec2 sc;
+	vec2 sinCos;
 	vec4 pos;
 	vec4 vel0;
 	vec4 vel1;
@@ -1308,29 +1284,29 @@ GAME_SECTION(MVE_SpawnHitGroundDust) void MVE_SpawnHitGroundDust(moby *pMoby, Mo
 		fade = MB_randRangeInt(MVE_HG_MinPartTime[2], MVE_HG_MaxPartTime[2]);
 		angle = MB_randRot();
 		dist = MB_randRange(0.0f, pMoveVars->collRadius * 0.5f);
-		v = mveRadial(angle, dist, &sc);
+		v = mveRadial(angle, dist, &sinCos);
 		{
-			s128 p = pos.v;
-			s128 mp = pMoby->pos.v;
-			VU0_ASM("vmove.xyz %0, %1" : "+j"(p) : "j"(v));
-			VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(p) : "j"(mp));
-			pos.v = p;
+			s128 out = pos.v;
+			s128 mobyPos = pMoby->pos.v;
+			VU0_ASM("vmove.xyz %0, %1" : "+j"(out) : "j"(v));
+			VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(out) : "j"(mobyPos));
+			pos.v = out;
 		}
 		pos.v = mveSetZ(pos.v, pMoveVars->groundZ);
 		vspeed = (MB_randRange2(-0.15f, 0.15f) + 0.5f) * (1.0f / 60.0f) * intensity;
-		v = mveRadial(angle, vspeed, &sc);
+		v = mveRadial(angle, vspeed, &sinCos);
 		{
-			s128 p = vel0.v;
-			VU0_ASM("vmove.xyz %0, %1" : "+j"(p) : "j"(v));
-			vel0.v = p;
+			s128 out = vel0.v;
+			VU0_ASM("vmove.xyz %0, %1" : "+j"(out) : "j"(v));
+			vel0.v = out;
 		}
 		vel0.v = mveSetZ(vel0.v, MB_randRange(0.0f, pMoveVars->hitGroundSpeed * 0.1f));
 		vel0.v = mveSetW(vel0.v, MB_randRange(-0.05f, 0.05f) + 0.1f);
 		{
-			s128 p = vel0.v;
+			s128 out = vel0.v;
 			s128 k = vecFromBits(floatBits(0.1f));
-			VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(p) : "j"(k));
-			vel1.v = p;
+			VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(out) : "j"(k));
+			vel1.v = out;
 		}
 		vel1.v = mveSetZ(vel1.v, 0.0f);
 		vel1.v = mveSetW(vel1.v, MB_randRange(-0.05f, 0.05f) + 0.35f);
@@ -1385,14 +1361,6 @@ static inline unsigned char mmsuSeqAction(moby *pMoby)
 	return ((unsigned char *)((void **)pSeq->animInfo)[1])[5];
 }
 
-/* (x, y, z, 0) built in GPRs. */
-static inline s128 mmsuRow(float x, float y, float z)
-{
-	s128 xy = wordsMergeLowNew(floatBits(y), floatBits(x));
-	s128 zw = wordsMergeLowNew(0, floatBits(z));
-	return wordsJoinLow(zw, xy);
-}
-
 /* Once-a-frame move system step: actions, reactions, ground info, animation, facing and orientation,
    attachment and navigation upkeep. Returns 0 when there is nothing to update this frame. */
 /* Not byte-exact yet: 316 instruction words differ from retail (register allocation/scheduling only). */
@@ -1419,11 +1387,11 @@ GAME_SECTION(MB_MoveSystemUpdate) int MB_MoveSystemUpdate(moby *pMoby)
 		MB_SetMoveAnim(pMoby, pMoveVars, pMoby);
 		action = pMoveVars->action_state;
 		if (action) {
-			unsigned char cur = mmsuSeqAction(pMoby);
-			if (cur != action) {
+			unsigned char curAction = mmsuSeqAction(pMoby);
+			if (curAction != action) {
 				if (pMoveVars->pAttach)
-					cur = mmsuSeqAction(pMoveVars->pAttach);
-				if (cur != action)
+					curAction = mmsuSeqAction(pMoveVars->pAttach);
+				if (curAction != action)
 					MB_StopAction_2(pMoby, pMoveVars->action_state, 1);
 			}
 		}
@@ -1437,36 +1405,36 @@ GAME_SECTION(MB_MoveSystemUpdate) int MB_MoveSystemUpdate(moby *pMoby)
 		}
 	}
 	if (!MB_GetMoveElevation(pMoby) && (pMoveVars->flags & 0x40000) && !(pMoveVars->internalFlags & 0x100) && pMoby->drawn) {
-		s128 lv = MB_GetLocalSpaceVector(pMoby, pMoveVars->vel.v, 0);
-		float pitch = -(vecXFloat(lv) / pMoveVars->flySpeed) * pMoveVars->maxFlightAngle;
-		s128 fwd = MU.GetVectorSphere(1.0f, pMoby->rot.z, pitch);
+		s128 localVel = MB_GetLocalSpaceVector(pMoby, pMoveVars->vel.v, 0);
+		float pitch = -(vecXFloat(localVel) / pMoveVars->flySpeed) * pMoveVars->maxFlightAngle;
+		s128 forward = MU.GetVectorSphere(1.0f, pMoby->rot.z, pitch);
 		s128 up;
 		s128 left;
 		s128 top;
 		VU0_OP("vmr32.xyzw %0, vf0" : "=j"(up));
-		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(left) : "j"(up), "j"(fwd));
-		pMoby->rMtx.m_v0.v = fwd;
+		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(left) : "j"(up), "j"(forward));
+		pMoby->rMtx.m_v0.v = forward;
 		pMoby->rMtx.m_v1.v = left;
-		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(top) : "j"(fwd), "j"(left));
+		VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(top) : "j"(forward), "j"(left));
 		pMoby->rMtx.m_v2.v = top;
 		NormalizeColumns(&pMoby->rMtx);
 	} else {
-		s128 sc;
-		float sx, cx, sy, cy, sz, cz;
+		s128 sinCos;
+		float sinX, cosX, sinY, cosY, sinZ, cosZ;
 		pMoby->rot.x = 0.0f;
 		pMoby->rot.y = 0.0f;
-		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.x)));
-		sx = vecXFloat(sc);
-		cx = vecYFloat(sc);
-		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.y)));
-		sy = vecXFloat(sc);
-		cy = vecYFloat(sc);
-		sc = vecSinCos(vecFromBits(floatBits(pMoby->rot.z)));
-		sz = vecXFloat(sc);
-		cz = vecYFloat(sc);
-		pMoby->rMtx.m_v2.v = mmsuRow(sy, -cy * sx, cx * cy);
-		pMoby->rMtx.m_v0.v = mmsuRow(cy * cz, cz * (sx * sy) + cx * sz, -(cx * sy) * cz + sx * sz);
-		pMoby->rMtx.m_v1.v = mmsuRow(-cy * sz, cx * cz - sx * sy * sz, cz * sx + cx * sy * sz);
+		sinCos = vecSinCos(vecFromBits(floatBits(pMoby->rot.x)));
+		sinX = vecXFloat(sinCos);
+		cosX = vecYFloat(sinCos);
+		sinCos = vecSinCos(vecFromBits(floatBits(pMoby->rot.y)));
+		sinY = vecXFloat(sinCos);
+		cosY = vecYFloat(sinCos);
+		sinCos = vecSinCos(vecFromBits(floatBits(pMoby->rot.z)));
+		sinZ = vecXFloat(sinCos);
+		cosZ = vecYFloat(sinCos);
+		pMoby->rMtx.m_v2.v = vecRowXyz0(sinY, -cosY * sinX, cosX * cosY);
+		pMoby->rMtx.m_v0.v = vecRowXyz0(cosY * cosZ, cosZ * (sinX * sinY) + cosX * sinZ, -(cosX * sinY) * cosZ + sinX * sinZ);
+		pMoby->rMtx.m_v1.v = vecRowXyz0(-cosY * sinZ, cosX * cosZ - sinX * sinY * sinZ, cosZ * sinX + cosX * sinY * sinZ);
 	}
 	if (pMoby->modeBits & 0x8000)
 		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(pMoby->rMtx.m_v1.v) : "j"(vecFromBits(0xbf800000)));
@@ -1501,63 +1469,25 @@ GAME_SECTION(MB_MoveSystemUpdate) int MB_MoveSystemUpdate(moby *pMoby)
 	return 1;
 }
 
-/* the square root of the summed lanes in x, by Q; the sum and the root are both stored, as retail does */
-static inline s128 animSqrtX(s128 sum, s128 *saved)
-{
-	s128 root;
-	int q;
-	saved[0] = sum; __asm__("vsqrt Q, %1x" : "=h"(q) : "j"(sum)); __asm__("vwaitq" : : "h"(q)); __asm__("vaddq.x %0, $vf0, Q" : "=j"(root) : "h"(q)); saved[1] = root;
-	return root;
-}
-
-static inline s128 animMul(s128 a, s128 b)
-{
-	s128 product;
-	__asm__("vmul.xyzw %0, %1, %2" : "=j"(product) : "j"(a), "j"(b));
-	return product;
-}
-
-static inline s128 animSumXy(s128 v)
-{
-	s128 sum;
-	__asm__("vaddy.x %0, %1, %1y" : "=j"(sum) : "j"(v));
-	return sum;
-}
-
-static inline s128 animOnes()
-{
-	s128 ones;
-	__asm__("vmaxw.xyzw %0, $vf0, $vf0w" : "=j"(ones));
-	return ones;
-}
-
 static inline s128 animSumXyz(s128 v, s128 weight)
 {
 	__asm__("vadday.x ACC, %1, %1y\n\tvmaddz.x %0, %0, %1z" : "+j"(weight) : "j"(v));
 	return weight;
 }
 
-static inline float animReadX(s128 v)
-{
-	float x;
-	s128 bits;
-	__asm__("qmfc2 %1, %2\n\tmtc1 %1, %0" : "=f"(x), "=&r"(bits) : "j"(v));
-	return x;
-}
-
 static inline float animLengthXy(s128 v)
 {
 	s128 saved[2];
 
-	return animReadX(animSqrtX(animSumXy(animMul(v, v)), saved));
+	return vecXFloatVu(vecSqrtXSaved(vecSumXyNew(vecProductFree(v, v)), saved));
 }
 
 static inline float animDot(s128 a, s128 b)
 {
 	s128 saved[1];
 
-	saved[0] = animSumXyz(animMul(a, b), animOnes());
-	return animReadX(saved[0]);
+	saved[0] = animSumXyz(vecProductFree(a, b), vecOneFree());
+	return vecXFloatVu(saved[0]);
 }
 
 static inline int animFacesOn(MoveVars_V2 *pMoveVars, int desired_mot, float angle)
@@ -1667,9 +1597,9 @@ GAME_SECTION(MB_SetMoveAnim) int MB_SetMoveAnim(moby *pMoby, MoveVars_V2 *pMoveV
 				MoveAnimData *pOtherAnim = pBaseMoby->pClass->seqs[pBaseMoby->animSeqId]->animInfo->auxData;
 
 				if (pOtherAnim != 0 && (pOtherAnim->flags & 0x20)) {
-					float t = MobyMayaFrame(pBaseMoby);
+					float mayaFrame = MobyMayaFrame(pBaseMoby);
 
-					frame = animSamePart(t, pBaseMoby->pClass->seqs[pBaseMoby->animSeqId]->frameCnt, pMoby->pClass->seqs[bestAnimIndex]->frameCnt);
+					frame = animSamePart(mayaFrame, pBaseMoby->pClass->seqs[pBaseMoby->animSeqId]->frameCnt, pMoby->pClass->seqs[bestAnimIndex]->frameCnt);
 					if (pBaseMoby != 0 && pBaseMoby->animLayers != 0) {
 						blend = 1.0f / pBaseMoby->animLayers->blendFade;
 					}
