@@ -634,13 +634,17 @@ static inline void tickFragMessages()
 }
 
 void GB_UpdateGameController() __asm__("FUN_00542168");
-/* Not byte-exact yet: 48 instruction words differ from retail. */
+/* Not byte-exact yet: 17 instruction words differ from retail. */
 GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 {
 
 	if (g_GameControllerData.gameIsOver) {
-		for (s32 i = 0; i <= *gNumLocalHeroes - 1; ++i)
-			stopPadWave(i);
+		s32 i = 0;
+		if (*gNumLocalHeroes > 0) {
+			do {
+				stopPadWave(i);
+			} while (++i <= *gNumLocalHeroes - 1);
+		}
 		RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayGameOverMsg,
 		                     GB_GetLocalHeroFromSlot(0)->pMoby);
 		tickFragMessages();
@@ -841,14 +845,14 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 		if (*(u8 *)&g_NW_GameOptions->gameFlags[0x19]) {
 			s32 teams = g_NW_GameOptions->gameFlags[0x22];
 			register s32 tie __asm__("$17") = 0;
+			register s32 i __asm__("$7") = 0;
 			register s32 team __asm__("$15") = -1;
 			register s32 player __asm__("$18") = -1;
-			register s32 i __asm__("$7") = 0;
 		checkScore:
 			{
 				register s32 next __asm__("$13");
 				if (teams && !g_NW_GameOptions->gameFlags[0x32]) {
-					s32 kills = 0;
+					register s32 kills __asm__("$10") = 0;
 					char (*names)[16] = g_nwInfo.deletedPlayerName;
 					for (s32 j = 0; j < 10; ++j) {
 						if ((g_NW_GameSettings->playerClients[j] != 0xff &&
@@ -858,7 +862,8 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 							         g_GameControllerData.playerStats.suicides[j];
 					}
 					next = i + 1;
-					if (kills >= g_NW_GameOptions->gameFlags[0x19]) {
+					register s32 below __asm__("$2") = kills < g_NW_GameOptions->gameFlags[0x19];
+					if (!below) {
 						if (team == -1 && !tie)
 							team = i;
 						else {
@@ -867,7 +872,7 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 						}
 					}
 				} else {
-					s32 empty = 0xff;
+					register s32 empty __asm__("$9") = 0xff;
 					next = i + 1;
 					s32 client = g_NW_GameSettings->playerClients[i];
 					if (client == empty)
@@ -981,7 +986,7 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 			for (s32 i = 0; i < 10; i++) {
 				if (g_NW_GameSettings->playerClients[i] == 0xff)
 					continue;
-				Hero *candidate = g_Hero[i];
+				register Hero *candidate __asm__("$3") = g_Hero[i];
 				if (!candidate)
 					continue;
 				s64 connected = 0;
@@ -995,16 +1000,30 @@ GAME_SECTION(FUN_00542168) void GB_UpdateGameController()
 				Hero *h = g_Hero[i];
 				if (!(h->hitPoints > 0) || h->hitPoints <= 0)
 					continue;
-				s32 state = h->state;
-				if (state == HERO_STATE_DEATH || state == HERO_STATE_QUICKSAND_SINK || state == HERO_STATE_DROWN ||
-				    state == HERO_STATE_DEATH_FALL || state == HERO_STATE_DEATHSAND_SINK || state == HERO_STATE_LAVA_DEATH ||
-				    state == HERO_STATE_ICEWATER_FREEZE || state == HERO_STATE_ELECTRIC_DEATH ||
-				    state == HERO_STATE_DEATH_NO_FALL || state == HERO_STATE_WAIT_FOR_RESURRECT ||
-				    GB_VehicleIsHeroInDeadVehicle(h))
+				register s32 state __asm__("$3") = h->state;
+				// Keep the short-lived state comparisons separate from the loop-invariant dropped state.
+#define SKIP_ELIMINATED_STATE(value) { \
+	register s32 excluded __asm__("$2") = (value); \
+	if (state == excluded) \
+		continue; \
+}
+				SKIP_ELIMINATED_STATE(HERO_STATE_DEATH)
+				SKIP_ELIMINATED_STATE(HERO_STATE_QUICKSAND_SINK)
+				SKIP_ELIMINATED_STATE(HERO_STATE_DROWN)
+				SKIP_ELIMINATED_STATE(HERO_STATE_DEATH_FALL)
+				SKIP_ELIMINATED_STATE(HERO_STATE_DEATHSAND_SINK)
+				SKIP_ELIMINATED_STATE(HERO_STATE_LAVA_DEATH)
+				SKIP_ELIMINATED_STATE(HERO_STATE_ICEWATER_FREEZE)
+				SKIP_ELIMINATED_STATE(HERO_STATE_ELECTRIC_DEATH)
+				SKIP_ELIMINATED_STATE(HERO_STATE_DEATH_NO_FALL)
+				SKIP_ELIMINATED_STATE(HERO_STATE_WAIT_FOR_RESURRECT)
+#undef SKIP_ELIMINATED_STATE
+				if (GB_VehicleIsHeroInDeadVehicle(h))
 					continue;
 				player = i;
 				++remaining;
-				if (team == -1) {
+				register s32 noTeam __asm__("$2") = -1;
+				if (team == noTeam) {
 					++teams;
 					team = g_Hero[i]->mpTeam;
 				} else if (team != g_Hero[i]->mpTeam)
@@ -1286,7 +1305,7 @@ extern s32 resultIds[] __asm__("mpGameOverData+0x810");
 extern s32 resultTeams[] __asm__("mpGameOverData+0x500");
 extern s32 resultLocal[] __asm__("mpGameOverData+0x4b0");
 
-/* Not byte-exact yet: 25 instruction words differ from retail. */
+/* Not byte-exact yet: 16 instruction words differ from retail. */
 GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 gameIsOver)
 {
 	g_GameControllerData.gameState = 2;
@@ -1334,12 +1353,15 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 
 			register s32 dropped __asm__("$6") = 1;
 			mpGameOverData.playerDropped[i] = dropped;
 		}
-		Hero *hero = g_Hero[i];
-		register s32 *local __asm__("$4") = resultLocal;
-		local[i] = 0;
+		Hero **heroes = g_Hero;
+		Hero **active = heroes + i;
+		s32 *local = resultLocal;
+		Hero *hero = *active;
+		s32 *flag = local + i;
+		*flag = 0;
 		if (hero) {
 			if (hero->isLocal) {
-				local[i] = 1;
+				*flag = 1;
 				if (hero->pPad) {
 					actuator_killWave(0, hero->pPad);
 					hero->pPad->act_direct[0] = 0;
@@ -1348,9 +1370,11 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 
 				}
 				actuator_dbgstopwave(hero->pPad);
 			}
-			s32 team = GetJuggSafeTeam(g_Hero[i]);
+			Hero **players = g_Hero;
+			Hero **slot = players + i;
+			s32 team = GetJuggSafeTeam(*slot);
 			register s32 *teams __asm__("$6") = resultTeams;
-			Hero *player = g_Hero[i];
+			Hero *player = *slot;
 			teams[i] = team;
 			s32 *count = &mpGameOverData.teamStats[player->mpTeam].numPlayers;
 			s32 idx = *count;
@@ -1621,15 +1645,18 @@ GAME_SECTION(FUN_00544548) void GB_GameControllerEndGame(s32 gameEndReason, s32 
 		mpGameOverData.gameEndReason = g_GameControllerData.gameEndReason;
 	} break;
 	case 2 ... 9: {
-		register s32 winningPlayer __asm__("$3") = static_cast<volatile s32 &>(g_GameControllerData.winningPlayer);
-		s32 winningTeam = static_cast<volatile s32 &>(g_GameControllerData.winningTeam);
-		mpGameOverData.winningPlayer = winningPlayer;
-		mpGameOverData.winningTeam = winningTeam;
+		register volatile GameData *data __asm__("$2") = &g_GameControllerData;
+		register volatile gameOverHeader_t *result __asm__("$5") = &mpGameOverData;
+		register s32 winningPlayer __asm__("$3") = data->winningPlayer;
+		s32 winningTeam = data->winningTeam;
+		result->winningPlayer = winningPlayer;
+		register volatile s32 *teamField __asm__("$5") = &mpGameOverData.winningTeam;
+		*teamField = winningTeam;
 	} break;
 	}
 	RegisterDrawFunction(pRegistered_FontDraws, (void (*)(MobyInstance *))GB_DisplayGameOverMsg,
 	                     GB_GetLocalHeroFromSlot(0)->pMoby);
-	u32 cursor = (u32)g_Hero;
+	register u32 cursor __asm__("$7") = (u32)g_Hero;
 	s32 remaining = 9;
 	Hero *pLoopHero = g_Hero[0];
 	do {
@@ -1903,7 +1930,7 @@ static inline void addSpotOffset(vec4 &pos, s128 delta)
 	pos.v = p;
 }
 
-/* Not byte-exact yet: 34 instruction words differ from retail. */
+/* Not byte-exact yet: 18 instruction words differ from retail. */
 GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec4 &point, vec4f &rotation, bool first)
 {
 	Hero *pHero = hero;
@@ -1913,19 +1940,19 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		/* 0x000 */ union {
 			/* 0x000 */ struct {
 				/* 0x000 */ float score[64];
-				/* 0x100 */ volatile s128 temp[2];
+				/* 0x100 */ s128 temp[2];
 				/* 0x120 */ float top[64];
 				/* 0x220 */ s32 picks[64];
 			} ranking;
 			/* 0x000 */ struct {
 				/* 0x000 */ vec4f rotation;
-				/* 0x010 */ volatile s128 matrix[3];
+				/* 0x010 */ s128 matrix[3];
 				/* 0x040 */ union {
 					/* 0x00 */ volatile float trig[4];
-					/* 0x00 */ volatile s128 length;
+					/* 0x00 */ s128 length;
 				};
 			} node;
-			/* 0x000 */ volatile s128 length;
+			/* 0x000 */ s128 length;
 		} work;
 		/* 0x320 */ vec4 start;
 		/* 0x330 */ vec4 end;
@@ -1933,7 +1960,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		/* 0x344 */ s32 *nodePoints;
 		/* 0x348 */ MobyInstance *friendly;
 		/* 0x350 */ vec4 rise;
-		/* 0x360 */ volatile s128 direction;
+		/* 0x360 */ s128 direction;
 	} spawnFrame_t;
 	spawnFrame_t frame;
 	s32 *selectedPoint;
@@ -1956,13 +1983,13 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		if (pHero->mpTeam == 0) {
 			resurrectionPts = BASE_DATA->team1_spawnPts;
 		} else if (pHero->mpTeam == 1) {
-			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			LocalPlayerYourBaseGameData *data = BASE_DATA;
 			resurrectionPts = data->team2_spawnPts;
 		} else if (pHero->mpTeam == 2) {
-			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			LocalPlayerYourBaseGameData *data = BASE_DATA;
 			resurrectionPts = data->team3_spawnPts;
 		} else if (pHero->mpTeam == 3) {
-			register LocalPlayerYourBaseGameData *data __asm__("$3") = BASE_DATA;
+			LocalPlayerYourBaseGameData *data = BASE_DATA;
 			resurrectionPts = data->team4_spawnPts;
 		}
 		{
@@ -1997,6 +2024,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		}
 		break;
 	}
+	Hero **const roster = g_Hero;
 	if (playerRespawnType == 3) {
 		if (firstRez) {
 			whichPt = GB_GetRandomFirstRez(pHero, resurrectionPts, 64);
@@ -2012,7 +2040,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			whichPt = resurrectionPts[i];
 		} else {
 			memset(frame.work.ranking.score, 0, sizeof(frame.work.ranking.score));
-			register Hero **all __asm__("$9") = g_Hero;
+			register Hero **all __asm__("$9") = roster;
 			register Hero **players __asm__("$11") = all;
 			for (register s32 j __asm__("$6") = 0; j < 10; ++j, ++all, ++players) {
 				if (!*all)
@@ -2026,7 +2054,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 				float *end = frame.work.ranking.score + 64;
 				do {
 					if (*pt != absent) {
-						register s128 diff __asm__("vf1") = (*current)->pos.v;
+						s128 diff = (*current)->pos.v;
 						diff = vecSub3Free(diff, cubes[*pt].pos.v);
 						diff = vecSquareSelfFree(diff);
 						diff = accAddZSelfFree(diff, unit, accSum2Free(diff));
@@ -2035,8 +2063,9 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 						qWait();
 						diff = qRead();
 						float range = 40.0f;
-						float d = vecLowFloatOrdered(diff);
-						(s128 &)frame.work.ranking.temp[1] = diff;
+						s128 dBits = vecToGpr(diff);
+						float d = vecLowFloatOrdered(dBits);
+						frame.work.ranking.temp[1] = diff;
 						if (d >= range)
 							*sp += (1.0f - (d - range) * (d - range) * (1.0f / 16384.0f)) * 1000.0f;
 						else
@@ -2048,24 +2077,22 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			}
 			float *bestScores = frame.work.ranking.top;
 			s32 *bestPicks = frame.work.ranking.picks;
-			u8 *table = Paths;
-			register u8 *rows __asm__("$16") = table + 0x3f8;
-			register s32 self __asm__("$15") = pHero->mpIndex;
+			enum { mineListOffset = 0x3f8 };
+			s32 self = pHero->mpIndex;
 			register s32 j __asm__("$6") = 0;
 			do {
 				s32 nextPlayer = j + 1;
 				if (j != self) {
 					register s32 row __asm__("$4") = j * 0x80;
-					register s32 k __asm__("$5") = 1;
+					s32 k = 1;
 					s32 stride = row;
-					s32 n = *(s16 *)(row + (u32)rows);
+					s32 n = *(s16 *)(row + (u32)(Paths + mineListOffset));
 					if (n > 0) {
-						u8 *base = table + 0x3f8;
 						MobyInstance *objects = MobyInstances;
 						Cuboid *boxes = Cuboids;
 						do {
-							register MobyInstance *mine __asm__("$3") = &objects[*(s16 *)(k * 2 + row + (u32)base)];
-							register s32 next __asm__("$8") = k + 1;
+							register MobyInstance *mine __asm__("$3") = &objects[*(s16 *)(k * 2 + row + (u32)(Paths + mineListOffset))];
+							s32 next = k + 1;
 							if (mine) {
 								register s32 i __asm__("$5") = 0;
 								s32 absent = -1;
@@ -2085,14 +2112,14 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 									qWait();
 									diff = qRead();
 									float d = vecLowFloatOrdered(diff);
-									(s128 &)frame.work.ranking.temp[1] = diff;
+									frame.work.ranking.temp[1] = diff;
 									if (d < 4.0f)
 										*sp += -1000.0f;
 								}
 							}
 							row = stride;
 							k = next;
-						} while (k <= *(s16 *)(row + (u32)base));
+						} while (k <= *(s16 *)(row + (u32)(Paths + mineListOffset)));
 					}
 				}
 				j = nextPlayer;
@@ -2135,7 +2162,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 				} while (--left >= 0);
 			}
 			register s32 i __asm__("$5") = 0;
-			__typeof__(DM_DATA) settings = DM_DATA;
+			DeathMatchGameData *settings = DM_DATA;
 			register float *topCursor __asm__("$19") = bestScores;
 			register s32 *pickCursor __asm__("$16") = bestPicks;
 			do {
@@ -2146,7 +2173,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 					GameData *data = &g_GameControllerData;
 					register s32 *pt __asm__("$3") = (s32 *)(offset + (u32)resurrectionPts);
 					register float *score __asm__("$4") = (float *)((u32)frame.work.ranking.score + offset);
-					__typeof__(DM_DATA) dm = data->deathMatchGameData;
+					DeathMatchGameData *dm = data->deathMatchGameData;
 					float *sourceScore = score;
 					s32 *sourcePt = pt;
 					s32 absent = -1;
@@ -2182,7 +2209,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			} while (i < 64);
 
 			s32 randPt = MB_rand(DM_DATA->smartSpawnPts);
-			register __typeof__(DM_DATA) ptr __asm__("$2") = DM_DATA;
+			register DeathMatchGameData *ptr __asm__("$2") = DM_DATA;
 			register s32 n __asm__("$2") = ptr->smartSpawnPts;
 			register s32 left __asm__("$5") = n;
 			if (n > 0) {
@@ -2197,12 +2224,10 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			s128 delta = D_222010.GetVectorSphere(2.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
 			s128 p = where->v;
 			s32 bits = 0x3fc00000;
-			s128 d;
-			VU0_ASM("qmtc2.ni %1,%0" : "=j"(d) : "r"(delta));
+			s128 d = vecFromBits(delta);
 			p = vecAdd3Free(p, d);
-			register s128 lift __asm__("vf3");
-			VU0_ASM("qmtc2.ni %1,%0" : "=j"(lift) : "r"(bits));
-			*(volatile s128 *)where = p;
+			s128 lift = vecFromBits(bits);
+			static_cast<volatile s128 &>(where->v) = p;
 			p = vecAddZ(p, lift);
 			where->v = p;
 			register MobyInstance *dest __asm__("$3") = ((LocalHero *)pHero)->pRespawnDest;
@@ -2226,12 +2251,11 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			where->v = posBits;
 			register s128 east __asm__("vf4");
 			VU0_ASM("qmtc2.ni %1,%0" : "=j"(east) : "r"(eastBits));
-			(s128 &)frame.direction = east;
+			frame.direction = east;
 			float angle = MB_randRange(zero, 6.282185f);
 			register s32 xb __asm__("$2");
 			FLOAT_BITS_ORDERED(xb, zero);
-			s32 zb;
-			FLOAT_BITS_ORDERED(zb, angle);
+			s32 zb = floatBits(angle);
 			register s128 yb __asm__("$5");
 			MMI_ASM("por %0,$0,%1" : "=r"(yb) : "r"(xb));
 			s128 sc = vecFromBits(xb);
@@ -2264,50 +2288,48 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			sy = -sy;
 			frame.work.node.trig[1] = cx;
 			float neg = -cz;
-			register s128 dir __asm__("vf4") = frame.direction;
+			register s128 dir __asm__("vf4") = vecLoad(frame.direction);
 			sxsy = cz * sxsy;
 			frame.work.node.trig[1] = cy;
 			register float ax __asm__("$f2") = cy * cz;
-			register float ay __asm__("$f1") = cy * sz;
 			register s128 one __asm__("vf2") = vecOne();
+			register float ay __asm__("$f1") = cy * sz;
 			neg *= sx;
 			frame.work.node.trig[0] = sz;
 			register float nx __asm__("$f13") = sx * sz;
 			float nz = cxsy * sz;
 			frame.work.node.trig[1] = cz;
-			static_cast<volatile float &>(frame.work.node.rotation.x) = 0;
-			static_cast<volatile float &>(frame.work.node.rotation.y) = 0;
-			register s32 zeroX __asm__("$6");
-			FLOAT_BITS_ORDERED(zeroX, zero);
+			frame.work.node.rotation.x = 0;
+			frame.work.node.rotation.y = 0;
+			register s32 zeroX __asm__("$6") = floatBits(zero);
 			register s32 az __asm__("$7");
 			FLOAT_BITS_ORDERED(az, sy);
-			sxsy -= mx;
-			s128 xhi = wordsMergeLow(zeroX, az);
+			float bx = sxsy - mx;
+			s128 xhi;
+			MMI_OP("pextlw %0,%1,%2" : "=r"(xhi) : "r"(zeroX), "r"(az));
 			yy += my;
 			frame.work.node.rotation.z = angle;
 			cxsy *= cz;
 			frame.work.node.rotation.w = 0;
-			register s32 aby __asm__("$8");
-			FLOAT_BITS_ORDERED(aby, ay);
+			register float aby __asm__("$8") = ay;
 			register s32 abx __asm__("$9");
 			FLOAT_BITS_ORDERED(abx, ax);
 			sx = cy * sx;
-			s128 xlo = wordsMergeLowNew(aby, abx);
+			s128 xlo;
+			MMI_ASM("pextlw %0,%1,%2" : "=&r"(xlo) : "r"(aby), "r"(abx));
 			s128 x = wordsJoinLow(xhi, xlo);
 			register s32 bby __asm__("$6");
 			FLOAT_BITS_ORDERED(bby, yy);
 			register s32 bbx __asm__("$7");
-			FLOAT_BITS_ORDERED(bbx, sxsy);
+			FLOAT_BITS_ORDERED(bbx, bx);
 			s128 row = vecFromBits(x);
 			cxsy += nx;
-			register s128 ylo __asm__("$2") = wordsMergeLow(bby, bbx);
+			s128 ylo = wordsMergeLowNew(bby, bbx);
 			neg += nz;
 			accMulX(row, dir);
-			register s32 zeroY __asm__("$8");
-			FLOAT_BITS_ORDERED(zeroY, zero);
-			register s32 bbz __asm__("$9");
-			FLOAT_BITS_ORDERED(bbz, sx);
-			s128 yhi = wordsMergeLow(zeroY, bbz);
+			s128 yhi;
+			// Reuse the two low-pair registers as scratch for the upper pair.
+			MMI_ASM("pextlw %2,%3,%4" : "=r"(bby), "=r"(bbx), "=r"(yhi) : "r"(zero), "r"(sx));
 			cx *= cy;
 			s128 y = wordsJoinLow(yhi, ylo);
 			register s32 cby __asm__("$7");
@@ -2316,14 +2338,11 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			FLOAT_BITS_ORDERED(cbx, cxsy);
 			row = vecFromBits(y);
 			register s128 zlo __asm__("$2") = wordsMergeLow(cby, cbx);
-			register s32 cbz __asm__("$9");
-			FLOAT_BITS_ORDERED(cbz, cx);
-			register s32 zeroZ __asm__("$8");
-			FLOAT_BITS_ORDERED(zeroZ, zero);
 			accMaddY(row, dir);
-			s128 zhi = wordsMergeLow(zeroZ, cbz);
+			s128 zhi;
+			MMI_ASM("pextlw %2,%3,%4" : "=r"(bby), "=r"(bbx), "=r"(zhi) : "r"(zero), "r"(cx));
 			frame.work.node.matrix[0] = x;
-			register s128 z __asm__("$3") = wordsJoinLow(zhi, zlo);
+			s128 z = wordsJoinLow(zhi, zlo);
 			frame.work.node.matrix[1] = y;
 			row = vecFromBits(z);
 			frame.work.node.matrix[2] = z;
@@ -2335,7 +2354,7 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 			one = accAddZFree(one, sq, accSum2Free(sq));
 			qRsqrt(scale, one);
 			register s128 length __asm__("$2") = vecToGpr(one);
-			(s128 &)frame.work.node.length = one;
+			frame.work.node.length = one;
 			if ((s64)length) {
 				qWait();
 				one = original;
@@ -2351,7 +2370,8 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 
 			base = vecAddZFree(base, one);
 			where->v = base;
-			*(s128 *)&frame.work.node.rotation = *(s128 *)&frame.friendly->rot;
+			// Retail stores the friendly node rotation locally and leaves the output unchanged.
+			__builtin_memcpy(&frame.work.node.rotation, &frame.friendly->rot, sizeof(vec4f));
 			return;
 		}
 		whichPt = resurrectionPts[(u8)g_NW_GameSettings->teamSpawnPtIdx[pHero->mpTeam]];
@@ -2374,25 +2394,20 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 					s128 delta = D_222010.GetVectorSphere(2.0f, (float)pHero->mpIndex * 6.2831855f * 0.125f, 0.0f);
 					s128 p = where->v;
 					s32 bits = 0x3fc00000;
-					s128 d;
-					VU0_ASM("qmtc2.ni %1,%0" : "=j"(d) : "r"(delta));
+					s128 d = vecFromBits(delta);
 					p = vecAdd3Free(p, d);
-					s128 lift;
-					VU0_ASM("qmtc2.ni %1,%0" : "=j"(lift) : "r"(bits));
-					*(volatile s128 *)where = p;
+					s128 lift = vecFromBits(bits);
+					static_cast<volatile s128 &>(where->v) = p;
 					p = vecAddZ(p, lift);
 					where->v = p;
 					s128 rot = *(s128 *)&dest->rot;
 					*(s128 *)frame.rotation = rot;
-					register s128 pos __asm__("$3") = where->v;
+					register s128 pos __asm__("$3") = static_cast<volatile s128 &>(where->v);
 					register s128 origin __asm__("$2") = dest->pos.v;
-					s128 py;
-					MMI_ASM("prot3w %0,%1" : "=&r"(py) : "r"(pos));
+					s128 py = wordsYzx(pos);
 					float y = vecLowFloat(py);
-					s128 oy;
-					MMI_ASM("prot3w %0,%1" : "=&r"(oy) : "r"(origin));
-					float dy = vecLowFloat(oy);
-					float x = vecLowFloat(pos);
+					float dy = vecYFloat(origin);
+					float x = vecLowFloatOrdered(pos);
 					float dx = vecLowFloat(origin);
 					float heading = FastArcTan(x - dx, y - dy);
 					register vec4f *angles __asm__("$4") = frame.rotation;
@@ -2403,20 +2418,24 @@ GAME_SECTION(GB_GetResurrectionSpot) void GB_GetResurrectionSpot(Hero *hero, vec
 		}
 		whichPt = resurrectionPts[MB_rand(3)];
 	} else if (pHero->pNetPlayer) {
+		const volatile s32 &heroTeam = pHero->mpTeam;
 		s32 i = pHero->pNetPlayer->homeBaseIndex;
 		if (i != -1) {
-			GameData *data = &g_GameControllerData;
-			if (static_cast<volatile s32 &>(pHero->mpTeam) ==
-			    static_cast<__typeof__(BASE_DATA) volatile &>(data->allYourBaseGameData)->baseTeam[i]) {
+			volatile GameData *data = &g_GameControllerData;
+			if (heroTeam == data->allYourBaseGameData->baseTeam[i]) {
 				selectedPoint = (s32 *)(i * sizeof(s32) + (u32)resurrectionPts);
 				goto selectPoint;
 			}
 		} else {
-			s32 node = pHero->pNetPlayer->homeNodeIndex;
+			register s32 node __asm__("$2") = pHero->pNetPlayer->homeNodeIndex;
 			if (node != -1) {
-				if (pHero->mpTeam == BASE_DATA->nodeTeam[node]) {
+				register s32 offset __asm__("$5") = node * sizeof(s32);
+				volatile GameData *data = &g_GameControllerData;
+				s32 team = heroTeam;
+				LocalPlayerYourBaseGameData *base = data->allYourBaseGameData;
+				if (team == base->nodeTeam[node]) {
 					register s32 *points __asm__("$7") = frame.nodePoints;
-					selectedPoint = (s32 *)(node * sizeof(s32) + (u32)points);
+					selectedPoint = (s32 *)(offset + (u32)points);
 					goto selectPoint;
 				}
 			}
@@ -2427,10 +2446,11 @@ selectPoint:
 	whichPt = *selectedPoint;
 afterSelect:
 	if (whichPt == -1) {
-		resurrectionPts = DM_DATA->resurrectionPts;
-		Cuboid *boxes = Cuboids;
-		Hero **heroes = g_Hero;
+		register Cuboid *boxes __asm__("$9") = static_cast<Cuboid *volatile &>(Cuboids);
+		volatile GameData *data = &g_GameControllerData;
+		resurrectionPts = data->deathMatchGameData->resurrectionPts;
 		register s32 i __asm__("$5") = 0;
+		register Hero **heroes __asm__("$10") = g_Hero;
 		s32 missing = -1;
 		do {
 			register s32 off __asm__("$2") = i * sizeof(s32);
@@ -2440,7 +2460,7 @@ afterSelect:
 			s32 candidate = *entry;
 			if (candidate != missing) {
 				float subfurthest = 0;
-				register Hero *other __asm__("$3") = heroes[0];
+				Hero *other = g_Hero[0];
 				register s128 center __asm__("vf3") = boxes[candidate].pos.v;
 				register s128 one __asm__("vf2") = vecOne();
 				register u32 cursor __asm__("$4") = (u32)heroes;
@@ -2452,12 +2472,13 @@ afterSelect:
 						diff = vecSquareSelfFree(diff);
 						diff = accAddZSelfFree(diff, one, accSum2Free(diff));
 						float d = vecLowFloatOrdered(diff);
-						(s128 &)frame.work.length = diff;
+						frame.work.length = diff;
 						if (subfurthest < d)
 							subfurthest = d;
 					}
 					cursor += sizeof(Hero *);
 					Hero *next;
+					// The final read reaches ObjectList after g_Hero[9] and is discarded.
 					__builtin_memcpy(&next, (const u32 *)cursor, sizeof(next));
 					other = next;
 				} while (--remaining >= 0);
@@ -2502,11 +2523,10 @@ afterSelect:
 		position = where;
 	}
 	owner = pHero;
-	*(volatile s128 *)where = elevated;
+	static_cast<volatile s128 &>(where->v) = elevated;
 	float scale = pHero->coll.radius * extra;
 	s128 offset = vecLoad(Cuboids[whichPt].matrix.m_v2.v);
-	register s32 bits __asm__("$7");
-	FLOAT_BITS_ORDERED(bits, scale);
+	register s32 bits __asm__("$7") = floatBits(scale);
 	register s32 transfer __asm__("$3") = bits;
 	register s128 radius __asm__("vf3");
 	VU0_ASM("qmtc2.ni %1,%0" : "=j"(radius) : "r"(transfer));
@@ -2557,14 +2577,13 @@ afterSelect:
 		s32 bits;
 		FLOAT_BITS_ORDERED(bits, static_cast<volatile float &>(D_220E50));
 
-		VU0_ASM("vmove.xyzw %0,%1" : "=j"(push) : "j"(normal));
+		push = vecCopy(normal);
 		amount = vecFromBits(bits);
 		VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(squared) : "j"(push));
 		unit = accAddZFree(unit, squared, accSum2Free(squared));
 		qRsqrt(amount, unit);
-		register s128 length __asm__("$2");
-		length = vecToGpr(unit);
-		(s128 &)frame.work.length = unit;
+		register s128 length __asm__("$2") = vecToGpr(unit);
+		frame.work.length = unit;
 		if ((s64)length) {
 			push = qWaitScale3(normal);
 		} else {

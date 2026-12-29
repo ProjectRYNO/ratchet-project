@@ -10,8 +10,8 @@ typedef struct padCmdPkt {
 /* Per port/slot client state at sdkPadSlots (2 ports x 4 slots). */
 typedef struct padSlot {
 	/* 0x00 */ unsigned char *dma;
-	/* 0x04 */ int *send;
-	/* 0x08 */ unsigned int iop;
+	/* 0x04 */ void *send;
+	/* 0x08 */ void *iop;
 	/* 0x0c */ int dmaId;
 	/* 0x10 */ int opened;
 	/* 0x14 */ int unk14;

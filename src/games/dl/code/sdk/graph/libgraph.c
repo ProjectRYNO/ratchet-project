@@ -47,6 +47,8 @@ extern const char sdkGsStoreFifoMsg[];
 #define GS_BUSDIR (*(volatile unsigned long *)0x12001040)
 extern void SetGsCrt(short, short, short);
 extern const char sdkGsLoadImageSizeMsg[];
+extern const char sdkGsDispEnvModeMsg[];
+extern void _GetGsDxDyOffset(int, int *, int *, int *, int *);
 graphGParam_t *sceGsGetGParam(void);
 
 void GRAPH_SECTION(sceGsResetGraph) sceGsResetGraph(short mode, short interlace, short omode, short ffmode)
@@ -106,7 +108,82 @@ int GRAPH_SECTION(checkModelVersion) checkModelVersion(void)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/graph/libgraph", _GetGsDxDyOffset);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/graph/libgraph", sceGsSetDefDispEnv);
+void GRAPH_SECTION(sceGsSetDefDispEnv) sceGsSetDefDispEnv(graphDispEnv_t *env, short psm, short width, short height, short dx, short dy)
+{
+	graphGParam_t *param;
+	int dx1, dy1, dx2, dy2;
+	short omode;
+	unsigned short imode;
+
+	param = sceGsGetGParam();
+	if (param->omode != 2 && param->omode != 3 && checkModelVersion() != 0) {
+		_GetGsDxDyOffset(param->omode, &dx1, &dy1, &dx2, &dy2);
+	} else {
+		dy2 = 0;
+		dx2 = 0;
+		dy1 = 0;
+		dx1 = 0;
+	}
+	imode = param->interlace;
+	env->pmode = 0x66;
+	if (param->interlace != 0) {
+		if (param->ffmode != 0) {
+			env->smode2 = 3;
+		} else {
+			env->smode2 = 1;
+		}
+	} else {
+		env->smode2 = 2;
+	}
+	env->dispfb = ((unsigned long)(psm & 0xF) << 15) | ((unsigned long)(((width + 63) >> 6) & 0x3F) << 9);
+	omode = param->omode;
+	if (omode == 2) {
+		if ((short)imode == 1) {
+			int magh = (width + 2559) / width;
+			unsigned long dxo = (unsigned long)dx1 + 636;
+			env->display =
+				((((unsigned long)(magh - 1) << 23) |
+				  (((dx * magh + dxo) & 0xFFF) | ((unsigned long)(param->ffmode ? (height << 1) - 1 : height - 1) << 44))) |
+				 (((unsigned long)(dy + dy1 + 50) & 0xFFF) << 12)) |
+				((unsigned long)(magh * width - 1) << 32);
+		} else {
+			int magh = (width + 2559) / width;
+			unsigned long dxo = (unsigned long)dx1 + 636;
+			magh = (width + 2559) / width;
+			env->display = ((((unsigned long)((width + 2559) / width - 1) << 23) |
+			                  (((dx * ((width + 2559) / width) + dxo) & 0xFFF) | ((unsigned long)(height - 1) << 44))) |
+			                 (((unsigned long)(dy + dy1 + 25) & 0xFFF) << 12)) |
+			                ((unsigned long)((width + 2559) / width * width - 1) << 32);
+		}
+	} else if (omode == 3) {
+		if ((short)imode == 1) {
+			int magh = (width + 2559) / width;
+			unsigned long dxo = (unsigned long)dx1 + 656;
+			env->display =
+				((((unsigned long)(magh - 1) << 23) |
+				  (((dx * magh + dxo) & 0xFFF) | ((unsigned long)(param->ffmode ? (height << 1) - 1 : height - 1) << 44))) |
+				 (((unsigned long)(dy + dy1 + 72) & 0xFFF) << 12)) |
+				((unsigned long)(magh * width - 1) << 32);
+		} else {
+			int magh = (width + 2559) / width;
+			unsigned long dxo = (unsigned long)dx1 + 656;
+			magh = (width + 2559) / width;
+			env->display = ((((unsigned long)((width + 2559) / width - 1) << 23) |
+			                  (((dx * ((width + 2559) / width) + dxo) & 0xFFF) | ((unsigned long)(height - 1) << 44))) |
+			                 (((unsigned long)(dy + dy1 + 36) & 0xFFF) << 12)) |
+			                ((unsigned long)((width + 2559) / width * width - 1) << 32);
+		}
+	} else if (omode == 0x50) {
+		unsigned long dxo = (unsigned long)(dx * 2) + 232;
+		env->display =
+			((((unsigned long)(height - 1) << 44) | ((((720 - width) / 2 * 2 + (unsigned long)dx1 + dxo) & 0xFFF) | 0x800000)) |
+			 (((unsigned long)(dy + dy1 + 35) & 0xFFF) << 12)) |
+			((unsigned long)(width * 2 - 1) << 32);
+	} else {
+		scePrintf(sdkGsDispEnvModeMsg);
+	}
+	env->bgcolor = 0;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/graph/libgraph", func_00138914);
 

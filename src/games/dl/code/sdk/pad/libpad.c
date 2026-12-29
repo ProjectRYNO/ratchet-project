@@ -139,7 +139,7 @@ int PAD_SECTION(_send_to_iop) _send_to_iop(int port, int slot)
 		}
 	}
 	count = send[0] + 1;
-	dest = sdkPadSlots[port][slot].iop + ((count & 1) << 5);
+	dest = (unsigned int)sdkPadSlots[port][slot].iop + ((count & 1) << 5);
 	send[0] = count;
 	SyncDCache(send, (char *)send + 0x1f);
 	transfer[0].dest = (void *)dest;
@@ -155,7 +155,46 @@ int PAD_SECTION(_send_to_iop) _send_to_iop(int port, int slot)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/sdk/pad/libpad", scePadPortOpen);
+int PAD_SECTION(scePadPortOpen) scePadPortOpen(int port, int slot, void *addr)
+{
+	int i;
+	padFrame_t *frame;
+	int *request;
+	int *request_block;
+
+	if ((unsigned int)addr & 0x3F) {
+		if (sdkPadDebug != 0) scePrintf(sdkPadAlignError, addr);
+		return 0;
+	}
+	if (sdkPadSlots[port][slot].opened == 1) {
+		if (sdkPadDebug != 0) scePrintf(sdkPadOpenError, port, slot);
+		return 0;
+	}
+	frame = addr;
+	for (i = 0; i < 2; i++) {
+		*(int *)&frame->modeTable[4] = 0;
+		frame->state = 5;
+		frame->reqState = 2;
+		frame->unk67 = 0;
+		memset(frame, 0xFF, 0x20);
+		frame->length = 0;
+		frame++;
+	}
+	request = sdkPadBuffer;
+	request[0] = 1;
+	request[1] = port;
+	request[2] = slot;
+	request[4] = (int)addr;
+	if (sceSifCallRpc(sdkPadClient, 1, 0, request, 0x80, request, 0x80, 0, 0) < 0) return 0;
+	request_block = sdkPadSend[port][slot];
+	sdkPadSlots[port][slot].opened = 1;
+	sdkPadSlots[port][slot].dma = addr;
+	sdkPadSlots[port][slot].iop = *(void **)&request[5];
+	sdkPadSlots[port][slot].send = request_block;
+	*request_block = 0;
+	sdkPadSlots[port][slot].dmaId = 0;
+	return request[3];
+}
 
 int PAD_SECTION(scePadPortClose) scePadPortClose(int port, int slot)
 {

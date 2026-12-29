@@ -215,9 +215,10 @@ $(OBJ_DIR)/sdk/mrpc/libmrpc.o: code/sdk/mrpc/libmrpc.c code/sdk/mrpc/libmrpc.h M
 	$(EEGCC29_01) -S $(SDK_DMA_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
 	$(EEAS296) -EL -G0 -Icode/include $(@:.o=.s) -o $@
 
-$(OBJ_DIR)/sdk/mpeg/libmpeg.o: code/sdk/mpeg/libmpeg.c code/sdk/mpeg/libmpeg.h Makefile | ee-gcc29-01
+$(OBJ_DIR)/sdk/mpeg/libmpeg.o: code/sdk/mpeg/libmpeg.c code/sdk/mpeg/libmpeg.h $(TOOLS)/sdk_rodata_sections.py Makefile | ee-gcc29-01
 	@$(MKDIR) -p $(dir $@)
 	$(EEGCC29_01) -S $(SDK_DMA_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
+	$(PYTHON) $(TOOLS)/sdk_rodata_sections.py $(@:.o=.s)
 	$(EEAS296) -EL -G0 -Icode/include $(@:.o=.s) -o $@
 
 # Each libgraph function's jump table fills its own registered rodata slot.
@@ -257,10 +258,13 @@ $(OBJ_DIR)/sdk/mc/libmc.o: code/sdk/mc/libmc.c code/sdk/mc/libmc.h Makefile | ee
 	$(EEGCC29_01) -S $(SDK_DMA_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
 	$(EEAS296) -EL -G0 -Icode/include $(@:.o=.s) -o $@
 
-# printfloat is the only libkernel code with literals; its .rodata fills a registered rodata slot.
-$(OBJ_DIR)/sdk/kernel/libkernel.o: code/sdk/kernel/libkernel.c code/sdk/kernel/libkernel.h Makefile | ee-gcc29-01
+# libkernel writes its string literals and switch tables to .rdata; each block fills
+# a registered rodata slot (printfloat literals, _sceSnprintf and _sceFs_Rcv_Intr tables).
+$(OBJ_DIR)/sdk/kernel/libkernel.o: code/sdk/kernel/libkernel.c code/sdk/kernel/libkernel.h $(TOOLS)/sdk_rodata_sections.py $(TOOLS)/sdk_asm_compat.py Makefile | ee-gcc29-01
 	@$(MKDIR) -p $(dir $@)
 	$(EEGCC29_01) -S $(SDK_DMA_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
+	$(PYTHON) $(TOOLS)/sdk_rodata_sections.py $(@:.o=.s)
+	$(PYTHON) $(TOOLS)/sdk_asm_compat.py $(@:.o=.s)
 	$(EEAS296) -EL -G0 -Icode/include $(@:.o=.s) -o $@
 	$(CROSS)-objcopy --rename-section .rodata=.kerneldata_printfloat $@
 

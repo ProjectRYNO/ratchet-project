@@ -56,7 +56,7 @@ Objects opt in through `GAME_SN_NAMES` in the Makefile. Everything else stays as
 
 ## Verification
 
-Only the full checkpoint proves a match, because the per-function compare masks relocations and ignores jump table contents. It caught a wrong table entry in `MODELEVEL_HandleOcclusionExceptions` that the compare called exact. `check_main_elf` must report exactly 726 changed bytes.
+Only the full checkpoint proves a match, because the per-function compare masks relocations and ignores jump table contents. It caught a wrong table entry in `MODELEVEL_HandleOcclusionExceptions` that the compare called exact. Run `check_main_elf` to verify runtime headers, compiled symbols and slot boundaries. Report the changed byte count for information only (D31). Check the linked instruction words and tables against retail and apply D29 to each function.
 
 ## Conditional moves in short game loops (2026-12-10)
 

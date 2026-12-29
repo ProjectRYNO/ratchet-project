@@ -489,13 +489,84 @@ typedef struct fsRwRequest {
 	/* 0x10 */ int arg[4];
 } fsRwRequest_t;
 
+/* File-system read request. */
+typedef struct fsReadRequest {
+	/* 0x00 */ int sema;
+	/* 0x04 */ int *result;
+	/* 0x08 */ int resultSize;
+	/* 0x0c */ int fd;
+	/* 0x10 */ void *buffer;
+	/* 0x14 */ int size;
+	/* 0x18 */ int unk18;
+	/* 0x1c */ int index;
+} fsReadRequest_t;
+
+/* File-system write request; the leading prefix bytes travel in the packet. */
+typedef struct fsWriteRequest {
+	/* 0x00 */ int sema;
+	/* 0x04 */ int *result;
+	/* 0x08 */ int resultSize;
+	/* 0x0c */ int fd;
+	/* 0x10 */ void *buffer;
+	/* 0x14 */ int size;
+	/* 0x18 */ int prefixLength;
+	/* 0x1c */ char prefix[16];
+	/* 0x2c */ int index;
+} fsWriteRequest_t;
+
 /* RPC argument buffer at sdkFsRequest. */
 typedef union fsRequest {
 	fsCloseRequest_t close;
 	fsOpenRequest_t open;
 	fsDevctlRequest_t devctl;
 	fsRwRequest_t rw;
+	fsReadRequest_t read;
+	fsWriteRequest_t write;
 } fsRequest_t;
+
+/* Unaligned word in a file-system reply packet. */
+typedef struct {
+	/* 0x00 */ int value;
+} __attribute__((packed)) fsReplyWord_t;
+
+/* Unaligned pointer in a file-system reply packet. */
+typedef struct {
+	/* 0x00 */ void *destination;
+} __attribute__((packed)) fsReplyPointer_t;
+
+/* Header of a completed file-system reply packet. */
+typedef struct {
+	/* 0x00 */ fsReplyWord_t semaphore;
+	/* 0x04 */ fsReplyWord_t operation;
+	/* 0x08 */ fsReplyWord_t destination;
+	/* 0x0c */ fsReplyWord_t size;
+} fsReplyHeader_t;
+
+/* Destination buffer and length in a file-system reply packet. */
+typedef struct {
+	/* 0x00 */ fsReplyWord_t destination;
+	/* 0x04 */ fsReplyWord_t size;
+} fsReplySpan_t;
+
+/* Head and tail fragments of a DMA read reply. */
+typedef struct {
+	/* 0x00 */ int headSize;
+	/* 0x04 */ int tailSize;
+	/* 0x08 */ unsigned char *headDestination;
+	/* 0x0c */ unsigned char *tailDestination;
+	/* 0x10 */ unsigned char head[0x40];
+	/* 0x50 */ unsigned char tail[0x40];
+} fsReadFragments_t;
+
+/* Directory entry bytes returned by a readdir reply. */
+typedef struct {
+	/* 0x00 */ unsigned char bytes[0x144];
+} __attribute__((packed)) fsDirentBytes_t;
+
+/* Stat result bytes returned by a stat reply. */
+typedef struct {
+	/* 0x00 */ unsigned char bytes[0x40];
+} __attribute__((packed)) fsStatBytes_t;
 
 /* Software timer counter (64-byte aligned; its address is encoded in the counter ID). */
 typedef struct timerCounter {

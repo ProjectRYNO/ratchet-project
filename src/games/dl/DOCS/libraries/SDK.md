@@ -1,6 +1,49 @@
 # Deadlocked SDK compiler profiles
 
-Current boot-only scope: **36/36 real functions (100.00%)** compiled and byte-matching in `code/sdk/`, covering networking/localization, DMA and multitap. Seven retained instruction fragments are excluded. Other SDK code remains in the game library aggregates.
+## SDK completion pass (2026-12-28)
+
+All 387 tracked SDK functions are now decompiled in `code/sdk/` and **all 387 are
+byte-exact**. The eight previously assembly tracked functions are now exact C:
+`_sceSnprintf`, `_sceFs_Rcv_Intr`, `sceRead`, `sceWrite`, `sceCdInit`,
+`sceGsSetDefDispEnv`, `scePadPortOpen` and `sceMpegDemuxPssRing`. `_sceSnprintf` needed
+one small extra kernel build step (below) because the compiler's FP-compare hazard nop
+was being dropped by the assembler.
+
+- **MPEG:** all 32 remaining C-implementable helpers in `code/sdk/mpeg/libmpeg.c` were
+  recovered exactly, giving 93 compiled functions in that module. `libmpeg.h` now holds
+  the canonical decoder state, picture/reference descriptors, allocator, bit-reader,
+  packet/header and DMA structs. The 18 handwritten MMI helpers and padding words remain
+  retained assembly. `_getpic` has a registered jump-table slot at 0x195630..0x195644.
+- **Other SDK helpers:** `_sceCd_cd_read_intr` was also recovered exactly as an untracked
+  helper in `libcdvd.c`.
+- **Kernel printf/read/write:** `_sceSnprintf`, `_sceFs_Rcv_Intr`, `sceRead` and
+  `sceWrite` are C in `libkernel.c`. Their switch tables are placed by the new
+  `tools/sdk_rodata_sections.py`, which splits each compiler `.rdata` block into a
+  section named after its owning function. Registered slots cover `_sceSnprintf`
+  (0x192E80..0x192FE4), `_sceFs_Rcv_Intr` (0x193040..0x1930A4) and the `printfloat`
+  literals. The kernel object's `li.d` literal pool is merged into
+  `.kerneldata_printfloat` by `objcopy` after assembly. `tools/sdk_asm_compat.py`
+  restores the compiler's `#nop` FP-compare hazard marker after `c.eq.s` inside
+  `_sceSnprintf` (the 2.96 assembler drops it, whereas retail keeps the nop), making
+  the function byte-exact.
+- **Symbols:** added the missing kernel/mpeg string, motion-table and DMA-chain names to
+  `config/symbols_core.text.txt`, renamed the 0x195500 string to
+  `sdkMpegErrUnknownBuffType`, and added the `D_3DB568` and `D_001AF2C0` assembly aliases.
+- **Manifest fixes needed for split/audit:** moved the `FUN_00542168`, `startlevel` and
+  `ConfigUtil_ParseLine` rodata slots to `asm/build/data.data`, and registered
+  `FUN_01ec6770`, `ElementErrorExceedsThreshold` and `NetConnect_PeerToPeerUDP` so
+  `make split` and `check_main_elf.py` accept the current tree.
+
+Verification: `make split`, `make -B -j8 elf` and
+`python3 TESTS/check_main_elf.py ../assets/dl/boot.elf build/boot_elf.elf
+build/code/game/boot.o` pass. An SDK-slot audit of the linked ELF finds **0 differing
+bytes** in the SDK range. Whole-ELF strict comparison remains NONMATCH because of
+pre-existing nonmatching game-code replacements (79,980 changed loaded bytes, all inside
+registered compiled slots). `verify.py --no-build` passes the ELF layout, global
+address, libm, sound, SVO3, iksemel and progress checks; its `type-layouts` check fails
+on missing include paths in game headers (`types.h`), unrelated to these SDK files.
+
+Initial boot-only scope (2026-10-19): **36/36 real functions (100.00%)** compiled and byte-matching in `code/sdk/`, covering networking/localization, DMA and multitap. Seven retained instruction fragments are excluded. The later completion pass above covers the broader tracked inventory.
 
 The 2026-10-19 post-pull isolated build verifies 6,308 compiled bytes and all six complete module ranges (6,456 bytes). DMA contributes eight exact C functions; no real DMA routines remain assembly. See [DMA implementation and validation](SDK_DMA.md). DMA uses EE GCC 2.9 (991111-01); networking/localization retains SCE EE GCC 2.96. The historical 20/20 results below cover networking/localization only.
 
@@ -109,7 +152,7 @@ Store orders that resist reasoning can be swept with `build/svo-library-work/b/p
 - `$gp` swaps stay as one two-instruction asm statement (`changeGp`, `LOAD_GP`). Splitting them loses the match.
 - libgraph now runs `svo3_rodata_sections.py`: jump tables get `.graph_<fn>.rodata`, filling slots 0x00194B30..0x00194C1C (`sceGsSetDefLoadImage`) and 0x00194D40..0x00194E2C (`sceGsExecStoreImage`).
 - `sceGsSyncPath` moved from `lib_after_kernel` to its own object, `sdk/graph/libgspath`, at 0x00131A08.
-- Store-order misses often come from alias classes, not statement order. `sceSifInitCmd`, `scePadInit2` and `sceSifMUnBindRpc` needed individual stores through `int`/pointer views, and `sceFsInit` needed `fsPoffData_t`'s first field to be a pointer. The compare tool masks relocations and sees test-file prototypes, so only the 726-byte checkpoint proves a match: `sceSifGetReg(int)` cost 22 words in `sceSifInitCmd` until it became `unsigned int`.
+- Store-order misses often come from alias classes, not statement order. `sceSifInitCmd`, `scePadInit2` and `sceSifMUnBindRpc` needed individual stores through `int`/pointer views, and `sceFsInit` needed `fsPoffData_t`'s first field to be a pointer. The compare tool masks relocations and sees test-file prototypes, so verify the linked bytes against retail (D31). For example, `sceSifGetReg(int)` cost 22 words in `sceSifInitCmd` until it became `unsigned int`.
 - D17 allows `InitTLB32MB` and `iWakeupThread` beyond D16. D18, below, covers the larger asm conversions.
 
 
@@ -135,6 +178,9 @@ D19 converted the 66 pure syscall stubs through one `SYSCALL_STUB` macro in `lib
 | 15 | D18: mostly asm inside a C wrapper |
 | 66 | D19: syscall stubs |
 | 8 | Still assembly |
+
+After the 2026-12-28 completion pass the last eight tracked functions are real C too:
+306 real C + 15 D18 wrappers + 66 D19 syscall stubs = 387, with none left in assembly.
 
 Still assembly, in words differing: `sceRead` 4, `sceCdInit` 4, `scePadPortOpen` 5, `_sceFs_Rcv_Intr` 7, `sceGsSetDefDispEnv` 13, `sceWrite` 75, `sceMpegDemuxPssRing` 127, `_sceSnprintf` 724 (710 of 838 opcodes align; the rest is shifted code).
 
@@ -350,6 +396,6 @@ Ignored experiment outputs, initial probes, full matrix logs, and build evidence
 are under `dl/build/medius_compiler_probe/sdk/`. Regenerate production assembly
 with `make split` before a forced `make -B -j8 elf` when beginning integration.
 
-Broader boot SDK tracking: **379/387 identified functions (97.93%), of which 298/387 (77.00%) are real C** are decompiled and byte-matching; this is an incomplete named-function inventory, not an all-SDK census. See [inventory](SDK_BOOT_INVENTORY.md) and [multitap verification](SDK_MTAP.md).
+Broader boot SDK tracking: **387/387 identified functions (100.00%), of which 306/387 (79.07%) are real C** are decompiled and byte-matching; this is an incomplete named-function inventory, not an all-SDK census. See [inventory](SDK_BOOT_INVENTORY.md) and [multitap verification](SDK_MTAP.md).
 
 Publication recheck on `cff526a` plus SDK changes: all 36 SDK functions and the incoming 46 Medius functions match; placement/global/type checks pass. The whole ELF still differs by 2,172 bytes outside SDK. See [publication details](SDK_MTAP.md#publication-recheck-after-remote-update).

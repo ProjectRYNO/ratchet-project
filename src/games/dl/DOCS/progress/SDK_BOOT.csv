@@ -96,7 +96,7 @@ deci2Putchar,0x00128348,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matc
 serialPutchar,0x001283F8,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 ftoi,0x00128430,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 printfloat,0x001284C0,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-_sceSnprintf,0x00128698,kernel/runtime,code/game/lib.cpp,assembly,named assembly entry in identified SDK family/range; see SDK_BOOT_INVENTORY.md
+_sceSnprintf,0x00128698,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-12-28 SDK pass; FP-compare hazard nop restored by sdk_asm_compat.py)
 snprintf_char,0x001293B0,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 printf_char,0x00129408,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 kprintf_char,0x00129430,kernel/runtime,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -138,7 +138,7 @@ _sceFsIobSemaMK,0x0012A970,file I/O,code/sdk/kernel/libkernel.c,compiled_matchin
 new_iob,0x0012A9E8,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceFsSifCallRpc,0x0012AA70,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 get_iob,0x0012AB60,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-_sceFs_Rcv_Intr,0x0012ABD0,file I/O,code/game/lib.cpp,assembly,named assembly entry in identified SDK family/range; see SDK_BOOT_INVENTORY.md
+_sceFs_Rcv_Intr,0x0012ABD0,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 _sceFsSemInit,0x0012AF88,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 _sceFsWaitS,0x0012AFE0,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 _sceFsSigSema,0x0012B010,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -149,8 +149,8 @@ sceFsReset,0x0012B300,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byt
 sceOpen,0x0012B338,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceClose,0x0012B5C8,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceLseek,0x0012B740,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-sceRead,0x0012B980,file I/O,code/game/lib.cpp,assembly,named assembly entry in identified SDK family/range; see SDK_BOOT_INVENTORY.md
-sceWrite,0x0012BBF0,file I/O,code/game/lib.cpp,assembly,named assembly entry in identified SDK family/range; see SDK_BOOT_INVENTORY.md
+sceRead,0x0012B980,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
+sceWrite,0x0012BBF0,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 sceDevctl,0x0012BF10,file I/O,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceSifInitIopHeap,0x0012C1B8,SIF,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceSifAllocIopHeap,0x0012C240,SIF,code/sdk/kernel/libkernel.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -245,7 +245,7 @@ sceCdPOffCallback,0x001370F8,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,by
 sceCdNcmdDiskReady,0x001373B0,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceCdSync,0x00137448,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceCdSyncS,0x001374E8,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-sceCdInit,0x001376B0,CD/DVD,code/game/lib_after_libm.cpp,assembly,named SDK family in SDK_FINGERPRINTS.json
+sceCdInit,0x001376B0,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 sceCdDiskReady_old,0x00137998,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceCdDiskReady,0x00137BB0,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceCdRead,0x00137DD0,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -256,7 +256,7 @@ sceCdMmode,0x001381B8,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exac
 sceCdReadClock,0x00138290,CD/DVD,code/sdk/cdvd/libcdvd.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceGsResetGraph,0x00138350,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceGsGetGParam,0x001384E0,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-sceGsSetDefDispEnv,0x001385A0,graphics,code/game/lib_after_libm.cpp,assembly,named SDK family in SDK_FINGERPRINTS.json
+sceGsSetDefDispEnv,0x001385A0,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 sceGsPutDispEnv,0x00138918,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceGszbufaddr,0x001389D8,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceGsSetDefDrawEnv,0x00138AA0,graphics,code/sdk/graph/libgraph.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -305,7 +305,7 @@ _pad_intr_hdr,0x0013B320,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact 
 scePadInit2,0x0013B368,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 scePadEnd,0x0013B460,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 _send_to_iop,0x0013B510,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-scePadPortOpen,0x0013B628,pad,code/game/lib_after_mtap.cpp,assembly,named SDK family in SDK_FINGERPRINTS.json
+scePadPortOpen,0x0013B628,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 scePadPortClose,0x0013B810,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 scePadGetDmaStr,0x0013B8C8,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 scePadRead,0x0013BA20,pad,code/sdk/pad/libpad.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
@@ -335,7 +335,7 @@ sceMpegIsEnd,0x00142220,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exac
 sceMpegIsRefBuffEmpty,0x00142230,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceMpegAddCallback,0x00142248,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceMpegClearRefBuff,0x001423C8,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
-sceMpegDemuxPssRing,0x00145FB0,MPEG,code/game/lib_after_mtap.cpp,assembly,named assembly entry in identified SDK family/range; see SDK_BOOT_INVENTORY.md
+sceMpegDemuxPssRing,0x00145FB0,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-12-27 SDK pass)
 sceMpegAddStrCallback,0x00146390,MPEG,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceIpuStopDMA,0x001467C0,IPU,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)
 sceIpuRestartDMA,0x001468A8,IPU,code/sdk/mpeg/libmpeg.c,compiled_matching,byte-exact C in linked ELF (2026-10-26 isolated build)

@@ -632,7 +632,7 @@ sendHit:
 extern s32 Level, mf_activeMissionIndex, g_gameType, g_gameRules, SphericalWorld;
 extern vec4 SphericalCenter;
 extern MobyInstance *MobyInstances, *MobyInstancePermEnd;
-extern u16 D_220C10 __attribute__((section(".sdata")));
+u16 D_220C10 GAME_GP_DATA = 0;
 extern COLLOUTPUT CollOutput;
 extern vec4 CollOutputPush[];
 void InitTweakers(Hero *) __asm__("InitTweakers");
@@ -652,6 +652,15 @@ void mpFPSCam_NetTargeting(FpsCamVars &) __asm__("mpFPSCam_NetTargeting");
 void CleanTemporaryWeapons(Hero *) __asm__("CleanTemporaryWeapons");
 void ResetHero(Hero *, MobyInstance *, vec4 &, vec4f &, s32) __asm__("ResetHero");
 
+// The final rotation schedules the rotation pointer between the vf15 transfer and the microcall.
+static inline s128 vecSinCosFree(s128 angle)
+{
+	register s128 arg __asm__("vf15") = angle;
+	s128 res;
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(res), "+j"(arg) : "i"(VU0_SIN_COS));
+	return res;
+}
+
 #define RESET_ROTATION resetMobyRotation
 #define RESET_REG(spawn, final) spawn
 #include "HeroResetRotation.inl"
@@ -666,87 +675,67 @@ void ResetHero(Hero *, MobyInstance *, vec4 &, vec4f &, s32) __asm__("ResetHero"
 #undef RESET_ROTATION
 #undef RESET_FINAL
 
-static inline void resetFinalRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &square)
+static inline void resetDownRay(Hero *hero, vec4 &bot, s128 down, s128 one, vec4 &lengthSq)
 {
-	register s128 axis __asm__("vf4") = hero->pMoby->rMtx.m_v2.v;
-	register s128 length __asm__("vf1") = vecSum3Self(vecSquare(axis), one);
+	register s128 unit __asm__("vf5") = one;
+	s128 axis = hero->pMoby->rMtx.m_v2.v;
+	register s128 input __asm__("vf3");
+	VU0_ASM("vmove.xyzw %0, %1" : "=j"(input) : "j"(axis));
+	s128 length = vecSquareNewFree(input);
+	accSum2(length);
+	length = accAddZSelf(length, unit);
 	qRsqrt(down, length);
-	vecStore(square.v, length);
-	s128 low = (s64)length ? qWaitScale3(axis) : vecZero3();
-	vecStore(bot.v, low);
-	register s128 up __asm__("vf1") = vecLoad(hero->pMoby->rMtx.m_v2.v);
-	s128 upLength = vecSum3Self(vecSquare(up), one);
-	square.v = upLength;
-	qInvSqrt(upLength);
-	s128 high = (s64)upLength ? qWaitScale3(up) : vecZero3();
-	s128 origin = vecLoad(base.v);
-	top.v = vecAdd3(high, origin);
-	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
-}
-static inline void resetSpawnRay(Hero *hero, vec4 &top, vec4 &bot, vec4 &base, s128 down, s128 one, vec4 &up, vec4 &square)
-{
-	s128 axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
-	s128 length = vecSum3Self(vecSquare(axis), one);
-	qRsqrt(down, length);
-	square.v = length;
-	if ((s64)length)
-		bot.v = qWaitScale3(axis);
-	else
-		bot.v = vecZero3();
-
-	axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
-	vecStore(up.v, axis);
-	length = vecSum3Self(vecSquare(axis), one);
-	square.v = length;
-	qInvSqrt(length);
-	if ((s64)length)
-		up.v = qWaitScale3(vecLoad(up.v));
-	else
-		up.v = vecZero3();
-
-	top.v = up.v;
-	top.v = vecAdd3(vecLoad(top.v), vecLoad(base.v));
-	bot.v = vecAdd3(vecLoad(bot.v), vecLoad(base.v));
+	register s128 lengthBits __asm__("$2") = vecToGpr(length);
+	lengthSq.v = length;
+	register s128 low __asm__("vf3") = (s64)lengthBits ? qWaitScale3(axis) : vecZero3();
+	bot.v = low;
 }
 
-static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex, bool existingArmor)
+static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex, bool existingArmor, vec4 &pos,
+                                 vec4 *pushAddr, s32 attempts, MobyInstance *pool)
 {
-	vec4 pos;
 	// Retail applies the vertical offset before collision and removes it afterwards.
+	register u32 displacement __asm__("$19") = index * sizeof(MobyInstance);
 	register s32 verticalBits __asm__("$4") = 0x3ef1eb84;
 	register s128 height __asm__("vf5");
 	VU0_OP("qmtc2.ni %1, %0" : "=j"(height) : "r"(verticalBits));
-	MobyInstance *partner = hero->pMoby;
+	register MobyInstance *partner __asm__("$5") = hero->pMoby;
 	float offset = (float)mpIndex * .45f;
-	register MobyInstance *start __asm__("$2") = MobyInstances + index;
 	register s128 lateral __asm__("vf2");
-	VU0_OP("lqc2 %0, 0xd0(%1)" : "=j"(lateral) : "r"(start), "m"(start->rMtx.m_v1.v));
-	MobyInstance *origin = start;
 	register s128 base __asm__("vf1");
-	VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(base) : "r"(origin), "m"(origin->pos.v));
+	MobyInstance *spawn;
+	MobyInstance *start = (MobyInstance *)(displacement + (u32)pool);
+	VU0_OP("lqc2 %0, 0xd0(%1)" : "=j"(lateral) : "r"(start), "m"(start->rMtx.m_v1.v));
+	register MobyInstance *origin __asm__("$3") = start;
+	if (existingArmor)
+		VU0_ASM("lqc2 %0, 0x10(%1)" : "=j"(base) : "r"(origin), "m"(origin->pos.v));
+	else
+		VU0_OP("lqc2 %0, 0x10(%1)" : "=j"(base) : "r"(origin), "m"(origin->pos.v));
+	spawn = origin;
 	// The converted spawn passes the lateral offset through t2.
 	float lateralOffset = offset + offset;
 	s32 bits;
 	if (existingArmor) {
-		bits = floatBits(lateralOffset);
+		register s32 lateralBits __asm__("$6") = floatBits(lateralOffset);
+		bits = lateralBits;
 	} else {
 		register s32 offsetBits __asm__("$10") = floatBits(lateralOffset);
 		bits = offsetBits;
 	}
 	s128 side = vecScale3(lateral, vecFromBitsV0Free(bits));
 	vecStore(pos.v, vecAdd3(base, side));
-	(vec4 &)partner->rot = (vec4 &)origin->rot;
-	MobyInstance *objects = (MobyInstance *volatile &)MobyInstances;
+	(vec4 &)partner->rot = (vec4 &)spawn->rot;
+	register MobyInstance *objects __asm__("$3") = (MobyInstance *volatile &)MobyInstances;
 	s128 position = vecLoad(pos.v);
-	s128 axis = objects[index].rMtx.m_v2.v;
+	s128 axis = ((MobyInstance *)(displacement + (u32)objects))->rMtx.m_v2.v;
 	s128 vertical = vecScale3(axis, height);
 	vecStore(pos.v, vecAdd3(position, vertical));
-	register vec4 *point __asm__("$16") = &pos;
-	s32 count = 0;
+	vec4 *point = &pos;
+	register s32 count __asm__("$18") = attempts;
 	while (CollSphere_Fix(point, .45f, 0x24, hero->pMoby) && count < 4) {
 		s128 current = pos.v;
 		++count;
-		s128 push = vecLoad(CollOutputPush[0].v);
+		s128 push = vecLoad(pushAddr->v);
 		pos.v = vecAdd3(current, vecSub3(push, current));
 	}
 	s128 finalPos = vecLoad(pos.v);
@@ -756,25 +745,71 @@ static inline void resetPartnerPosition(Hero *hero, s32 index, s32 mpIndex, bool
 	vecStore(placed->pos.v, result);
 }
 
-/* Not byte-exact yet: 318 instruction words differ from retail. */
+/* Not byte-exact yet: 18 instruction words differ from retail. */
 GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4 &pos, vec4f &rot, s32 index)
 {
 	s32 mpIndex = index;
 	register vec4 *inputPos __asm__("$18") = &pos;
-	register vec4f *inputRot __asm__("$19") = &rot;
-	register MobyInstance *inputMoby __asm__("$16") = pHeroMoby;
+	vec4f *inputRot = &rot;
+	MobyInstance *inputMoby = pHeroMoby;
 	volatile s32 gadgetIDs[6];
 	typedef struct resetScratch {
-		/* 0x00 */ vec4f trig;
+		/* 0x00 */ union {
+			/* 0x00 */ vec4f trig;
+			/* 0x00 */ vec4 lengthSq;
+		};
 		/* 0x10 */ vec4 downLengthSq;
-		/* 0x20 */ vec4 upLengthSq;
+		/* 0x20 */ vec4 secondUpLengthSq; // Retail reuses lengthSq for both upward rays.
+		/* 0x30 */ vec4 firstPos;
+		/* 0x40 */ vec4 firstUp;
+		/* 0x50 */ vec4 firstTop;
+		/* 0x60 */ vec4 firstBot;
+		/* 0x70 */ vec4 secondPos;
+		/* 0x80 */ vec4 secondUp;
+		/* 0x90 */ vec4 secondTop;
+		/* 0xa0 */ vec4 secondBot;
+		/* 0xb0 */ vec4 finalUp;
 	} resetScratch_t;
 	resetScratch_t work;
-	vec4 otherSquare, square, firstUp, firstTop, firstBot, secondUp, secondTop, secondBot, top, bot;
-	s128 one = vecOneFree();
-	for (s32 n = 5; n >= 0; --n)
-		gadgetIDs[5 - n] = hero->gadgets[5 - n].id;
-	((void (**)(Hero *))hero->__vtable)[10](hero);
+	vec4 *axisRef = &work.finalUp;
+	typedef struct finalRay {
+		/* 0x00 */ vec4 top;
+		/* 0x10 */ vec4 bot;
+	} finalRay_t;
+	finalRay_t ray;
+
+	typedef struct resetRayScratch {
+		/* 0x00 */ vec4 *top;
+		/* 0x04 */ vec4 *bottom;
+		/* 0x08 */ s32 *sounds;
+		/* 0x0c */ vec4 *position;
+		/* 0x10 */ FpsCamVars *camera;
+	} resetRayScratch_t;
+	resetRayScratch_t rayScratch;
+	rayScratch.top = &ray.top;
+	rayScratch.bottom = &ray.bot;
+	volatile s128 savedUnit = vecOneFree();
+	{
+		register volatile s32 *dst __asm__("$5") = gadgetIDs;
+		register u32 idAddr __asm__("$4") = (u32)&hero->gadgets[0].id;
+		for (s32 n = 0; n < 6; ++n) {
+			*dst = *(const s32 *)idAddr;
+			idAddr += sizeof(Gadget);
+			++dst;
+		}
+	}
+	void (**methods)(Hero *) = (void (**)(Hero *))static_cast<__typeof__(hero->__vtable) volatile &>(hero->__vtable);
+	register s16 *mineArg __asm__("$5") = hero->minesPendingExplode;
+	register s32 *soundsArg __asm__("$6") = hero->loopingSounds;
+	s16 *volatile minesPtr = mineArg;
+	rayScratch.sounds = soundsArg;
+	register FpsCamVars *cameraVars __asm__("$8") = &hero->fps.fVars;
+	register vec4 *position __asm__("$9") = &hero->pos;
+
+	void (*resetMethod)(Hero *) = methods[10];
+	rayScratch.camera = cameraVars;
+	rayScratch.position = position;
+	resetMethod(hero);
 	hero->mpIndex = mpIndex;
 	InitTweakers(hero);
 	// Retail takes a second snapshot here. Both loops read the gadget IDs.
@@ -800,12 +835,19 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 		hero->pos = *inputPos;
 		(vec4 &)hero->rot = (vec4 &)*inputRot;
 	} else {
-		vec4 *ip = &CollOutput.ip;
 		for (s32 i = 0; MobyInstances + i < MobyInstancePermEnd; ++i) {
+			vec4 *pushAddr = &CollOutput.push;
+			vec4 *ip = &CollOutput.ip;
 			MobyInstance *start = MobyInstances + i;
-			register vec4 *rayTop __asm__("$20");
-			register vec4 *rayBot __asm__("$21");
+			register s32 mask __asm__("$6");
+			register s32 flags __asm__("$8");
+			vec4 *topArg, *botArg;
+			register MobyInstance *objectArg __asm__("$7");
 			if (start->oClass == 0x171c) {
+				// Retail keeps the first up vector address in s3 for the nonzero normalization path.
+				register vec4 *firstAxis __asm__("$19");
+				register vec4 *rayBot __asm__("$21");
+				register vec4 *rayTop __asm__("$20");
 				if (!mpIndex) {
 					MB_SetOClass(start, 0x23f7);
 					hero->pMoby = MobyInstances + i;
@@ -813,31 +855,82 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 					hero->pMoby->bangles |= mask;
 					hero->mpTeam = 1;
 					MB_SetMobyTeamTex(hero->pMoby, 1);
+					firstAxis = &work.firstUp;
 				} else {
 					MobyInstance *partner = CreateMoby(0x23f7, 0xf0);
+					register s32 firstTries __asm__("$18") = 0;
 					MB_SpawnInit(partner, 0);
 					hero->pMoby = partner;
 					partner->bangles |= D_220C10;
 					SwitchMobyToCoOpArmor(partner);
 					SwitchArmor2(HeroSave.ArmorLevel2);
-					resetPartnerPosition(hero, i, mpIndex, false);
+					resetPartnerPosition(hero, i, mpIndex, false, work.firstPos, pushAddr, firstTries, MobyInstances);
+					firstAxis = &work.firstUp;
 					hero->pos = hero->pMoby->pos;
 				}
-				register s128 down __asm__("vf2") = vecFromFloatFree(-3.f);
+				register s128 downBits __asm__("$2") = vecFromFloatFree(-3.f);
+				register s128 down __asm__("vf2") = downBits;
 				resetMobyRotation(hero->pMoby, work.trig);
 				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
-				rayTop = &firstTop;
-				rayBot = &firstBot;
-				resetSpawnRay(hero, *rayTop, *rayBot, hero->pMoby->pos, down, one, firstUp, otherSquare);
+				s128 axis = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				register s128 unit __asm__("vf5") = savedUnit;
+				s128 input = vecCopy(axis);
+				register s128 length __asm__("vf1") = vecSquareNewFree(input);
+				accSum2(length);
+				length = accAddZSelf(length, unit);
+				qRsqrt(down, length);
+				rayTop = &work.firstTop;
+				rayBot = &work.firstBot;
+				// Consume the downward result before starting the upward ray.
+				s32 downValid = vecBits(length);
+				work.downLengthSq.v = length;
+				register s128 low __asm__("vf3");
+				if (downValid)
+					low = qWaitScale3(axis);
+				else
+					low = vecZero3();
+				work.firstBot.v = low;
+
+				register s128 riseAxis __asm__("vf1") = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				register s128 axisSquare __asm__("vf2") = vecSquare(riseAxis);
+				accSum2(axisSquare);
+				vecStore(work.firstUp.v, riseAxis);
+				axisSquare = accAddZSelf(axisSquare, savedUnit);
+				s32 valid = vecBits(axisSquare);
+				work.lengthSq.v = axisSquare;
+				qInvSqrt(axisSquare);
+				if (valid)
+					firstAxis->v = (qWait(), qScale3(firstAxis->v));
+				else
+					work.firstUp.v = work.downLengthSq.v = vecZero3();
+				s128 rise = work.firstUp.v;
+				topArg = rayTop;
+				register MobyInstance *origin __asm__("$2") = hero->pMoby;
+				botArg = rayBot;
+				register s128 fall __asm__("vf2") = vecLoad(work.firstBot.v);
+				mask = 2;
+				vecStore(work.firstTop.v, rise);
+				objectArg = origin;
+				flags = 0;
+				rise = vecAdd3(rise, vecLoad(hero->pMoby->pos.v));
+				work.firstTop.v = rise;
+				fall = vecAdd3(fall, vecLoad(origin->pos.v));
+				work.firstBot.v = fall;
 			} else if (start->oClass == 0x23f7) {
+				register vec4 *secondAxis __asm__("$19");
+				register vec4 *secondBot __asm__("$20");
+				register vec4 *secondTop __asm__("$21");
 				if (!mpIndex) {
 					hero->pMoby = start;
-					hero->pMoby->bangles |= static_cast<volatile u16 &>(D_220C10);
 					register s32 team __asm__("$2") = 1;
+					register u16 bits __asm__("$3") = hero->pMoby->bangles;
+					register u16 look __asm__("$4") = static_cast<volatile u16 &>(D_220C10);
+					hero->pMoby->bangles = bits | look;
 					hero->mpTeam = team;
 					MB_SetMobyTeamTex(hero->pMoby, 1);
-					rayBot = &secondBot;
-					rayTop = &secondTop;
+					secondAxis = &work.secondUp;
+					secondTop = &work.secondTop;
+					secondBot = &work.secondBot;
 				} else {
 					MobyInstance *partner = CreateMoby(0x23f7, 0xf0);
 					MB_SpawnInit(partner, 0);
@@ -845,12 +938,15 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 					partner->bangles |= D_220C10;
 					SwitchMobyToCoOpArmor(partner);
 					SwitchArmor2(HeroSave.ArmorLevel2);
-					s32 overrideSpawn = mf_activeMissionIndex == 2;
-					if (Level != 31)
-						overrideSpawn = 0;
-					if (overrideSpawn) {
+					// Override only on level 31, mission 2. Test both IDs before branching.
+					register s32 levelID __asm__("$3") = Level;
+					s32 missionID = mf_activeMissionIndex;
+					s32 match = (levelID == 31) & (missionID == 2);
+					register MobyInstance *pool __asm__("$3") = MobyInstances;
+					if (match) {
 						MobyInstance *spawn = hero->pMoby;
-						register s32 y __asm__("$5") = 0x44084000, x __asm__("$4") = 0x44080000;
+						register float y __asm__("$5") = 545.f;
+						register float x __asm__("$4") = 544.f;
 						register s128 xy __asm__("$3");
 						MMI_ASM("pextlw %0, %1, %2" : "=r"(xy) : "r"(y), "r"(x));
 						register s32 w __asm__("$7") = fastZero(), z __asm__("$6") = 0x42c80000;
@@ -861,52 +957,69 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 						s128 position = vecLoad(spawn->pos.v);
 						s128 xyz = vecFromBitsFree(packed);
 						spawn->pos.v = vecCopyXyzFree(position, xyz);
-						spawn->rot.z = yaw;
-						rayBot = &secondBot;
-						rayTop = &secondTop;
+						static_cast<MobyInstance *volatile &>(hero->pMoby)->rot.z = yaw;
+						secondAxis = &work.secondUp;
+						secondTop = &work.secondTop;
+						secondBot = &work.secondBot;
 					} else {
-						rayBot = &secondBot;
-						rayTop = &secondTop;
-						resetPartnerPosition(hero, i, mpIndex, true);
+						register s32 tries __asm__("$18") = 0;
+						resetPartnerPosition(hero, i, mpIndex, true, work.secondPos, pushAddr, tries, pool);
+						secondAxis = &work.secondUp;
+						secondTop = &work.secondTop;
+						secondBot = &work.secondBot;
 					}
 					hero->pos = hero->pMoby->pos;
 				}
-				register MobyInstance *target __asm__("$9") = hero->pMoby;
-				s128 down = vecFromFloatStrict(-3.f);
-				resetMobyRotation(target, work.trig);
+				s32 downBits;
+				FLOAT_BITS_REG(downBits, -3.f);
+				register s128 down __asm__("vf2") = vecFromBitsV0Free(downBits);
+				resetMobyRotation(hero->pMoby, work.trig);
 				(vec4 &)hero->rot = (vec4 &)hero->pMoby->rot;
 				register s128 axis __asm__("vf4") = vecLoad(hero->pMoby->rMtx.m_v2.v);
-				s128 length = vecSum3Self(vecSquare(vecCopy(axis)), one);
+				register s128 unit __asm__("vf5") = savedUnit;
+				s128 input = vecCopy(axis);
+				s128 length = vecSquareNewFree(input);
+				accSum2(length);
+				length = accAddZSelf(length, unit);
 				qRsqrt(down, length);
-				work.downLengthSq.v = length;
+				work.lengthSq.v = length;
 				register s128 low __asm__("vf3");
 				if ((s64)length)
 					low = qWaitScale3(axis);
 				else
 					low = vecZero3();
-				secondBot.v = low;
+				work.secondBot.v = low;
 
-				s128 up = vecLoad(hero->pMoby->rMtx.m_v2.v);
+				register s128 up __asm__("vf1") = vecLoad(hero->pMoby->rMtx.m_v2.v);
 				register s128 squared __asm__("vf2") = vecSquare(up);
 				accSum2(squared);
-				vecStore(secondUp.v, up);
-				squared = accAddZSelf(squared, one);
+				vecStore(work.secondUp.v, up);
+				squared = accAddZSelf(squared, savedUnit);
 				s32 valid = vecBits(squared);
-				work.upLengthSq.v = squared;
+				work.lengthSq.v = squared;
 				qInvSqrt(squared);
 				if (valid)
-					secondUp.v = (qWait(), qScale3(secondUp.v));
+					secondAxis->v = (qWait(), qScale3(secondAxis->v));
 				else
-					secondUp.v = vecZero3();
+					work.secondUp.v = work.downLengthSq.v = vecZero3();
 
-				rayTop->v = secondUp.v;
-				MobyInstance *origin = hero->pMoby;
-				rayTop->v = vecAdd3(rayTop->v, vecLoad(origin->pos.v));
-				secondBot.v = vecAdd3(vecLoad(secondBot.v), vecLoad(origin->pos.v));
+				s128 rise = work.secondUp.v;
+				topArg = secondTop;
+				register MobyInstance *origin __asm__("$2") = hero->pMoby;
+				botArg = secondBot;
+				register s128 fall __asm__("vf2") = vecLoad(work.secondBot.v);
+				mask = 2;
+				vecStore(work.secondTop.v, rise);
+				objectArg = origin;
+				flags = 0;
+				rise = vecAdd3(rise, vecLoadFree(hero->pMoby->pos.v));
+				work.secondTop.v = rise;
+				fall = vecAdd3(fall, vecLoadFree(origin->pos.v));
+				work.secondBot.v = fall;
 			} else {
 				continue;
 			}
-			if (CollLine_Fix(rayTop, rayBot, 2, hero->pMoby, 0))
+			if (CollLine_Fix(topArg, botArg, mask, objectArg, flags))
 				hero->pMoby->pos = *ip;
 			// A miss keeps the spawn position, which still needs to reach the hero.
 			hero->pos = hero->pMoby->pos;
@@ -915,10 +1028,41 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	}
 	hero->pMoby->modeBits |= 8;
 	SetMobyObjectPtrToMe(hero, hero->pMoby);
-	s128 down = vecFromFloatFree(-3.f);
+	s32 downBits;
+	register float distance __asm__("$f1") = -3.f;
+	FLOAT_BITS_REG(downBits, distance);
+	s128 down = vecFromBitsV0Free(downBits);
 	resetFinalRotation(hero->pMoby, work.trig);
-	resetFinalRay(hero, top, bot, hero->pos, down, one, square);
-	if (CollLine_Fix(&top, &bot, 2, hero->pMoby, 0))
+	resetDownRay(hero, ray.bot, down, savedUnit, work.lengthSq);
+	register s128 up __asm__("vf1") = vecLoad(hero->pMoby->rMtx.m_v2.v);
+	register s128 upLength __asm__("vf2") = vecSquare(up);
+	accSum2(upLength);
+	vecStore(work.finalUp.v, up);
+	upLength = accAddZSelf(upLength, savedUnit);
+	register s128 valid __asm__("$2") = vecToGprFree(upLength);
+	work.lengthSq.v = upLength;
+	qInvSqrt(upLength);
+	register vec4 *upPtr __asm__("$30") = axisRef;
+	if ((s64)valid)
+		upPtr->v = (qWait(), qScale3(upPtr->v));
+	else {
+		s128 zero = vecZero3();
+		vecStore(work.finalUp.v, zero);
+		vecStore(work.downLengthSq.v, zero);
+	}
+	s128 high = vecLoad(work.finalUp.v);
+	register s32 mask __asm__("$6") = 2;
+	s128 origin = vecLoad(hero->pos.v);
+	register s32 flags __asm__("$8") = 0;
+	s128 low = vecLoad(ray.bot.v);
+	ray.top.v = high;
+	s128 bottom = vecAdd3Free(low, origin);
+	ray.top.v = vecAdd3Free(high, origin);
+	ray.bot.v = bottom;
+	vec4 *top = rayScratch.top;
+	vec4 *bot = rayScratch.bottom;
+	MobyInstance *moby = hero->pMoby;
+	if (CollLine_Fix(top, bot, mask, moby, flags))
 		hero->pos = CollOutput.ip;
 	hero->pMoby->modeBits |= 2;
 	hero->pMoby->scale = hero->pMoby->pClass->gScale * 1.2f;
@@ -926,9 +1070,16 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	GetGroundInfo(hero, 1);
 	MapToMoby(hero);
 	SnapAnim(hero, 0, 0);
-	hero->rocketHitMe = -1;
-	for (s32 i = 1; i >= 0; --i)
-		hero->minesPendingExplode[i] = -1;
+	static_cast<__typeof__(hero->rocketHitMe) volatile &>(hero->rocketHitMe) = -1;
+	register s16 *mines __asm__("$3") = minesPtr;
+	register u32 cursor __asm__("$2") = (u32)mines + sizeof(s16);
+	register s32 count __asm__("$3") = 1;
+	s32 missing = -1;
+	do {
+		*(s16 *)cursor = missing;
+		--count;
+		cursor -= sizeof(s16);
+	} while (count >= 0);
 	if (!g_gameType && g_gameRules == 1 && hero->mpIndex == 1) {
 		s32 first = HeroSave.lastEquippedGadget[0];
 		if (first) {
@@ -939,18 +1090,28 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	}
 	if (g_gameType != 1 && HeroSave.lastEquippedGadget[hero->mpIndex])
 		RequestGadgetEquip(hero, HeroSave.lastEquippedGadget[hero->mpIndex]);
-	for (s32 i = 8; i >= 0; --i)
-		hero->loopingSounds[i] = -1;
+	{
+		register s32 *sounds __asm__("$4") = rayScratch.sounds;
+		s32 i = 8;
+		u32 cursor = (u32)(sounds + 8);
+		register s32 missing __asm__("$4") = -1;
+		do {
+			*(s32 *)cursor = missing;
+			cursor -= sizeof(s32);
+		} while (--i >= 0);
+	}
 	hero->boltPickupRadiusXY = 2.125f;
 	hero->boltPickupZthresh = 1.25f;
 	hero->headIdle.timer = MB_randRangeInt(180, 300);
-	float plane = ((vec4f &)hero->pos).z;
+	register FpsCamVars *camera __asm__("$4") = rayScratch.camera;
+	register vec4 *posRef __asm__("$5") = rayScratch.position;
+	float plane = ((volatile vec4f &)hero->pos).z;
 	register float gain __asm__("$f5") = .007f;
-	register float height __asm__("$f0") = 10.f;
+	float height = 10.f;
 	register float damp __asm__("$f4") = .3f;
 	register float slope __asm__("$f2") = 1.16f;
 	register float range __asm__("$f3") = .12f;
-	hero->gadgetFilter = 0;
+	((volatile Hero *)hero)->gadgetFilter = 0;
 	hero->headIdle.gain = gain;
 	hero->headIdle.damp = damp;
 	hero->moonJumpIdealHeight = height;
@@ -960,7 +1121,7 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	hero->moonJumpGravity = 13.f;
 	hero->targetGadgetFilterSize = 11;
 
-	FPSCam_Init(hero->fps.fVars, hero->pos, hero->rot.z, 0.f, hero->mobys.hero);
+	FPSCam_Init(*camera, *posRef, hero->rot.z, 0.f, hero->mobys.hero);
 	hero->fps.camHeroOfs = 1.15f;
 	if (hero->isLocal) {
 		hero->fps.fVars.pWorldMtx = &hero->fps.worldMtx;
@@ -972,23 +1133,26 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 	if (g_gameType == 1 || !bootSettings.FirstPersonModeOn[hero->mpIndex])
 		hero->fps.fVars.flags |= 1;
 	register s32 playerSlot __asm__("$4") = hero->mpIndex;
-	register void *targeting __asm__("$2") = (void *)mpFPSCam_NetTargeting;
-	((volatile Hero *)hero)->fps.fVars.cam_slot = playerSlot;
+	void *targeting = (void *)mpFPSCam_NetTargeting;
+	register __typeof__(bootSettings) *settings __asm__("$3") = &bootSettings;
+	hero->fps.fVars.cam_slot = playerSlot;
 	((volatile Hero *)hero)->fps.fVars.special_target_func = targeting;
 	hero->fps.fVars.camSettingsIndex = playerSlot;
-	((volatile Hero *)hero)->fps.fVars.pHero = hero;
+	hero->fps.fVars.pHero = hero;
 	register s32 enabled __asm__("$2") = 1;
-	if (bootSettings.FirstPersonModeOn[playerSlot] == enabled) {
+	if (settings->FirstPersonModeOn[playerSlot] == enabled) {
 		if (Level == 1) {
-			s128 offset = hero->fps.fVars.ext_pos_ofs.v;
-			register float extension __asm__("$f0") = 6.f;
-			s128 distance = vecFromBits(0xc0c00000);
+			register float back __asm__("$2") = -6.f;
+			s128 offset = vecLoad(hero->fps.fVars.ext_pos_ofs.v);
+			float extension = 6.f;
+			s128 distance = vecFromBits(back);
 			hero->fps.fVars.ext_pos_ofs.v = vecSetX(offset, distance);
 			hero->fps.fVars.ext_extension = extension;
 		} else {
-			register s128 distance __asm__("vf3");
-			VU0_OP("qmtc2.ni %1, %0" : "=j"(distance) : "r"(0xc0c00000));
+			register float back __asm__("$2") = -6.f;
 			s128 offset = vecLoad(hero->fps.fVars.ext_pos_ofs.v);
+			register s128 distance __asm__("vf3");
+			VU0_ASM("qmtc2.ni %1, %0" : "=j"(distance) : "r"(back));
 			float extension = 6.f;
 			hero->fps.fVars.ext_pos_ofs.v = vecSetX(offset, distance);
 			hero->fps.fVars.ext_extension = extension;
@@ -1003,35 +1167,34 @@ GAME_SECTION(ResetHero) void ResetHero(Hero *hero, MobyInstance *pHeroMoby, vec4
 		hero->fps.fVars.flags = flags;
 		vecStore(hero->fps.fVars.ext_pos_ofs.v, ofs);
 	}
+	register Hero *owner __asm__("$4") = hero;
 	hero->restoreCamAzDir = -1;
-	if (SphericalWorld) {
-		register vec4 *center __asm__("$4") = &SphericalCenter;
+	register s32 spherical __asm__("$3") = SphericalWorld;
+	if (spherical) {
+		register vec4 *center __asm__("$3") = &SphericalCenter;
 		hero->sphereCenter = *center;
 	}
-	InitGadgetBox(hero);
+	InitGadgetBox(owner);
 	hero->movementSpeedModifier = 1.f;
 	CleanTemporaryWeapons(hero);
 	VoidTemporaryWeaponList(hero);
 	s128 startPos = hero->pos.v;
-	hero->noClank = 1;
-	(vec4 &)hero->initialRot = (vec4 &)hero->rot;
+	((volatile Hero *)hero)->noClank = 1;
 	s32 anim1 = 1;
 	hero->SpecialIdles[0].anim = anim1;
 	register s32 anim2 __asm__("$4") = 2;
-	hero->SpecialIdles[1].anim = anim2;
+	((volatile Hero *)hero)->SpecialIdles[1].anim = anim2;
 	hero->SpecialIdles[0].frequency = 10.f;
-	hero->SpecialIdles[0].minRepeatTime = 5.5f;
+	hero->SpecialIdles[1].frequency = 10.f;
+	hero->SpecialIdles[1].minRepeatTime = hero->SpecialIdles[0].minRepeatTime = 5.5f;
 	register s32 anim3 __asm__("$8") = 4;
 	hero->SpecialIdles[2].anim = anim3;
 	s32 anim4 = 103;
 	hero->SpecialIdles[3].anim = anim4;
-	hero->SpecialIdles[2].frequency = 8.f;
-	hero->SpecialIdles[2].minRepeatTime = 5.f;
+	hero->SpecialIdles[3].frequency = hero->SpecialIdles[2].frequency = 8.f;
+	hero->SpecialIdles[3].minRepeatTime = hero->SpecialIdles[2].minRepeatTime = 5.f;
 	hero->initialPos.v = startPos;
-	((volatile Hero *)hero)->SpecialIdles[1].frequency = 10.f;
-	((volatile Hero *)hero)->SpecialIdles[1].minRepeatTime = 5.5f;
-	hero->SpecialIdles[3].frequency = 8.f;
-	hero->SpecialIdles[3].minRepeatTime = 5.f;
+	(vec4 &)hero->initialRot = (vec4 &)hero->rot;
 }
 
 GAME_SECTION(IsTired) s32 IsTired(Hero *hero)
@@ -10256,49 +10419,44 @@ GAME_SECTION(SetDust) void SetDust(Hero *hero, s16 timer, u8 rate, u8 set_flags,
 	hero->dust.velvar = variation;
 }
 
-/* Not byte-exact yet: 59 instruction words differ from retail. */
+/* Not byte-exact yet: 8 instruction words differ from retail. */
 GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 {
 	typedef struct angleFrame {
 		/* 0x00 */ s128 rows[4];
 		/* 0x40 */ union {
 			/* 0x00 */ float angles[4];
-			/* 0x00 */ volatile s128 orientation;
+			/* 0x00 */ s128 orientation;
 		};
 		/* 0x50 */ union {
-			/* 0x00 */ volatile float tilt[4];
-			/* 0x00 */ volatile s128 tiltVec;
+			/* 0x00 */ float tilt[4];
+			/* 0x00 */ s128 tiltVec;
 		};
 		/* 0x60 */ union {
 			/* 0x00 */ volatile float trig[4];
-			/* 0x00 */ volatile s128 result;
+			/* 0x00 */ float raw[4];
+			/* 0x00 */ s128 result;
 		};
-		/* 0x70 */ volatile s128 dir;
-		/* 0x80 */ volatile s128 aligned;
+		/* 0x70 */ s128 dir;
+		/* 0x80 */ s128 aligned;
 		/* 0x90 */ s128 normal;
 	} angleFrame_t;
 	angleFrame_t work;
-	register s128 zeroReg __asm__("$0");
-	float zero = vecLowFloat(zeroReg);
+	float zero = 0.0f;
 	register Hero *hero __asm__("$10") = self;
-	register s128 sc __asm__("vf15");
-	register s32 zeroBits __asm__("$4");
-	FLOAT_BITS_REG(zeroBits, zero);
-	sc = vecFromBits(zeroBits);
-	register s128 base __asm__("$4");
-	base = vecSinCos(sc);
-	register s32 lastZero __asm__("$12");
-	FLOAT_BITS_ORDERED(lastZero, zero);
+	register s128 sc __asm__("vf15") = vecFromFloatFree(zero);
+	register s128 base __asm__("$4") = vecSinCosFree(sc);
+	register s32 rowBits __asm__("$12");
+	FLOAT_BITS_REG(rowBits, zero);
 	float rx = hero->rot.x;
 	s128 baseCos;
-	MMI_ASM("prot3w %0, %1" : "=r"(baseCos) : "r"(base));
-	register s128 rxBits __asm__("$5");
-	FLOAT_BITS_ORDERED(rxBits, rx);
+	MMI_OP("prot3w %0, %1" : "=r"(baseCos) : "r"(base));
+	register s128 xPair __asm__("$5");
+	FLOAT_BITS_REG(xPair, rx);
 	s128 normal = hero->ground.normal.v;
-	sc = rxBits;
+	sc = vecFromBitsFree(xPair);
 	float forwardX = vecLowFloatOrdered(baseCos);
-	s128 xPair;
-	VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(xPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	xPair = vecSinCos(sc);
 	float forwardY = vecLowFloatOrdered(base);
 	register s128 xCos __asm__("$3");
 	MMI_ASM("prot3w %0, %1" : "=r"(xCos) : "r"(xPair));
@@ -10312,127 +10470,111 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 	FLOAT_BITS_ORDERED(fx, forwardX);
 	vec4f *angles = &hero->rot;
 	work.angles[0] = sx;
-	s128 frontXY;
-	frontXY = wordsMergeLow(fy, fx);
+	s128 frontXY = wordsMergeLow(fy, fx);
 	work.angles[1] = cx;
 	register s32 wZero __asm__("$8") = fastZeroOrdered();
 	register s32 zZero __asm__("$7") = fastZeroOrdered();
 	register s128 frontZW __asm__("$2");
 	MMI_ASM("pextlw %0, %1, %2" : "=r"(frontZW) : "r"(wZero), "r"(zZero));
-	s128 front;
-	front = wordsJoinLow(frontZW, frontXY);
+	s128 front = wordsJoinLow(frontZW, frontXY);
 	float nx = vecLowFloatOrdered(normal);
-	register s128 acc __asm__("vf3");
 	float ry = angles->y;
-	s128 baseVec;
-	baseVec = front;
+	s128 baseVec = front;
 	register s128 ryBits __asm__("$3");
 	FLOAT_BITS_REG(ryBits, ry);
 	sc = ryBits;
-	s32 padZero;
+	register s32 padZero __asm__("$5");
 	FLOAT_BITS_REG(padZero, zero);
-	s128 yPair;
-	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yPair), "+j"(sc) : "i"(VU0_SIN_COS));
+	s128 yPair = vecSinCosFree(sc);
 	register s128 input __asm__("vf4");
 	VU0_OP("vmove.xyz %0, %1" : "=j"(input) : "j"(baseVec));
 	register s128 yCos __asm__("$2");
-	register float sy __asm__("$f0");
-	register float cy __asm__("$f3");
 	MMI_OP("prot3w %0,%1" : "=r"(yCos) : "r"(yPair));
-	sy = vecLowFloat(yPair);
-	cy = vecLowFloat(yCos);
+	register float sy __asm__("$f0") = vecLowFloat(yPair);
+	float cy = vecLowFloat(yCos);
 	work.angles[0] = sy;
 	work.angles[1] = cy;
 	register float sxsy __asm__("$f5") = sx * sy;
-	float cxsy = cx * sy;
+	register float cxsy __asm__("$f7") = cx * sy;
 	register s32 tilted __asm__("$11") = 0;
 	float rz = angles->z;
 	sy = -sy;
-	register s32 rzBits __asm__("$4");
-	FLOAT_BITS_REG(rzBits, rz);
-	register float pz2 __asm__("$f4") = cx * cy;
+	register s128 zPair __asm__("$4") = vecFromFloatFree(rz);
+	float pz2 = cx * cy;
 	register float pz1 __asm__("$f1") = cy * sx;
-	register s32 z0 __asm__("$7");
-	register s128 zPair __asm__("$4");
-	s128 high0;
-	register float sz __asm__("$f6");
-	s128 zCos;
-	register s32 z1 __asm__("$8");
-	register float cz __asm__("$f0");
-	VU0_OP("qmtc2.ni %1,%0" : "=j"(sc) : "r"(rzBits));
-	FLOAT_BITS_REG(z0, sy);
+	sc = zPair;
+	register float z0 __asm__("$f0") = sy;
 	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zPair), "+j"(sc) : "i"(VU0_SIN_COS));
-	high0 = wordsMergeLowFree(padZero, z0);
-	sz = vecLowFloat(zPair);
-	zCos = wordsYzxFree(zPair);
-	FLOAT_BITS_REG(z1, pz1);
-	cz = vecLowFloat(zCos);
+	s128 high0;
+	{
+		s32 tmp1, tmp2;
+		MMI_OP("pextlw %2,%3,%4" : "=r"(tmp1), "=r"(tmp2), "=r"(high0) : "r"(padZero), "r"(z0));
+	}
+	register float sz __asm__("$f6") = vecLowFloat(zPair);
+	s128 zCos;
+	MMI_OP("prot3w %0,%1" : "=r"(zCos) : "r"(zPair));
+	register float cz __asm__("$f0") = vecLowFloat(zCos);
 	float m11 = sxsy * sz;
 	float m10 = cx * sz;
 	work.angles[1] = cz;
-	register float m21 __asm__("$f1") = cxsy * sz;
-	s128 high1;
-	high1 = wordsMergeLowFree(padZero, z1);
-	float neg = -cz;
+	register s128 high1 __asm__("$5");
 	{
-		register s128 w __asm__("vf0");
-		static_cast<volatile s128 &>(work.rows[3]) = w;
+		register float tmp1 __asm__("$8");
+		s32 tmp2;
+		MMI_OP("pextlw %2,%3,%4" : "=r"(tmp1), "=r"(tmp2), "=r"(high1) : "r"(padZero), "0"(pz1));
 	}
+	float m21 = cxsy * sz;
+	float neg = -cz;
+	register s128 unitW __asm__("vf0");
+	static_cast<volatile s128 &>(work.rows[3]) = unitW;
 	sxsy = cz * sxsy;
 	work.angles[0] = sz;
 	cx = cx * cz;
 	cxsy = cxsy * cz;
-	register s128 last __asm__("vf1");
-	last = work.rows[3];
+	register s128 last __asm__("vf1") = work.rows[3];
 	cz = cy * cz;
 	cy = cy * sz;
+	register float y0 __asm__("$8") = cy;
 	register float z2 __asm__("$7") = pz2;
 	s128 high2;
-	MMI_OP("pextlw %0, %1, %2" : "=r"(high2) : "r"(lastZero), "r"(z2));
+	MMI_OP("pextlw %0, %1, %2" : "=r"(high2) : "r"(rowBits), "r"(z2));
 	neg = neg * sx;
-	register s32 y0 __asm__("$8");
-	register s32 x0 __asm__("$12");
-	FLOAT_BITS_REG(y0, cy);
-	FLOAT_BITS_REG(x0, cz);
 	sxsy = sxsy - m10;
+	FLOAT_BITS_REG(rowBits, cz);
 	s128 low0;
-	low0 = wordsMergeLowNewFree(y0, x0);
+	{
+		s32 tmp1, tmp2;
+		MMI_OP("pextlw %2,%3,%4" : "=r"(tmp1), "=r"(tmp2), "=&r"(low0) : "r"(y0), "r"(rowBits));
+	}
 	cx = cx + m11;
-	s128 row0;
-	MMI_OP("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+	s128 row0 = wordsJoinLowFree(high0, low0);
 	sx = sx * sz;
-	register s128 col __asm__("vf2");
-	register s32 x1 __asm__("$12");
-	s32 y1;
-	s128 low1;
-	register s128 row1 __asm__("$5");
-	register s32 x2 __asm__("$12");
-	s32 y2;
-	s128 low2;
-	register s128 row2 __asm__("$4");
-	VU0_OP("qmtc2.ni %1, %0" : "=j"(col) : "r"(row0));
-	FLOAT_BITS_REG(x1, sxsy);
-	acc = accMulXTokenFree(col, input);
-	FLOAT_BITS_REG(y1, cx);
+	s128 col = row0;
+	register s128 acc __asm__("vf3") = accMulXTokenFree(col, input);
 	cxsy += sx;
-	low1 = wordsMergeLowFree(y1, x1);
+	s128 low1;
+	{
+		s32 tmp1, tmp2;
+		MMI_OP("pextlw %2,%4,%3" : "=r"(tmp1), "=r"(tmp2), "=r"(low1) : "r"(sxsy), "r"(cx));
+	}
 	neg += m21;
-	row1 = wordsJoinLowFree(high1, low1);
+	s128 row1 = wordsJoinLowFree(high1, low1);
 	col = row1;
 	work.rows[0] = row0;
-	FLOAT_BITS_REG(x2, cxsy);
 	acc = accMaddYFree(acc, col, input);
-	FLOAT_BITS_REG(y2, neg);
-	low2 = wordsMergeLowFree(y2, x2);
-	static_cast<volatile s128 &>(work.rows[1]) = row1;
-	row2 = wordsJoinLowFree(high2, low2);
+	s128 low2;
+	{
+		s32 tmp1, tmp2;
+		MMI_OP("pextlw %2,%3,%4" : "=r"(tmp1), "=r"(tmp2), "=r"(low2) : "r"(neg), "r"(cxsy));
+	}
+	work.rows[1] = row1;
+	s128 row2 = wordsJoinLowFree(high2, low2);
 	col = row2;
-	static_cast<volatile s128 &>(work.rows[2]) = row2;
+	work.rows[2] = row2;
 	acc = accMaddZFree(acc, col, input);
 	VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(last) : "j"(last), "j"(input), "j"(acc));
-	s128 dir;
 	work.orientation = last;
-	dir = last;
+	s128 dir = last;
 	register s128 output __asm__("vf4") = dir;
 	if (nx != zero || vecLowFloatOrdered(wordsYzxFree(normal)) != zero)
 		tilted = 1;
@@ -10443,11 +10585,9 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 		work.dir = dir;
 		register s128 origin __asm__("$0");
 		work.orientation = origin;
-		s128 raw;
-		raw = vecToGpr(ground);
+		s128 raw = vecToGpr(ground);
 		work.tiltVec = origin;
-		s128 ny;
-		ny = wordsYzx(raw);
+		s128 ny = wordsYzx(raw);
 		float ay = vecLowFloatOrdered(ny);
 		float ax = vecLowFloatOrdered(raw);
 		work.normal = ground;
@@ -10455,85 +10595,77 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 		{
 			float a = work.angles[0];
 			register float angle __asm__("$f0") = -heading;
-			s32 first;
-			FLOAT_BITS_ORDERED(first, a);
+			s32 first = floatBits(a);
 			float b = work.angles[1];
 			sc = vecFromBits(first);
 			register s128 second __asm__("$5");
 			FLOAT_BITS_ORDERED(second, b);
-			s128 xp;
-			xp = vecSinCos(sc);
+			s128 xp = vecSinCos(sc);
 			register s128 third __asm__("$4");
 			FLOAT_BITS_ORDERED(third, angle);
-			sc = second;
+			sc = vecFromBits(second);
 			register float sx __asm__("$f5") = vecLowFloatOrdered(xp);
-			register s128 yp __asm__("$5");
-			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
-			s128 xc;
-			xc = wordsYzx(xp);
-			register float sy __asm__("$f3") = vecLowFloatOrdered(yp);
+			register s128 yp __asm__("$5") = vecSinCos(sc);
+			s128 xc = wordsYzx(xp);
+			register float sy __asm__("$f3");
+			VEC_LOW_ORDERED(sy, yp);
 			sc = third;
-			s128 zp;
-			zp = vecSinCos(sc);
-			float cx = vecLowFloatOrdered(xc);
+			s128 zp = vecSinCos(sc);
+			float cx = vecLowFloat(xc);
 			register float sxsy __asm__("$f4") = sx * sy;
-			s128 zc;
-			zc = wordsYzx(zp);
+			s128 zc = wordsYzx(zp);
 			register float cxsy __asm__("$f6") = cx * sy;
 			register float cz __asm__("$f10") = vecLowFloatOrdered(zc);
-			register float sz __asm__("$f2") = vecLowFloatOrdered(zp);
+			float sz = vecLowFloat(zp);
 			work.trig[0] = sx;
 			float m11 = sxsy * sz;
 			work.trig[0] = sy;
 			s128 yc;
-			MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
+			MMI_OP("prot3w %0, %1" : "=&r"(yc) : "r"(yp));
+			register float cy __asm__("$f11") = vecLowFloat(yc);
 			float m10 = cx * sz;
+			work.raw[0] = sz;
 			register float m21 __asm__("$f14") = cxsy * sz;
-			register float m20 __asm__("$f12");
-			m20 = sx * sz;
-			work.trig[0] = sz;
-			register s32 zeroA __asm__("$5") = 0;
-			sy = -sy;
-			register float cy __asm__("$f11") = vecLowFloatOrdered(yc);
-			work.trig[1] = cx;
-			register s32 zeroB __asm__("$12") = 0;
-			register float neg __asm__("$f8") = -cz;
+			register float m20 __asm__("$f12") = sx * sz;
+			s32 zeroA = 0;
 			register float yy __asm__("$f9") = cx * cz;
+			work.trig[1] = cx;
+			float down = -sy;
+			register float neg __asm__("$f8") = -cz;
+			register s32 zeroB __asm__("$12") = 0;
 			sxsy = cz * sxsy;
-			VU0_ASM("lqc2 %0,%1" : "=j"(dir) : "m"(work.dir));
+			dir = vecLoad(work.dir);
 			register float xx __asm__("$f1") = cy * cz;
-			VU0_OP("sqc2 vf0, %0" : "=m"(work.rows[3]));
-			sz = cy * sz;
+			vecStore(work.rows[3], unitW);
+			register float yx __asm__("$f2") = cy * sz;
 			ground = vecLoad(work.normal);
 			sxsy = sxsy - m10;
 			work.trig[1] = cy;
 			yy = yy + m11;
-			register s128 last __asm__("vf5");
-			VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
-			register s32 z0 __asm__("$6");
-			FLOAT_BITS_ORDERED(z0, sy);
+			register s128 last __asm__("vf5") = vecLoad(work.rows[3]);
+			register s32 z0 __asm__("$6") = floatBits(down);
 			neg = neg * sx;
 			register s128 high0 __asm__("$3");
-			MMI_ASM("pextlw %0, %1, %2" : "=r"(high0) : "r"(zeroA), "r"(z0));
+			{
+				register s32 tmp1 __asm__("$5");
+				MMI_ASM("pextlw %1, %2, %3" : "=r"(tmp1), "=r"(high0) : "0"(zeroA), "r"(z0));
+			}
 			sx = cy * sx;
 			work.trig[1] = cz;
 			register s32 y0 __asm__("$7");
-			FLOAT_BITS_ORDERED(y0, sz);
+			FLOAT_BITS_ORDERED(y0, yx);
 			register s32 x0 __asm__("$8");
 			FLOAT_BITS_ORDERED(x0, xx);
 			cxsy = cxsy * cz;
-			register s128 low0 __asm__("$2");
-			low0 = wordsMergeLow(y0, x0);
+			register s128 low0 __asm__("$2") = wordsMergeLow(y0, x0);
 			register s128 row0 __asm__("$9");
 			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
 			register s32 y1 __asm__("$10");
 			FLOAT_BITS_ORDERED(y1, yy);
 			register s32 x1 __asm__("$11");
 			FLOAT_BITS_ORDERED(x1, sxsy);
-			register s128 col0 __asm__("vf4");
-			col0 = row0;
-			register s128 low1 __asm__("$3");
-			low1 = wordsMergeLow(y1, x1);
+			register s128 col0 __asm__("vf4") = row0;
+			register s128 low1 __asm__("$3") = wordsMergeLow(y1, x1);
 			cxsy = cxsy + m20;
 			neg = neg + m21;
 			accMulX(col0, dir);
@@ -10541,27 +10673,22 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			work.rows[0] = col0;
 			register s32 z1 __asm__("$6");
 			FLOAT_BITS_ORDERED(z1, sx);
-			register s128 high1 __asm__("$2");
-			high1 = wordsMergeLow(zeroB, z1);
+			register s128 high1 __asm__("$2") = wordsMergeLow(zeroB, z1);
 			register s32 y2 __asm__("$8");
 			FLOAT_BITS_ORDERED(y2, neg);
 			register s128 row1 __asm__("$7");
 			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
 			register s32 x2 __asm__("$9");
 			FLOAT_BITS_ORDERED(x2, cxsy);
-			register s128 col1 __asm__("vf3");
-			col1 = row1;
+			register s128 col1 __asm__("vf3") = row1;
 			register s32 z2 __asm__("$10");
 			FLOAT_BITS_ORDERED(z2, cx);
-			register s128 low2 __asm__("$3");
-			low2 = wordsMergeLow(y2, x2);
-			register s128 high2 __asm__("$2");
-			high2 = wordsMergeLow(zeroB, z2);
+			register s128 low2 __asm__("$3") = wordsMergeLow(y2, x2);
+			register s128 high2 __asm__("$2") = wordsMergeLow(zeroB, z2);
 			register s128 row2 __asm__("$11");
 			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row2) : "r"(high2), "r"(low2));
 			accMaddY(col1, dir);
-			s128 col2;
-			col2 = row2;
+			s128 col2 = row2;
 			work.angles[2] = angle;
 			accMaddZ(col2, dir);
 			work.rows[2] = col2;
@@ -10576,43 +10703,36 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			work.aligned = output;
 			register s128 vector __asm__("$12");
 			VU0_ASM("qmfc2.ni %0, %1" : "=r"(vector) : "j"(last));
-			s128 z;
-			z = wordsZFirst(vector);
+			s128 z = wordsZFirst(vector);
 			float nz = vecLowFloatOrdered(z);
 			work.result = last;
 			heading = FastArcTan(nz, nz);
 		}
 		{
 			register float rx __asm__("$f1") = work.tilt[0];
-			register float angle __asm__("$f0") = -heading;
-			s128 xb;
-			FLOAT_BITS_ORDERED(xb, rx);
+			float angle = -heading;
+			s128 xb = vecFromFloatFree(rx);
 			register s128 yb __asm__("$5");
 			FLOAT_BITS_ORDERED(yb, angle);
 			sc = xb;
 			rx = work.tilt[2];
-			s128 xp;
-			xp = vecSinCos(sc);
+			s128 xp = vecSinCos(sc);
 			register s128 zb __asm__("$4");
 			FLOAT_BITS_ORDERED(zb, rx);
-			sc = yb;
+			sc = vecFromBits(yb);
 			register float sx __asm__("$f9") = vecLowFloatOrdered(xp);
-			s128 yp;
-			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(yp), "+j"(sc) : "i"(VU0_SIN_COS));
-			s128 xc;
-			xc = wordsYzx(xp);
+			s128 yp = vecSinCos(sc);
+			s128 xc = wordsYzx(xp);
 			sc = zb;
 			register float sy __asm__("$f18") = vecLowFloatOrdered(yp);
 			register s128 zp __asm__("$4");
 			VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(zp), "+j"(sc) : "i"(VU0_SIN_COS));
 			register float sxsy __asm__("$f4") = sx * sy;
-			s128 zc;
-			zc = wordsYzx(zp);
+			s128 zc = wordsYzx(zp);
 			register float cx __asm__("$f17") = vecLowFloatOrdered(xc);
 			register float cz __asm__("$f16") = vecLowFloatOrdered(zc);
 			register float sz __asm__("$f14") = vecLowFloatOrdered(zp);
-			s128 yc;
-			yc = wordsYzx(yp);
+			s128 yc = wordsYzx(yp);
 			register float undoX __asm__("$f1") = work.angles[0];
 			register float cy __asm__("$f15") = vecLowFloatOrdered(yc);
 			register float cxsy __asm__("$f5") = cx * sy;
@@ -10628,20 +10748,18 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			register float yy __asm__("$f7") = cx * cz;
 			output = work.aligned;
 			register float neg __asm__("$f6") = -cz;
-			VU0_ASM("sqc2 vf0, %0" : "=m"(work.rows[3]));
+			vecStore(work.rows[3], unitW);
 			sxsy = cz * sxsy;
 			float undoZ = work.angles[2];
+			float rotatedX = sxsy - m10;
 			float xx = cy * cz;
 			register float undoY __asm__("$f8") = work.angles[1];
 			float m21 = cxsy * sz;
-			s128 last;
-			VU0_ASM("lqc2 %0, %1" : "=j"(last) : "m"(work.rows[3]));
-			register float m20 __asm__("$f10");
-			m20 = sx * sz;
-			yy = yy + m11;
-			sxsy = sxsy - m10;
-			((float *)work.trig)[0] = sx;
+			s128 last = vecLoad(work.rows[3]);
+			float rotatedY = yy + m11;
+			work.trig[0] = sx;
 			work.trig[1] = cx;
+			register float m20 __asm__("$f10") = sx * sz;
 			work.trig[1] = cy;
 			register s32 z0 __asm__("$5");
 			FLOAT_BITS_ORDERED(z0, z0f);
@@ -10652,30 +10770,25 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			neg = neg * sx;
 			register s32 uy __asm__("$5");
 			FLOAT_BITS_ORDERED(uy, undoY);
-			cxsy = cxsy * cz;
+			float prodX = cxsy * cz;
 			work.trig[0] = sy;
 			undoX = cy * sx;
 			work.trig[0] = sz;
 
 			register s32 x0 __asm__("$7");
-			FLOAT_BITS_ORDERED(x0, xx);
-			register s128 low0 __asm__("$2");
-			low0 = wordsMergeLow(y0, x0);
-			cxsy = cxsy + m20;
-			s128 row0;
-			MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+			FLOAT_BITS_REG(x0, xx);
+			s128 low0 = wordsMergeLowNew(y0, x0);
+			cxsy = prodX + m20;
+			s128 row0 = wordsJoinLow(high0, low0);
 			neg = neg + m21;
 			register s32 y1 __asm__("$9");
-			FLOAT_BITS_ORDERED(y1, yy);
-			s128 col;
-			col = row0;
+			FLOAT_BITS_ORDERED(y1, rotatedY);
+			s128 col = row0;
 			register s32 x1 __asm__("$10");
-			FLOAT_BITS_ORDERED(x1, sxsy);
+			FLOAT_BITS_ORDERED(x1, rotatedX);
 			VU0_ASM("vmulax.xyzw ACC, %0, %1x" : : "j"(col), "j"(output));
-			register s128 low1 __asm__("$2");
-			low1 = wordsMergeLow(y1, x1);
-			register s32 z1 __asm__("$12");
-			FLOAT_BITS_ORDERED(z1, undoX);
+			register s128 low1 __asm__("$2") = wordsMergeLow(y1, x1);
+			register s32 z1 __asm__("$12") = floatBits(undoX);
 			undoX = cx * cy;
 			s128 high1;
 			MMI_ASM("pextlw %0, %1, %2" : "=r"(high1) : "r"(zeroB), "r"(z1));
@@ -10686,18 +10799,14 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			register s32 x2 __asm__("$9");
 			FLOAT_BITS_ORDERED(x2, cxsy);
 			col = row1;
-			s128 low2;
-			low2 = wordsMergeLow(y2, x2);
+			s128 low2 = wordsMergeLow(y2, x2);
 			accMaddY(col, output);
 			register s32 z2 __asm__("$9");
 			FLOAT_BITS_ORDERED(z2, undoX);
-			s128 high2;
-			high2 = wordsMergeLow(zeroB, z2);
+			s128 high2 = wordsMergeLow(zeroB, z2);
 			undoZ = -undoZ;
-			register s128 row2 __asm__("$6");
-			row2 = wordsJoinLow(high2, low2);
-			s128 uz;
-			FLOAT_BITS_ORDERED(uz, undoZ);
+			register s128 row2 __asm__("$6") = wordsJoinLow(high2, low2);
+			s128 uz = vecFromFloatFree(undoZ);
 			col = vecFromBits(row2);
 			work.trig[1] = cz;
 			accMaddZ(col, output);
@@ -10705,19 +10814,15 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			last = accMaddW(last, output);
 			work.rows[1] = row1;
 			{
-				s128 xp;
-				xp = vecSinCos(sc);
+				s128 xp = vecSinCos(sc);
 				work.result = last;
 				sc = vecFromBits(uy);
 				register float sx __asm__("$f12") = vecLowFloatOrdered(xp);
-				register s128 yp __asm__("$5");
-				yp = vecSinCos(sc);
-				s128 xc;
-				xc = wordsYzx(xp);
+				register s128 yp __asm__("$5") = vecSinCos(sc);
+				s128 xc = wordsYzx(xp);
 				register float sy __asm__("$f13") = vecLowFloatOrdered(yp);
 				sc = uz;
-				register s128 zp __asm__("$4");
-				zp = vecSinCos(sc);
+				register s128 zp __asm__("$4") = vecSinCos(sc);
 				register float sxsy __asm__("$f4") = sx * sy;
 				s128 zc;
 				MMI_ASM("prot3w %0, %1" : "=r"(zc) : "r"(zp));
@@ -10728,10 +10833,10 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 				MMI_ASM("prot3w %0, %1" : "=r"(yc) : "r"(yp));
 				register float m11 __asm__("$f21") = sxsy * sz;
 				register float cy __asm__("$f8") = vecLowFloatOrdered(yc);
-				register float cxsy __asm__("$f5") = cx * sy;
 				register float z0f __asm__("$f2") = -sy;
+				register float cxsy __asm__("$f5") = cx * sy;
+				register float m21 __asm__("$f17") = cxsy * sz;
 
-				sxsy = cz * sxsy;
 				output = vecCopy(last);
 				work.trig[0] = sx;
 				work.trig[1] = cx;
@@ -10742,16 +10847,14 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 				work.trig[0] = sz;
 				work.trig[1] = cz;
 				float yx = cy * sz;
-				register float xx __asm__("$f3");
-				xx = cy * cz;
-				register float m21 __asm__("$f17") = cxsy * sz;
+				register float xx __asm__("$f3") = cy * cz;
+				sxsy = cz * sxsy;
 				register float neg __asm__("$f6") = -cz;
 				vecStoreGpr((s128 &)work.rows[2], row2);
 				register s32 z0 __asm__("$4");
 				FLOAT_BITS_ORDERED(z0, z0f);
 				sxsy = sxsy - m10;
-				register s128 high0 __asm__("$5");
-				high0 = wordsMergeLow(zeroB, z0);
+				s128 high0 = wordsMergeLowNew(zeroB, z0);
 				yy = yy + m11;
 				work.tilt[1] = angle;
 				register s32 y0 __asm__("$9");
@@ -10759,53 +10862,42 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 				register s32 x0 __asm__("$10");
 				FLOAT_BITS_ORDERED(x0, xx);
 				neg = neg * sx;
-				register s128 low0 __asm__("$2");
-				low0 = wordsMergeLow(y0, x0);
+				s128 low0 = wordsMergeLowNew(y0, x0);
 				cxsy = cxsy * cz;
-				s128 row0;
-				MMI_ASM("pcpyld %0, %1, %2" : "=r"(row0) : "r"(high0), "r"(low0));
+				s128 row0 = wordsJoinLow(high0, low0);
 				register float m20 __asm__("$f15") = sx * sz;
 				register s32 zeroC __asm__("$10") = 0;
 				yx = cy * sx;
-				register s128 col __asm__("vf1");
-				col = row0;
+				register s128 col __asm__("vf1") = row0;
 				register s32 y1 __asm__("$11");
 				FLOAT_BITS_ORDERED(y1, yy);
 				accMulX(col, output);
 				register s32 x1 __asm__("$12");
 				FLOAT_BITS_ORDERED(x1, sxsy);
-				register s128 low1 __asm__("$2");
-				low1 = wordsMergeLow(y1, x1);
+				s128 low1 = wordsMergeLowNewFree(y1, x1);
 				cxsy = cxsy + m20;
 				neg = neg + m21;
 				work.angles[2] = undoZ;
 				register s32 z1 __asm__("$11");
 				FLOAT_BITS_ORDERED(z1, yx);
-				s128 high1;
-				high1 = wordsMergeLow(zeroC, z1);
+				s128 high1 = wordsMergeLow(zeroC, z1);
 				yx = cx * cy;
-				s128 row1;
-				MMI_ASM("pcpyld %0, %1, %2" : "=r"(row1) : "r"(high1), "r"(low1));
+				s128 row1 = wordsJoinLow(high1, low1);
 				register s32 y2 __asm__("$12");
 				FLOAT_BITS_ORDERED(y2, neg);
 				register s32 x2 __asm__("$10");
 				FLOAT_BITS_ORDERED(x2, cxsy);
 				register s32 zeroD __asm__("$11") = 0;
-				register s128 low2 __asm__("$2");
-				low2 = wordsMergeLow(y2, x2);
+				register s128 low2 __asm__("$2") = wordsMergeLow(y2, x2);
 				col = row1;
 				register s32 z2 __asm__("$12");
 				FLOAT_BITS_ORDERED(z2, yx);
 				accMaddY(col, output);
-				s128 high2;
-				high2 = wordsMergeLow(zeroD, z2);
-				register s128 tail __asm__("vf1");
-				tail = work.rows[3];
-				register s128 row2 __asm__("$3");
-				row2 = wordsJoinLow(high2, low2);
+				s128 high2 = wordsMergeLow(zeroD, z2);
+				register s128 tail __asm__("vf1") = work.rows[3];
+				register s128 row2 __asm__("$3") = wordsJoinLow(high2, low2);
 				work.rows[0] = row0;
-				s128 col2;
-				col2 = vecFromBits(row2);
+				s128 col2 = row2;
 				work.rows[1] = row1;
 				accMaddZ(col2, output);
 				work.rows[2] = row2;
@@ -10816,8 +10908,7 @@ GAME_SECTION(RelativeZAngle) float RelativeZAngle(Hero *self)
 			}
 		}
 	}
-	s128 rotated;
-	rotated = wordsYzx(result);
+	s128 rotated = wordsYzx(result);
 	float y = vecLowFloatOrdered(rotated);
 	float x = vecLowFloatOrdered(result);
 	return FastArcTan(x, y);

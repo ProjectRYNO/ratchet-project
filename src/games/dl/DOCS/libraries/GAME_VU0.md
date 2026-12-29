@@ -314,6 +314,21 @@ which encodes the same as the literal. They were identified from the reversed mi
 | HandleEvent___dupe2 | guber/Vehicle | VU0/MMI | Vehicle events and particle vectors. Load the upper half of the fall constant before completing it in C++. |
 | InitBodyState | guber/HeroInitBodyState | VU0/MMI | Ordered lane transfers, packed movement, water and grind calculations. See GUBER_WORK.md for the approved empty barriers. |
 | `DoBehavior_IceCube` | guber/HeroBehavior | VU0 | XY length, square root interlocks and Q readback |
+| GB_GetResurrectionSpot | guber/GameController | VU0/MMI | Calculate spawn position and orientation from the selected resurrection point. |
+| HandleDamage | guber/Hero | VU0/MMI | Transform the damage response vector into the hero's frame. |
+| ResetHero | guber/Hero | VU0/MMI | Initialize the hero's position, rotation and movement vectors. |
+| HandleGadgetSwitching | guber/Hero | VU0 | Compare squared horizontal distances during gadget selection. |
+| OutsideStrafeDirTolerance | guber/Hero | FPU | Take the absolute angular difference when checking strafe direction. |
+| SetBankTwistSway | guber/Hero | FPU | Use the magnitude of the angle difference for bank, twist and sway. |
+| RelativeZAngle | guber/Hero | VU0/MMI | Transform the facing vector through the gravity and rotation matrices and recover its heading. |
+| mpFPSCam_NetTargeting | guber/Hero | VU0/MMI | Calculate camera direction and target offsets for network aiming. |
+| DoBehavior_NonMoving | guber/HeroBehavior | FPU | Compare the magnitude of turn speed with the stationary turn threshold. |
+| DoBehavior_Walk | guber/HeroBehavior | FPU | Use the absolute turn difference for quick turns and movement thresholds. |
+| DoBehavior_Swing | guber/HeroBehavior | VU0/MMI | Calculate swing direction and movement relative to the attachment point. |
+| DoBehavior | guber/HeroBehavior | VU0/MMI, FPU | Update movement vectors and compare turn angles across behavior states. |
+| Transitions | guber/HeroTransitions | VU0/MMI, FPU | Check movement, surface directions and vertical speed during state changes. |
+| GB_VehicleHandleDamage | guber/Vehicle | VU0/MMI | Compute vehicle damage vectors and pack their components. |
+| GB_GetCOOPRespawnHoverBike | guber/Vehicle | VU0 | Compare squared distances to candidate hoverbikes. |
 | `MB_GetWorldSpaceVector` | mobyutil | VU0 | three `VU0_ASM` accumulator ops, then `VU0_OP` vmaddw/vadd; `v`/`r`/`pos` pinned to vf3/vf1/vf4 |
 | `MB_AlignWithGravity` | mobyutil | VU0 | -1.0f via `long` bits + `VU0_OP` qmtc2, then `vmulx`; registers pinned to vf1/vf2 |
 | `Camera_CopyLastQuatToPolar` | camera | VU0 | one `VU0_OP` vadd with `+j`; the rest is plain C |
