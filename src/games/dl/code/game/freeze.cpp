@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -G16 -mvu0-use-vf0-vf5
-/* retail freeze was built with -G16 and VU0 allocation limited to vf0-vf5 (OpenRAC cflags); DrawDialogText needs both to match */
+/* retail freeze was built with -G16 and VU0 allocation limited to vf0-vf5 (matching retail flags); DrawDialogText needs both to match */
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"

@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf14
-/* retail vendor was built with VU0 allocation limited to vf0-vf14 (OpenRAC cflags; it moves loop.c's hoist threshold) */
+/* retail vendor was built with VU0 allocation limited to vf0-vf14 (matching retail flags; it moves loop.c's hoist threshold) */
 #include "common.h"
 #include "game_section.h"
 #include "vendor.h"
@@ -84,7 +84,7 @@ static inline int vendorStarRowNew(int id)
 /* whether bot paintjob i is for sale */
 static inline int vendorPaintjobForSale(int i)
 {
-	/* FAKEMATCH (OpenRAC): every arm sets sale again, so the 0 leaves no code; loop.c counts its insn */
+	/* FAKEMATCH (matching retail codegen): every arm sets sale again, so the 0 leaves no code; loop.c counts its insn */
 	int sale = 0;
 
 	if (i == 0 || i == 4) {

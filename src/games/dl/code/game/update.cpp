@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -G16
-/* retail update was built with -G16 (OpenRAC cflags); mode_sceneUnInit matches only with it */
+/* retail update was built with -G16 (matching retail flags); mode_sceneUnInit matches only with it */
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"

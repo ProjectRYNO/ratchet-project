@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf15
-/* retail fonts was built with VU0 allocation limited to vf0-vf15 (OpenRAC cflags; FontPrintWindow and FontPrintWindowList match only with it) */
+/* retail fonts was built with VU0 allocation limited to vf0-vf15 (matching retail's flags; FontPrintWindow and FontPrintWindowList match only with it) */
 #include "common.h"
 #include "game_section.h"
 #include "gameglobals.h"

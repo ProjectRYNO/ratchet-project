@@ -1,5 +1,5 @@
 // GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf13
-/* retail memcard was built with VU0 allocation limited to vf0-vf13 (OpenRAC cflags); it sets loop.c's hoist threshold, and memcard_Update and memcard_RestoreData match only with it */
+/* retail memcard was built with VU0 allocation limited to vf0-vf13 (matching retail flags); it sets loop.c's hoist threshold, and memcard_Update and memcard_RestoreData match only with it */
 #include "common.h"
 #include "game_section.h"
 #include "fs.h"
