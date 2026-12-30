@@ -139,7 +139,7 @@ def main():
                 obj = output/'boot-options.o'
                 executable = output/'boot-options-test'
                 if run('boot-options-compile', [compiler, '-std=c++98', '-O2', '-fno-builtin', '-DPERMUTER', '-Dmain=tested_boot_main', '-Icode/include', '-ffunction-sections', '-fsanitize=address,undefined', '-c', 'code/game/boot.cpp', '-o', obj]):
-                    if run('boot-options-link', [compiler, '-std=c++98', '-O2', '-fsanitize=address,undefined', '-Wl,--gc-sections', tests/'boot_options_test.cpp', obj, '-o', executable]):
+                    if run('boot-options-link', [compiler, '-std=c++98', '-O2', '-fsanitize=address,undefined', '-Icode/include', '-Wl,--gc-sections', tests/'boot_options_test.cpp', obj, '-o', executable]):
                         run('boot-options-behavior', [executable])
         else:
             record('boot-host-tests', 'SKIP', detail='Use --host-tests to run host boot behavior checks')

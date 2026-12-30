@@ -636,7 +636,7 @@ GAME_SECTION(CS_MoveFree_Sphere) void CS_MoveFree_Sphere(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/chunk", CS_MovePivot);
+/* CS_MovePivot is compiled separately in chunkPivot.c. */
 
 int MB_rand(int max) __asm__("MB_rand");
 int CollLineList(s128 *start, s128 *end, int numPolys, int flags) __asm__("CollLineList");

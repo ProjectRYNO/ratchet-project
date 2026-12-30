@@ -864,7 +864,6 @@ MobyVarListNext,X:/rcb/code/stable/game/mobyfunc.cpp,1836,int *MobyVarListNext;
 MobyClipDist,X:/rcb/code/stable/game/mobyfunc.cpp,1838,int MobyClipDist;
 MobyRegStash,X:/rcb/code/stable/game/mobyfunc.cpp,1840,long unsigned int MobyRegStash[12];
 MobyGrids,X:/rcb/code/stable/game/mobyfunc.cpp,1841,int MobyGrids[28672];
-MobyGroupCnt,X:/rcb/code/stable/game/mobyfunc.cpp,1843,int MobyGroupCnt;
 MobyGroupData,X:/rcb/code/stable/game/mobyfunc.cpp,1844,void *MobyGroupData[272];
 MobyGroupFirstDynamic,X:/rcb/code/stable/game/mobyfunc.cpp,1845,int MobyGroupFirstDynamic;
 MobyGroupDynamicDataChunk,X:/rcb/code/stable/game/mobyfunc.cpp,1846,short int MobyGroupDynamicDataChunk[32][24];

@@ -85,7 +85,8 @@ def main():
 	extra = ' '.join(x.strip() for x in extra)
 	stackargs = '@stackargs' in extra.split()
 	extra = ' '.join(x for x in extra.split() if x != '@stackargs')
-	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x c++ -S %s %s -DGTEST %s %s -o %s/a.s' % (W, FLAGS, extra, INC, src, d))
+	language = 'c' if src.endswith('.c') else 'c++'
+	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x %s -S %s %s -DGTEST %s %s -o %s/a.s' % (W, language, FLAGS, extra, INC, src, d))
 	if r.returncode:
 		print(r.stderr[-1800:])
 		return 1
@@ -106,7 +107,7 @@ def main():
 		return 1
 	obj = d + '/a.o'
 	secs = re.findall(r'^\s*\d+ (\.game_\S+)\s+([0-9a-f]+)', sh('mips-linux-gnu-objdump -h ' + obj).stdout, re.M)
-	exact = total = 0
+	exact = total = missing = 0
 	for sec, size in secs:
 		if sec.endswith('.rodata') or int(size, 16) == 0:
 			continue
@@ -114,6 +115,7 @@ def main():
 		ret = retail(fn)
 		if ret is None:
 			print('%s: no retail asm' % fn)
+			missing += 1
 			continue
 		tgt, path = ret
 		sh('mips-linux-gnu-objcopy -O binary -j %s %s %s/o.bin' % (sec, obj, d))
@@ -142,5 +144,9 @@ def main():
 				print('%s%04x %-42s | %s' % ('*' if i in diff else ' ', i * 4, a, b))
 	print('%d/%d exact' % (exact, total))
 	sh('rm -rf ' + d)
+	if total == 0:
+		print('No function sections compared against retail')
+	return 1 if missing or not total else 0
 
-main()
+if __name__ == '__main__':
+	sys.exit(main())

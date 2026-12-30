@@ -2,12 +2,6 @@
 #include "boot.h"
 #include "gameglobals.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/boot", unpackbuff);
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/boot", ParsePatch);
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/boot", ParseBin);
-
 // Boot option wire format recovered from 0x1579F0 and 0x157B30.
 // Eight little-endian bytes encoded as sixteen uppercase hexadecimal digits.
 extern "C" {

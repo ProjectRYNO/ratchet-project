@@ -49,7 +49,7 @@ blindly imported. In particular, Ghidra's `M9454_Sparkles` label at `0x0022597F`
 coincides with `_gp`; that is not sufficient evidence of an object at that address.
 Two `__clz_tab` addresses and the shared `_fbss`/`errno` address also need review.
 
-[GLOBALS_UNMAPPED.csv](GLOBALS_UNMAPPED.csv) records 1,926 prototype declarations
+[GLOBALS_UNMAPPED.csv](GLOBALS_UNMAPPED.csv) records 1,925 prototype declarations
 without an exact named retail counterpart. These are a research backlog, not
 proof that all those variables exist in retail. Some names are class-scoped,
 version-specific, or require matching references in a known retail function.

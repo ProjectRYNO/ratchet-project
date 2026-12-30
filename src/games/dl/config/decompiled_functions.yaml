@@ -527,6 +527,7 @@ functions:
   PostEffects_RegisterEngine_AddMulByAlpha: 0x004F9770
   PostEffects_RegisterEngine_AddBloomAccum: 0x004F7B40
   MB_BlowFlamingCorn: 0x0047B6A8
+  CS_MovePivot: 0x0043eaf8
   CS_UpdateChunk: 0x0043E130
   Camera_resetToFollow: 0x0043D780
   SpawnPart_099: 0x00494830
@@ -570,6 +571,8 @@ functions:
   DrawTfrag: 0x004E2ED0
   Moby2dDraw: 0x0046D860
   SpawnPart_053: 0x004932F0
+  DrawShellEdgeFaded: 0x0044F938
+  DrawPinchDistort: 0x00450970
   DrawLayeredRing: 0x00450FC8
   FXU_SetupRingStripVerts: 0x00450EB0
   MB_AttachMobyToJoint: 0x00479820
@@ -647,6 +650,7 @@ functions:
   SpawnPart_074: 0x00493668
   MB_DrawGlowFX: 0x0047B110
   FPSCam_Reset: 0x00457D08
+  FPSCam_HandleExtension: 0x00457EF0
   CubicLineSet_Update: 0x00452790
   CalcMapUvs: 0x0044B6B0
   GetMobyBangleVolume: 0x0046C220
@@ -715,6 +719,7 @@ functions:
   FXS_DrawFrozen: 0x0044E1D0
   Freeze_SphereMap_OrientDown: 0x0045BFA0
   Camera_UpdateHeroInfo: 0x0043CB90
+  CubicLine_Draw: 0x00451938
   FXU_BuildCubicLineGeometry: 0x00451538
   WPN_CalculateTrajectory: 0x004E9D60
   CS_SphereType_Move: 0x0043E500
@@ -753,6 +758,7 @@ functions:
   mode_doChange: 0x0047EFA8
   ST_RegisterStatKill: 0x004FC6F0
   ConfigUtil_ParseLine: 0x004FD268
+  Level_PostTransitionFX: 0x00436c60
   startlevel: 0x00437EB0
   SetupFS_AA_buffer: 0x004588D0
   UpdateViewContext: 0x00447BA8
@@ -787,6 +793,7 @@ functions:
   UploadGSMemLinear: 0x004E7E58
   InitMobyInstance: 0x0046BA60
   MB_WrapRot: 0x00477680
+  MB_Move_2: 0x0047F8A0
   MB_Move_2___dupe2: 0x00480EC8
   SpawnPart_022: 0x00492248
   MB_scaleRelativeXY: 0x0047AB30
@@ -1384,6 +1391,7 @@ functions:
   MB_CosineInterpolate: 0x00473C08
   MB_HandleBoltMultiplier: 0x00473778
   MB_SetAnimCache: 0x004844E0
+  MB_FindVisibleContextCommand: 0x0047c3d0
   MB_GetCommandName: 0x0047CE20
   Transition_InitMobys: 0x004F5530
   SpawnPart_097: 0x004945C0
@@ -1575,6 +1583,7 @@ functions:
   CleanRegisteredDraws: 0x004493B0
   GetFrustumDef: 0x00448A20
   HandleCameraUnderWaterOverlay: 0x0043CF28
+  WPN_PostFX_Showcase: 0x004ebd30
   WPN_ClearCachedTargets: 0x004EA790
   DMAC_VIF1_Disable: 0x004E80F8
   VU1_texFlush: 0x004E7B88
@@ -1601,8 +1610,11 @@ functions:
   MB_SetMoveElevation: 0x004887D8
   MVE_SpawnLavaSplash: 0x004869D8
   MB_IncomingAnimationMayaFrame: 0x00484598
+  MB_ProcessDamage_2___dupe2: 0x00481298
   MB_ProcessDamage_2: 0x00482888
   MB_StopReaction_2: 0x00481240
+  MB_UpdateReaction_2: 0x004828b0
+  MB_UpdateReactionEffects: 0x004851a0
   Bot_GetGlobalComm: 0x0047D4E8
   Bot_GrantHead: 0x0047D448
   Bot_GrantAbility: 0x0047D368
@@ -1790,7 +1802,10 @@ functions:
   Credit_PageForLine: 0x004469E8
   Credit_InitializeMessagePool: 0x00446988
   setArrayContents: 0x004455F8
+  MB_randVector: 0x004726d8
   MB_randSphere: 0x00472798
+  MB_autoTarget3D: 0x00479d28
+  MB_randPrimPoints: 0x00474ec8
   MB_randRot: 0x00472690
   MB_randRange2: 0x00472630
   MB_randRange: 0x004725D8
@@ -3860,6 +3875,9 @@ functions:
   GetElapsedMS: 0x01EED4D8
   OkToFreeFileDownloadBuffer: 0x01EED500
   CAudioContextBase: 0x01EED5A8
+  unpackbuff: 0x00157738
+  ParsePatch: 0x00157888
+  ParseBin: 0x001579a0
   GetBootOptionsFromSettings: 0x001579F0
   ApplyBootOptionsToSettings: 0x00157B30
   main: 0x00157C58
@@ -6879,7 +6897,7 @@ objects:
       - {object: game/bmain, section: .game_LevelTScene_VoxShuttle_UpdateFX, start: 0x00436C48, end: 0x00436C50}
       - {object: game/bmain, section: .game_UpdateSceneMonitors, start: 0x00436C50, end: 0x00436C58}
       - {object: game/bmain, section: .game_InitForCheats, start: 0x00436C58, end: 0x00436C60}
-      - {object: game/bmain, section: .game_Level_PostTransitionFX, start: 0x00436C60, end: 0x00437CA8}
+      - {object: game/bmainTransitionFX, section: .game_Level_PostTransitionFX, start: 0x00436C60, end: 0x00437CA8}
       - {object: game/bmain, section: .game_Level_TransitionFX, start: 0x00437CA8, end: 0x00437CD8}
       - {object: game/bmain, section: .game_SetLanguage, start: 0x00437CD8, end: 0x00437DC8}
       - {object: game/bmain, section: .game_GetCurrentFrameRate, start: 0x00437DC8, end: 0x00437DD0}
@@ -8219,7 +8237,7 @@ objects:
       - {object: game/chunk, section: .game_CS_BallsType_Move, start: 0x0043E910, end: 0x0043E918}
       - {object: game/chunk, section: .game_CS_MoveFree, start: 0x0043E918, end: 0x0043EA08}
       - {object: game/chunk, section: .game_CS_MoveFree_Sphere, start: 0x0043EA08, end: 0x0043EAF8}
-      - {object: game/chunk, section: .game_CS_MovePivot, start: 0x0043EAF8, end: 0x0043EDB0}
+      - {object: game/chunkPivot, section: .game_CS_MovePivot, start: 0x0043EAF8, end: 0x0043EDB0}
       - {object: game/chunk, section: .game_CS_DoCollision, start: 0x0043EDB0, end: 0x0043F1A8}
       - {object: game/chunk, section: .game_CS_DoCollision_Sphere, start: 0x0043F1A8, end: 0x0043F248}
       - {object: game/chunk, section: .game_CS_AttachPivot, start: 0x0043F248, end: 0x0043F308}
@@ -9847,6 +9865,9 @@ objects:
     text_start: 0x00157738
     text_end: 0x00157D60
     slots:
+      - {object: game/boot_loader, section: .game_unpackbuff, start: 0x00157738, end: 0x00157888}
+      - {object: game/boot_loader, section: .game_ParsePatch, start: 0x00157888, end: 0x001579a0}
+      - {object: game/boot_loader, section: .game_ParseBin, start: 0x001579a0, end: 0x001579f0}
       - {object: game/boot, section: .boot_get_options, start: 0x001579F0, end: 0x00157B30}
       - {object: game/boot, section: .boot_apply_options, start: 0x00157B30, end: 0x00157C58}
       - {object: game/boot, section: .boot_main, start: 0x00157C58, end: 0x00157D60}
@@ -13169,6 +13190,8 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata, start: 0x003D0490, end: 0x003D04BC}
+      - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata.1, start: 0x003D04C0, end: 0x003D04EC}
       - {object: game/move, function: MB_HandleDeath, section: .game_MB_HandleDeath.rodata, start: 0x003D0F20, end: 0x003D0F3C}
       - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata, start: 0x003D0FA0, end: 0x003D0FB4}
       - {object: game/navsysglobal, function: NAVG_LoadFile, section: .game_NAVG_LoadFile.rodata.1, start: 0x003D0FC0, end: 0x003D0FD4}

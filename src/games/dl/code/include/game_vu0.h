@@ -294,4 +294,18 @@ static inline int fastLog2(int value)
 	return 0x1e - res;
 }
 
+/* Retail builds both zero lanes separately before interleaving them. */
+static inline s128 wordsZeroPair()
+{
+	s128 pair;
+	int x, y;
+	MMI_OP("addiu %1,$0,0\n\taddiu %2,$0,0\n\tpextlw %0,%1,%2" : "=r"(pair), "=&r"(y), "=&r"(x));
+	return pair;
+}
+
+/* Pack two immediate words. The caller supplies their GPR temporaries. */
+#define WORDS_CONST_PAIR(pair, lo, hi, loBits, hiBits) \
+	MMI_OP("li %1," #hiBits "\n\tli %2," #loBits "\n\tpextlw %0,%1,%2" \
+		: "=r"(pair), "=&r"(hi), "=&r"(lo))
+
 #endif /* GAME_VU0_H */

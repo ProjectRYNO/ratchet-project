@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""relchk.py STAGING.cpp FUNC [FUNC...] [-v] : check the relocated symbols of functions against retail.
+"""relchk.py STAGING.{c,cpp} FUNC [FUNC...] [-v] : check the relocated symbols of functions against retail.
 
 game_test.py masks relocated fields, so two stores of the same value to different globals (or a
-call to the wrong function) still compare EXACT. This compiles and assembles STAGING.cpp exactly as
+call to the wrong function) still compare EXACT. This compiles and assembles the source exactly as
 game_test.py does, then checks the symbol of every relocation in .game_FUNC against the symbol that
 the retail .s names at the same word (%hi/%lo/%gp_rel operands, jal/j targets).
 
@@ -75,9 +75,17 @@ def same(tsym, toff, osym):
 def compile_obj(gt, src, d):
 	# Same pipeline as game_test.py: gcc -S, rodata sections, loop compat, assemble. Returns an error or None.
 	extra = re.findall(r'^// GAME_EXTRA_FLAGS: (.*)$', open(src, errors='replace').read(), re.M)
-	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x c++ -S %s %s -DGTEST %s %s -o %s/a.s' % (gt['W'], gt['FLAGS'], ' '.join(x.strip() for x in extra), gt['INC'], src, d))
+	extra = ' '.join(x.strip() for x in extra)
+	stackargs = '@stackargs' in extra.split()
+	extra = ' '.join(x for x in extra.split() if x != '@stackargs')
+	language = 'c' if src.endswith('.c') else 'c++'
+	r = sh('cd /ProjectRYNO/dl && %s /opt/ee-gcc2.95.3-136/bin/ee-gcc.exe -x %s -S %s %s -DGTEST %s %s -o %s/a.s' % (gt['W'], language, gt['FLAGS'], extra, gt['INC'], src, d))
 	if r.returncode:
 		return r.stderr[-1800:]
+	if stackargs:
+		r = sh('python3 %s/stack_args.py %s/a.s %s/a.s' % (TOOLS, d, d))
+		if r.returncode:
+			return r.stderr[-1800:]
 	sh('python3 %s/svo3_rodata_sections.py %s/a.s' % (TOOLS, d))
 	if os.environ.get('GAME_LOOP', '1') == '1':
 		sh('python3 %s/sound_loop_compat.py --likely %s/a.s %s/b.s' % (TOOLS, d, d))

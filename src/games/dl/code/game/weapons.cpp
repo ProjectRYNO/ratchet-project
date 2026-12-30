@@ -1052,8 +1052,6 @@ GAME_SECTION(WPN_DeleteMoby) void WPN_DeleteMoby(moby *altMoby)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_UpgradeModeUpdate);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/weapons", WPN_PostFX_Showcase);
-
 void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
 float MB_randRange(float, float) __asm__("MB_randRange");
 int FastTweenColor(int, int, float) __asm__("FastTweenColor");
@@ -1712,3 +1710,424 @@ JUNK_ASM(func_004EE230,
 	"\tnop\n"
 	"\tnop\n"
 	"\tnop\n");
+
+void WPN_PostFX_Showcase(moby *pMoby) __asm__("WPN_PostFX_Showcase");
+
+/* Reload strip pointers after each quadword store, which can alias the registry. */
+extern s128 *wpsStripXYZ __asm__("FXReg");
+/* Read the texture pointer at offset 4 from the color pointer. */
+extern void *wpsStripRS[2] __asm__("D_221274");
+
+
+#define wpsMulX(d, s) VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(s)) /* d.xyz *= s.x */
+#define wpsAdd(d, x) VU0_OP("vadd.xyz %0, %0, %1" : "+j"(d) : "j"(x))	 /* d.xyz += x.xyz */
+#define wpsMulXv(d, s) VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(d) : "j"(s))
+#define wpsSub(d, x) VU0_OP("vsub.xyz %0, %0, %1" : "+j"(d) : "j"(x)) /* d.xyz -= x.xyz */
+
+/* The interlocked transfer waits for the sin/cos microprogram to finish. */
+static inline s128 vecSinCosFree(s128 angle)
+{
+	register s128 arg __asm__("vf15") = angle;
+	s128 res;
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(res), "+j"(arg) : "i"(VU0_SIN_COS));
+	return res;
+}
+
+/* Build the four strip corners around c. Reload the saved scale after the camera quad starts. */
+static inline void wpsQuadA(s128 *first, s128 c, const vec4 &a, const vec4 &b, const s128 &s, int reload,
+							s128 initial = 0)
+{
+	s128 s4;
+	s128 s6;
+	s128 a2;
+	register s128 b3 __asm__("vf3");
+	register s128 p1 __asm__("vf1");
+	register s128 p4 __asm__("vf4");
+	register s128 p3 __asm__("vf3");
+	register s128 a1 __asm__("vf1");
+	register s128 b2 __asm__("vf2");
+
+	a2 = a.v;
+	b3 = b.v;
+	if (reload) {
+		s4 = vecFromBitsFree(initial);
+		a2 = vecScale3Free(a2, s4);
+		b3 = vecScale3Free(b3, s4);
+	} else {
+		a2 = vecScale3Free(a2, s);
+		wpsMulX(b3, s);
+	}
+	p1 = c;
+	wpsAdd(p1, a2);
+	p1 = vecSub3Free(p1, b3);
+	*first = p1;
+	if (reload) {
+		s6 = *(volatile s128 *)&s;
+		p4 = vecCopyFree(c);
+		p3 = c;
+		a1 = *(volatile s128 *)&a.v;
+		a1 = vecScale3Free(a1, s6);
+		b2 = b.v;
+		b2 = vecScale3Free(b2, s6);
+		p4 = vecAdd3Free(p4, a1);
+		p4 = vecAdd3Free(p4, b2);
+		wpsStripXYZ[1] = p4;
+	} else {
+		s128 *next = wpsStripXYZ;
+		p4 = c;
+		p3 = vecCopyFree(c);
+		a1 = a.v;
+		VU0_OP("lqc2 %0,%1" : "=j"(b2) : "m"(b.v));
+		wpsMulX(a1, s);
+		b2 = vecScale3Free(b2, s);
+		p4 = vecAdd3Free(p4, a1);
+		p4 = vecAdd3Free(p4, b2);
+		next[1] = p4;
+	}
+	a1 = a.v;
+	if (reload)
+		a1 = vecScale3Free(a1, s6);
+	else
+		a1 = vecScale3Free(a1, s);
+	b2 = b.v;
+	if (reload)
+		b2 = vecScale3Free(b2, s6);
+	else
+		b2 = vecScale3Free(b2, s);
+	wpsSub(p3, a1);
+	p3 = vecSub3Free(p3, b2);
+	wpsStripXYZ[2] = p3;
+	a1 = a.v;
+	if (reload)
+		wpsMulX(a1, s6);
+	else
+		wpsMulX(a1, s);
+	b2 = b.v;
+	if (reload)
+		b2 = vecScale3Free(b2, s6);
+	else
+		b2 = vecScale3Free(b2, s);
+	c = vecSub3Free(c, a1);
+	c = vecAdd3Free(c, b2);
+	wpsStripXYZ[3] = c;
+}
+
+/* As wpsQuadA, with corner 0 built in vf3 from vf1 and vf2 */
+static inline void wpsQuadB(s128 *first, s128 c, const vec4 &a, const vec4 &b, s128 s)
+{
+	s128 a1;
+	s128 b2;
+	register s128 p3 __asm__("vf3");
+	register s128 p4 __asm__("vf4");
+	register s128 p6 __asm__("vf6");
+
+	a1 = a.v;
+	b2 = b.v;
+	a1 = vecScale3Free(a1, s);
+	b2 = vecScale3Free(b2, s);
+	p3 = c;
+	wpsAdd(p3, a1);
+	p3 = vecSub3Free(p3, b2);
+	*first = p3;
+	p4 = c;
+	p6 = c;
+	a1 = a.v;
+	b2 = b.v;
+	a1 = vecScale3Free(a1, s);
+	b2 = vecScale3Free(b2, s);
+	wpsAdd(p4, a1);
+	p4 = vecAdd3Free(p4, b2);
+	wpsStripXYZ[1] = p4;
+	a1 = a.v;
+	b2 = b.v;
+	a1 = vecScale3Free(a1, s);
+	b2 = vecScale3Free(b2, s);
+	wpsSub(p6, a1);
+	p6 = vecSub3Free(p6, b2);
+	wpsStripXYZ[2] = p6;
+	VU0_OP("lqc2 %0,%1" : "=j"(a1) : "m"(a.v));
+	VU0_OP("lqc2 %0,%1" : "=j"(b2) : "m"(b.v));
+	a1 = vecScale3Free(a1, s);
+	b2 = vecScale3Free(b2, s);
+	c = vecSub3Free(c, a1);
+	c = vecAdd3Free(c, b2);
+	wpsStripXYZ[3] = c;
+}
+
+/* The strip texture coordinates from the given base row */
+static inline void wpsSetST(int root)
+{
+	FastMemCopy(wpsStripRS[1], D_3D0030 + root * 0x20, 0x20);
+}
+
+/* The strip quad half a unit in front of the camera, spanning its up and right axes by s */
+static inline void wpsCamQuad(s128 *first, const mtx3 &m, const s128 &s, s128 initial)
+{
+	s128 off = vecScale3Free(m.m_v0.v, vecFromBitsFree(0x3f000000));
+
+	register s128 pos __asm__("vf5") = *(volatile s128 *)&Camera.pos.v;
+	wpsQuadA(first, vecAdd3Free(pos, off), m.m_v1, m.m_v2, s, 1, initial);
+}
+
+static inline void wpsStripRGBA(int rgba)
+{
+	FXRegStripRGBA[0] = rgba;
+	FXRegStripRGBA[1] = rgba;
+	FXRegStripRGBA[2] = rgba;
+	FXRegStripRGBA[3] = rgba;
+}
+
+/* x = one.x * sq.z + sq.x + sq.y */
+static inline s128 wpsSum3(s128 one, s128 sq)
+{
+	s128 sum;
+	int acc;
+
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(sq), "l"(acc));
+	return sum;
+}
+
+/* v scaled to unit length in place (self is v's address), or zeroed when it has no length; tmp[0] and tmp[1] keep the
+ * squared length and the zero */
+static inline void wpsNormalize(vec4 &v, vec4 *self, s128 *tmp, int late = 0)
+{
+	s128 len;
+	int bits;
+	register int q __asm__("hi");
+
+	len = wpsSum3(vecOneFree(), vecSquareFree(v.v));
+	if (late)
+		bits = vecBits(len);
+	else {
+		bits = vecBitsFree(len);
+	}
+	if (late) {
+		vecStore(tmp[0], len);
+		VU0_ASM("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(len));
+	} else {
+		tmp[0] = len;
+		VU0_OP("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(len));
+	}
+	if (bits) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 x;
+		VU0_ASM("lqc2 %0,0(%1)" : "=j"(x) : "r"(self), "m"(self->v));
+		x = qScale3Free(x);
+		self->v = x;
+	} else {
+		s128 z = vecZero3Free();
+		tmp[1] = z;
+		v.v = z;
+	}
+}
+
+/* a x b over xyz */
+static inline s128 wpsCross(s128 a, s128 b)
+{
+	int acc;
+
+	VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
+	VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(b) : "j"(a), "l"(acc));
+	return b;
+}
+
+/* Draw the camera overlay, then the two weapon highlights tilted ten degrees. */
+GAME_SECTION(WPN_PostFX_Showcase) void WPN_PostFX_Showcase(moby *pMoby)
+{
+	struct {
+		/* 0x00 */ mtx3 quadMtx;
+		/* 0x30 */ s128 tmp[2];
+		/* 0x50 */ vec4 dir;
+		/* 0x60 */ vec4 side;
+		/* 0x70 */ vec4 toCam;
+		/* 0x80 */ s128 scale;
+		/* 0x90 */ vec4 vQuadPos;
+	} f;
+	s128 two;
+	s128 s8;
+	vec4 *cself;
+	register float push __asm__("$f3");
+	register int id __asm__("$8");
+
+	s128 *first = wpsStripXYZ;
+	register s128 scale __asm__("$3") = WORDS_CONST_X(0x3f800000);
+	*(volatile s128 *)&f.scale = scale;
+	wpsCamQuad(first, Camera.uMtx, f.scale, scale);
+	wpsSetST(3);
+	wpsStripRGBA(0);
+	FXReg.SetTexture(0x16);
+	FXReg.SetBlendMode(1, 1, 1);
+	FXReg.DrawQuad(1);
+
+	{
+		const mtx3 &m = Camera.uMtx;
+		mtx3 &out = f.quadMtx;
+		vec4 &dir = f.dir;
+		register s128 r0 __asm__("vf5") = m.m_v0.v;
+		s128 r1 = m.m_v1.v;
+		s128 sc;
+		register s128 rt2 __asm__("vf4");
+		s128 q;
+		s128 z;
+		s128 t;
+		register s128 d __asm__("vf3");
+		s128 lanes = vecSinCosFree(vecFromBitsFree(floatBits(-0.17453292f)));
+		int acc;
+
+		out.m_v2 = m.m_v2;
+		sc = vecFromBitsFree(lanes);
+		VU0_OP("vmulx.xyz %0, %1, %2x" : "=j"(q) : "j"(r1), "j"(sc));
+		VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(z));
+		VU0_OP("vsuby.w %0, %1, %2y" : "+j"(q) : "j"(z), "j"(sc));
+		rt2 = vecFromBitsFree(0x3fb504f3);
+		WPN_UpgradeModeVars *umv = &_WPN_umv;
+		id = umv->weaponId;
+		s8 = f.scale;
+
+		register float step __asm__("$f1") = umv->fStep[0];
+		VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(rt2));
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(q), "j"(r0));
+		VU0_OP("vmsubaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(r0), "j"(q));
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "=j"(t) : "j"(r0), "j"(q), "l"(acc));
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(q), "j"(t));
+		VU0_OP("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(r0));
+		float low = WPN_Profiles_Main[id][2] + -0.5f;
+		register float high __asm__("$f2") = WPN_Profiles_Main[id][3];
+		high += 1.5f;
+		d = r0;
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(d) : "j"(t), "j"(q), "l"(acc));
+		out.m_v0.v = r0;
+		VU0_OP("sqc2 %1,%0" : "=m"(out.m_v1.v) : "j"(r1));
+		dir.v = d;
+		push = low + step * high;
+	}
+	{
+		mtx3 *m = &f.quadMtx;
+		register vec4 *self __asm__("$7") = &f.dir;
+
+		wpsNormalize(f.dir, self, f.tmp);
+		m->m_v0 = f.dir;
+	}
+	{
+		vec4 *row = &f.quadMtx.m_v2;
+		vec4 *self = &f.side;
+
+		f.side.v = wpsCross(vecLoad(f.quadMtx.m_v0.v), f.quadMtx.m_v1.v);
+		wpsNormalize(f.side, self, f.tmp, 1);
+		*row = f.side;
+	}
+	{
+		register int pidx __asm__("$4");
+		pidx = id << 4;
+		register char *pbase __asm__("$2") = (char *)WPN_Profiles_Main;
+		float *row = (float *)(pbase + pidx);
+		const mtx3 *cm = &Camera.uMtx;
+		s128 v2;
+		register s128 back __asm__("vf4");
+		register s128 pr __asm__("vf6");
+		register s128 h __asm__("vf2");
+		s128 ps;
+		register s128 t1 __asm__("vf1");
+		s128 pg;
+		s128 p1;
+		s128 c2;
+		register s128 c1 __asm__("vf1");
+		register s128 q4 __asm__("vf4");
+		register int pb3 __asm__("$3");
+		register int pb5 __asm__("$5");
+
+		FLOAT_BITS_ORDERED(pb3, push);
+		pb5 = pb3;
+		cself = &f.toCam;
+
+		v2 = vecLoad(f.quadMtx.m_v2.v);
+		int hk = 0xbf000000;
+		h = vecFromBitsFree(hk);
+		VU0_OP("lqc2 %0,%1" : "=j"(back) : "m"(f.quadMtx.m_v0.v));
+		pr = vecFromBitsFree(({
+			union {
+				float f;
+				int i;
+			} bits;
+			bits.f = row[1];
+			bits.i;
+		}));
+
+		wpsMulXv(back, h);
+		pg = pMoby->pos.v;
+		t1 = v2;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(ps) : "r"(pb5));
+		wpsMulXv(t1, pr);
+		v2 = vecScale3(v2, ps);
+		f.vQuadPos.v = pg;
+		v2 = vecSub3(v2, t1);
+		p1 = vecFromBits(pg);
+		c2 = cm->m_v2.v;
+		p1 = vecAdd3(p1, back);
+		f.vQuadPos.v = p1;
+		c2 = vecScale3(c2, s8);
+		c1 = Camera.pos.v;
+		c1 = vecSub3(c1, c2);
+		VU0_ASM("lqc2 %0, %1" : "=j"(q4) : "m"(f.vQuadPos));
+		q4 = vecAdd3(q4, v2);
+		c1 = vecSub3(c1, q4);
+		VU0_ASM("sqc2 %1, %0" : "=m"(f.vQuadPos) : "j"(q4));
+		f.toCam.v = c1;
+	}
+	wpsNormalize(f.toCam, cself, f.tmp, 1);
+	{
+		s128 dot;
+
+		VU0_OP("vmul.xyzw %0, %1, %2" : "=j"(dot) : "j"(f.toCam.v), "j"(f.quadMtx.m_v2.v));
+		dot = wpsSum3(vecOneFree(), dot);
+		register float zero __asm__("$f1") = 0.0f;
+		register int raw __asm__("$2");
+		VU0_OP("qmfc2.ni %0,%1" : "=r"(raw) : "j"(dot));
+		union {
+			int i;
+			float f;
+		} u;
+		u.i = raw;
+		float cmp = u.f;
+		f.tmp[0] = dot;
+		if (cmp < zero)
+			f.quadMtx.m_v0.v = vecNeg3Free(f.toCam.v);
+	}
+
+	{
+		int kbits = 0x3d75c28f;
+		register s128 o __asm__("vf1") = vecLoad(f.quadMtx.m_v2.v);
+		register s128 k __asm__("vf6") = vecFromBits(kbits);
+		s128 *first = wpsStripXYZ;
+		int tbits = 0x40000000;
+		register s128 c __asm__("vf7") = vecLoad(f.vQuadPos.v);
+		wpsMulX(o, k);
+		two = vecFromBits(tbits);
+		wpsAdd(c, o);
+		g_BloomFlag |= 1;
+		wpsQuadB(first, c, f.quadMtx.m_v0, f.quadMtx.m_v1, two);
+	}
+	wpsSetST(3);
+	wpsStripRGBA(0xff20b020);
+	FXReg.SetTexture(0x16);
+	FXReg.SetBlendMode(1, 1, 1);
+	FXReg.DrawQuad(1);
+
+	{
+		register s128 c __asm__("vf7") = f.vQuadPos.v;
+
+		wpsQuadA(wpsStripXYZ, c, f.quadMtx.m_v0, f.quadMtx.m_v1, two, 0);
+	}
+	wpsSetST(3);
+	wpsStripRGBA(0x80000000);
+	FXReg.SetTexture(0x16);
+	FXReg.SetBlendMode(4, 1, 1);
+	FXReg.DrawQuad(1);
+	WPN_PostFX_Screen(pMoby);
+}
+
+#undef wpsMulX
+#undef wpsAdd
+#undef wpsMulXv
+#undef wpsSub

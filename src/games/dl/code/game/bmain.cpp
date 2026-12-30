@@ -68,8 +68,6 @@ GAME_SECTION(InitForCheats) void InitForCheats()
 {
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/bmain", Level_PostTransitionFX);
-
 GAME_SECTION(Level_TransitionFX) void Level_TransitionFX(bool b)
 {
 	RegisterDrawFunction(pRegistered_PostDraws, Level_PostTransitionFX, Scene.actors[0]);

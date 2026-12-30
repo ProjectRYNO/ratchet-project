@@ -10,10 +10,11 @@ static inline float fastSqrt(float f)
 }
 
 // D25: retail abs.s; SN GCC moves __builtin_fabsf into branch delay slots, which retail never does.
+#define FAST_ABS_REG(out, value) __asm__("abs.s %0, %1" : "=f"(out) : "f"(value))
 static inline float fastAbs(float f)
 {
 	float res;
-	__asm__("abs.s %0, %1" : "=f"(res) : "f"(f));
+	FAST_ABS_REG(res, f);
 	return res;
 }
 

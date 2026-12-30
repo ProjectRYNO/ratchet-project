@@ -1609,8 +1609,6 @@ GAME_SECTION(MB_computeLobVelocity) float MB_computeLobVelocity(vec4 start, vec4
 	return -((startZ - targetZ) + gravity * n2 * half) / numSteps;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_randPrimPoints);
-
 JUNK_ASM(func_00475680,
 	"\taddiu $29, $29, 0x30\n"
 	"\tnop\n"
@@ -3639,8 +3637,6 @@ GAME_SECTION(MB_getTarget) moby *MB_getTarget(vec4 firePos, float aimingAngZ, fl
 	return pTarget;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_autoTarget3D);
-
 JUNK_ASM(func_0047AA28,
 	"\taddiu $29, $29, 0xc0\n"
 	"\tnop\n"
@@ -4734,8 +4730,6 @@ GAME_SECTION(MB_DrawDestroyIcon) void MB_DrawDestroyIcon(moby *pMoby)
 	DrawQuadFX(&FXRegStripXYZ, 1);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/mobyutil", MB_FindVisibleContextCommand);
-
 GAME_SECTION(MB_GetCommandName) char *MB_GetCommandName(unsigned int type)
 {
 	char *r;
@@ -4751,6 +4745,361 @@ JUNK_ASM(func_0047CE60,
 	"\tnop\n"
 	"\taddiu $29, $29, 0x10\n"
 	"\tnop\n");
+
+typedef struct contextCommand {
+	/* 0x00 */ int commandType;
+	/* 0x04 */ moby *pMoby;
+} contextCommand_t;
+
+extern short *MobyGroupData[272] __asm__("MobyGroupData");
+extern int MobyGroupCnt __asm__("MobyGroupCnt") GAME_GP_DATA;
+extern vec4 ZeroVec __asm__("ZeroVec");
+static inline float cmdDistanceSquaredXY(s128 hero, s128 mob)
+{
+	s128 savedD[1];
+	s128 dsq = vecSum2Free(vecSquareSelfFree(vecSub3Free(hero, mob)));
+	float dist = vecLowFloat(vecToGpr(dsq));
+	savedD[0] = dsq;
+	return dist;
+}
+
+static inline float cmdCableDistanceSquaredXY(s128 a, s128 c)
+{
+	s128 saved[1];
+	register s128 v __asm__("vf1") = a;
+	register s128 u __asm__("vf2") = c;
+	VU0_OP("vsub.xyz %0,%0,%1" : "+j"(v) : "j"(u));
+	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(u) : "j"(v));
+	VU0_OP("vaddy.x %0,%0,%0y" : "+j"(u));
+	float d = vecLowFloat(vecToGprFree(u));
+	saved[0] = u;
+	return d;
+}
+bool MB_FindVisibleContextCommand(contextCommand_t &, int, moby *) __asm__("MB_FindVisibleContextCommand");
+
+/* Stop the visibility ray four units before the command target. */
+static inline s128 cmdShortenRay(s128 delta, s128 one, vec4 &to)
+{
+	s128 saved[2];
+	register s128 sum __asm__("vf1");
+	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sum) : "j"(delta));
+	int acc1;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc1) : "j"(sum));
+	register s128 unit __asm__("vf2") = one;
+	VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(unit), "l"(acc1));
+	qSqrt(sum);
+	vecStore(saved[0], sum);
+	qWait();
+	register s128 restart __asm__("vf4") = to.v;
+	VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sum));
+	register float adjust __asm__("$f1") = 4.0f;
+	float length = vecLowFloat(vecToGpr(sum));
+	vecStore(saved[1], sum);
+	register s128 dir __asm__("vf3") = restart;
+	length -= adjust;
+	register int ib __asm__("$2");
+	FLOAT_BITS_REG(ib, length);
+	register s128 sq __asm__("vf2");
+	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(dir));
+	int acc;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+	sum = one;
+	VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(sum), "l"(acc));
+	saved[0] = sq;
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(sum) : "r"(ib));
+	qRsqrt(sum, sq);
+	if (vecBits(sq)) {
+		qWait();
+		dir = qScale3Free(vecCopy(restart));
+	} else
+		dir = vecZero3Free();
+	return dir;
+}
+
+GAME_SECTION(MB_FindVisibleContextCommand)
+bool MB_FindVisibleContextCommand(contextCommand_t &result, int slot, moby *pCurrentCommand)
+{
+	Bot_Communication *pBC = Bot_GetGlobalComm();
+	int resultPriority = 0;
+	bool found = false;
+	MB_InitializeCommandCache();
+	MB_HeroOnlyCollOn();
+	result.commandType = 0;
+	result.pMoby = 0;
+	if (slot == CMD_CommandData[12].position && MyHero->limitBreakFull && pBC->numSighted > 0) {
+		found = true;
+		Help_QueueMessageOnce(0x293c, 0x2b3, 2);
+		result.commandType = 12;
+		result.pMoby = 0;
+		resultPriority = CMD_CommandData[12].priority;
+	}
+	if (slot == CMD_CommandData[1].position && pBC->botActive) {
+		result.commandType = 1;
+		result.pMoby = 0;
+		found = true;
+		resultPriority = CMD_CommandData[1].priority;
+	}
+	register contextCommand_t *out __asm__("$23") = &result;
+	for (int i = 0; i < _CMD_CommandCacheSize; i++) {
+		s128 rayOne = vecOneFree();
+		register moby **cache __asm__("$2") = _CMD_CommandCache;
+		moby *pMoby = cache[i];
+		CommandVars *pcVar = (CommandVars *)MB_GetCommandVars(pMoby);
+		CommandData *pCmd = &CMD_CommandData[pcVar ? pcVar->commandType : 0];
+		TargetVars *tVars = MB_getTargetVars(pMoby);
+		if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd)
+			continue;
+		if (!pcVar || !*(u8 *)&pcVar->active || !pcVar->commandType)
+			continue;
+		if (pCmd->position != slot || pCmd->priority < resultPriority)
+			continue;
+		if (!pBC->botActive && pcVar->commandType != 9)
+			continue;
+		if (!pCmd->canBeOnDPad)
+			continue;
+		bool singletonFound = false;
+		for (int j = 0; j < 8; ++j) {
+			IssuedCommand *q = &CMD_IssuedCommandBuffer[j];
+			if (q->commandType == pcVar->commandType && pCmd->isSingleton && q->pMoby == pMoby)
+				singletonFound = true;
+		}
+		if (singletonFound)
+			continue;
+		if (pcVar->commandType == 4 && (!tVars || tVars->empTimer > 0))
+			continue;
+		register u8 tooHigh __asm__("$7") = 0;
+		float z = ((vec4f *)&pMoby->pos)->z;
+		Hero *self = *(LocalHero *volatile *)&MyHero;
+		float limit = pCmd->maxDist;
+		float h = ((vec4f *)&self->pos)->z;
+		if (h - z > limit * 0.125f && !(Level == 13 && pcVar->commandType == 4) && self->stateType != 9)
+			tooHigh = true;
+		register int high __asm__("$2") = (u8)tooHigh;
+		if (high || !Bot_HasCommandAbility(pcVar->commandType))
+			continue;
+		register float maxDistSq __asm__("$f0") = pCmd->maxDist;
+		if (pMoby == pCurrentCommand) {
+			maxDistSq += 2.0f;
+			maxDistSq *= maxDistSq;
+		} else {
+			maxDistSq *= maxDistSq;
+		}
+		if (pcVar->commandType == 2 && Level == 2)
+			maxDistSq = 676.0f;
+		else if (pcVar->commandType == 10 && Level == 2 && mf_activeMissionIndex == 1)
+			maxDistSq = 676.0f;
+		else if (pcVar->commandType == 4) {
+			if (Level == 6 && mf_activeMissionIndex == 1 && MyHero->stateType == 9) {
+				maxDistSq = 2304.0f;
+				goto ready;
+			}
+			if (pcVar->commandType == 4 && pMoby->oClass == 0x2408)
+				maxDistSq = 400.0f;
+		}
+	ready:;
+		float dist = cmdDistanceSquaredXY(MyHero->pos.v, pMoby->pos.v);
+		if (dist > maxDistSq)
+			continue;
+		if (dist > 100.0f && pcVar->commandType != 11 && pcVar->commandType != 9) {
+			float maxAngDiff = GameCamera[0].fov.actual * (pMoby == pCurrentCommand ? 0.7125f : 0.475f);
+			float a = FastArcTan(vecXFloat(pMoby->pos.v) - vecXFloat(GameCamera[0].pos.v),
+								 vecYFloat(pMoby->pos.v) - vecYFloat(GameCamera[0].pos.v));
+			if (FastDiffRots(a, GameCamera[0].rot.z) > maxAngDiff)
+				continue;
+		}
+		if (pcVar->commandType == 6) {
+			register Hero *hero __asm__("$3") = MyHero;
+			register int low __asm__("$6") = 1;
+			register float twoZ __asm__("$f0") = 2.0f;
+			register s128 hpos __asm__("vf1");
+			VU0_OP("lqc2 %0,0xa0(%1)" : "=j"(hpos) : "r"(hero), "m"(hero->pos.v));
+			register Hero *same __asm__("$5") = hero;
+			register s128 mpos __asm__("$4") = pMoby->pos.v;
+			float mz;
+			{
+				s128 tmp;
+				MMI_ASM("pextuw %1,$0,%2\n\tmtc1 %1,%0" : "=f"(mz), "=&r"(tmp) : "r"(mpos));
+			}
+			mz -= twoZ;
+			register s128 hbits __asm__("$3") = vecToGpr(hpos);
+			float hz;
+			{
+				s128 tmp;
+				MMI_OP("pextuw %1,$0,%2\n\tmtc1 %1,%0" : "=f"(hz), "=&r"(tmp) : "r"(hbits));
+			}
+			if (!(hz < mz))
+				low = 0;
+			register int lowByte __asm__("$2") = (u8)low;
+			if (lowByte)
+				continue;
+			register int *cable __asm__("$2") = (int *)pMoby->pVar;
+			if (cable) {
+				register s128 mp __asm__("vf2") = mpos;
+				int id = cable[0x68 / 4];
+				register moby *pool __asm__("$4") = MobyInstances;
+				register moby *other __asm__("$3") = (moby *)((u32)id * sizeof(moby) + (u32)pool);
+				register s128 op __asm__("vf3");
+				VU0_OP("lqc2 %0,0x10(%1)" : "=j"(op) : "r"(other), "m"(other->pos.v));
+				float d = cmdCableDistanceSquaredXY(hpos, mp);
+				register int closer __asm__("$3") = 1;
+				float next = cmdDistanceSquaredXY(vecLoad(same->pos.v), op);
+				if (!(next < d))
+					closer = 0;
+				register int less __asm__("$2") = (u8)closer;
+				if (less)
+					continue;
+			}
+		}
+		if (pcVar->commandType == 5 && (Level == 8 || Level == 28)) {
+			/* Average group members that share this hack position. */
+			int *hack = MobyGetInterface(pMoby->oClass, 12, 0x28);
+			if (hack) {
+				typedef void (*hackPosition)(moby *, vec4 *);
+				vec4 hackPos, memberHackPos;
+				register hackPosition handler __asm__("$3") = (hackPosition)hack[9];
+				handler(pMoby, &hackPos);
+				int count = 0;
+				register int groupNo __asm__("$2") = *(volatile u8 *)&pMoby->group;
+				register short **groups __asm__("$5") = MobyGroupData;
+				short *pGroup = groups[groupNo];
+				register vec4 *zeroAddr __asm__("$3") = &ZeroVec;
+				s128 average;
+				VU0_ASM("lqc2 %0,0(%1)" : "=j"(average) : "r"(zeroAddr), "m"(zeroAddr->v));
+				s128 one;
+				goto check;
+			repeat: {
+				moby *member = MobyInstances + (*pGroup & 0x7fff);
+				if (!member)
+					goto finish;
+				int *iface = MobyGetInterface(member->oClass, 12, 0x28);
+				if (iface) {
+					((hackPosition)iface[9])(member, &memberHackPos);
+					s128 a = vecSub3Free(hackPos.v, memberHackPos.v);
+					s128 saved[2];
+					s128 sq;
+					VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(a));
+					sq = vecSum3SelfFree(sq, one);
+					qSqrt(sq);
+					saved[0] = sq;
+					qWait();
+					VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sq));
+					register float threshold __asm__("$f1") = 0.1f;
+					float len = vecLowFloat(vecToGpr(sq));
+					saved[1] = sq;
+					if (len < threshold) {
+						average = vecAdd3Free(average, member->pos.v);
+						count++;
+					}
+				}
+			}
+				++pGroup;
+			check: {
+				VU0_OP("vmaxw.xyzw %0,vf0,vf0w" : "=j"(one));
+				int group = pMoby->group;
+				if (group == 255 || group > MobyGroupCnt || !pGroup)
+					goto finish;
+				/* The high bit terminates a group. Retail also reads the preceding word on entry. */
+				if (*(const short *)((u32)pGroup - sizeof(short)) >= 0)
+					goto repeat;
+				register short **lookup __asm__("$3") = MobyGroupData;
+				register short *begin __asm__("$4") = lookup[group];
+				if (pGroup == begin)
+					goto repeat;
+			}
+			finish:;
+				register Hero *ref __asm__("$3") = MyHero;
+				s128 h = vecLoadFree(hackPos.v);
+				register s128 pp __asm__("vf1");
+				pp = ref->pos.v;
+				register float n __asm__("$f1") = count;
+				float inv = 1.0f / n;
+				n = 0.0f;
+				register s32 fr __asm__("$3");
+				FLOAT_BITS_ORDERED(fr, inv);
+				register s32 tr __asm__("$2") = fr;
+				register s128 factor __asm__("vf4");
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(factor) : "r"(tr));
+				VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(average) : "j"(factor));
+				VU0_OP("vsub.xyz %0,%0,%1" : "+j"(h) : "j"(average));
+				VU0_OP("vsub.xyz %0,%0,%1" : "+j"(pp) : "j"(average));
+				VU0_OP("vmul.xyzw %0,%0,%1" : "+j"(pp) : "j"(h));
+				int acc;
+				h = one;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(pp));
+				VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(pp) : "j"(h), "l"(acc));
+				s128 dot = pp;
+				s128 saved[1];
+				float dp = vecXFloatVu(dot);
+				saved[0] = dot;
+				if (dp < n)
+					continue;
+			}
+		}
+		if (pcVar->commandType == 10) {
+			if (MyHero->stateType != 9 && (MyHero->hotspots.noStand || MyHero->ground.slope > 0.87266463f ||
+										   fastAbs(MyHero->ground.height - ((vec4f *)&pMoby->pos)->z) > 4.0f))
+				continue;
+			vec4 from, to;
+			s128 one = rayOne;
+			register s128 cg __asm__("vf1") = MyHero->cg.v;
+			register s128 two __asm__("vf5");
+			register s128 a __asm__("vf6");
+			register s128 pos __asm__("vf3");
+			register s128 pt __asm__("vf4");
+			register s128 delta __asm__("vf2");
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(two) : "r"(0x40000000));
+			VU0_OP("vmove.xyzw %0,%1" : "=j"(a) : "j"(cg));
+			vecStore(from.v, cg);
+			VU0_OP("vaddx.z %0,%0,%1x" : "+j"(a) : "j"(two));
+			from.v = a;
+			pos = pMoby->pos.v;
+			VU0_OP("vmove.xyzw %0,%1" : "=j"(pt) : "j"(pos));
+			VU0_OP("vaddx.z %0,%0,%1x" : "+j"(pt) : "j"(two));
+			vecStore(to.v, pos);
+			VU0_OP("vmove.xyzw %0,%1" : "=j"(delta) : "j"(pt));
+			VU0_OP("vsub.xyz %0,%0,%1" : "+j"(delta) : "j"(a));
+			vecStore(to.v, pt);
+			to.v = delta;
+			s128 dir = cmdShortenRay(delta, one, to);
+			register vec4 *start __asm__("$4") = &from;
+			s128 src = from.v;
+			register vec4 *end __asm__("$5") = &to;
+			s128 result = vecAdd3Free(src, dir);
+			vecStore(to.v, result);
+			if (CollLine_Fix(start, end, 0, 0, 0) && (!CollOutput.pMoby || CollOutput.pMoby->oClass != 0x268b))
+				continue;
+		}
+		u16 priority = pCmd->priority;
+		if (pCmd->priority == resultPriority) {
+			if (!pMoby->drawn) {
+				if (!out->pMoby->drawn)
+					goto compare;
+				continue;
+			}
+			if (!out->pMoby->drawn)
+				goto accept;
+		compare:;
+			{
+				register int nearer __asm__("$3") = 1;
+				float old = cmdDistanceSquaredXY(out->pMoby->pos.v, MyHero->pos.v);
+				if (!(old < dist))
+					nearer = 0;
+				register int less __asm__("$2") = (u8)nearer;
+				if (less)
+					continue;
+			}
+			priority = pCmd->priority;
+		}
+	accept:;
+		register int cmd __asm__("$3") = pcVar->commandType;
+		out->pMoby = pMoby;
+		resultPriority = (short)priority;
+		out->commandType = cmd;
+		found = true;
+	}
+	MB_HeroOnlyCollOff();
+	return found;
+}
 
 GAME_SECTION(MB_IssueCommand) void MB_IssueCommand(vec4 target, int commandType, int playerNum)
 {
@@ -5673,3 +6022,1066 @@ JUNK_ASM(func_0047EEA8,
 	"\tnop\n"
 	"\taddiu $29, $29, 0x50\n"
 	"\tnop\n");
+
+/* Length of v.xyz. */
+static inline float rppLength(s128 v, s128 one, vec4 *work)
+{
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(v) : "j"(v));
+	v = vecSum3SelfFree(v, one);
+	qSqrt(v);
+	work[0].v = v;
+	qWait();
+	VU0_OP("vaddq.x %0, vf0, Q" : "+j"(v));
+	work[1].v = v;
+	return vecLowFloat(vecToGprFree(v));
+}
+
+static inline float rppSampleLength(s128 v, s128 &one, vec4 *work)
+{
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(v) : "j"(v));
+	register s128 unit __asm__("vf3") = vecLoad(one);
+	VU0_ASM("vadday.x ACC, %0, %0y\n\tvmaddz.x %0, %1, %0z" : "+j"(v) : "j"(unit));
+	qSqrt(v);
+	work[0].v = v;
+	qWait();
+	VU0_OP("vaddq.x %0, vf0, Q" : "+j"(v));
+	register float result __asm__("$f0") = vecXFloatVu(v);
+	work[1].v = v;
+	return result;
+}
+
+static inline int rppInside(s128 p, s128 &one, float r, vec4 *work)
+{
+	bool flag = rppSampleLength(p, one, work) <= r;
+	return flag;
+}
+
+/* (x, y, z, 0). */
+static inline s128 rppVec3(float x, float y, float z)
+{
+	register int xx __asm__("$2");
+	FLOAT_BITS_REG(xx, x);
+	register int yy __asm__("$6");
+	FLOAT_BITS_REG(yy, y);
+	register s128 xy __asm__("$3");
+	MMI_ASM("pextlw %0,%1,%2" : "=r"(xy) : "r"(yy), "r"(xx));
+	register int zz __asm__("$8");
+	FLOAT_BITS_REG(zz, z);
+	register s128 zw __asm__("$2");
+	MMI_ASM("pextlw %0,$0,%1" : "=r"(zw) : "r"(zz));
+	register s128 all __asm__("$9");
+	MMI_ASM("pcpyld %0,%1,%2" : "=r"(all) : "r"(zw), "r"(xy));
+	register s128 p __asm__("vf3");
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(p) : "r"(all));
+	register s128 res __asm__("vf2");
+	VU0_ASM("vmove.xyzw %0,%1" : "=j"(res) : "j"(p));
+	return res;
+}
+
+/* A random offset inside the sphere of radius r. */
+static inline s128 rppInSphere(float r, s128 &one, vec4 *work)
+{
+	s128 p;
+	float nr = -r;
+	do {
+		float x = MB_randRange(nr, r);
+		float y = MB_randRange(nr, r);
+		float z = MB_randRange(nr, r);
+		p = rppVec3(x, y, z);
+	} while (!(u8)rppInside(p, one, r, work));
+	return p;
+}
+
+/* Up to maxPoints random points inside the moby's enabled collision prims (those in primMask), about
+   pointDensity per unit of volume, each prim picked in proportion to its volume. */
+GAME_SECTION(MB_randPrimPoints)
+int MB_randPrimPoints(MobyInstance *pMoby, float pointDensity, int maxPoints, vec4 *pPoints, int primMask)
+{
+	int *collData = (int *)pMoby->pClass->collision;
+	int primCnt;
+	typedef struct collisionScratch {
+		/* 0x00 */ float volumes[20];
+		/* 0x50 */ int *pointers[20];
+	} collisionScratch_t;
+	collisionScratch_t data;
+	float tVol;
+	int pointCnt;
+	/* Length, root, sphere offset, cylinder sample, unit, first joint, cylinder offset. */
+	vec4 work[7];
+	int iPrim;
+	int iPoint;
+	if (!collData)
+		return 0;
+	if (collData[1] <= 0)
+		return 0;
+	collData += 4;
+	tVol = 0.0f;
+	primCnt = 0;
+	{
+		register int iPrim __asm__("$13");
+		register int terminator __asm__("$12");
+		register float scaleFactor __asm__("$f5") = 0.0009765625f;
+		register float halfPi __asm__("$f6") = 1.5707964f;
+		iPrim = 0;
+		do {
+			int *prim = collData + 1;
+			register int flags __asm__("$2") = prim[-1];
+			register int type __asm__("$6") = flags & 0xff;
+			int skip = ((primMask >> iPrim) & 1) == 0;
+			terminator = flags < 0;
+			register int flag __asm__("$4") = 0x20000;
+			flags &= flag;
+			if (!skip && flags) {
+				register int bytes __asm__("$11") = primCnt << 2;
+				register char *where __asm__("$2") = (char *)&data + bytes;
+				*(int **)(where + sizeof(data.volumes)) = collData;
+				{
+					if (type == 3)
+						goto cylinder;
+					if (type < 4)
+						goto first;
+					register int joint __asm__("$2") = 4;
+					if (type == joint)
+						goto bone;
+					goto unclassified;
+				}
+			first:
+				if (type < 0)
+					goto volumeEnd;
+				{
+					register int hires __asm__("$2") = type < 2;
+					float r;
+					if (hires) {
+						register s128 val __asm__("vf1") = *(s128 *)&prim[3];
+						register s128 av __asm__("vf2") = ({
+							register s32 from_ __asm__("$3");
+							FLOAT_BITS_REG(from_, pMoby->scale * scaleFactor);
+							register s32 to_ __asm__("$2") = from_;
+							s128 val_;
+							VU0_OP("qmtc2.ni %1,%0" : "=j"(val_) : "r"(to_));
+							val_;
+						});
+						VU0_OP("vmulx.xyzw %0,%0,%1x" : "+j"(val) : "j"(av));
+						register s128 wb __asm__("$2");
+						VU0_OP("qmfc2.ni %0,%1" : "=r"(wb) : "j"(val));
+						register s128 hi __asm__("$4");
+						MMI_OP("pcpyud %0,%1,%1" : "=r"(hi) : "r"(wb));
+						register s128 ww __asm__("$3");
+						MMI_OP("prot3w %0,%1" : "=r"(ww) : "r"(hi));
+						VU0_OP("mtc1 %1,%0" : "=f"(r) : "r"(ww));
+					} else {
+						r = ((float *)prim)[2] * pMoby->scale * scaleFactor;
+					}
+					register float k __asm__("$f0") = 4.1887903f;
+					data.volumes[primCnt] = r * k * r * r;
+					goto volumeEnd;
+				}
+			cylinder: {
+				float r;
+				float h;
+				float scalar = pMoby->scale;
+				register int vbytes __asm__("$11") = primCnt * 4;
+				register float *dest __asm__("$4") = (float *)((int)&data + vbytes);
+				s128 val = vecLoad(*(s128 *)&prim[3]);
+				register int from_ __asm__("$3");
+				FLOAT_BITS_ORDERED(from_, scalar);
+				register s32 to_ __asm__("$2") = from_;
+				register float k __asm__("$f2") = 4.187743f;
+				register s128 av __asm__("vf2");
+				float sh = scalar * scaleFactor;
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(av) : "r"(to_));
+				VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(val) : "j"(av));
+				h = ((float *)prim)[0];
+				register s128 wb __asm__("$6");
+				VU0_OP("qmfc2.ni %0,%1" : "=r"(wb) : "j"(val));
+				register s128 hi __asm__("$3");
+				MMI_ASM("pcpyud %0,%1,%1" : "=r"(hi) : "r"(wb));
+				register s128 rr __asm__("$2");
+				MMI_ASM("prot3w %0,%1" : "=r"(rr) : "r"(hi));
+				register float v0 __asm__("$f0");
+				VU0_OP("mtc1 %1,%0" : "=f"(v0) : "r"(rr));
+				r = v0 * pMoby->scale * scaleFactor;
+				h *= sh;
+				*dest = r * k * r * r + r * halfPi * r * h;
+				goto volumeEnd;
+			}
+			bone: {
+				float r;
+				float h;
+				float scale = pMoby->scale * scaleFactor;
+				mtx4 *jc = pMoby->jointCache;
+				mtx4 *pa = (mtx4 *)((((short *)prim)[0] << 6) + (int)jc);
+				int index = ((short *)prim)[1];
+				s128 va = vecLoad(pa->m_v3.v);
+				mtx4 *pb = (mtx4 *)((index << 6) + (int)jc);
+				register s128 vb __asm__("vf2") = vecLoadFree(pb->m_v3.v);
+				float scalar = scale;
+				int rawBits;
+				__builtin_memcpy(&rawBits, &scalar, 4);
+				register int bb __asm__("$2") = rawBits;
+				register s128 s __asm__("vf3");
+				VU0_ASM("qmtc2.ni %1,%0" : "=j"(s) : "r"(bb));
+				s128 a = vecScale3Free(va, s);
+				s128 b = vecScale3Free(vb, s);
+				h = rppLength(vecSub3(a, b), vecOneFree(), work);
+				r = ((float *)prim)[2] * pMoby->scale * scaleFactor;
+				data.volumes[primCnt] = r * halfPi * r * h;
+				goto volumeEnd;
+			}
+			volumeEnd:;
+			unclassified:;
+				tVol += data.volumes[primCnt];
+				primCnt++;
+			}
+
+			collData += 8;
+			iPrim++;
+		} while (!terminator);
+	}
+	pointCnt = (int)(pointDensity * tVol + 0.5f);
+	if (pointCnt > maxPoints)
+		pointCnt = maxPoints;
+	for (iPoint = 0; iPoint < pointCnt; iPoint++) {
+		float r = MB_randRange(0.0f, tVol);
+		int *collData;
+		for (iPrim = 0; iPrim < primCnt; iPrim++) {
+			if (r < data.volumes[iPrim])
+				break;
+			r -= data.volumes[iPrim];
+		}
+		collData = data.pointers[iPrim];
+		switch (*(u8 *)collData) {
+		case 0:
+		case 1:
+		case 2: {
+			int type = *(u8 *)collData;
+			float r;
+			int hires = type < 2;
+			register s128 off __asm__("vf2");
+
+			if (hires) {
+				register s128 input __asm__("vf1") = vecLoadFree(*(s128 *)&collData[4]);
+				float scalar = pMoby->scale;
+				int rawBits;
+				__builtin_memcpy(&rawBits, &scalar, 4);
+				register int lo __asm__("$3") = rawBits;
+				register s64 hi __asm__("$2") = lo;
+				register s128 mult __asm__("vf3");
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(mult) : "r"(hi));
+				VU0_OP("vmulx.xyzw %0,%1,%2x" : "=j"(off) : "j"(input), "j"(mult));
+				register s128 bits __asm__("$2");
+				VU0_OP("qmfc2.ni %0,%1" : "=r"(bits) : "j"(off));
+				register s128 top __asm__("$4");
+				MMI_OP("pcpyud %0,%1,%1" : "=r"(top) : "r"(bits));
+				register s128 rw __asm__("$3");
+				MMI_OP("prot3w %0,%1" : "=r"(rw) : "r"(top));
+				register float raw __asm__("$f0");
+				VU0_OP("mtc1 %1,%0" : "=f"(raw) : "r"(rw));
+				r = raw * pMoby->scale;
+			} else {
+				float scale = *(const volatile float *)&pMoby->scale;
+				mtx4 *jc = pMoby->jointCache;
+				int ix = collData[1];
+				mtx4 *at = (mtx4 *)((ix << 6) + (int)jc);
+				float raw = ((const volatile float *)collData)[3];
+				register s128 input __asm__("vf1") = vecLoad(*(s128 *)&collData[4]);
+				off = vecLoad(at->m_v3.v);
+				r = raw * scale;
+				VU0_OP("vadd.xyz %0,%0,%1" : "+j"(off) : "j"(input));
+				register s32 lo __asm__("$4");
+				FLOAT_BITS_REG(lo, scale);
+				register s32 hi __asm__("$3") = lo;
+				register s128 mult __asm__("vf1");
+				VU0_ASM("qmtc2.ni %1,%0" : "=j"(mult) : "r"(hi));
+				VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(off) : "j"(mult));
+			}
+			r *= 0.0009765625f;
+			vec4 *dst = (vec4 *)((iPoint << 4) + (int)pPoints);
+			register s128 oneV __asm__("vf4");
+			VU0_OP("vmaxw.xyzw %0,vf0,vf0w" : "=j"(oneV));
+			{
+				register s128 b __asm__("$2") = WORDS_CONST_X(0x3a800000);
+				vecStore(work[4].v, oneV);
+				register s128 scale __asm__("vf3");
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(scale) : "r"(b));
+				VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(off) : "j"(scale));
+				work[2].v = off;
+			}
+			{
+				mtx3 *mat = &pMoby->rMtx;
+				s128 p = rppInSphere(r, work[4].v, work);
+				register s128 answer __asm__("vf3");
+				VU0_OP("vmove.xyzw %0,%1" : "=j"(answer) : "j"(p));
+				register s128 offset __asm__("vf4") = vecLoadFree(work[2].v);
+				VU0_ASM("vadd.xyz %0,%0,%1" : "+j"(answer) : "j"(offset));
+				accMulX(pMoby->rMtx.m_v0.v, answer);
+				accMaddY(mat->m_v1.v, answer);
+				accMaddZ(mat->m_v2.v, answer);
+				register s128 mpos __asm__("vf2") = vecLoadFree(pMoby->pos.v);
+				answer = accAddW(answer);
+				VU0_ASM("vadd.xyz %0,%0,%1" : "+j"(answer) : "j"(mpos));
+				dst->v = answer;
+			}
+			break;
+		}
+		case 3: {
+			float low0 = 0.0f;
+			register s128 ib __asm__("$4") = WORDS_CONST_X(0x3a800000);
+			float scalar = pMoby->scale;
+			float r;
+			float h;
+			float randh;
+
+			register s128 temp __asm__("vf2");
+			s128 ofs;
+			temp = vecLoad(*(s128 *)&collData[4]);
+			register float low __asm__("$f12") = low0;
+			ofs = vecScale3Free(temp, ({
+									register int rawBits __asm__("$3");
+									FLOAT_BITS_ORDERED(rawBits, scalar);
+									register int to_ __asm__("$2") = rawBits;
+									register s128 val_ __asm__("vf1");
+									VU0_OP("qmtc2.ni %1,%0" : "=j"(val_) : "r"(to_));
+									val_;
+								}));
+			h = ((float *)collData)[1] * pMoby->scale;
+			register s128 bits __asm__("$5");
+			VU0_OP("qmfc2.ni %0,%1" : "=r"(bits) : "j"(ofs));
+			register s128 upper __asm__("$3");
+			MMI_OP("pcpyud %0,%1,%1" : "=r"(upper) : "r"(bits));
+			register s128 rotated __asm__("$2");
+			float rw;
+			MMI_ASM("prot3w %1,%2\n\tmtc1 %1,%0" : "=f"(rw), "=&r"(rotated) : "r"(upper));
+			ofs = vecScale3Free(ofs, ({
+									register s128 scale __asm__("vf1");
+									VU0_ASM("qmtc2.ni %1,%0" : "=j"(scale) : "r"(ib));
+									scale;
+								}));
+			work[6].v = ofs;
+			r = rw * pMoby->scale;
+			h *= 0.0009765625f;
+			r *= 0.0009765625f;
+			float radius = fastSqrt(MB_randRange(low, r * r));
+			randh = MB_randRange(0.0f, h);
+			{
+				float ang = MB_randRot();
+
+				register int angle __asm__("$4");
+				FLOAT_BITS_ORDERED(angle, ang);
+				register int zA __asm__("$3") = fastZero();
+				register s128 zB __asm__("$2") = WORDS_CONST_X(0);
+				register s128 _zw __asm__("$5");
+				MMI_OP("pextlw %0,%1,%2" : "=r"(_zw) : "r"(zA), "r"(zB));
+
+				register int bh __asm__("$2");
+				FLOAT_BITS_ORDERED(bh, randh);
+				register s128 arg __asm__("vf15");
+				VU0_ASM("qmtc2.ni %1,%0" : "=j"(arg) : "r"(angle));
+				register int hBits __asm__("$7") = bh;
+				register s128 pair __asm__("$4");
+				VU0_ASM("vcallms %2\n\tqmfc2.i %0,%1" : "=r"(pair), "+j"(arg) : "i"(VU0_SIN_COS));
+				float sn;
+				VU0_ASM("mtc1 %1,%0" : "=f"(sn) : "r"(pair));
+				register s128 rot __asm__("$2");
+				MMI_ASM("prot3w %0,%1" : "=r"(rot) : "r"(pair));
+				float cs;
+				VU0_OP("mtc1 %1,%0" : "=f"(cs) : "r"(rot));
+				float xx = cs * radius;
+				register float yy __asm__("$f0") = sn * radius;
+				/* Only XYZ are used. Seed W from pos instead of the uninitialized scratch lane. */
+				register s128 t __asm__("vf1") = vecLoad(pMoby->pos.v);
+				register s128 pos __asm__("vf3") = vecLoad(pMoby->pos.v);
+				register int offset __asm__("$6") = iPoint << 4;
+				vec4 *dest = (vec4 *)(offset + (int)pPoints);
+				register int by __asm__("$8");
+				FLOAT_BITS_REG(by, yy);
+				register int bx __asm__("$9");
+				FLOAT_BITS_ORDERED(bx, xx);
+				register s128 xy __asm__("$2");
+				MMI_OP("pextlw %0,%1,%2" : "=r"(xy) : "r"(by), "r"(bx));
+				MMI_OP("pcpyld %0,%0,%1" : "+r"(_zw) : "r"(xy));
+				((float *)work)[0] = sn;
+				((float *)work)[1] = cs;
+				register s128 origin __asm__("vf2") = vecLoadFree(work[6].v);
+				register s128 packed __asm__("vf4");
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(packed) : "r"(_zw));
+				VU0_OP("vmove.xyz %0,%1" : "+j"(t) : "j"(packed));
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(packed) : "r"(hBits));
+				VU0_OP("vaddx.z %0,vf0,%1x" : "+j"(t) : "j"(packed));
+				t = vecAdd3Free(t, pos);
+				vecStore(work[3].v, t);
+				s128 pt = vecAdd3(origin, t);
+				dest->v = pt;
+			}
+			break;
+		}
+		case 4: {
+			float r;
+
+			register int bits __asm__("$3") = *(volatile int *)&pMoby->scale;
+			int ia = ((short *)collData)[2];
+			register s128 s __asm__("vf2");
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(s) : "r"(bits));
+			register s128 unit __asm__("vf1") = vecOne();
+			register int ib __asm__("$3") = ((short *)collData)[3];
+			mtx4 *jc = pMoby->jointCache;
+			register mtx3 *mat __asm__("$18") = &pMoby->rMtx;
+			work[4].v = unit;
+			s128 a = vecScale3Free(jc[ia].m_v3.v, s);
+			s128 b0 = vecScale3Free(jc[ib].m_v3.v, s);
+			s128 d = vecSub3Free(b0, a);
+			work[5].v = a;
+			float t = MB_randRange(0.0f, 1.0f);
+			s128 ofs;
+			d = vecScale3Free(d, ({
+								  register s32 from_ __asm__("$3");
+								  FLOAT_BITS_ORDERED(from_, t);
+								  register s32 to_ __asm__("$2") = from_;
+								  register s128 val_ __asm__("vf2");
+								  VU0_OP("qmtc2.ni %1,%0" : "=j"(val_) : "r"(to_));
+								  val_;
+							  }));
+			float rad = ((float *)collData)[3];
+			r = rad * pMoby->scale;
+			r *= 0.0009765625f;
+			vec4 *dest = (vec4 *)((iPoint << 4) + (int)pPoints);
+			register int b __asm__("$2") = 0x3a800000;
+			ofs = vecScale3(vecAdd3(d, vecLoadFree(work[5].v)), ({
+								register s128 scale __asm__("vf3");
+								VU0_ASM("qmtc2.ni %1,%0" : "=j"(scale) : "r"(b));
+								scale;
+							}));
+			{
+				s128 p = rppInSphere(r, work[4].v, work);
+				register s128 answer __asm__("vf3");
+				VU0_ASM("vmove.xyzw %0,%1" : "=j"(answer) : "j"(p));
+				VU0_ASM("vadd.xyz %0,%0,%1" : "+j"(answer) : "j"(ofs));
+				accMulX(vecLoadFree(pMoby->rMtx.m_v0.v), answer);
+				accMaddY(mat->m_v1.v, answer);
+				accMaddZ(mat->m_v2.v, answer);
+				register s128 mpos __asm__("vf2") = vecLoadFree(pMoby->pos.v);
+				answer = accAddW(answer);
+				VU0_ASM("vadd.xyz %0,%0,%1" : "+j"(answer) : "j"(mpos));
+				dest->v = answer;
+			}
+			break;
+		}
+		}
+	}
+	return pointCnt;
+}
+
+static inline s128 autoV0(float val)
+{
+	register s32 from_ __asm__("$3");
+	FLOAT_BITS_REG(from_, val);
+	register s32 to_ __asm__("$2") = from_;
+	s128 val_;
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(val_) : "r"(to_));
+	return val_;
+}
+
+typedef struct targetScore {
+	/* 0x00 */ moby *pMoby;
+	/* 0x04 */ float score;
+	/* 0x08 */ targetScore *next;
+	/* 0x0c */ targetScore **prev;
+	/* 0x10 */ vec4 checkPos;
+} targetScore_t;
+
+/* The score pool follows 0x40 bytes of snowDrawState at D_26EFF0. */
+extern targetScore_t targetScores[] __asm__("D_26EFF0");
+float FastArcSin(float) __asm__("FastArcSin");
+void GetMobyBangleStats(moby *, int &, int &) __asm__("GetMobyBangleStats");
+moby *MB_autoTarget3D(vec4, vec4, float, float, float, int &, moby **, int, moby **, float, float, int, int *, short,
+					  short, short, int) __asm__("MB_autoTarget3D") GAME_SAVE_GPR128;
+
+GAME_SAVE_GPR128_PRIMER(targetScorePrimer);
+/* Rank targetable mobys by angle and distance, test visibility and put the selected target first. */
+GAME_SECTION(MB_autoTarget3D)
+moby *MB_autoTarget3D(vec4 pos, vec4 fwdIn, float maxYawIn, float maxElvIn, float maxDist, int &hitCnt, moby **pHitList,
+					  int listMax, moby **pIgnoreList, float scaleElvIn, float scaleYaw, int allowCrates,
+					  int *ignoreClassList, short cullDrawn, short groundIsMagnetic, short allowBreakables,
+					  int hero_index)
+{
+	float maxYaw = maxYawIn;
+	float maxElv = maxElvIn;
+	float scaleElv = scaleElvIn;
+	typedef struct targetWork {
+		/* 0x00 */ s128 scratch[2];
+		/* 0x20 */ int bangleFlags;
+		/* 0x24 */ int numBangles;
+		/* 0x28 */ targetScore *pListHead;
+		/* 0x30 */ vec4 pos;
+		/* 0x40 */ vec4 end;
+		/* 0x50 */ int *hitCnt;
+		/* 0x54 */ int listMax;
+		/* 0x58 */ moby **pIgnoreList;
+		/* 0x5c */ int allowCrates;
+		/* 0x60 */ int *ignoreClassList;
+		/* 0x64 */ int cullDrawn;
+		/* 0x68 */ int groundIsMagnetic;
+		/* 0x6c */ int allowBreakables;
+		/* 0x70 */ moby *pTarget;
+		/* 0x74 */ float fwdAng;
+		/* 0x78 */ float fwdElv;
+		/* 0x7c */ int numUsed;
+		/* 0x80 */ union {
+			/* 0x00 */ vec4 v;
+			/* 0x00 */ vec4f c;
+		} fwd;
+		/* 0x90 */ int low;
+	} targetWork_t;
+	targetWork_t w;
+	*(volatile s128 *)&w.pos.v = pos.v;
+	register targetScore *pListTail __asm__("$22") = 0;
+	w.fwd.v = fwdIn;
+	w.allowBreakables = allowBreakables;
+	*(int *volatile *)&w.hitCnt = &hitCnt;
+	register int cull __asm__("$2") = cullDrawn;
+	*(volatile int *)&w.cullDrawn = cull;
+	w.pTarget = 0;
+	w.groundIsMagnetic = groundIsMagnetic;
+	hitCnt = 0;
+	w.listMax = listMax;
+	w.pIgnoreList = pIgnoreList;
+	w.allowCrates = allowCrates;
+	w.ignoreClassList = ignoreClassList;
+	float best = 999999.0f;
+	w.numUsed = 0;
+	w.pListHead = 0;
+	moby *pCheck;
+	int iMobyLoop;
+	TargetVars *tVars;
+
+	float newMaxYaw, newMaxElv;
+
+	register int useHeroGround __asm__("$2") = -1;
+	if (w.groundIsMagnetic == useHeroGround) {
+		if (g_gameType == 1)
+			w.groundIsMagnetic = 0;
+		else {
+			register Hero *hero __asm__("$4") = g_Hero[hero_index];
+			register int mag __asm__("$4") = hero->ground.magnetic;
+			w.groundIsMagnetic = mag;
+		}
+	}
+	if (maxYaw == 0.0f)
+		return 0;
+	if (maxElv == 0.0f)
+		return 0;
+	if (maxDist == 0.0f)
+		return 0;
+	float fy = *(volatile float *)&w.fwd.c.y;
+	float fx = *(volatile float *)&w.fwd.c.x;
+	w.fwdAng = FastArcTan(fx, fy);
+	w.fwdElv = FastArcTan(({
+							  register s128 argv = w.fwd.v.v;
+
+							  register s128 sq;
+							  sq = vecSquareNewFree(argv);
+							  sq = vecSum2Free(sq);
+							  qSqrt(sq);
+							  w.scratch[0] = sq;
+							  qWait();
+							  VU0_OP("vaddq.x %0,vf0,Q" : "+j"(sq));
+							  register s128 bits __asm__("$3");
+							  float len;
+							  VU0_OP("qmfc2 %1,%2\n\tmtc1 %1,%0" : "=f"(len), "=&r"(bits) : "j"(sq));
+							  w.scratch[1] = sq;
+							  len;
+						  }),
+						  w.fwd.c.z);
+	pCheck = MobyTargetableList[0];
+	iMobyLoop = 0;
+	if (pCheck) {
+		float zero = 0.0f;
+		vec4 checkPos;
+		register s128 u __asm__("vf3");
+		u = vecOneFree();
+		s128 groupOne = u;
+		do {
+
+			int isCrate, isBreakable, iMobyType;
+
+			float distCubicFac, yaw, elv, scoreTotal;
+			targetScore *pNewElem;
+			if (w.cullDrawn && !pCheck->drawn && pCheck->oClass != 0x210d)
+				continue;
+			int oc = pCheck->oClass;
+			w.low = 0;
+			if (oc == 0x1a90 || oc == 0x1ade) {
+				register int lowA __asm__("$3") = 1;
+				w.low = lowA;
+			}
+			isCrate = MB_isCrate(pCheck);
+			isBreakable = 0;
+			if (pCheck && pCheck->pClass && pCheck->pClass->type == 22 && (pCheck->modeBits & 0x4000) &&
+				pCheck->drawn) {
+
+				GetMobyBangleStats(pCheck, w.bangleFlags, w.numBangles);
+				if (w.numBangles > 0) {
+					register int lowB __asm__("$4") = 1;
+					w.low = lowB;
+					isBreakable = 1;
+				}
+			}
+			register int crates __asm__("$6") = w.allowCrates;
+			if (isCrate && !crates)
+				continue;
+			if (isBreakable && !w.allowBreakables)
+				continue;
+			tVars = MB_getTargetVars(pCheck);
+			if (!tVars && !isBreakable)
+				continue;
+			iMobyType = pCheck && pCheck->pClass ? pCheck->pClass->type : 0;
+			if (iMobyType == 13) {
+				int heroNo = hero_index;
+				register LocalHero **players __asm__("$2") = g_Hero;
+				if (!GB_VehicleShouldBeTargetedByTeam(pCheck, players[heroNo]->mpTeam))
+					continue;
+			} else if (iMobyType != 5 && !isCrate && !isBreakable) {
+				bool isOrb = false;
+				int *iface = MobyGetInterface(pCheck->oClass, 12, 0x28);
+				typedef int (*testOrb)(moby *);
+				if (iface && !((testOrb)iface[5])(pCheck) && !((testOrb)iface[3])(pCheck))
+					isOrb = true;
+				if (!isOrb)
+					continue;
+			}
+			{
+				register moby **ignore __asm__("$6") = w.pIgnoreList;
+				if (ignore) {
+					int i = 0;
+					moby *first = *ignore;
+					if (!first)
+						goto checkClass;
+					if (pCheck != first) {
+						register moby **cursor __asm__("$4") = ignore;
+						for (;;) {
+							moby *candidate = *++cursor;
+							++i;
+							if (!candidate)
+								goto checkClass;
+							if (pCheck == candidate)
+								break;
+						}
+					}
+					register moby **ig __asm__("$3") = w.pIgnoreList;
+					if (ig[i])
+						continue;
+				}
+			}
+		checkClass: {
+			register int *classes __asm__("$4") = *(int *volatile *)&w.ignoreClassList;
+			if (classes) {
+				int i = 0;
+				register int first __asm__("$3") = *classes;
+				if (first == -1)
+					goto noIgnore;
+				register int oc __asm__("$2") = pCheck->oClass;
+				if (oc != first) {
+					int *cursor = w.ignoreClassList;
+					register int target __asm__("$4") = oc;
+					int end = -1;
+					for (;;) {
+						int cls = *++cursor;
+						++i;
+						if (cls == end)
+							goto noIgnore;
+						if (target == cls)
+							break;
+					}
+				}
+				register int *cl __asm__("$6") = w.ignoreClassList;
+				if (cl[i] != -1)
+					continue;
+			}
+		}
+		noIgnore:;
+			{
+				s128 p0 = vecLoadGprFree(pCheck->pos.v);
+				checkPos.v = p0;
+			}
+			{
+				register s128 basis __asm__("vf1");
+				s128 height;
+				register s128 cur __asm__("vf3");
+				if (tVars) {
+					int mag = w.groundIsMagnetic;
+					int sphere = SphericalWorld;
+					if (sphere || mag) {
+						basis = pCheck->rMtx.m_v2.v;
+						int bits = *(volatile int *)&tVars->targetHeight;
+						height = vecFromBits(bits);
+						cur = checkPos.v;
+						goto applyHeight;
+					}
+					register s128 posZ __asm__("vf9") = checkPos.v;
+					s128 hZ = vecFromBitsFree(*(volatile int *)&tVars->targetHeight);
+					posZ = vecAddZFree(posZ, hZ);
+					checkPos.v = posZ;
+				} else if (SphericalWorld || w.groundIsMagnetic) {
+					{
+						float rad = pCheck->bSphere.rad;
+						register float k __asm__("$f1") = 0.0009765625f;
+						basis = vecLoad(pCheck->rMtx.m_v2.v);
+						height = autoV0(rad * k);
+						cur = checkPos.v;
+					}
+				applyHeight:
+					basis = vecScale3Free(basis, height);
+					cur = vecAdd3Free(cur, basis);
+					checkPos.v = cur;
+				} else {
+					s128 posZ = checkPos.v;
+					height = autoV0(pCheck->bSphere.rad * 0.0009765625f);
+					checkPos.v = vecAddZFree(posZ, height);
+				}
+			}
+			s128 one;
+			s128 posArg = w.pos.v;
+			s128 check = checkPos.v;
+			VU0_OP("vsub.xyz %0,%0,%1" : "+j"(check) : "j"(posArg));
+			s128 direction = check;
+			float dist = ({
+				s128 argv = direction;
+				s128 argone = groupOne;
+
+				s128 sq;
+				sq = vecSquareNewFree(argv);
+				s128 a1;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=j"(a1) : "j"(sq));
+				VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(argone), "j"(a1));
+				qSqrt(sq);
+				w.scratch[0] = sq;
+				qWait();
+				VU0_OP("vaddq.x %0,vf0,Q" : "+j"(sq));
+				one = vecOne();
+				float d = vecLowFloat(vecToGpr(sq));
+				w.scratch[1] = sq;
+				d;
+			});
+			if (dist > maxDist || dist < 0.1f)
+				continue;
+			distCubicFac = MB_CubicInterpolate(-2.0f, 0.0f, 1.0f, 0.0f, dist / maxDist);
+			yaw = elv = 0.0f;
+			if (maxYaw < 3.1415927f || maxElv < 3.1415927f) {
+				if (!SphericalWorld) {
+					s128 xy = direction;
+					float rx = vecLowFloat(xy);
+					float ry = vecYFloat(xy);
+					yaw = FastDiffRots(FastArcTan(rx, ry), w.fwdAng);
+					newMaxYaw = maxYaw;
+					if (scaleYaw > elv)
+						newMaxYaw = scaleYaw + (newMaxYaw - scaleYaw) * distCubicFac;
+					if (yaw >= newMaxYaw)
+						continue;
+					{
+						s128 argv = direction;
+
+						s128 sq;
+						sq = vecSquareNewFree(argv);
+						sq = vecSum2Free(sq);
+						qSqrt(sq);
+						w.scratch[0] = sq;
+						qWait();
+						VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sq));
+						/* Keep the direction in $4 for the same lane extraction as vecZFloat. */
+						register s128 zbits __asm__("$4") = direction;
+						s128 temp;
+						float dz;
+						MMI_OP("pextuw %1,$0,%2\n\tmtc1 %1,%0" : "=f"(dz), "=&r"(temp) : "r"(zbits));
+						float lenXY = vecLowFloat(vecToGpr(sq));
+						w.scratch[1] = sq;
+						elv = FastDiffRots(FastArcTan(lenXY, dz), w.fwdElv);
+					}
+					newMaxElv = maxElv;
+					if (scaleElv > zero)
+						newMaxElv = scaleElv + (newMaxElv - scaleElv) * distCubicFac;
+				} else {
+
+					s128 flatDir = direction;
+					s128 up = MB_FindGravity(w.pos, 1);
+					s128 p1, p2;
+					VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(p1) : "j"(up), "j"(direction));
+					register s128 acc1 __asm__("vf10");
+					VU0_OP("vadday.x ACC,%1,%1y" : "=j"(acc1) : "j"(p1));
+					VU0_OP("vmaddz.x %0,%2,%0z" : "+j"(p1), "+j"(acc1) : "j"(one));
+					s128 fwdVec = w.fwd.v.v;
+					VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(p2) : "j"(up), "j"(fwdVec));
+					float height = vecXFloatVu(p1);
+					VU0_OP("vadday.x ACC,%1,%1y" : "+j"(acc1) : "j"(p2));
+					VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(p2) : "j"(one), "j"(acc1));
+					register float tilt __asm__("$f1") = vecXFloatVu(p2);
+					register s32 hb __asm__("$6");
+					FLOAT_BITS_REG(hb, height);
+					register s32 h __asm__("$2") = hb;
+					register s128 factor __asm__("vf9");
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(factor) : "r"(h));
+					register s32 tb __asm__("$2");
+					FLOAT_BITS_REG(tb, tilt);
+					register s128 axis __asm__("vf3") = up;
+					VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(axis) : "j"(factor));
+					register s32 g __asm__("$3") = tb;
+					s128 baseD = flatDir;
+					flatDir = vecSub3Free(baseD, axis);
+					axis = vecCopy(up);
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(factor) : "r"(g));
+					VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(axis) : "j"(factor));
+					s128 delta = axis;
+					vecStore(w.scratch[0], p1);
+					register s128 flatFwdReg __asm__("vf5");
+					VU0_OP("vsub.xyz %0,%1,%2" : "=j"(flatFwdReg) : "j"(fwdVec), "j"(axis));
+					vecStore(w.scratch[0], p2);
+
+					s128 flatFwd = flatFwdReg;
+					float dot = ({
+						s128 argv = flatFwd;
+						s128 argu = flatDir;
+						s128 argone = one;
+
+						s128 p;
+						VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(p) : "j"(argv), "j"(argu));
+						p = vecSum3SelfFree(p, argone);
+						float d = vecLowFloat(vecToGpr(p));
+						w.scratch[0] = p;
+						d;
+					});
+					if (dot < elv)
+						continue;
+					float dirLen = ({
+						s128 argv = flatDir;
+						s128 argone = one;
+
+						s128 sq;
+						sq = vecSquareNewFree(argv);
+						sq = vecSum3SelfFree(sq, argone);
+						qSqrt(sq);
+						w.scratch[0] = sq;
+						qWait();
+						VU0_OP("vaddq.x %0,vf0,Q" : "+j"(sq));
+						float d = vecLowFloat(vecToGpr(sq));
+						w.scratch[1] = sq;
+						d;
+					});
+					if (dirLen == zero)
+						continue;
+					float fwdLen = ({
+						s128 argv = flatFwd;
+						s128 argone = one;
+
+						s128 sq;
+						sq = vecSquareNewFree(argv);
+						sq = vecSum3SelfFree(sq, argone);
+						qSqrt(sq);
+						w.scratch[0] = sq;
+						qWait();
+						VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sq));
+						w.scratch[1] = sq;
+						vecLowFloat(vecToGprFree(sq));
+					});
+					float yawZero = 0.0f;
+					if (fwdLen == yawZero)
+						continue;
+					yaw = 1.5707964f - FastArcSin(dot / (dirLen * fwdLen));
+					newMaxYaw = maxYaw;
+					if (scaleYaw > yawZero)
+						newMaxYaw = scaleYaw + (newMaxYaw - scaleYaw) * distCubicFac;
+					if (yaw >= newMaxYaw)
+						continue;
+					s128 fwdMatch = vecCopy(vecAdd3Free(vecScale3Free(flatDir, autoV0(fwdLen / dirLen)), delta));
+					{
+						register s128 sq __asm__("vf1");
+						sq = vecSquareFree(fwdMatch);
+						sq = vecSum3SelfFree(sq, one);
+						qSqrt(sq);
+						w.scratch[0] = sq;
+						qWait();
+						VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sq));
+						s128 p = vecMul4Free(fwdMatch, direction);
+						register float matchLen __asm__("$f12") = vecXFloatVu(sq);
+						int acc;
+						VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(p));
+						matchLen *= dist;
+						register s128 argone __asm__("vf3") = groupOne;
+						VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(p) : "j"(argone), "l"(acc));
+						w.scratch[1] = sq;
+						float dotVal = vecLowFloat(vecToGpr(p));
+						w.scratch[0] = p;
+						elv = 1.5707964f - FastArcSin(dotVal / matchLen);
+					}
+					newMaxElv = maxElv;
+					if (scaleElv > zero)
+						newMaxElv = scaleElv + (newMaxElv - scaleElv) * distCubicFac;
+				}
+				if (elv >= newMaxElv)
+					continue;
+			}
+			float bias = dist * 0.1f;
+			scoreTotal = yaw * 3.0f + elv * 0.2f * dist + bias;
+			if (isCrate || w.low)
+				scoreTotal *= maxDist * 0.8f;
+			/* Reuse the tail once all 32 list nodes are occupied. */
+			register int slot __asm__("$3") = w.numUsed;
+			if (slot < 32) {
+				int used = w.numUsed;
+				register int off __asm__("$3") = slot * sizeof(targetScore);
+				register targetScore *scores __asm__("$2") = &targetScores[2];
+				pNewElem = (targetScore *)((char *)scores + off);
+				w.numUsed = used + 1;
+			} else {
+				pNewElem = pListTail;
+				*pNewElem->prev = 0;
+			}
+			register s128 pt __asm__("$2") = checkPos.v;
+			*(volatile s128 *)&pNewElem->checkPos.v = pt;
+			pNewElem->pMoby = pCheck;
+			pNewElem->score = scoreTotal;
+			if (w.pListHead) {
+				targetScore *q;
+				for (q = w.pListHead; q; q = q->next)
+					if (pNewElem->score < q->score)
+						break;
+				pNewElem->next = q;
+				if (q) {
+					pNewElem->prev = q->prev;
+					*q->prev = pNewElem;
+					q->prev = &pNewElem->next;
+				} else {
+					pListTail->next = pNewElem;
+					pNewElem->prev = &pListTail->next;
+					pListTail = pNewElem;
+				}
+			} else {
+				w.pListHead = pListTail = pNewElem;
+				pListTail->prev = &w.pListHead;
+				pListTail->next = 0;
+			}
+		} while ((pCheck = MobyTargetableList[++iMobyLoop]) != 0);
+	}
+	if (*(targetScore *volatile *)&w.pListHead) {
+		s128 savedUnit;
+		savedUnit = vecOneFree();
+		do {
+			moby *selected = w.pListHead->pMoby;
+			if (w.pListHead->score < best) {
+				w.end = w.pListHead->checkPos;
+				moby *owner = w.pListHead->pMoby;
+				if (owner && owner->oClass == 0x2077) {
+					s128 center = vecLoad(w.pListHead->checkPos.v);
+					float raw = owner->bSphere.rad;
+					float inv = 0.0009765625f;
+					s128 offset = vecLoad(w.pos.v);
+					offset = vecSub3(offset, center);
+					raw *= inv;
+					s128 dir = vecCopyFree(offset);
+					inv = 1.0f;
+					vecStore(w.end.v, offset);
+					register s128 cp __asm__("vf3") = dir;
+					float rad = fastMax(raw, inv);
+					register s128 sq __asm__("vf1");
+					VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(cp));
+					register s128 radius __asm__("vf2") = vecFromFloatFree(rad);
+					int acc;
+					VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+					VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(savedUnit), "l"(acc));
+					qRsqrt(radius, sq);
+					int bits = vecBits(sq);
+					w.scratch[0] = sq;
+					s128 outDir;
+					if (bits != 0) {
+						qWait();
+						outDir = qScale3Free(vecCopy(dir));
+					} else
+						outDir = vecZero3();
+					w.end.v = outDir;
+					outDir = vecAdd3Free(outDir, w.pListHead->checkPos.v);
+					w.end.v = outDir;
+				}
+				bool blocked = CollLine_Fix(&w.pos, &w.end, 0x1002, selected, 0) != 0;
+				if (blocked && selected->oClass == 0x2008) {
+					register float cutoff __asm__("$f1");
+					float distance;
+					{
+						s128 argv = vecSub3Free(w.pListHead->checkPos.v, vecLoadFree(CollOutput.ip.v));
+						s128 argone = savedUnit;
+
+						s128 sq;
+						VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(argv));
+						sq = vecSum3SelfFree(sq, argone);
+						qSqrt(sq);
+						w.scratch[0] = sq;
+						qWait();
+						VU0_ASM("vaddq.x %0,vf0,Q" : "+j"(sq));
+						cutoff = 1.15f;
+						s128 bits = vecToGprFree(sq);
+						float d = vecLowFloat(bits);
+						w.scratch[1] = sq;
+						distance = d;
+					}
+					if (distance < cutoff || (CollOutput.pMoby && CollOutput.pMoby->oClass == 0x2007))
+						blocked = false;
+				}
+				if (blocked)
+					goto advance;
+				targetScore *winning = w.pListHead;
+				w.pTarget = selected;
+				best = winning->score;
+			}
+			{
+				register int *cnt __asm__("$6") = w.hitCnt;
+				if (pHitList) {
+					register int max __asm__("$4") = w.listMax;
+					int numHits = *cnt;
+					register int fits __asm__("$2") = numHits < max;
+					if (fits)
+						pHitList[(*cnt)++] = selected;
+				}
+			}
+		advance:
+			w.pListHead = w.pListHead->next;
+		} while (*(targetScore *volatile *)&w.pListHead);
+	}
+	if (pHitList) {
+		register moby *target __asm__("$6") = w.pTarget;
+		if (target) {
+			int i = 0;
+			int size = w.listMax;
+			if (size > 0) {
+				register moby *fst __asm__("$2") = pHitList[0];
+				moby *first = fst;
+				if (fst != target) {
+					moby **cursor = pHitList;
+					moby *candidate;
+					do {
+						register int cap __asm__("$6") = w.listMax;
+						++cursor;
+						register int inBounds __asm__("$2") = ++i < cap;
+						if (!inBounds)
+							goto missing;
+						candidate = *cursor;
+						target = w.pTarget;
+					} while (candidate != target);
+					if (i) {
+						pHitList[0] = target;
+						*cursor = first;
+					}
+				}
+			}
+		missing:
+			/* Retail tests capacity here even when the caller supplied a zero limit. */
+			if (i == w.listMax) {
+				register moby *chosen __asm__("$3") = w.pTarget;
+				pHitList[0] = chosen;
+			}
+		}
+		register int *num __asm__("$4") = w.hitCnt;
+		register int n __asm__("$6") = *num;
+		if (n < w.listMax) {
+			register u32 off __asm__("$2") = n * 4;
+			*(moby **)(off + (u32)pHitList) = 0;
+		}
+	}
+	return w.pTarget;
+}

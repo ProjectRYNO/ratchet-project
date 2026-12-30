@@ -2248,6 +2248,7 @@ MobyVarListTail = 0x00221428;
 MobyVarListNext = 0x0022142C;
 MobyVarListTop = 0x00221430;
 MobySplitScreen = 0x00221438;
+MobyGroupCnt = 0x0022143c;
 MobyShadowCnt = 0x00221444;
 MobyShadowMarker = 0x00221448;
 MobyTeamTexPtr = 0x0022144C;

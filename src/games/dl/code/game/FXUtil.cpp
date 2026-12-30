@@ -10,7 +10,9 @@
 
 
 struct FXU_CubicPoint {
-	/* 0x00 */ char unk00[9];
+	/* 0x00 */ int iCoreRGBA;
+	/* 0x04 */ int iGlowRGBA;
+	/* 0x08 */ u8 bFadeEnd;
 	/* 0x09 */ unsigned char style;
 	/* 0x0a */ unsigned char count;
 	/* 0x0b */ unsigned char bDisabled;
@@ -160,7 +162,7 @@ JUNK_ASM(func_0044F930,
 	"\taddiu $29, $29, 0x80\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", DrawShellEdgeFaded);
+
 
 JUNK_ASM(func_00450210,
 	"\taddiu $29, $29, 0xe0\n"
@@ -655,16 +657,241 @@ GAME_SECTION(DrawAlphaMaskPoly) void DrawAlphaMaskPoly(void)
 		".set at\n.set reorder\n" GAME_ASM_TAIL(DrawAlphaMaskPoly) : : : "memory");
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", DrawPinchDistort);
-
 typedef struct fxStripSt {
 	/* 0x00 */ float s;
 	/* 0x04 */ float t;
 } fxStripSt_t;
 
+extern fxStripSt_t *FXRegStripST __asm__("D_221278");
+extern int FXReg __asm__("FXReg");
 extern vec4 *FXRegStripXYZ __asm__("FXReg");
 extern int *FXRegStripRGBA __asm__("D_221274");
-extern fxStripSt_t *FXRegStripST __asm__("D_221278");
+extern char *D_221278[2] __asm__("D_221278");
+void SetTexture(void *, int) __asm__("SetTexture");
+void SetBlendMode(int *, int, int, int) __asm__("SetBlendMode");
+void DrawStrip(void *, int, vec4 *, int *, fxStripSt_t *, int, int) __asm__("DrawStrip___dupe2");
+void CalcWorldSpaceUV(vec4 vec, fxStripSt_t &st) __asm__("CalcWorldSpaceUV");
+void PipelinedCalcWorldSpaceUV(void *pIn, void *pOut, int count) __asm__("PipelinedCalcWorldSpaceUV");
+void mtx3SetRotX(mtx3 &m, float angle) __asm__("SetRotX___dupe2");
+float Lerp(float a, float b, float t) __asm__("Lerp___dupe2");
+
+/* Use the VU0 sine/cosine routine. The vf15 output feeds the microprogram call. */
+static inline s128 fxuSinCos(float angle)
+{
+	int vf15;
+	s128 lanes;
+	FLOAT_BITS_REG(lanes, angle);
+	VU0_OP("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes) : "vf15");
+	VU0_OP("vcallms %3\n\tqmfc2.i %0, $vf15" : "=r"(lanes), "=h"(vf15) : "h"(vf15), "i"(VU0_SIN_COS) : "vf15", "lo");
+	return lanes;
+}
+static inline s128 fxuJoin(s128 xy, s128 zw)
+{
+	return wordsJoinLowLoHi(zw, xy);
+}
+
+/* Compose the rotation rows in local space. */
+static inline void fxuEulerRows(s128 *m, const vec4f &r)
+{
+	float sc[2];
+	float sx, cx, sy, cy, sz, cz, sxsy, cxsy;
+	s128 lanes;
+
+	lanes = fxuSinCos(r.x);
+	sc[0] = vecLowFloat(lanes);
+	sc[1] = vecLowFloat(__builtin_prot3w(lanes));
+	sx = sc[0];
+	cx = sc[1];
+	lanes = fxuSinCos(r.y);
+	sc[0] = vecLowFloat(lanes);
+	sc[1] = vecLowFloat(__builtin_prot3w(lanes));
+	sy = sc[0];
+	cy = sc[1];
+	lanes = fxuSinCos(r.z);
+	sc[0] = vecLowFloat(lanes);
+	sc[1] = vecLowFloat(__builtin_prot3w(lanes));
+	sz = sc[0];
+	cz = sc[1];
+	sxsy = sx * sy;
+	cxsy = cx * sy;
+	m[0] = fxuJoin(floatsJoinXy(cy * cz, cy * sz), floatsJoinZ0(-sy));
+	m[1] = fxuJoin(floatsJoinXy(cz * sxsy - cx * sz, cx * cz + sxsy * sz), floatsJoinZ0(cy * sx));
+	m[2] = fxuJoin(floatsJoinXy(cxsy * cz + sx * sz, -cz * sx + cxsy * sz), floatsJoinZ0(cx * cy));
+}
+
+/* Keep each row in the caller so SN GCC can schedule the accumulator chain. */
+#define fxuTurn3(v, x, y, z, acc) __extension__({ \
+	s128 row; \
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v)); \
+	VU0_OP("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v)); \
+	VU0_OP("vmaddz.xyzw %0, %2, %3z" : "=j"(row) : "l"(acc), "j"(z), "j"(v)); \
+	row; \
+})
+
+static inline s128 fxuTurn4(s128 v, s128 x, s128 y, s128 z, s128 w)
+{
+	int acc;
+	s128 result;
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v));
+	VU0_OP("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v));
+	VU0_OP("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(z), "j"(v));
+	VU0_OP("vmaddw.xyzw %0, %2, %3w" : "=j"(result) : "l"(acc), "j"(w), "j"(v));
+	return result;
+}
+
+static inline s128 fxuTurnKeepW(s128 v, s128 x, s128 y, s128 z)
+{
+	int acc;
+	s128 result;
+	VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(x), "j"(v));
+	VU0_OP("vmadday.xyzw ACC, %2, %3y" : "=l"(acc) : "0"(acc), "j"(y), "j"(v));
+	VU0_OP("vmaddaz.xyzw ACC, %2, %3z" : "=l"(acc) : "0"(acc), "j"(z), "j"(v));
+	VU0_OP("vmaddw.xyzw %0, $vf0, %2w" : "=j"(result) : "l"(acc), "j"(v));
+	return result;
+}
+
+/* v.x = other.x */
+static inline s128 fxuSetX(s128 v, s128 other)
+{
+	VU0_OP("vaddx.x %0, vf0, %1x" : "+j"(v) : "j"(other));
+	return v;
+}
+
+/* Transform a point, including the translation row. */
+static inline s128 fxuMulPoint(const mtx4 &m, const vec4 &v)
+{
+	s128 res[1];
+	res[0] = fxuTurn4(v.v, m.m_v0.v, m.m_v1.v, m.m_v2.v, m.m_v3.v);
+	return res[0];
+}
+
+static inline int fxuMin(int a, int b)
+{
+	return b < a ? b : a;
+}
+
+void DrawPinchDistort(void *self, mtx4 matrix, int iSectors, float fPinchFactor, float fRot, int iEdgeRGBA, int iCenterRGBA, int iMaskEdgeRGBA, int iMaskCenterRGBA, int maskTex, int bufferTex) __asm__("DrawPinchDistort") GAME_SAVE_GPR128;
+GAME_SAVE_GPR128_PRIMER(FXUtil_SaveGpr128Primer);
+
+/* Draw a masked disc around the transformed x axis, then blend in the buffer texture. */
+GAME_SECTION(DrawPinchDistort) void DrawPinchDistort(void *self, mtx4 matrix, int iSectors, float fPinchFactor, float fRot, int iEdgeRGBA, int iCenterRGBA, int iMaskEdgeRGBA, int iMaskCenterRGBA, int maskTex, int bufferTex)
+{
+	int iMaxSectors = fxuMin(iSectors, 0x40);
+	int iNumStripVerts;
+	int iMaskOfs = 0x84;
+	vec4 vLocalRot;
+	vec4 *pOutputVerts;
+	mtx3 localMat;
+	mtx4 finalMat;
+	fxStripSt_t centerST;
+	fxStripSt_t midpointST;
+	fxStripSt_t *pOutputST;
+	vec4 vLocalPoint;
+	vec4 vCenter;
+	int acc;
+
+	if (iMaxSectors < 3)
+		return;
+
+	{
+		s128 rot;
+		VU0_OP("qmtc2.ni $0, %0" : "=j"(rot));
+		vLocalRot.v = rot;
+		{
+			register s128 lanes __asm__("$3");
+			FLOAT_BITS_REG(lanes, fRot);
+			register s64 bits __asm__("$2") = (s64)lanes;
+			register s128 a __asm__("vf3");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(a) : "r"(bits));
+			rot = fxuSetX(rot, a);
+		}
+		vLocalRot.v = rot;
+	}
+
+	/* The scratch buffer holds the vertices followed by the projected texture coordinates. */
+	register int n __asm__("$3");
+	n = iMaxSectors * 2;
+	n++;
+	register u32 off __asm__("$2") = n * sizeof(vec4);
+	iNumStripVerts = n;
+	pOutputVerts = (vec4 *)D_221278[1];
+	pOutputST = (fxStripSt_t *)((char *)pOutputVerts + off);
+
+	fxuEulerRows(&localMat.m_v0.v, (vec4f &)vLocalRot);
+	finalMat.m_v3 = matrix.m_v3;
+	finalMat.m_v0.v = fxuTurn3(localMat.m_v0.v, matrix.m_v0.v, matrix.m_v1.v, matrix.m_v2.v, acc);
+	vCenter.v = vecAdd3Free(matrix.m_v3.v, finalMat.m_v0.v);
+	finalMat.m_v1.v = fxuTurn3(localMat.m_v1.v, matrix.m_v0.v, matrix.m_v1.v, matrix.m_v2.v, acc);
+	finalMat.m_v2.v = fxuTurn3(localMat.m_v2.v, matrix.m_v0.v, matrix.m_v1.v, matrix.m_v2.v, acc);
+	CalcWorldSpaceUV(vCenter, centerST);
+	{
+		s128 xy;
+		int low, high;
+		WORDS_CONST_PAIR(xy, low, high, 0, 0x3f800000);
+		vLocalPoint.v = wordsJoinLowFree(xy, xy);
+	}
+	mtx3 ringProgressMat;
+	mtx3SetRotX(ringProgressMat, -6.2831855f / (float)iMaxSectors);
+	{
+		int i;
+		for (i = 0; i <= iMaxSectors; i++) {
+			pOutputVerts[i].v = fxuMulPoint(finalMat, vLocalPoint);
+			vLocalPoint.v = fxuTurnKeepW(vLocalPoint.v, ringProgressMat.m_v0.v, ringProgressMat.m_v1.v, ringProgressMat.m_v2.v);
+		}
+	}
+	PipelinedCalcWorldSpaceUV(pOutputVerts, pOutputST, iMaxSectors + 1);
+	{
+		vec4 *pVert;
+		int *pColor;
+		int *pMaskColor;
+		fxStripSt_t *pPinchST;
+		fxStripSt_t *pMaskST;
+		int i;
+
+		pVert = FXRegStripXYZ;
+		pColor = FXRegStripRGBA;
+		pMaskColor = pColor + iMaskOfs;
+		pPinchST = FXRegStripST;
+		pMaskST = pPinchST + iMaskOfs;
+		for (i = 0; i <= iMaxSectors; i++) {
+			pVert[0].v = vCenter.v;
+			pVert[1].v = pOutputVerts[i].v;
+			pColor[0] = iCenterRGBA;
+			pColor[1] = iEdgeRGBA;
+			pPinchST[1] = pOutputST[i];
+			if (i == 0) {
+				pPinchST[0].s = centerST.s;
+				pPinchST[0].t = centerST.t;
+			} else {
+				midpointST.s = (pPinchST[-1].s + pPinchST[1].s) * 0.5f;
+				midpointST.t = (pPinchST[-1].t + pPinchST[1].t) * 0.5f;
+				pPinchST[0].s = Lerp(centerST.s, midpointST.s, fPinchFactor);
+				pPinchST[0].t = Lerp(centerST.t, midpointST.t, fPinchFactor);
+			}
+			pMaskColor[0] = iMaskCenterRGBA;
+			pMaskColor[1] = iMaskEdgeRGBA;
+			pMaskST[0].s = 0.5f;
+			pMaskST[0].t = 1.0f;
+			pMaskST[1].s = (float)(i & 1);
+			pMaskST[1].t = 0.0f;
+			pVert += 2;
+			pColor += 2;
+			pMaskColor += 2;
+			pMaskST += 2;
+			pPinchST += 2;
+		}
+	}
+
+	SetTexture(&FXReg, maskTex);
+	SetBlendMode(&FXReg, 8, 4, 1);
+	DrawStrip(&FXReg, iNumStripVerts, FXRegStripXYZ + 1, &FXRegStripRGBA[iMaskOfs + 1], &FXRegStripST[iMaskOfs + 1], 1, 1);
+	SetTexture(&FXReg, bufferTex);
+	SetBlendMode(&FXReg, 10, 2, 1);
+	DrawStrip(&FXReg, iNumStripVerts, FXRegStripXYZ + 1, FXRegStripRGBA + 1, FXRegStripST + 1, 1, 1);
+}
+
+#undef fxuTurn3
+
 extern float fShellCircleCos[11] __asm__("D_3D0340");
 extern float fShellCircleSin[11] __asm__("D_3D0370");
 
@@ -739,13 +966,10 @@ struct FXStripST { // 0x8
 	/* 0x00 */ float s;
 	/* 0x04 */ float t;
 };
-extern int FXReg __asm__("FXReg");
 struct FXRegStrips {
 	/* 0x00 */ FXStripST *stripST;
 };
 extern FXRegStrips FXRegST __asm__("D_221278");
-void SetTexture(void *, int) __asm__("SetTexture");
-void SetBlendMode(int *, int, int, int) __asm__("SetBlendMode");
 void DrawStrip(void *, int, int, int) __asm__("DrawStrip");
 void DrawLayeredRing(void *fxu, int numLayers, mtx4 &mat, float edgeHeight, float edgeRadius, float centerRadius, int texture, int quadST, float fTexScroll, int iColor, int blendMode) __asm__("DrawLayeredRing");
 /* Not byte-exact yet: 2 instruction words differ from retail (register allocation/scheduling only). */
@@ -899,7 +1123,6 @@ JUNK_ASM(func_00451530,
 extern "C" int rand(void);
 void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
 int FXU_BuildCubicLineGeometry(vec4 *vLinePoints, FXU_CubicPoint *pEndPoints, int iNumEndPoints, FXU_CubicLineStatic_t *pStyle) __asm__("FXU_BuildCubicLineGeometry");
-extern char *D_221278[2] __asm__("D_221278");
 extern char D_3D0130[] __asm__("D_3D0130");
 extern char D_3D0238[] __asm__("D_3D0238");
 
@@ -999,7 +1222,861 @@ GAME_SECTION(FXU_BuildCubicLineGeometry) int FXU_BuildCubicLineGeometry(vec4 *vL
 	return iNumPoints - 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXUtil", CubicLine_Draw);
+extern vec4 fxuCamera __asm__("Camera");
+
+void MatAdjoint(mtx3 &, mtx4 &) __asm__("MatAdjoint");
+void SetRotZ(mtx3 &, float) __asm__("SetRotZ");
+void DrawShellEdgeFaded(void *, mtx4 &, int, float, int, int, int, float, float) __asm__("DrawShellEdgeFaded");
+
+static inline void shellAssign(s128 &dst, s128 v)
+{
+	VU0_OP("sqc2 %1, %0" : "=m"(dst) : "j"(v));
+}
+
+static inline s128 shellRead(const s128 &a)
+{
+	s128 r;
+	VU0_OP("lqc2 %0,0(%1)" : "=j"(r) : "r"(&a), "m"(a));
+	return r;
+}
+
+// Build the pole and alternating latitude strips. Negative row counts disable the color fade.
+GAME_SECTION(DrawShellEdgeFaded)
+void DrawShellEdgeFaded(void *self, mtx4 &mat, int texture, float scroll, int colorIn, int rowsIn, int blend,
+						float edge, float scale)
+{
+	register int color __asm__("$22") = colorIn;
+	register int rows __asm__("$19") = rowsIn;
+	vec4 *cameraBase;
+	mtx3 n, r;
+	union {
+		s128 scratch[3];
+		float trigScratch[12];
+	};
+	vec4 directions[6];
+	s128 savedOne, savedPos, savedZero;
+	int i, rowColor;
+	register mtx3 *rotation __asm__("$8");
+	int edgeColor;
+	float step, fade, pitch;
+	register float delta __asm__("$f27") = 0.31415927f;
+	// Transpose the adjoint to transform normals.
+	MatAdjoint(n, mat);
+	{
+		const volatile mtx3 &adj = n;
+		register s128 a __asm__("$2") = adj.m_v0.v;
+		register s128 b __asm__("$9") = adj.m_v1.v;
+		register s128 c __asm__("$8") = n.m_v2.v;
+		register s128 zw __asm__("$7");
+		MMI_OP("pextuw %0,%1,%2" : "=r"(zw) : "r"(b), "r"(a));
+		register s128 z __asm__("$3");
+		MMI_OP("pextlw %0,$0,%1" : "=r"(z) : "r"(c));
+		register s128 xy __asm__("$2");
+		MMI_OP("pextlw %0,%1,%2" : "=r"(xy) : "r"(b), "r"(a));
+		register s128 y __asm__("$9");
+		MMI_OP("pcpyud %0,%1,%2" : "=r"(y) : "r"(xy), "r"(z));
+		register s128 w __asm__("$6");
+		MMI_OP("pextuw %0,$0,%1" : "=r"(w) : "r"(c));
+		register s128 v __asm__("$8");
+		MMI_OP("pcpyld %0,%1,%2" : "=r"(v) : "r"(w), "r"(zw));
+		register s128 u __asm__("$2");
+		MMI_OP("pcpyld %0,%1,%2" : "=r"(u) : "r"(z), "r"(xy));
+		n.m_v0.v = u;
+		n.m_v1.v = y;
+		n.m_v2.v = v;
+	}
+	SetTexture(&FXReg, texture);
+	SetBlendMode(&FXReg, blend, 1, 1);
+	register int mask __asm__("$2");
+	switch (blend) {
+	case 0:
+	case 1:
+	case 5:
+	case 9:
+		mask = 0xff000000;
+		break;
+	default:
+		mask = 0xffffff;
+		break;
+	}
+	edgeColor = color & mask;
+	register s128 bot __asm__("$3");
+	register s128 top __asm__("$2");
+	register int r4 __asm__("$4");
+	register int r5 __asm__("$5");
+	register int r6 __asm__("$6");
+	register int r7 __asm__("$7");
+	WORDS_CONST_PAIR(bot, r4, r5, 0, 0);
+	WORDS_CONST_PAIR(top, r6, r7, 0x3f800000, 0x3f800000);
+	register s128 bits __asm__("$4") = fxuJoin(bot, top);
+	register s128 x __asm__("vf1");
+	VU0_ASM("lqc2 %0,%1" : "=j"(x) : "m"(mat.m_v0.v));
+	s128 pos;
+	VU0_ASM("qmtc2.ni %1,%0" : "=j"(pos) : "r"(bits));
+	int whole = (int)scroll;
+	s128 y = vecLoad(mat.m_v1.v);
+	VU0_ASM("vmulax.xyzw ACC,%0,%1x" : : "j"(x), "j"(pos));
+	s128 z = vecLoad(mat.m_v2.v);
+	accMaddY(y, pos);
+	s128 w = vecLoad(mat.m_v3.v);
+	accMaddZ(z, pos);
+	{
+		s128 world = accMaddWRow(w, pos);
+		register s128 center __asm__("$17");
+		{
+			accMulX(vecLoad(n.m_v0.v), pos);
+			s128 normalY = vecLoad(n.m_v1.v);
+			float rounded = (float)whole;
+			accMaddY(normalY, pos);
+			s128 normalZ = vecLoad(n.m_v2.v);
+			register s128 one __asm__("vf2") = vecOne();
+			accMaddZ(normalZ, pos);
+			vecStore(savedOne, one);
+			register s128 v __asm__("vf4") = accAddW(pos);
+			register float fract __asm__("$f0") = scroll - rounded;
+			s128 product;
+			VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+			register float bias __asm__("$f1") = 7.0f;
+			accSum2(product);
+			center = vecToGpr(world);
+			register s128 sum __asm__("vf2") = accAddZ(one, product);
+			vecStore(scratch[0], world);
+			scroll = fract + bias;
+			int n = vecBits(sum);
+			s128 *d = &directions[0].v;
+			vecStore(directions[0].v, v);
+			qInvSqrt(sum);
+			scratch[1] = sum;
+			if (n) {
+				qWait();
+				s128 m = shellRead(*d);
+				s128 res = qScale3Free(m);
+				*d = res;
+			} else {
+				s128 zero = vecZero3();
+				scratch[2] = zero;
+				directions[0].v = zero;
+			}
+		}
+
+		register s128 worldPos __asm__("vf3") = vecFromBitsFree(center);
+		register s128 *eye __asm__("$3") = &directions[1].v;
+		register s128 normal __asm__("vf2") = directions[0].v;
+		{
+			cameraBase = &fxuCamera;
+			register vec4 *first __asm__("$2") = cameraBase;
+			register s128 firstCam __asm__("vf1");
+			VU0_OP("lqc2 %0,0(%1)" : "=j"(firstCam) : "r"(first), "m"(first->v));
+			register s128 v __asm__("vf3") = vecSub3Free(worldPos, firstCam);
+			s128 product;
+			VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+			vecStore(directions[1].v, v);
+			accSum2(product);
+			s128 sum = accAddZSelf(product, vecLoad(savedOne));
+			int n = vecBits(sum);
+			vecStore(scratch[0], sum);
+			qInvSqrt(sum);
+			if (n) {
+				qWait();
+				*eye = qScale3Free(shellRead(*eye));
+			} else {
+				s128 zero = vecZero3();
+				vecStore(directions[1].v, zero);
+				scratch[1] = zero;
+			}
+		}
+		{
+			register s128 view __asm__("vf3") = vecLoad(directions[1].v);
+			register int startColor __asm__("$4") = edgeColor;
+			register s128 p __asm__("vf1");
+			VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(p) : "j"(normal), "j"(view));
+			register float hi __asm__("$f2") = 1.0f;
+			accSum2(p);
+			register s128 unit __asm__("vf2") = vecLoad(savedOne);
+			s128 sum = accAddZSelf(p, unit);
+			register float lo __asm__("$f1") = 0.0f;
+			float f = vecLowFloatOrdered(sum);
+			vecStore(savedPos, pos);
+			register int endColor __asm__("$5") = color;
+			register float val __asm__("$f0") = fastAbs(f) - edge;
+			vecStore(scratch[0], sum);
+			i = 0;
+			rowColor = FastTweenColor(startColor, endColor, ((val * scale) <? hi) >? lo);
+		}
+		rotation = &r;
+		pos = savedPos;
+		register s128 vCopy __asm__("$6") = center;
+		for (; i < 22; i++) {
+			FXRegStripST[i].s = (float)((i / 2) & 1);
+			if (!(i & 1)) {
+				vecStoreGprFree(FXRegStripXYZ[i].v, vCopy);
+				FXRegStripRGBA[i] = rowColor;
+				FXRegStripST[i].t = scroll;
+			}
+		}
+	}
+	// Advance 36 degrees around each ring and 18 degrees between rings.
+	savedPos = pos;
+	SetRotZ(*rotation, 0.62831854f);
+	pos = savedPos;
+	if (rows < 0) {
+		rows = (int)(0 - (u32)rows);
+		step = 0.0f;
+	} else
+		step = 1.0f / rows;
+	fade = 0.0f;
+	pitch = 0.0f;
+	register int left __asm__("$16") = 10 <? rows;
+	while (left) {
+		register int i __asm__("$16");
+
+		register int base __asm__("$4") = color;
+		register float blendVal __asm__("$f12");
+		pitch += delta;
+		register int outer __asm__("$5") = edgeColor;
+		fade += step;
+		register int count __asm__("$20") = left - 1;
+		{
+			int vf15;
+			register s128 trig __asm__("$3");
+			FLOAT_BITS_REG(trig, pitch);
+			VU0_OP("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(trig) : "vf15");
+			VU0_OP("vcallms %3\n\tqmfc2.i %0, $vf15" : "=r"(trig), "=h"(vf15) : "h"(vf15), "i"(VU0_SIN_COS) : "vf15",
+				   "lo");
+
+			register s128 rotated __asm__("$2");
+			MMI_OP("prot3w %0,%1" : "=r"(rotated) : "r"(trig));
+			float x = vecLowFloat(trig);
+			float z = vecLowFloat(rotated);
+			trigScratch[0] = x;
+			trigScratch[1] = z;
+			register s128 xb __asm__("$8");
+			FLOAT_BITS_REG(xb, x);
+			register int zero __asm__("$2") = 0;
+			register s128 xy __asm__("$3");
+			register s128 zw __asm__("$2");
+			MMI_OP("pextlw %0,%1,%2" : "=r"(xy) : "r"(zero), "r"(xb));
+			register s128 zb __asm__("$6");
+			FLOAT_BITS_ORDERED(zb, z);
+			blendVal = fade;
+			i = 1;
+			MMI_OP("pextlw %0,%1,%2" : "=r"(zw) : "r"(zero), "r"(zb));
+			pos = vecCopyXyzFree(pos, wordsJoinLow(zw, xy));
+		}
+		register int loopColor __asm__("$19");
+		savedPos = pos;
+		register int result __asm__("$2") = FastTweenColor(base, outer, blendVal);
+		register float stepScroll __asm__("$f0") = 1.0f;
+		register vec4 *pair __asm__("$17") = &directions[2];
+		pos = vecLoad(savedPos);
+		loopColor = result;
+		scroll -= stepScroll;
+		s128 zero = vecZero3();
+		register float limit __asm__("$f21") = stepScroll;
+		{
+			int more;
+			do {
+
+				s128 x = mat.m_v0.v;
+				register int byteIndex __asm__("$2") = i << 4;
+				register s128 y __asm__("vf1");
+				VU0_ASM("lqc2 %0,%1" : "=j"(y) : "m"(mat.m_v1.v));
+				accMulX(x, pos);
+				register s128 z __asm__("vf2");
+				VU0_ASM("lqc2 %0,%1" : "=j"(z) : "m"(mat.m_v2.v));
+				VU0_ASM("vmadday.xyzw ACC,%0,%1y" : : "j"(y), "j"(pos));
+				VU0_ASM("vmaddaz.xyzw ACC,%0,%1z" : : "j"(z), "j"(pos));
+				register vec4 *dest __asm__("$3") = FXRegStripXYZ;
+				s128 w = vecLoad(mat.m_v3.v);
+				register int off __asm__("$5") = byteIndex;
+				s128 world = accMaddWRow(w, pos);
+				register vec4 *addr __asm__("$2") = (vec4 *)((u32)byteIndex + (u32)dest);
+				scratch[0] = world;
+				VU0_ASM("sqc2 %1,0(%2)" : "=m"(addr->v) : "j"(world), "r"(addr));
+				{
+					accMulX(vecLoad(n.m_v0.v), pos);
+					accMaddY(vecLoad(n.m_v1.v), pos);
+					accMaddZ(vecLoad(n.m_v2.v), pos);
+					s128 unit = vecLoad(savedOne);
+					register s128 v __asm__("vf4") = accAddW(pos);
+					s128 product;
+					VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+					vecStore(directions[2].v, v);
+					accSum2(product);
+					s128 sum = accAddZSelf(product, unit);
+					int n = vecBits(sum);
+					vecStore(scratch[0], sum);
+					qInvSqrt(sum);
+
+					if (n) {
+						qWait();
+						pair->v = qScale3Free(shellRead(pair->v));
+					} else {
+						scratch[1] = zero;
+						directions[2].v = zero;
+					}
+				}
+
+				register vec4 *camera __asm__("$2") = cameraBase;
+				register vec4 *coords __asm__("$3") = FXRegStripXYZ;
+				register s128 cam __asm__("vf2");
+				VU0_OP("lqc2 %0,0(%1)" : "=j"(cam) : "r"(camera), "m"(camera->v));
+				vec4 *look = pair + 1;
+				s128 normal = vecLoadFree(directions[2].v);
+				{
+					register s128 v __asm__("vf3") = vecSub3Free(vecLoad(((vec4 *)((u32)off + (u32)coords))->v), cam);
+					s128 product;
+					VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+					vecStore(directions[3].v, v);
+					accSum2(product);
+					register s128 saved __asm__("vf3");
+					VU0_OP("lqc2 %0,%1" : "=j"(saved) : "m"(savedOne));
+					s128 sum = accAddZSelf(product, saved);
+					int n = vecBits(sum);
+					vecStore(scratch[0], sum);
+					qInvSqrt(sum);
+
+					if (n) {
+						qWait();
+						look->v = qScale3Free(vecLoad(look->v));
+					} else {
+						scratch[1] = zero;
+						directions[3].v = zero;
+					}
+				}
+
+				register s128 eye __asm__("vf3") = vecLoad(directions[3].v);
+				register int a0 __asm__("$4") = edgeColor;
+				register s128 dot __asm__("vf1");
+				VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(dot) : "j"(normal), "j"(eye));
+				s128 unit = vecLoad(savedOne);
+				accSum2(dot);
+				register float bottom __asm__("$f2") = 0.0f;
+				s128 sum = accAddZSelf(dot, unit);
+				register int a1 __asm__("$5") = loopColor;
+				register float f __asm__("$f1") = vecLowFloatOrdered(sum);
+				vecStore(scratch[0], sum);
+				register float val __asm__("$f0");
+				FAST_ABS_REG(val, f);
+				val -= edge;
+				savedPos = pos;
+				shellAssign(savedZero, zero);
+				int c = FastTweenColor(a0, a1, ((val * scale) <? limit) >? bottom);
+				FXRegStripRGBA[i] = c;
+				FXRegStripST[i].t = scroll;
+				i += 2;
+				more = i < 22;
+				pos = vecLoadFree(savedPos);
+				accMulX(vecLoad(r.m_v0.v), pos);
+				accMaddY(vecLoad(r.m_v1.v), pos);
+				accMaddZ(vecLoad(r.m_v2.v), pos);
+				zero = vecLoadFree(savedZero);
+				pos = accAddW(pos);
+			} while (more);
+		}
+		savedPos = pos;
+		DrawStrip(&FXReg, 22, 1, 1);
+		pos = savedPos;
+
+		left = count;
+		if (!left)
+			break;
+
+		base = color;
+		pitch += delta;
+		outer = edgeColor;
+		fade += step;
+		count = left - 1;
+		{
+			int vf15;
+			register s128 trig __asm__("$3");
+			FLOAT_BITS_REG(trig, pitch);
+			VU0_OP("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(trig) : "vf15");
+			VU0_OP("vcallms %3\n\tqmfc2.i %0, $vf15" : "=r"(trig), "=h"(vf15) : "h"(vf15), "i"(VU0_SIN_COS) : "vf15",
+				   "lo");
+
+			register s128 rotated __asm__("$2");
+			MMI_OP("prot3w %0,%1" : "=r"(rotated) : "r"(trig));
+			float x = vecLowFloat(trig);
+			float z = vecLowFloat(rotated);
+			trigScratch[0] = x;
+			trigScratch[1] = z;
+			register s128 xb __asm__("$8");
+			FLOAT_BITS_REG(xb, x);
+			register int zero __asm__("$2") = 0;
+			register s128 xy __asm__("$3");
+			register s128 zw __asm__("$2");
+			MMI_OP("pextlw %0,%1,%2" : "=r"(xy) : "r"(zero), "r"(xb));
+			register s128 zb __asm__("$6");
+			FLOAT_BITS_ORDERED(zb, z);
+			blendVal = fade;
+			i = 0;
+			MMI_OP("pextlw %0,%1,%2" : "=r"(zw) : "r"(zero), "r"(zb));
+			pos = vecCopyXyzFree(pos, wordsJoinLow(zw, xy));
+		}
+		savedPos = pos;
+		result = FastTweenColor(base, outer, blendVal);
+		stepScroll = 1.0f;
+		pair = &directions[4];
+		pos = vecLoad(savedPos);
+		loopColor = result;
+		scroll -= stepScroll;
+		zero = vecZero3();
+		limit = stepScroll;
+		{
+			int more;
+			do {
+
+				s128 x = mat.m_v0.v;
+				register int byteIndex __asm__("$2") = i << 4;
+				register s128 y __asm__("vf1");
+				VU0_ASM("lqc2 %0,%1" : "=j"(y) : "m"(mat.m_v1.v));
+				accMulX(x, pos);
+				register s128 z __asm__("vf2");
+				VU0_ASM("lqc2 %0,%1" : "=j"(z) : "m"(mat.m_v2.v));
+				VU0_ASM("vmadday.xyzw ACC,%0,%1y" : : "j"(y), "j"(pos));
+				VU0_ASM("vmaddaz.xyzw ACC,%0,%1z" : : "j"(z), "j"(pos));
+				register vec4 *dest __asm__("$3") = FXRegStripXYZ;
+				s128 w = vecLoad(mat.m_v3.v);
+				register int off __asm__("$5") = byteIndex;
+				s128 world = accMaddWRow(w, pos);
+				register vec4 *addr __asm__("$2") = (vec4 *)((u32)byteIndex + (u32)dest);
+				scratch[0] = world;
+				VU0_ASM("sqc2 %1,0(%2)" : "=m"(addr->v) : "j"(world), "r"(addr));
+				{
+					accMulX(vecLoad(n.m_v0.v), pos);
+					accMaddY(vecLoad(n.m_v1.v), pos);
+					accMaddZ(vecLoad(n.m_v2.v), pos);
+					s128 unit = vecLoad(savedOne);
+					register s128 v __asm__("vf4") = accAddW(pos);
+					s128 product;
+					VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+					vecStore(directions[4].v, v);
+					accSum2(product);
+					s128 sum = accAddZSelf(product, unit);
+					int n = vecBits(sum);
+					vecStore(scratch[0], sum);
+					qInvSqrt(sum);
+
+					if (n) {
+						qWait();
+						pair->v = qScale3Free(shellRead(pair->v));
+					} else {
+						scratch[1] = zero;
+						directions[4].v = zero;
+					}
+				}
+
+				register vec4 *camera __asm__("$2") = cameraBase;
+				register vec4 *coords __asm__("$3") = FXRegStripXYZ;
+				register s128 cam __asm__("vf2");
+				VU0_OP("lqc2 %0,0(%1)" : "=j"(cam) : "r"(camera), "m"(camera->v));
+				vec4 *look = pair + 1;
+				s128 normal = vecLoadFree(directions[4].v);
+				{
+					register s128 v __asm__("vf3") = vecSub3Free(vecLoad(((vec4 *)((u32)off + (u32)coords))->v), cam);
+					s128 product;
+					VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(product) : "j"(v));
+					vecStore(directions[5].v, v);
+					accSum2(product);
+					register s128 saved __asm__("vf3");
+					VU0_OP("lqc2 %0,%1" : "=j"(saved) : "m"(savedOne));
+					s128 sum = accAddZSelf(product, saved);
+					int n = vecBits(sum);
+					vecStore(scratch[0], sum);
+					qInvSqrt(sum);
+
+					if (n) {
+						qWait();
+						look->v = qScale3Free(vecLoad(look->v));
+					} else {
+						scratch[1] = zero;
+						directions[5].v = zero;
+					}
+				}
+				register s128 eye __asm__("vf3") = vecLoad(directions[5].v);
+				register int a0 __asm__("$4") = edgeColor;
+				register s128 dot __asm__("vf1");
+				VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(dot) : "j"(normal), "j"(eye));
+				s128 unit = vecLoad(savedOne);
+				accSum2(dot);
+				register float bottom __asm__("$f2") = 0.0f;
+				s128 sum = accAddZSelf(dot, unit);
+				register int a1 __asm__("$5") = loopColor;
+				register float f __asm__("$f1") = vecLowFloatOrdered(sum);
+				vecStore(scratch[0], sum);
+				register float val __asm__("$f0");
+				FAST_ABS_REG(val, f);
+				val -= edge;
+				savedPos = pos;
+				shellAssign(savedZero, zero);
+				int c = FastTweenColor(a0, a1, ((val * scale) <? limit) >? bottom);
+				FXRegStripRGBA[i] = c;
+				FXRegStripST[i].t = scroll;
+				i += 2;
+				more = i < 22;
+				pos = vecLoadFree(savedPos);
+				accMulX(vecLoad(r.m_v0.v), pos);
+				accMaddY(vecLoad(r.m_v1.v), pos);
+				accMaddZ(vecLoad(r.m_v2.v), pos);
+				zero = vecLoadFree(savedZero);
+				pos = accAddW(pos);
+			} while (more);
+		}
+		savedPos = pos;
+		DrawStrip(&FXReg, 22, 1, 1);
+		pos = savedPos;
+
+		left = count;
+	}
+}
+
+static inline bool fxuColorBlend(int blend)
+{
+	switch (blend) {
+	case 0:
+	case 1:
+	case 5:
+	case 6:
+	case 7:
+	case 9:
+		return true;
+	case 2:
+	case 3:
+	case 4:
+	case 8:
+	case 10:
+	default:
+		return false;
+	}
+}
+
+/* Not byte-exact yet: 15 instruction words differ in vector register allocation and scheduling. */
+GAME_SECTION(CubicLine_Draw) void CubicLine_Draw(void *self, FXU_CubicPoint *points, int numEndpoints, void *params, float lineAlphaIn)
+{
+	int count = numEndpoints;
+	FXU_CubicLineStatic_t *style = (FXU_CubicLineStatic_t *)params;
+	register float lineAlpha __asm__("$f31") = lineAlphaIn;
+	bool fadeCoreColor, fadeGlowColor;
+	float glowScale;
+	register float coreWidth __asm__("$f30");
+	if (points->bDisabled)
+		return;
+	if (lineAlpha < 0.01f)
+		return;
+	if (count == 0)
+		count = points->count;
+	vec4 *line = (vec4 *)D_221278[1];
+	int numLinePoints = FXU_BuildCubicLineGeometry(line, points, count, style);
+	vec4 *point = line;
+	if (numLinePoints < 2)
+		return;
+	if (numLinePoints > 64)
+		return;
+	if (points->style)
+		style = CubicLineStylesTable[points->style];
+	vec4 *coreXYZ = FXRegStripXYZ, *glowXYZ = coreXYZ + 128;
+	int *coreRGBA = FXRegStripRGBA, *glowRGBA = coreRGBA + 128;
+	fxStripSt_t *coreST = FXRegStripST, *glowST = coreST + 128;
+	fadeCoreColor = fxuColorBlend(style->coreBlendMode);
+	fadeGlowColor = fxuColorBlend(style->glowBlendMode);
+	float coreStep = style->fCoreTexturePerPoint;
+	float coreS = -7.0f;
+	if (coreStep < 0.0f)
+		coreS = 7.0f;
+	{
+		int frames = style->iCoreScrollFrames;
+		if (frames < 0) {
+			int period = -frames;
+			coreS -= (float)(worldUpdateTime % period) / (float)period;
+		} else if (frames > 0)
+			coreS += (float)(worldUpdateTime % frames) / (float)frames;
+	}
+	coreS += style->fCoreTextureOfs;
+	float glowStep = style->fGlowTexturePerPoint;
+	float glowS = -7.0f;
+	if (glowStep < 0.0f)
+		glowS = 7.0f;
+	{
+		int frames = style->iGlowScrollFrames;
+		if (frames < 0) {
+			int period = -frames;
+			glowS -= (float)(worldUpdateTime % period) / (float)period;
+		} else if (frames > 0)
+			glowS += (float)(worldUpdateTime % frames) / (float)frames;
+	}
+	glowS += style->fGlowTextureOfs;
+	FXU_CubicPoint *endpoint = points;
+	FXU_CubicLineStatic_t *currentStyle = style;
+	float alpha = MB_randRange(currentStyle->fAlphaScaleMin, currentStyle->fAlphaScaleMax) * lineAlpha;
+	coreWidth = MB_randRange(currentStyle->fCoreWidthMin, currentStyle->fCoreWidthMax);
+	glowScale = MB_randRange(currentStyle->fGlowScaleMin, currentStyle->fGlowScaleMax);
+	if (fadeCoreColor) {
+		if (endpoint->bFadeEnd)
+			coreRGBA[0] = endpoint->iCoreRGBA & 0xff000000;
+		else
+			coreRGBA[0] = FastTweenColor(endpoint->iCoreRGBA & 0xff000000, endpoint->iCoreRGBA, alpha);
+	} else {
+		if (endpoint->bFadeEnd)
+			coreRGBA[0] = endpoint->iCoreRGBA & 0xffffff;
+		else
+			coreRGBA[0] = FastTweenColor(endpoint->iCoreRGBA & 0xffffff, endpoint->iCoreRGBA, alpha);
+	}
+	coreRGBA[1] = coreRGBA[0];
+	coreST[0].s = coreS;
+	coreST[1].s = coreS;
+	coreS += coreStep;
+	if (coreS <= -8.0f || coreS >= 8.0f) {
+		coreStep = 0.0f - coreStep;
+		coreS += coreStep + coreStep;
+	}
+	coreST[0].t = 0.0f;
+	coreST[1].t = 1.0f;
+	/* The first point uses the forward tangent. Later points use the two neighbours. */
+	s128 vertexOffset;
+	FXU_CubicPoint *nextEndpoint;
+	int nextIndex;
+	register s128 widthBits __asm__("$3");
+	FLOAT_BITS_REG(widthBits, coreWidth);
+	s128 camera = fxuCamera.v;
+	register s128 firstOne __asm__("vf2") = vecOneFree();
+	s128 widthVector = vecFromBits(widthBits);
+	s128 one = firstOne;
+	{
+		s128 direction = point[1].v;
+		register s128 prevPos __asm__("vf1") = vecLoadFree(point[0].v);
+		VU0_OP("vsub.xyz %0,%0,%1" : "+j"(direction) : "j"(prevPos));
+		register s128 cameraDir __asm__("vf6") = vecSub3Free(vecCopy(prevPos), camera);
+		int acc;
+		VU0_OP("vopmula.xyz ACC,%2,%1" : "=l"(acc) : "j"(direction), "j"(cameraDir));
+		VU0_OP("vopmsub.xyz %0,%0,%1" : "+j"(direction) : "j"(cameraDir), "l"(acc));
+		s128 squares = vecSquareFree(direction);
+		s128 copy = vecCopyFree(direction);
+		s128 sum = vecSum3Free(firstOne, squares);
+		qRsqrt(widthVector, sum);
+		int nonzero = vecBits(sum);
+		/* Retail also stores the squared length in an aligned temporary. */
+		s128 firstDot[1];
+		firstDot[0] = sum;
+		register s128 result __asm__("vf1");
+		if (nonzero) {
+			qWait();
+			result = qScale3Free(vecCopyFree(copy));
+		} else {
+			result = vecClear3Free(vecCopyFree(direction));
+		}
+		vertexOffset = result;
+	}
+	coreXYZ[0].v = vecAdd3Free(point->v, vertexOffset);
+	coreXYZ[1].v = vecSub3Free(point->v, vertexOffset);
+	coreXYZ += 2;
+	coreRGBA += 2;
+	coreST += 2;
+	if (style->glowTexture != 124) {
+		if (fadeGlowColor) {
+			if (points->bFadeEnd)
+				glowRGBA[0] = points->iGlowRGBA & 0xff000000;
+			else
+				glowRGBA[0] = FastTweenColor(points->iGlowRGBA & 0xff000000, points->iGlowRGBA, alpha);
+		} else {
+			if (points->bFadeEnd)
+				glowRGBA[0] = points->iGlowRGBA & 0xffffff;
+			else
+				glowRGBA[0] = FastTweenColor(points->iGlowRGBA & 0xffffff, points->iGlowRGBA, alpha);
+		}
+		glowRGBA[1] = glowRGBA[0];
+		glowST[0].s = glowS;
+		glowST[1].s = glowS;
+		glowS += glowStep;
+		if (glowS <= -8.0f || glowS >= 8.0f) {
+			glowStep = 0.0f - glowStep;
+			glowS += glowStep + glowStep;
+		}
+		{
+			register float bits __asm__("$2") = glowScale;
+			float oneT = 1.0f;
+			glowST[0].t = 0.0f;
+			s128 scaleVector;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(scaleVector) : "r"(bits));
+			register s128 glowOffset __asm__("vf5") = vertexOffset;
+			VU0_ASM("vmulx.xyz %0,%0,%1x" : "+j"(glowOffset) : "j"(scaleVector));
+			glowST[1].t = oneT;
+			glowXYZ[0].v = vecAdd3Free(point->v, glowOffset);
+			s128 opposite = vecLoadFree(point->v);
+			opposite = vecSub3Free(opposite, glowOffset);
+			glowXYZ[1].v = opposite;
+		}
+		glowXYZ += 2;
+		glowRGBA += 2;
+		glowST += 2;
+	}
+	++point;
+	/* Each segment interpolates the two endpoint colors and skips any trimmed points. */
+	for (int i = 0; i < count - 1; i = nextIndex, endpoint = nextEndpoint) {
+		int core[2] __attribute__((aligned(16))), glow[2] __attribute__((aligned(16)));
+		if (endpoint->style && currentStyle != CubicLineStylesTable[endpoint->style]) {
+			currentStyle = CubicLineStylesTable[endpoint->style];
+			alpha = MB_randRange(currentStyle->fAlphaScaleMin, currentStyle->fAlphaScaleMax) * lineAlpha;
+			coreWidth = MB_randRange(currentStyle->fCoreWidthMin, currentStyle->fCoreWidthMax);
+			glowScale = MB_randRange(currentStyle->fGlowScaleMin, currentStyle->fGlowScaleMax);
+		}
+		{
+			if (fadeCoreColor) {
+				core[0] = FastTweenColor(endpoint[0].iCoreRGBA & 0xff000000, endpoint[0].iCoreRGBA, alpha);
+				core[1] = FastTweenColor(endpoint[1].iCoreRGBA & 0xff000000, endpoint[1].iCoreRGBA, alpha);
+			} else {
+				core[0] = FastTweenColor(endpoint[0].iCoreRGBA & 0xffffff, endpoint[0].iCoreRGBA, alpha);
+				core[1] = FastTweenColor(endpoint[1].iCoreRGBA & 0xffffff, endpoint[1].iCoreRGBA, alpha);
+			}
+		}
+		if (style->glowTexture != 124) {
+			if (fadeGlowColor) {
+				glow[0] = FastTweenColor(endpoint[0].iGlowRGBA & 0xff000000, endpoint[0].iGlowRGBA, alpha);
+				glow[1] = FastTweenColor(endpoint[1].iGlowRGBA & 0xff000000, endpoint[1].iGlowRGBA, alpha);
+			} else {
+				glow[0] = FastTweenColor(endpoint[0].iGlowRGBA & 0xffffff, endpoint[0].iGlowRGBA, alpha);
+				glow[1] = FastTweenColor(endpoint[1].iGlowRGBA & 0xffffff, endpoint[1].iGlowRGBA, alpha);
+			}
+		}
+		int segmentPoints;
+		int pointSetting = currentStyle->iNumPoints;
+		/* A negative point count encodes spacing in tenths of a world unit. */
+		if (pointSetting < 0) {
+			s128 orig = vecLoad(endpoint->pos.v);
+			float setting = (float)pointSetting;
+			s128 last = vecLoad(endpoint[1].pos.v);
+			s128 d = vecSub3Free(last, orig);
+			float spacing;
+			float unitScale = -0.1f;
+			s128 squares = vecSquareFree(d);
+			int acc;
+			VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(squares));
+			spacing = setting * unitScale;
+			s128 sum = squares;
+			VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(one), "l"(acc));
+			qSqrt(sum);
+			s128 dot[1];
+			dot[0] = sum;
+			qWait();
+			s128 lenv = qRead();
+			register int upper __asm__("$5") = 64;
+			float len = vecLowFloat(vecToGpr(lenv));
+			s128 result[1];
+			result[0] = lenv;
+			segmentPoints = (int)(len / spacing);
+			if (segmentPoints >= upper + 1)
+				segmentPoints = upper;
+			if (segmentPoints < 3)
+				segmentPoints = 3;
+		} else
+			segmentPoints = pointSetting;
+		nextEndpoint = endpoint + 1;
+		nextIndex = i + 1;
+		int start = endpoint->iNumSkipPoints ? endpoint->iNumSkipPoints + 1 : 1;
+		int end = endpoint[1].iNumSkipPoints ? segmentPoints - endpoint[1].iNumSkipPoints : segmentPoints;
+		float lerpStep = 1.0f / (end - start);
+		for (int j = start; j < end; j++) {
+			coreRGBA[1] = coreRGBA[0] = FastTweenColor(core[0], core[1], (float)(j - start + 1) * lerpStep);
+			coreST[0].s = coreS;
+			coreST[1].s = coreS;
+			coreS += coreStep;
+			if (coreS <= -8.0f || coreS >= 8.0f) {
+				coreStep = 0.0f - coreStep;
+				coreS += coreStep + coreStep;
+			}
+			coreST[0].t = 0.0f;
+			coreST[1].t = 1.0f;
+			s128 vertexOffset;
+			{
+				s128 widthV = vecFromBitsFree(floatBits(coreWidth));
+				s128 prevPos = point[-1].v, nextPos = point[1].v, position = point->v;
+				register s128 direction __asm__("vf5") = nextPos;
+				direction = vecSub3Free(direction, prevPos);
+				register s128 cameraDir __asm__("vf6") = position;
+				VU0_OP("vsub.xyz %0,%0,%1" : "+j"(cameraDir) : "j"(fxuCamera.v));
+				int acc;
+				VU0_OP("vopmula.xyz ACC,%2,%1" : "=l"(acc) : "j"(direction), "j"(cameraDir));
+				VU0_OP("vopmsub.xyz %0,%0,%1" : "+j"(direction) : "j"(cameraDir), "l"(acc));
+				s128 squares = vecSquareFree(direction);
+				s128 saved;
+				VU0_OP("vmove.xyzw %0,%1" : "=j"(saved) : "j"(direction));
+				s128 sum = vecSum3SelfFree(squares, one);
+				qRsqrt(widthV, sum);
+				s128 out;
+				int valid = vecBits(sum);
+				s128 innerDot[1];
+				innerDot[0] = sum;
+				if (valid) {
+					qWait();
+					out = qScale3Free(saved);
+				} else
+					out = vecClear3Free(vecCopyFree(direction));
+				vertexOffset = vecCopyFree(out);
+			}
+			register s128 coreOffset __asm__("vf5");
+			coreOffset = vecCopyFree(vertexOffset);
+			coreXYZ[0].v = vecAdd3Free(point->v, coreOffset);
+			register s128 opposite __asm__("vf1") = point->v;
+			VU0_OP("vsub.xyz %0,%0,%1" : "+j"(opposite) : "j"(coreOffset));
+			coreXYZ[1].v = opposite;
+			coreXYZ += 2;
+			coreRGBA += 2;
+			coreST += 2;
+			if (style->glowTexture != 124) {
+				glowRGBA[1] = glowRGBA[0] = FastTweenColor(glow[0], glow[1], (float)(j - start + 1) * lerpStep);
+				glowST[0].s = glowS;
+				glowST[1].s = glowS;
+				glowS += glowStep;
+				if (glowS <= -8.0f || glowS >= 8.0f) {
+					glowStep = 0.0f - glowStep;
+					glowS += glowStep + glowStep;
+				}
+				{
+					glowST[0].t = 0.0f;
+					register float glowBits __asm__("$2") = glowScale;
+					register s128 glowBase __asm__("vf5");
+					VU0_OP("vmove.xyzw %0,%1" : "=j"(glowBase) : "j"(vertexOffset));
+					s128 glowWidth;
+					VU0_ASM("qmtc2.ni %1,%0" : "=j"(glowWidth) : "r"(glowBits));
+					glowST[1].t = 1.0f;
+					s128 glowOffset = vecScale3Free(glowBase, glowWidth);
+					glowXYZ[0].v = vecAdd3Free(point->v, glowOffset);
+					glowXYZ[1].v = vecSub3Free(point->v, glowOffset);
+				}
+				glowXYZ += 2;
+				glowRGBA += 2;
+				glowST += 2;
+			}
+			++point;
+		}
+		if (endpoint[1].bFadeEnd) {
+			if (fadeCoreColor) {
+				coreRGBA[-2] = endpoint[1].iCoreRGBA & 0xff000000;
+				coreRGBA[-1] = endpoint[1].iCoreRGBA & 0xff000000;
+			} else {
+				coreRGBA[-2] = endpoint[1].iCoreRGBA & 0xffffff;
+				coreRGBA[-1] = endpoint[1].iCoreRGBA & 0xffffff;
+			}
+			if (style->glowTexture != 124) {
+				if (fadeGlowColor) {
+					glowRGBA[-2] = endpoint[1].iGlowRGBA & 0xff000000;
+					glowRGBA[-1] = endpoint[1].iGlowRGBA & 0xff000000;
+				} else {
+					glowRGBA[-2] = endpoint[1].iGlowRGBA & 0xffffff;
+					glowRGBA[-1] = endpoint[1].iGlowRGBA & 0xffffff;
+				}
+			}
+		}
+	}
+	SetBlendMode(&FXReg, style->coreBlendMode, 1, 1);
+	SetTexture(&FXReg, style->coreTexture);
+	DrawStrip(&FXReg, numLinePoints * 2, 1, 1);
+	if (style->glowTexture != 124) {
+		SetBlendMode(&FXReg, style->glowBlendMode, 1, 1);
+		SetTexture(&FXReg, style->glowTexture);
+		DrawStrip(&FXReg, numLinePoints * 2, FXRegStripXYZ + 128, FXRegStripRGBA + 128, FXRegStripST + 128, 1, 1);
+	}
+}
 
 GAME_SECTION(CubicLineSet_Init) void CubicLineSet_Init(void *self, FXU_CubicLineSet_t &lineSet, int iNumLineEndPoints, void *pStyle, int preMadeStyle, bool bAutoSetFadeSettings)
 {
@@ -1132,9 +2209,9 @@ GAME_SECTION(CubicLineSet_InitAsLightning) void CubicLineSet_InitAsLightning(voi
 			fColorLerp = (float)iEndPoint / (float)(iNumLineEndPoints - 1);
 			iCurrCoreColor = FastTweenColor(iStartCoreColor, iEndCoreColor, fColorLerp);
 			iCurrGlowColor = FastTweenColor(iStartGlowColor, iEndGlowColor, fColorLerp);
-			*(int *)&pCurrLine[iEndPoint].unk00[0] = FastTweenColor(iCurrCoreColor & 0xff000000, iCurrCoreColor, MB_randRange(1.0f, 1.15f));
-			*(int *)&pCurrLine[iEndPoint].unk00[4] = FastTweenColor(iCurrGlowColor & 0xff000000, iCurrGlowColor, MB_randRange(1.0f, 1.15f));
-			pCurrLine[iEndPoint].unk00[8] = 1;
+			pCurrLine[iEndPoint].iCoreRGBA = FastTweenColor(iCurrCoreColor & 0xff000000, iCurrCoreColor, MB_randRange(1.0f, 1.15f));
+			pCurrLine[iEndPoint].iGlowRGBA = FastTweenColor(iCurrGlowColor & 0xff000000, iCurrGlowColor, MB_randRange(1.0f, 1.15f));
+			pCurrLine[iEndPoint].bFadeEnd = 1;
 			pCurrLine[iEndPoint].iNumSkipPoints = 0;
 		}
 	}
