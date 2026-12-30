@@ -172,9 +172,10 @@ same masked words as the boot file.
 5. **Level sources (December 31).** `mp` now builds its 126 pieces that are not
    unchanged from boot from `code/game/levels/mp/<piece>.cpp`, one line per function
    (5,145 functions). 2,601 are `SAME_AS_BOOT` lines, found by the same test as the
-   inventory. The link fills them in: 1,824 from boot's compiled code (240 of them
-   boot C under the 98% rule, listed in `nonmatching.txt`) and 777 from the split's
-   assembly (`build/levels/mp/same_fallback.txt`; 729 are INCLUDE_ASM in boot). The other 2,544
+   inventory. The link fills them in: 1,610 from boot's compiled code (26 of them
+   non-exact boot C that meets D29, listed in `nonmatching.txt`) and 991 from the
+   split's assembly (`build/levels/mp/same_fallback.txt`; 729 are INCLUDE_ASM in
+   boot, 247 are boot C below the D29 bar). The other 2,544
    are INCLUDE_ASM, `mp`'s own work. `level-check` passes with 0 differing bytes. Tested with C: an exact function links like
    INCLUDE_ASM, and a non-exact one is linked in its slot and listed in
    `build/levels/mp/nonmatching.txt`. How it works and its limits are in the README,
@@ -216,6 +217,7 @@ same masked words as the boot file.
 - December 31: `SAME_AS_BOOT(name, boot_name)` lines in level sources
   (`code/include/level_source.h`). `level_link.py` links boot's compiled section
   for each one, taken out of the boot object by its own ELF writer (`extract`),
-  or else the split's assembly. Boot C under the 98% rule is linked too and
-  allowed like level C. `mp`: 1,824 from boot's code (240 non-exact), 777 from
-  assembly, 0 differing bytes outside the allowed slots.
+  or else the split's assembly. Non-exact boot C that meets D29 (at least 98%,
+  exact up to 0x100 bytes) is linked too and allowed like level C; boot's
+  unfinished C below the bar stays on assembly. `mp`: 1,610 from boot's code
+  (26 non-exact), 991 from assembly, 0 differing bytes outside the allowed slots.

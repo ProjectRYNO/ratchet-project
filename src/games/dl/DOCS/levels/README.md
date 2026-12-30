@@ -245,16 +245,18 @@ Of `mp`'s 5,145 functions, 2,601 are `SAME_AS_BOOT` and 2,544 are its own
     boot object and renames its symbols per function (`boot.<name>.*`). References
     to boot's other sections become undefined symbols, which are read back from the
     retail words like any other.
-  - Boot C under the 98% rule differs here exactly as it does in boot. It is
-    linked anyway and listed in `nonmatching.txt`, like level C. Its symbol values
+  - Boot C that is not byte-exact differs here exactly as it does in boot. It is
+    linked when it meets D29 (at least 98% of its words, exact up to 0x100 bytes)
+    and listed in `nonmatching.txt`, like level C. Boot also keeps unfinished C
+    below that bar; those functions stay on assembly. Its symbol values
     come only from relocations where the word and both neighbours match retail.
     Each other reference needs an image name.
   - Otherwise it links the split's assembly. `build/levels/<image>/same_fallback.txt`
-    gives the reason for each such function: INCLUDE_ASM in boot, or non-exact with
-    a jump table or with a reference that has no value.
+    gives the reason for each such function: INCLUDE_ASM in boot, below the D29
+    bar, or non-exact with a jump table or with a reference that has no value.
 
-  In `mp`, 1,824 come from boot's code (240 of them non-exact under the 98% rule) and 777 from
-  assembly (729 of those are INCLUDE_ASM in boot). A function decompiled in boot
+  In `mp`, 1,610 come from boot's code (26 of them non-exact) and 991 from assembly
+  (729 INCLUDE_ASM in boot, 247 boot C below the D29 bar). A function decompiled in boot
   becomes C in every image that has it, at the next build. The INCLUDE_ASM
   functions are the image's own work: they differ from boot, or boot has no copy.
 - **Assembly.** `make level-split` writes

@@ -517,8 +517,8 @@ def main():
 	def borrow(piece, func, twin, start, end):
 		"""Boot's compiled section for twin, made into an object for func at start, or None.
 
-		Used when it fits the slot. A function that is not byte-exact (boot C under
-		the 98% rule) must have no jump table, and each symbol it references needs an
+		Used when it fits the slot. A function that is not byte-exact must meet D29
+		(at least 98% of its words, exact up to 0x100 bytes), have no jump table, and each symbol it references needs an
 		image name or a value read from a word that matches retail. Its symbols are
 		renamed per function, so they cannot clash with the image's.
 		"""
@@ -548,6 +548,15 @@ def main():
 		# Boot C under the 98% rule differs from retail here exactly as it does in boot.
 		# It is linked anyway, and the link lists it in nonmatching.txt.
 		bad = set(mismatches(obj, {mine: start}, retail.raw, retail.text_addr))
+		if bad:
+			# D29: at least 98% of the retail words identical at the same offset, and 100% for
+			# a function of up to 0x100 bytes. Boot also holds unfinished C below the bar.
+			total = (end - start) // 4
+			match = (total - len(bad) - max(0, total - len(obj.bytes[mine]) // 4)) / total
+			if end - start <= 0x100:
+				return no(f"differs from retail in {len(bad)} words (small functions must be exact)")
+			if match < 0.98:
+				return no(f"differs from retail in {len(bad)} words ({100 * match:.1f}%, under 98%)")
 		my_tables = {mine + t[len(section):] for t in tables}
 		if bad and my_tables:
 			return no(f"differs from retail in {len(bad)} words and has a jump table")
