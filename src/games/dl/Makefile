@@ -1,4 +1,4 @@
-.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136 ee-gcc32 level-config level-names level-split level level-check
+.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136 ee-gcc32 level-config level-names level-split level-sources level level-check
 .DEFAULT_GOAL := elf
 
 SHELL := /bin/bash
@@ -296,14 +296,21 @@ LEVEL_ENTRY = 0x$(strip $(shell od -An -tx4 -j24 -N4 $(LEVEL_OVERLAY)))
 LEVEL_ASM_OBJS = $(shell [ -f $(LEVEL_BUILD)/$(LEVEL).ld ] && grep -o '$(LEVEL_BUILD)/[^ ]*\.o' $(LEVEL_BUILD)/$(LEVEL).ld | sort -u)
 # Boot files whose compiled boot object replaces the image's assembly (reuse.txt).
 LEVEL_REUSE = $(shell [ -f $(LEVEL_CONFIG)/reuse.txt ] && sed -e 's/\#.*//' $(LEVEL_CONFIG)/reuse.txt | awk 'NF { print $$1 }')
-ifneq ($(strip $(LEVEL_REUSE)),)
+# Pieces built from level-only C++ (code/game/levels/<image>/<piece>.cpp; tools/level_sources.py).
+LEVEL_SRC_DIR = code/game/levels/$(LEVEL)
+LEVEL_SOURCES = $(shell [ -d $(LEVEL_SRC_DIR) ] && cd $(LEVEL_SRC_DIR) && $(FIND) . -name '*.cpp' | sed -e 's|^\./||' -e 's|\.cpp$$||')
+LEVEL_SRC_OBJS = $(LEVEL_SOURCES:%=$(LEVEL_BUILD)/src/%.o)
+ifneq ($(strip $(LEVEL_REUSE) $(LEVEL_SOURCES)),)
 LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL)_link.ld
 LEVEL_SYMBOLS = $(foreach k,replaced inferred text data resident,-T $(LEVEL_BUILD)/link_$(k).ld)
 else
 LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL).ld
 LEVEL_SYMBOLS =
 endif
-LEVEL_OBJS = $(filter-out $(LEVEL_REUSE:%=$(LEVEL_BUILD)/asm/%.o),$(LEVEL_ASM_OBJS)) $(LEVEL_REUSE:%=$(LEVEL_BUILD)/reuse/%.o)
+LEVEL_OBJS = $(filter-out $(LEVEL_REUSE:%=$(LEVEL_BUILD)/asm/%.o) $(LEVEL_SOURCES:%=$(LEVEL_BUILD)/asm/%.o),$(LEVEL_ASM_OBJS)) \
+	$(LEVEL_REUSE:%=$(LEVEL_BUILD)/reuse/%.o) $(LEVEL_SRC_OBJS) $(LEVEL_SOURCES:%=$(LEVEL_BUILD)/auto/%.o)
+# Level sources' INCLUDE_ASM functions are assembled by ee-as, as for boot game objects.
+LEVEL_SRC_AS = $(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include
 
 # Regenerate the image's split config from the overlay's section headers and its names.
 level-config: level-names
@@ -317,22 +324,36 @@ level-split: level-config
 	@$(MKDIR) -p $(LEVEL_BUILD)
 	$(PYTHON) $(TOOLS)/elf_to_rom.py $(LEVEL_OVERLAY) $(LEVEL_CONFIG)/overlay.yaml $(LEVEL_BUILD)/$(LEVEL).rom
 	$(PYTHON) $(TOOLS)/split_dl.py $(LEVEL_CONFIG)/overlay.yaml
+	$(PYTHON) $(TOOLS)/level_sources.py asm $(LEVEL) $(LEVEL_BUILD) $(LEVEL_OVERLAY) $(LEVEL_SRC_AS)
+
+# Write INCLUDE_ASM wrappers in code/game/levels/$(LEVEL)/ for every piece that is not
+# unchanged from boot (or only PIECES="game/camera ..."), after level-split; never overwrites.
+# Run level-split again afterwards so the new sources get their per-function assembly.
+level-sources:
+	$(PYTHON) $(TOOLS)/level_sources.py init $(LEVEL) $(LEVEL_BUILD) $(ASSETS) $(PIECES)
 
 level: $(LEVEL_TARGET)
 
 # Compare the bytes loaded into memory with the retail overlay.
 level-check: $(LEVEL_TARGET)
-	$(PYTHON) $(TOOLS)/compare_elf.py --loaded-only $(LEVEL_OVERLAY) $(LEVEL_TARGET)
+	$(PYTHON) $(TOOLS)/compare_elf.py --loaded-only --allow $(LEVEL_BUILD)/nonmatching.txt $(LEVEL_OVERLAY) $(LEVEL_TARGET)
 
 $(LEVEL_TARGET): $(LEVEL_OBJS) $(LEVEL_LD)
 	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(LEVEL_ENTRY) $(LEVEL_SYMBOLS) -T $(LEVEL_BUILD)/undefined_funcs_auto.txt -T $(LEVEL_BUILD)/undefined_syms_auto.txt -T $(LEVEL_LD) -Map $(LEVEL_BUILD)/$(LEVEL).map $(LEVEL_OBJS) -o $@
 
 # Swap reused boot objects into the linker script and convert the image's symbols.
-$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(LEVEL_BUILD)/$(LEVEL).ld $(LEVEL_CONFIG)/reuse.txt $(TOOLS)/level_link.py $(LEVEL_CONFIG)/symbols_text.txt $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
-	$(PYTHON) $(TOOLS)/level_link.py $(LEVEL) $(LEVEL_BUILD) $(CROSS)-objdump $(LEVEL_OVERLAY)
+$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(LEVEL_BUILD)/$(LEVEL).ld $(wildcard $(LEVEL_CONFIG)/reuse.txt) $(TOOLS)/level_link.py $(TOOLS)/level_sources.py $(LEVEL_CONFIG)/symbols_text.txt $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o) $(LEVEL_SRC_OBJS)
+	$(PYTHON) $(TOOLS)/level_link.py $(LEVEL) $(LEVEL_BUILD) $(CROSS)-objdump $(LEVEL_OVERLAY) $(LEVEL_SRC_AS)
 
 # level_link.py writes the renamed copies of the reused objects with the script.
 $(LEVEL_REUSE:%=$(LEVEL_BUILD)/reuse/%.o): $(LEVEL_LD) ;
+# Level sources' left-out functions (the same as boot), from boot's compiled code or the split.
+$(LEVEL_SOURCES:%=$(LEVEL_BUILD)/auto/%.o): $(LEVEL_LD) ;
+
+# A level source compiles like a boot game object; its INCLUDE_ASM files come from level-split.
+# (GAME_SN_DEPS is defined further down, after this rule is read.)
+$(LEVEL_BUILD)/src/%.o: $(LEVEL_SRC_DIR)/%.cpp $(LEVEL_BUILD)/asm/%.s Makefile code/include/game_section.h $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+	$(GAME_SN_RECIPE)
 
 # level_asm.py keeps data in .text that the R5900 assembler rejects as raw bytes.
 $(LEVEL_BUILD)/asm/%.o: $(LEVEL_BUILD)/asm/%.s $(TOOLS)/level_asm.py
@@ -492,18 +513,27 @@ $(OBJ_DIR)/game/boot_loader.o: code/game/boot.h
 GAME_SN_SOURCE = $(filter code/game/%.cpp code/game/%.c,$^)
 $(GAME_SN_OBJS): $(OBJ_DIR)/game/%.o: code/game/%.cpp
 $(GAME_SN_C_OBJS): $(OBJ_DIR)/game/%.o: code/game/%.c
-$(GAME_SN_OBJS) $(GAME_SN_C_OBJS): Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
-	@$(MKDIR) -p $(dir $@)
-	$(EESN136) -x $(if $(filter %.c,$(GAME_SN_SOURCE)),c,c++) -S $(GAME_COMPILE_FLAGS) $(filter-out @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))) $(INCLUDE) -Icode/game $(GAME_SN_SOURCE) -o $(@:.o=.s)
-	$(if $(findstring @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))),$(PYTHON) $(TOOLS)/stack_args.py $(@:.o=.s) $(@:.o=.s),)
-	$(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
-	$(PYTHON) $(TOOLS)/sound_loop_compat.py --likely $(@:.o=.s) $(@:.o=.compat.s)
-	$(EEAS_SNAS136) -G8 -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
-	$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
-	$(PYTHON) $(TOOLS)/game_asm_parts.py $(GAME_SN_SOURCE) $(@:.o=.asm.s) $(@:.o=.s)
-	$(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s) -o $(@:.o=.asm.o)
-	$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
-	$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) -o $@
+# Compiles one game object (GAME_SN_SOURCE) to $@; shared by boot and level sources.
+define GAME_SN_RECIPE
+@$(MKDIR) -p $(dir $@)
+$(EESN136) -x $(if $(filter %.c,$(GAME_SN_SOURCE)),c,c++) -S $(GAME_COMPILE_FLAGS) $(filter-out @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))) $(INCLUDE) -Icode/game $(GAME_SN_SOURCE) -o $(@:.o=.s)
+$(if $(findstring @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))),$(PYTHON) $(TOOLS)/stack_args.py $(@:.o=.s) $(@:.o=.s),)
+$(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
+$(PYTHON) $(TOOLS)/sound_loop_compat.py --likely $(@:.o=.s) $(@:.o=.compat.s)
+$(EEAS_SNAS136) -G8 -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
+$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
+$(PYTHON) $(TOOLS)/game_asm_parts.py $(GAME_SN_SOURCE) $(@:.o=.asm.s) $(@:.o=.s)
+$(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s) -o $(@:.o=.asm.o)
+$(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
+$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) -o $@
+endef
+GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+$(GAME_SN_OBJS) $(GAME_SN_C_OBJS): $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+ifneq ($(strip $(LEVEL_SOURCES)),)
+# Level sources take functions that are the same as boot from boot's compiled objects.
+$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(GAME_SN_OBJS) $(GAME_SN_C_OBJS) $(LEVEL_BUILD)/same.txt
+endif
 
 $(OBJ_DIR)/%.o: code/%.cpp
 	@$(MKDIR) -p $(dir $@)

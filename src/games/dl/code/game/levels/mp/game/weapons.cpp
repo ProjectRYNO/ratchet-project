@@ -1,0 +1,75 @@
+// Level image mp, .text piece game/weapons at 0x0059cec0 (0x6b78 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. The build links
+// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(WPN_DrawReticule, WPN_DrawReticule);
+SAME_AS_BOOT(WPN_CalcProjectileVelocity__FR4vec4T0ffffP12MobyInstanceT6P4Hero, func_00478E20);
+SAME_AS_BOOT(WPN_MP_CalcProjectileVelocity, WPN_MP_CalcProjectileVelocity);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_MP_CalculateTrajectory__FP4HeroR4vec4T1fT1T1P12MobyInstancebPP12MobyInstancePii);
+SAME_AS_BOOT(WPN_CalculateTrajectory, WPN_CalculateTrajectory);
+SAME_AS_BOOT(WPN_AddGravity, WPN_AddGravity);
+SAME_AS_BOOT(WPN_GetUp, WPN_GetUp);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_0059E8C8);
+SAME_AS_BOOT(WPN_MP_AddGravity, WPN_MP_AddGravity);
+SAME_AS_BOOT(WPN_MP_GetUp, WPN_MP_GetUp);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_HandleProjectileDeflection__FR29WPN_ProjectileCollisionParamsi);
+SAME_AS_BOOT(func_0059EEF8, func_00438C80);
+SAME_AS_BOOT(WPN_CacheTarget, WPN_CacheTarget);
+SAME_AS_BOOT(WPN_CheckCacheForTargetable, WPN_CheckCacheForTargetable);
+SAME_AS_BOOT(func_0059EFD0, func_004EA6C0);
+SAME_AS_BOOT(WPN_UpdateCachedTargets, WPN_UpdateCachedTargets);
+SAME_AS_BOOT(WPN_ClearCachedTargets, WPN_ClearCachedTargets);
+SAME_AS_BOOT(WPN_AttachVelOrientExternal, WPN_AttachVelOrientExternal);
+SAME_AS_BOOT(WPN_RemoveVelOrientExternal, WPN_RemoveVelOrientExternal);
+SAME_AS_BOOT(WPN_VelOrientExternal, WPN_VelOrientExternal);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_0059F3E8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_0059F628);
+SAME_AS_BOOT(WPN_KillAllSoundsForPendingScene, WPN_KillAllSoundsForPendingScene);
+SAME_AS_BOOT(WPN_DamageShields__Ff, func_0047F540);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_DecShieldChargerInvincibilityTimer__Fv);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_IsShieldChargerActive__Fv);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_InitShieldCharger__Fi);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_ZeroShieldCharger__Fv);
+SAME_AS_BOOT(WPN_SetUpgradeGadgetMode, WPN_SetUpgradeGadgetMode);
+SAME_AS_BOOT(WPN_UpgradeModeInit, WPN_UpgradeModeInit);
+SAME_AS_BOOT(WPN_UpgradeModeUnInit, WPN_UpgradeModeUnInit);
+SAME_AS_BOOT(WPN_SetOClass, WPN_SetOClass);
+SAME_AS_BOOT(WPN_CreateMoby, WPN_CreateMoby);
+SAME_AS_BOOT(WPN_DeleteMoby, WPN_DeleteMoby);
+SAME_AS_BOOT(WPN_UpgradeModeUpdate, WPN_UpgradeModeUpdate);
+SAME_AS_BOOT(WPN_PostFX_Showcase, WPN_PostFX_Showcase);
+SAME_AS_BOOT(WPN_PostFX_Screen, WPN_PostFX_Screen);
+SAME_AS_BOOT(WPN_FontTicker, WPN_FontTicker);
+SAME_AS_BOOT(WPN_FontScroll, WPN_FontScroll);
+SAME_AS_BOOT(WPN_drawIcon, WPN_drawIcon);
+SAME_AS_BOOT(WPN_IsUpgradeMoby, WPN_IsUpgradeMoby);
+SAME_AS_BOOT(WPN_RotateWeapon__FG4vec4P12MobyInstance, func_0044D930);
+SAME_AS_BOOT(WPN_ShowcaseGadget, WPN_ShowcaseGadget);
+SAME_AS_BOOT(WPN_Showcase_Side, WPN_Showcase_Side);
+SAME_AS_BOOT(WPN_Showcase_Visor, WPN_Showcase_Visor);
+SAME_AS_BOOT(WPN_ShowcaseGadgets, WPN_ShowcaseGadgets);
+SAME_AS_BOOT(WPN_UpgradeDrawFx, WPN_UpgradeDrawFx);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2988);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2A18);
+SAME_AS_BOOT(WPN_AddHeroExternal_Pos, WPN_AddHeroExternal_Pos);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2C98);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2D20);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2D80);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A2FC0);
+SAME_AS_BOOT(func_005A3218, func_0044D930);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A3228);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A3280);
+SAME_AS_BOOT(func_005A3338, func_004E2278);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_005A3348);
+SAME_AS_BOOT(WPN_RC3InitWeaponsOnMovingTrain, WPN_RC3InitWeaponsOnMovingTrain);
+SAME_AS_BOOT(WPN_SetWeaponsOnMovingTrain__Fi, func_0047F540);
+SAME_AS_BOOT(WPN_BangelizeWeapons, WPN_BangelizeWeapons);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_Firing_WallCheck__FG4vec4T0P12MobyInstanceP4Hero);
+SAME_AS_BOOT(WPN_TurnOnHoloShields, WPN_TurnOnHoloShields);
+SAME_AS_BOOT(WPN_TurnOffHoloShields, WPN_TurnOffHoloShields);
+SAME_AS_BOOT(func_005A3A20, func_0047F540);

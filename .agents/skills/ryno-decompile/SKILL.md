@@ -98,18 +98,26 @@ link, not resolve to the original address through a fallback.
 
 ## Level overlay functions
 
-Level images (`config/levels/levels.txt`) are currently assembly only: no C is
-linked into them yet, and there is no slot manifest for them. Check
-[LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) for whether an
-image accepts C before writing any. About half of each image is the same code as
-the boot ELF, so recover such a function in its boot source file under
-`code/game/`. A level image picks up the boot object for a file only if the file
-is listed in that image's `config/levels/<image>/reuse.txt`. After changing such a
-file, rerun `make -j8 level-check LEVEL=<image>` for each image whose `reuse.txt`
-lists it. Put code found only in level images in
-`code/game/levels/shared/` (several images) or `code/game/levels/<image>/` (one
-image); the boot build never compiles those folders. Name a level-only function with
-`tools/level_names.py record` so every image that contains it gets the name.
+Level images (`config/levels/levels.txt`) take C in level sources:
+`code/game/levels/<image>/<piece>.cpp`, one per `.text` piece, with one INCLUDE_ASM
+or `SAME_AS_BOOT` line per function. `mp` has them for all 126 pieces that differ from boot; the other
+images do not have any yet. Check
+[LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) and claim the
+piece first, and read "Level sources" in the
+[level code README](../../../src/games/dl/DOCS/levels/README.md). Write C as in boot
+(`GAME_SECTION(name)`, `__asm__("name")`); no slot registration is needed, because
+each function is placed at its retail address in the image. Verify with
+`make -j8 level-check LEVEL=<image>`: a function that is not byte-exact yet is listed
+in `build/levels/<image>/nonmatching.txt` and its slot's bytes are reported apart.
+The 98% rule applies as in boot. A `SAME_AS_BOOT(name, boot_name);` line is boot
+code: recover `boot_name` in its boot source file under `code/game/` instead, and
+leave the line as it is. The level link uses boot's compiled function, under the
+same 98% rule, and the split's assembly when it cannot. A level image
+picks up the boot object for a whole file only if the file is listed in that image's
+`config/levels/<image>/reuse.txt`. After changing such a file, rerun
+`make -j8 level-check LEVEL=<image>` for each image whose `reuse.txt` lists it. Name
+a level-only function with `tools/level_names.py record` so every image that contains
+it gets the name, then run `make level-sources LEVEL=<image>` to update the wrappers.
 
 ## Demonstrate behavior
 

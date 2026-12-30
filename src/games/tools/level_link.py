@@ -28,7 +28,20 @@ offset from an unrelated placeholder, which then needs a different value in each
 object. So each object is linked as a copy in BUILD_DIR/reuse/ with its placeholder
 names prefixed by the file (boot.game.update.moby3709.D_0022597F).
 
-  level_link.py IMAGE BUILD_DIR OBJDUMP OVERLAY
+A piece with a level source (code/game/levels/IMAGE/PIECE.cpp, see
+tools/level_sources.py) is linked from BUILD_DIR/src/PIECE.o. Each of its
+functions is a .game_NAME section, placed at the function's retail address and
+checked against the retail words the same way. A function whose words differ
+(C under the 98% rule) is still linked, inside its slot, and listed in
+BUILD_DIR/nonmatching.txt; its references are not used to infer symbols.
+
+A level source leaves out the functions that are the same as boot
+(BUILD_DIR/same.txt). Each comes from boot's compiled function when boot has it
+in C and it fits the slot (its symbols renamed per function), otherwise from the
+split's assembly. Boot C under the 98% rule is linked too and listed in
+nonmatching.txt, like level C. Both go into BUILD_DIR/auto/PIECE.o.
+
+  level_link.py IMAGE BUILD_DIR OBJDUMP OVERLAY [AS ARGS...]
                      write BUILD_DIR/IMAGE_link.ld and BUILD_DIR/link_*.ld
 """
 import re
@@ -145,11 +158,113 @@ class Relocatable:
 				self.relocs[target] = [struct.unpack_from("<II", data, h[4] + 8 * k) for k in range(h[5] // 8)]
 
 
-def infer(obj, placed, retail, text_addr, tables=()):
+def extract(source, keep, out):
+	"""Write an object with only the sections in keep (old name -> new name) from source.
+
+	objcopy -j refuses when a kept section's relocations name symbols defined in a
+	dropped section (a variable in .data, a $LC constant in .rodata). Here each such
+	symbol becomes an undefined global of the same name (a dropped section's own
+	symbol gets the section's name), so infer() reads its value from the retail words.
+	"""
+	data = Path(source).read_bytes()
+	ehdr = bytearray(data[:0x34])
+	shoff, shentsize, shnum, shstrndx = struct.unpack_from("<I10xHHH", data, 0x20)
+	headers = [struct.unpack_from("<10I", data, shoff + i * shentsize) for i in range(shnum)]
+	def text(table, offset):
+		start = headers[table][4] + offset
+		return data[start:data.index(b"\0", start)].decode()
+	names = [text(shstrndx, h[0]) for h in headers]
+	symtab = next(i for i, h in enumerate(headers) if h[1] == 2)
+	symbols = [struct.unpack_from("<IIIBBH", data, headers[symtab][4] + 16 * k)
+		for k in range(headers[symtab][5] // 16)]
+	kept = [i for i, n in enumerate(names) if n in keep]
+	if any(h[1] == 4 and h[7] in kept for h in headers):
+		raise ValueError("has RELA relocations")
+	rels = {h[7]: i for i, h in enumerate(headers) if h[1] == 9 and h[7] in kept}
+	new_index = {old: k + 1 for k, old in enumerate(kept)}
+	used = {info >> 8 for target in rels.values()
+		for _, info in (struct.unpack_from("<II", data, headers[target][4] + 8 * k)
+			for k in range(headers[target][5] // 8))}
+	locals_, globals_, taken = [], [], set()
+	for k, (st_name, value, size, info, other, shndx) in enumerate(symbols):
+		if k == 0:
+			continue
+		name, bind, kind = text(headers[symtab][6], st_name), info >> 4, info & 0xf
+		if shndx in new_index:
+			entry = (name, value, size, info, other, new_index[shndx])
+			(locals_ if bind == 0 else globals_).append((k, entry))
+		elif shndx == SHN_UNDEF or shndx >= 0xff00:
+			if k in used or bind != 0:
+				(locals_ if bind == 0 else globals_).append((k, (name, value, size, info, other, shndx)))
+		elif k in used:
+			name = names[shndx] if kind == STT_SECTION else name
+			while name in taken:
+				name += "_"
+			globals_.append((k, (name, 0, 0, 1 << 4, other, SHN_UNDEF)))
+		else:
+			continue
+		taken.add(name)
+	order = [(0, ("", 0, 0, 0, 0, 0))] + locals_ + globals_
+	sym_index = {k: i for i, (k, _) in enumerate(order)}
+	strtab = bytearray(b"\0")
+	def add(table, s):
+		offset = len(table)
+		table += s.encode() + b"\0"
+		return offset
+	sym_bytes = b"".join(struct.pack("<IIIBBH", add(strtab, n) if n else 0, v, s, i, o, x)
+		for _, (n, v, s, i, o, x) in order)
+	shstr = bytearray(b"\0")
+	sections = [(0, b"", (0,) * 10)]
+	for old in kept:
+		h = headers[old]
+		body = b"" if h[1] == 8 else data[h[4]:h[4] + h[5]]
+		sections.append((add(shstr, keep[names[old]]), body, h))
+	rel_slots = {}
+	for old in kept:
+		if old in rels:
+			h = headers[rels[old]]
+			entries = [struct.unpack_from("<II", data, h[4] + 8 * k) for k in range(h[5] // 8)]
+			body = b"".join(struct.pack("<II", o, (sym_index[i >> 8] << 8) | (i & 0xff)) for o, i in entries)
+			rel_slots[len(sections)] = new_index[old]
+			sections.append((add(shstr, ".rel" + keep[names[old]]), body, h))
+	sym_slot = len(sections)
+	sections.append((add(shstr, ".symtab"), sym_bytes, None))
+	sections.append((add(shstr, ".strtab"), bytes(strtab), None))
+	sections.append((add(shstr, ".shstrtab"), b"", None))
+	sections[-1] = (sections[-1][0], bytes(shstr), None)
+	body, offsets = bytearray(ehdr), []
+	for _, chunk, _ in sections:
+		while len(body) % 16:
+			body.append(0)
+		offsets.append(len(body))
+		body += chunk
+	while len(body) % 4:
+		body.append(0)
+	table_offset = len(body)
+	for i, (name_offset, chunk, h) in enumerate(sections):
+		if i == 0:
+			fields = (0,) * 10
+		elif i == sym_slot:
+			fields = (name_offset, 2, 0, 0, offsets[i], len(chunk), sym_slot + 1, 1 + len(locals_), 4, 16)
+		elif i > sym_slot:
+			fields = (name_offset, 3, 0, 0, offsets[i], len(chunk), 0, 0, 1, 0)
+		elif i in rel_slots:
+			fields = (name_offset, 9, 0, 0, offsets[i], len(chunk), sym_slot, rel_slots[i], 4, 8)
+		else:
+			fields = (name_offset, h[1], h[2], 0, offsets[i], h[5], 0, 0, h[8], h[9])
+		body += struct.pack("<10I", *fields)
+	struct.pack_into("<I", body, 0x20, table_offset)
+	struct.pack_into("<HHHH", body, 0x2e, 40, len(sections), len(sections) - 1, 0)
+	struct.pack_into("<H", body, 0x32, len(sections) - 1)
+	Path(out).write_bytes(bytes(body))
+
+
+def infer(obj, placed, retail, text_addr, tables=(), skip=()):
 	"""Undefined symbol -> set of values implied by the retail words at the object's address.
 
 	References to the object's own jump table sections are inferred the same way,
-	keyed by section name.
+	keyed by section name. Relocations at the addresses in skip (words that differ
+	from retail) are not used.
 	"""
 	found = {}
 	def word(section, offset):
@@ -166,6 +281,8 @@ def infer(obj, placed, retail, text_addr, tables=()):
 			# Undefined symbols, and the file's own uninitialized globals (common), which the
 			# image keeps at its own addresses.
 			elif shndx not in (SHN_UNDEF, SHN_COMMON) or not name:
+				continue
+			if base + offset in skip:
 				continue
 			mine, theirs = word(section, offset), retail_word(base + offset)
 			if kind == R_MIPS_26:
@@ -209,6 +326,25 @@ def piece_labels(path):
 	return labels
 
 
+SOURCE_LABEL = re.compile(r"^\s*(?:[gadj]label|ehlabel)\s+(\S+)")
+
+
+def source_labels(path):
+	"""Every label a piece's assembly defines (jump table targets too), with its address."""
+	labels, pending = {}, []
+	for line in Path(path).read_text().splitlines():
+		m = SOURCE_LABEL.match(line)
+		if m:
+			pending.append(m[1])
+			continue
+		m = WORD.match(line)
+		if m and pending:
+			for name in pending:
+				labels[name] = int(m[1], 16)
+			pending = []
+	return labels
+
+
 def mismatches(obj, placed, retail, text_addr):
 	"""Words of the object that differ from the retail image.
 
@@ -241,9 +377,11 @@ def read_values(path):
 
 
 def main():
-	if len(sys.argv) != 5:
+	if len(sys.argv) < 5:
 		raise SystemExit(__doc__)
 	image, build, objdump, overlay = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4]
+	# The assembler for level sources' left-out functions (the Makefile's LEVEL_SRC_AS).
+	assembler = sys.argv[5:]
 	objcopy = objdump.replace("objdump", "objcopy")
 	retail = level_names.Image(overlay)
 	# The image's symbols, with the // comments a linker script cannot hold.
@@ -357,6 +495,210 @@ def main():
 			raise SystemExit(f"{image}: {asm} not found in {image}.ld")
 		script = script.replace(text, "\n".join(lines))
 		script = script.replace(f"{asm}(", f"{obj}(")
+	import level_sources
+	nonmatching = []
+	reused = set(reuse_list(image))
+	# Functions a level source leaves out because they are the same as boot (level_sources.py asm).
+	twins = {}
+	same_file = build / "same.txt"
+	for line in (same_file.read_text().splitlines() if same_file.exists() else []):
+		fields = line.split()
+		if len(fields) == 3 and not line.startswith("#"):
+			twins[(fields[0], fields[1])] = fields[2]
+	manifest = yaml.safe_load((DL / "config" / "decompiled_functions.yaml").read_text())
+	compiled = set(manifest.get("functions", {}))
+	boot_object = {slot["section"][len(".game_"):]: slot["object"]
+		for entry in slotted.values() for slot in entry.get("slots", [])}
+	ld = objdump.replace("objdump", "ld")
+	borrowed = fallback_count = 0
+	# Why a left-out function used the split's assembly: function -> reason (BUILD_DIR/same_fallback.txt).
+	why = {}
+
+	def borrow(piece, func, twin, start, end):
+		"""Boot's compiled section for twin, made into an object for func at start, or None.
+
+		Used when it fits the slot. A function that is not byte-exact (boot C under
+		the 98% rule) must have no jump table, and each symbol it references needs an
+		image name or a value read from a word that matches retail. Its symbols are
+		renamed per function, so they cannot clash with the image's.
+		"""
+		def no(reason):
+			why[func] = f"{twin} {reason}"
+			return None
+		if twin not in compiled or twin not in boot_object:
+			return no("is INCLUDE_ASM in boot")
+		source = OBJECTS / f"{boot_object[twin]}.o"
+		if not source.exists():
+			return no(f"has no boot object ({source})")
+		have = object_sections(source, objdump)
+		section = f".game_{twin}"
+		if section not in have:
+			return no("has no section in its boot object")
+		tables = [t for t in have if re.fullmatch(re.escape(section) + r"\.rodata(\.\d+)?", t)]
+		out = build / "auto" / "fn" / f"{func}.o"
+		out.parent.mkdir(parents=True, exist_ok=True)
+		mine = f".game_{func}"
+		try:
+			extract(source, {section: mine, **{t: mine + t[len(section):] for t in tables}}, out)
+		except ValueError as error:
+			return no(f"cannot be taken out of its boot object: {error}")
+		obj = Relocatable(out)
+		if len(obj.bytes.get(mine, b"")) > end - start:
+			return no("is larger than the slot")
+		# Boot C under the 98% rule differs from retail here exactly as it does in boot.
+		# It is linked anyway, and the link lists it in nonmatching.txt.
+		bad = set(mismatches(obj, {mine: start}, retail.raw, retail.text_addr))
+		my_tables = {mine + t[len(section):] for t in tables}
+		if bad and my_tables:
+			return no(f"differs from retail in {len(bad)} words and has a jump table")
+		# Only relocations at words that match retail give values, and in a function that is
+		# not byte-exact only where both neighbours match too: in shifted code a word can
+		# line up with a different retail instruction of the same form.
+		values = infer(obj, {mine: start}, retail.raw, retail.text_addr, my_tables,
+			{a for b in bad for a in (b - 4, b, b + 4)})
+		if any(len(v) != 1 for v in values.values()):
+			return no("has references that disagree")
+		for table in my_tables:
+			base = next(iter(values.pop(table, {None})))
+			if base is None or table_mismatches(obj, table, base, {mine: start}, retail):
+				return no("has a jump table that differs")
+		prefix = f"boot.{func}."
+		# Everything it defines, and every name the image does not have at the same address
+		# (boot placeholders, boot-only names, offsets from a named variable): those get
+		# this function's own value, so two borrowed functions cannot disagree.
+		renames = {n: prefix + n for n, shndx, _, bind, _ in obj.symbols
+			if n and shndx not in (SHN_UNDEF, SHN_COMMON) and bind != 0}
+		renames.update({n: prefix + n for n, v in values.items() if n not in named or named[n] not in v})
+		if bad:
+			# The link reads no values back from a function that is not byte-exact, so
+			# each reference needs an image name or a value from a word that matches.
+			used = {obj.symbols[info >> 8][0] for _, info in obj.relocs.get(mine, [])
+				if obj.symbols[info >> 8][1] in (SHN_UNDEF, SHN_COMMON)}
+			unknown = sorted(n for n in used if n and n not in values and n not in named)
+			if unknown:
+				return no(f"differs from retail in {len(bad)} words and has references with no "
+					f"retail value: {', '.join(unknown[:3])}")
+			for n in values:
+				if n in renames:
+					inferred[renames[n]] = next(iter(values[n]))
+		table = out.with_suffix(".renames")
+		table.write_text("".join(f"{a} {b}\n" for a, b in sorted(renames.items())), newline="\n")
+		subprocess.run([objcopy, f"--redefine-syms={table}", str(out)], check=True)
+		return out
+
+	for name in level_sources.source_pieces(image):
+		if name not in pieces:
+			raise SystemExit(f"{image}: code/game/levels/{image}/{name}.cpp is not a .text piece in overlay.yaml")
+		if name in reused:
+			raise SystemExit(f"{image}: {name} is in reuse.txt and has a level source; keep one")
+		address, size = pieces[name]
+		obj = build / "src" / f"{name}.o"
+		auto = build / "auto" / f"{name}.o"
+		own = {s: n for s, n in object_sections(obj, objdump).items() if n and not s.startswith(IGNORED)}
+		funcs = level_sources.functions(f"{build}/asm/{name}.s")
+		slots = [(f, vram, funcs[i + 1][1] if i + 1 < len(funcs) else address + size)
+			for i, (f, vram, _) in enumerate(funcs)]
+		left = [(f, start, end) for f, start, end in slots if f".game_{f}" not in own]
+		missing = [f for f, _, _ in left if (name, f) not in twins]
+		if missing:
+			raise SystemExit(f"{image}: {obj} has no code for {', '.join(missing[:5])}"
+				f"{' and more' if len(missing) > 5 else ''}; each function needs INCLUDE_ASM or C")
+		# Left-out functions: boot's compiled function where it can be linked, else the split's assembly.
+		parts, fallback = [], []
+		for f, start, end in left:
+			part = borrow(name, f, twins[(name, f)], start, end)
+			if part:
+				parts.append(part)
+			else:
+				fallback.append(f)
+		borrowed += len(parts)
+		fallback_count += len(fallback)
+		auto.parent.mkdir(parents=True, exist_ok=True)
+		folder = level_sources.asm_folder(image, build, name)
+		asm = auto.with_suffix(".asm.s")
+		asm.write_text("".join(f'.section .game_{f},"ax",@progbits\n.set noat\n.set noreorder\n'
+			f'.include "{folder}/{f}.s"\n.set reorder\n.set at\n' for f in fallback), newline="\n")
+		subprocess.run(assembler + [str(asm), "-o", str(auto.with_suffix(".asm.o"))], check=True)
+		subprocess.run([ld, "-EL", "-r", "--no-warn-mismatch", str(auto.with_suffix(".asm.o"))]
+			+ [str(p) for p in parts] + ["-o", str(auto)], check=True)
+		automatic = {s: n for s, n in object_sections(auto, objdump).items() if n and not s.startswith(IGNORED)}
+		holder = {}
+		for objects, path in ((own, obj), (automatic, auto)):
+			for s in objects:
+				holder.setdefault(s, path)
+		slot_sections = {f".game_{f}" for f, _, _ in slots}
+		tables = {t for t in holder if re.fullmatch(r"(\.game_\w+)\.rodata(\.\d+)?", t)
+			and re.fullmatch(r"(\.game_\w+)\.rodata(\.\d+)?", t)[1] in slot_sections}
+		unplaced = set(holder) - slot_sections - tables
+		if unplaced:
+			raise SystemExit(f"{image}: {obj} has sections that cannot be placed yet: {', '.join(sorted(unplaced))}"
+				" (a function outside GAME_SECTION, or data of its own)")
+		lines = []
+		for f, start, end in slots:
+			section = f".game_{f}"
+			lines += [
+				f'        ASSERT(ABSOLUTE(.) <= 0x{start:X}, "{name}: code overlaps {section}");',
+				f"        . = ABSOLUTE(0x{start:X});",
+				f"        {holder[section]}({section});",
+				f'        ASSERT(ABSOLUTE(.) <= 0x{end:X}, "{name}: {section} exceeds its slot");',
+			]
+		lines += [
+			f'        ASSERT(ABSOLUTE(.) <= 0x{address + size:X}, "{name} exceeds its piece");',
+			f"        . = ABSOLUTE(0x{address + size:X});",
+		]
+		defined = set()
+		for path in (obj, auto):
+			relocatable = Relocatable(path)
+			placed = {f".game_{f}": start for f, start, _ in slots if holder[f".game_{f}"] == path}
+			exact = {}
+			for section, start in placed.items():
+				bad = mismatches(relocatable, {section: start}, retail.raw, retail.text_addr)
+				if bad:
+					end = next(e for f, s0, e in slots if f".game_{f}" == section)
+					nonmatching.append(f"0x{start:08x} 0x{end:08x} {len(bad)} {section[6:]} {name}")
+				else:
+					exact[section] = start
+			mine = {t for t in tables if holder[t] == path}
+			values = infer(relocatable, exact, retail.raw, retail.text_addr, mine)
+			for table in sorted(mine):
+				owner = re.fullmatch(r"(\.game_\w+)\.rodata(\.\d+)?", table)[1]
+				if owner not in exact:
+					raise SystemExit(f"{image}: {name} jump table {table} belongs to a function that is not "
+						"byte-exact yet; its address cannot be read back from the retail code")
+				found = values.pop(table, set())
+				if len(found) != 1:
+					raise SystemExit(f"{image}: {name} jump table {table} has no single retail address")
+				base = found.pop()
+				bad = table_mismatches(relocatable, table, base, placed, retail)
+				if bad:
+					raise SystemExit(f"{image}: {name} jump table {table} differs from the retail data "
+						f"in {len(bad)} words, first at {bad[0]:#010x}")
+				nolo.append(f"    .reuse.{len(nolo)} 0x{base:X} (NOLOAD) : {{ {path}({table}) }}")
+			bad = sorted(n for n, v in values.items() if len(v) > 1 or (n in named and named[n] not in v))
+			if bad:
+				raise SystemExit(f"{image}: {name} references disagree with the retail image: {', '.join(bad[:5])}")
+			for n, v in values.items():
+				inferred[n] = next(iter(v))
+			defined |= {n for n, shndx, _, bind, _ in relocatable.symbols if shndx not in (SHN_UNDEF, SHN_COMMON)}
+		# Labels of functions now in C or taken from boot, and their jump table targets,
+		# which the rest of the image still names.
+		replaced.update({n: v for n, v in source_labels(f"{build}/asm/{name}.s").items() if n not in defined})
+		piece_asm = f"{build}/asm/{name}.o"
+		text = f"        {piece_asm}(.text*);"
+		if text not in script:
+			raise SystemExit(f"{image}: {piece_asm} not found in {image}.ld")
+		script = script.replace(text, "\n".join(lines))
+		script = script.replace(f"{piece_asm}(", f"{obj}(")
+	(build / "same_fallback.txt").write_text("# function boot-function reason: same as boot, linked from the split's assembly\n"
+		+ "".join(f"{f} {r}\n" for f, r in sorted(why.items())), newline="\n")
+	if borrowed or fallback_count:
+		print(f"{image}: functions left out of level sources as the same as boot: {borrowed} linked from "
+			f"boot's compiled code, {fallback_count} from the split's assembly")
+	(build / "nonmatching.txt").write_text(
+		"# start end differing-words function piece: level-source functions linked but not byte-exact\n"
+		+ "".join(f"{line}\n" for line in nonmatching), newline="\n")
+	if nonmatching:
+		print(f"{image}: {len(nonmatching)} level-source functions are not byte-exact (see {build}/nonmatching.txt)")
 	if nolo:
 		# Jump tables: the image's .data already holds their bytes.
 		script = script.replace("    /DISCARD/ :", "\n".join(nolo) + "\n    /DISCARD/ :", 1)

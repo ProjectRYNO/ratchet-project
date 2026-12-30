@@ -42,7 +42,15 @@ def main():
     ap.add_argument("rebuilt")
     ap.add_argument("--loaded-only", action="store_true",
                     help="skip the header check; extracted level overlays have synthesized headers")
+    ap.add_argument("--allow", metavar="FILE",
+                    help="slots (start end, one per line) whose bytes may differ: functions linked under the 98%% rule")
     args = ap.parse_args()
+    allowed = []
+    if args.allow and Path(args.allow).exists():
+        for line in Path(args.allow).read_text().splitlines():
+            fields = line.split("#", 1)[0].split()
+            if len(fields) >= 2:
+                allowed.append((int(fields[0], 16), int(fields[1], 16)))
     entry, segments, sections = read_elf(args.original)
     new_entry, new_segments, _ = read_elf(args.rebuilt)
     print(f"Entry: original=0x{entry:08X}, rebuilt=0x{new_entry:08X}")
@@ -59,6 +67,12 @@ def main():
                 rebuilt[lo-addr:hi-addr] = b[lo-a:hi-a]
                 covered[lo-addr:hi-addr] = b"\1" * (hi-lo)
         differences = [i for i, (x, y) in enumerate(zip(data, rebuilt)) if x != y or not covered[i]]
+        inside = [i for i in differences if covered[i] and any(lo <= addr + i < hi for lo, hi in allowed)]
+        if inside:
+            skip = set(inside)
+            differences = [i for i in differences if i not in skip]
+            slots = sum(1 for lo, hi in allowed if any(lo <= addr + i < hi for i in inside))
+            print(f"LOAD 0x{addr:08X}: {len(inside):,} bytes differ inside {slots} allowed slots (--allow)")
         print(f"LOAD 0x{addr:08X}: {len(differences):,} differing/missing bytes of {len(data):,}")
         failed |= bool(differences)
         for name, s in sections:

@@ -184,8 +184,10 @@ generated names and loaded-byte check, separate from the boot ELF build. Read
 [level code](../../src/games/dl/DOCS/levels/README.md) for the layout, the
 naming method and the commands, and claim an image or task on
 [LEVELS_WORK.md](../../src/games/dl/DOCS/levels/LEVELS_WORK.md) before starting.
-Level-only sources go in `code/game/levels/`, which the boot build skips. Shared
-code stays in its boot source file under `code/game/`.
+Level-only sources go in `code/game/levels/<image>/<piece>.cpp` (one per `.text`
+piece; `mp` has 126), which the boot build skips. Code the same as boot stays in its
+boot source file under `code/game/`; a level source marks it with
+`SAME_AS_BOOT(name, boot_name);` and the level link uses boot's compiled function.
 
 ## ISO and emulator evidence
 

@@ -1,0 +1,72 @@
+// Level image mp, .text piece unknown/0049f9d8 at 0x0049f9d8 (0x7e28 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. The build links
+// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_0049F9D8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_0049FA40);
+SAME_AS_BOOT(func_0049FAB0, func_00459750);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_0049FAB8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_0049FB38);
+SAME_AS_BOOT(func_0049FCF0, Camera_DeactivateMobyDrivenCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A0010);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", InitCamera_5__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateMobyDrivenCam__FP9UpdateCam);
+SAME_AS_BOOT(ActivateCamera_5__FP9UpdateCamT0, GetCurrentFrameRate);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_5__FP9UpdateCam);
+SAME_AS_BOOT(ExitCamera_5__FP9UpdateCam, InitForCheats);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", InitCamera_7__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A0D90);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A12C8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A1650);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A1680);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A16C8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A1750);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A17A8);
+SAME_AS_BOOT(ActivateCamera_7__FP9UpdateCamT0, GetCurrentFrameRate);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_7__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ExitCamera_7__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", InitCamera_19__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_19__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A2D08);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3210);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3240);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3278);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A33F0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3448);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A34C8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3550);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A35E8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3600);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ActivateCamera_19__FP9UpdateCamT0);
+SAME_AS_BOOT(ExitCamera_19__FP9UpdateCam, InitForCheats);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ActivateCamera_32__FP9UpdateCamT0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", InitCamera_32__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_32__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ExitCamera_32__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A3B18);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", InitCamera_29__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_29__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A4000);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A47A0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ActivateCamera_29__FP9UpdateCamT0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", ExitCamera_29__FP9UpdateCam);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A4D70);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A4F38);
+SAME_AS_BOOT(func_004A54B8, func_0044D930);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", sndvtbl_Update_2);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A5710);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A5938);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A5CA8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A5D88);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A5E90);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A6230);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A62D8);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A6790);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A6FF0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A71A0);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A77E0);

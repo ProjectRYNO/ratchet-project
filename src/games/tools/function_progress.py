@@ -40,7 +40,9 @@ def inventory(game, original, rebuilt):
     slots = [slot for obj in manifest['objects'].values() for slot in obj.get('slots', [])]
     rows = []
     for source in sorted((game / 'code').rglob('*')):
-        if source.suffix not in ('.c', '.cpp') or 'asm' in source.relative_to(game / 'code').parts:
+        parts = source.relative_to(game / 'code').parts
+        # code/game/levels/ holds level-image sources, which the boot ELF does not contain.
+        if source.suffix not in ('.c', '.cpp') or 'asm' in parts or parts[:2] == ('game', 'levels'):
             continue
         owner = source.relative_to(game).as_posix()
         for name in re.findall(r'^\s*INCLUDE_ASM\(\s*"[^"]+"\s*,\s*([\w.$]+)\s*\);', source.read_text(), re.M):

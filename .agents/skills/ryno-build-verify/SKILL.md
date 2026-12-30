@@ -97,7 +97,16 @@ matching after a splat change, fix that tool, not the `.s` files. An image with
 a `config/levels/<image>/reuse.txt` links the listed files as boot objects through
 `tools/level_link.py`, which stops the build if a listed object no longer matches
 the retail image exactly. A boot source change can therefore break a level image,
-so rerun `level-check` for every image whose `reuse.txt` lists the changed file. Each image builds in its own
+so rerun `level-check` for every image whose `reuse.txt` lists the changed file.
+Pieces with a level source (`code/game/levels/<image>/<piece>.cpp`) are compiled
+like boot game objects and placed function by function at their retail addresses;
+`make level-split` writes their per-function assembly, and `make level-sources`
+writes or updates the wrappers after name changes. `SAME_AS_BOOT` functions link
+boot's compiled section (non-exact ones are allowed like level C), so a boot C change can also
+change level images that have a level source: rerun their `level-check` too
+(`build/levels/<image>/same_fallback.txt` lists the ones on assembly). `level-check` reports bytes that
+differ inside the slots listed in `build/levels/<image>/nonmatching.txt` (C under
+the 98% rule) separately and fails only on other differences. Each image builds in its own
 `build/levels/<image>/`, so two images can be checked in parallel, but never split
 and check the same image at once. `make iso` does not install level overlays.
 

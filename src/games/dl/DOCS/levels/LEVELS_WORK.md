@@ -1,6 +1,6 @@
 # Deadlocked level overlay work
 
-December 29, 2026. The work board for level code images. How the images, tools
+December 31, 2026. The work board for level code images. How the images, tools
 and commands work is in [README.md](README.md).
 
 Add your claim here before starting, and leave other agents' lines intact. Shared
@@ -15,8 +15,15 @@ so claim it there, not here.
 | --- | --- | --- |
 | Claude | `claude/levels-mp` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`), `config/levels/`, the Makefile level targets, naming, and boot object reuse (task 1) |
 | Claude | `claude/levels-mp` | December 30: multiplayer names (task 3) and the data name check (task 2). Both finished; follow-ups are listed under each task. Image 00 (task 4) is not claimed. |
+| Claude | `master` | December 31: level sources (task 5): `tools/level_sources.py`, the level-source parts of `level_link.py`, `compare_elf.py --allow` and the Makefile. The 126 `mp` wrappers are free to claim per piece. |
 
-No one is writing level-only C yet. `mp` links 118 boot objects; see task 1.
+`mp` links 118 boot objects (task 1), and its other 126 pieces are built from level
+sources in `code/game/levels/mp/` (task 5). Claim a piece in the table below before
+writing C in it.
+
+| Agent | Image | Pieces (level sources) | Notes |
+| --- | --- | --- | --- |
+| | | | |
 
 ## Status
 
@@ -130,8 +137,9 @@ same masked words as the boot file.
      Master, Guber, GuberFunc, GuberEvent, GuberMoby, GameController, Gadget,
      PadStream, Targeting and the message handlers.
    - Camera types 0, 4 and 5 are named from `lvl.camvtbl`, whose entries are
-     (type, Activate, Init, Update, Exit). Types 7, 0x13, 0x1d and 0x20 and all
-     11 `lvl.sndvtbl` entries have no prototype names.
+     (type, Activate, Init, Update, Exit). Types 7, 0x13, 0x1d and 0x20 were
+     named on December 31 (below); 10 of the 11 `lvl.sndvtbl` entries are still
+     unnamed.
    - `rc2HudMoby.cpp` is not in `mp`.
    - The large unnamed spans (0x451378..0x49a000 and others) hold update code
      for about 70 moby classes that the prototype does not have.
@@ -140,10 +148,46 @@ same masked words as the boot file.
      at 0x614c40, `ReNewMe__9LocalHero` at 0x60e210,
      `UpdatePadInputStream__9PadStream...` at 0x61e1e8, and `lvl.sndvtbl`
      entry 2 at 0x4a54c0.
+   - December 31: all four are fixed by names alone. A recorded name gives
+     splat a function start, so the dead fragment becomes its own small
+     `func_` and no tool change is needed. 22 names added:
+     `IsMyLookCamDisabled__10RemoteHero` (RemoteHero vtable slot 20),
+     `ReNewMe__9LocalHero` (LocalHero vtable slot 10),
+     `UpdatePadInputStream__9PadStreamP3PADPUciP9PadStream` (prototype order),
+     the placeholder `sndvtbl_Update_2` (`lvl.sndvtbl` type 2), and the camera
+     functions for types 0 and 5 (Activate) and 7, 0x13, 0x20, 0x1d (all four
+     slots). Types are written in decimal (`InitCamera_19`), as in the
+     prototype's `GetCamera29Pitch`. Except for 8-byte stubs, the names are not
+     limited to `mp`. In every image that has them they land on that image's
+     own `lvl.camvtbl`, `lvl.sndvtbl` or LocalHero vtable entry, or between the
+     same PadStream neighbours. All 14 images pass `level-check`. The other
+     `lvl.sndvtbl` entries are not named: neither boot nor the prototype has a
+     pattern for them. The table is read by mp 0x58fc80, the prototype's
+     `sound_SetupAmbientFunctions`, which copies the function into the
+     SoundInstance's `pUpdate`.
    - `mp` 0x611458 and 0x62a410 are byte-identical to boot's `EventExists` and
      `GB_SetGunpointMobyIfTarget`, but `level-names` does not carry those names
      over. Not yet explained.
 4. **Image 00.** About 815 KB of code in no other image.
+5. **Level sources (December 31).** `mp` now builds its 126 pieces that are not
+   unchanged from boot from `code/game/levels/mp/<piece>.cpp`, one line per function
+   (5,145 functions). 2,601 are `SAME_AS_BOOT` lines, found by the same test as the
+   inventory. The link fills them in: 1,824 from boot's compiled code (240 of them
+   boot C under the 98% rule, listed in `nonmatching.txt`) and 777 from the split's
+   assembly (`build/levels/mp/same_fallback.txt`; 729 are INCLUDE_ASM in boot). The other 2,544
+   are INCLUDE_ASM, `mp`'s own work. `level-check` passes with 0 differing bytes. Tested with C: an exact function links like
+   INCLUDE_ASM, and a non-exact one is linked in its slot and listed in
+   `build/levels/mp/nonmatching.txt`. How it works and its limits are in the README,
+   "Level sources". The inventory of what is left to decompile, boot and `mp`, is
+   [INCLUDE_ASM_INVENTORY.md](INCLUDE_ASM_INVENTORY.md). Next:
+   - Decompile `mp`'s own functions (the INCLUDE_ASM lines), piece by piece. Claim
+     pieces in the table above. `SAME_AS_BOOT` functions are decompiled in boot's
+     source; the level picks them up at the next build.
+   - Single-player images: run `make level-sources LEVEL=<image>`. Most of their
+     non-boot code is shared between `01`-`15`, so plan one source per function
+     before writing C for them (README, "Level sources", last paragraph).
+   - Add `game/update/moby9747` to `00`'s `reuse.txt` and check it. It was refused
+     because `BFG_TargetList` had no name; that name is now in boot's symbols.
 
 ## Log
 
@@ -163,3 +207,15 @@ same masked words as the boot file.
 - December 30: multiplayer names (task 3), data name check (task 2) and boot
   `.bss` names for the offset-base notices. Boot `check_main_elf` passes with
   64,850 changed bytes, unchanged. All 14 images pass `level-check`.
+- December 31: `claude/levels-mp` merged into master with Codex's game root
+  commit. `game/effects` is compiled C at 345/350 words, so `00` no longer reuses
+  its object. Level sources added (task 5): `mp` builds 126 pieces from
+  `code/game/levels/mp/` and passes `level-check`. The SN game recipe is now
+  `GAME_SN_RECIPE`, shared by boot and level sources; boot `check_main_elf`
+  passes with 65,058 changed bytes, the same as before the change.
+- December 31: `SAME_AS_BOOT(name, boot_name)` lines in level sources
+  (`code/include/level_source.h`). `level_link.py` links boot's compiled section
+  for each one, taken out of the boot object by its own ELF writer (`extract`),
+  or else the split's assembly. Boot C under the 98% rule is linked too and
+  allowed like level C. `mp`: 1,824 from boot's code (240 non-exact), 777 from
+  assembly, 0 differing bytes outside the allowed slots.

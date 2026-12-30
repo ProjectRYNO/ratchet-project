@@ -1,0 +1,13 @@
+// Level image mp, .text piece game/projectgui/guisupport_00549e70 at 0x00549e70 (0x470 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. The build links
+// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(Create_WidgetHollowRectangle_, Create_WidgetHollowRectangle_);
+SAME_AS_BOOT(Create_WidgetTextArea_, Create_Widget3d_2D_);
+SAME_AS_BOOT(Create_WidgetText_, Create_WidgetText_);
+SAME_AS_BOOT(func_0054A2D8, func_004A0B60);
