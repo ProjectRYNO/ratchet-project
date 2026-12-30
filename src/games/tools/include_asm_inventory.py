@@ -409,7 +409,9 @@ def report(boot, level, assets, csv_path, functions_csv):
 	w(f"Match status of compiled boot code comes from `{functions_csv}`. A function counts as "
 		"finished at 98% or better (simple functions at 100%). A boot file that a level image links "
 		"as an object must be byte-exact, though: one function under 100% stops the image from "
-		"reusing the whole file. Level images have no C yet, so all their own code is still assembly.\n")
+		"reusing the whole file. Inside a level source (`code/game/levels/<image>/`), a function the "
+		"same as boot is a `SAME_AS_BOOT` line and links boot's compiled function when it meets that "
+		"bar; the image's own functions are INCLUDE_ASM lines until they get C.\n")
 
 	# Summary.
 	groups = {"core": [0, 0, 0], "update": [0, 0, 0], "other": [0, 0, 0]}
@@ -454,7 +456,8 @@ def report(boot, level, assets, csv_path, functions_csv):
 		f"**changed**: the image has its own version of the file. **no {image} piece**: no piece is named "
 		f"for the file; some of its functions can still appear elsewhere in the image (`Same in {image}`).")
 	w("- **same**: the function's words equal a boot function's with address fields masked, as "
-		"`tools/level_names.py` compares them. Decompile it in boot.")
+		"`tools/level_names.py` compares them. Decompile it in boot; the level source's "
+		"`SAME_AS_BOOT` line stays as it is.")
 	w(f"- **changed**: a boot function changed for the image. It has a boot function's name, or it sits "
 		f"in a boot file's piece, is at least {MIN_WORDS} words long and its masked words are at least "
 		f"{int(SIMILAR * 100)}% alike to one of that file's functions (`Similar`, difflib ratio).")

@@ -106,10 +106,16 @@ images do not have any yet. Check
 piece first, and read "Level sources" in the
 [level code README](../../../src/games/dl/DOCS/levels/README.md). Write C as in boot
 (`GAME_SECTION(name)`, `__asm__("name")`); no slot registration is needed, because
-each function is placed at its retail address in the image. Verify with
-`make -j8 level-check LEVEL=<image>`: a function that is not byte-exact yet is listed
+each function is placed at its retail address in the image. In a fresh tree, run
+`make level-split LEVEL=<image>` first: it writes the per-function assembly the
+INCLUDE_ASM lines read. Verify with `make -j8 level-check LEVEL=<image>` (it also
+rebuilds the boot objects that SAME_AS_BOOT lines link): a function that is not byte-exact yet is listed
 in `build/levels/<image>/nonmatching.txt` and its slot's bytes are reported apart.
-The 98% rule applies as in boot. A `SAME_AS_BOOT(name, boot_name);` line is boot
+Debris works as in boot (DECISIONS.md D21). A `func_` entry that nothing
+references and that has no `jr`, `j` or branch is replaced by
+`JUNK_ASM(func_XXXXXXXX, "...")` with its retail instructions, in place of its
+INCLUDE_ASM line. The wrappers keep such entries as INCLUDE_ASM until someone
+reaches them. The 98% rule applies as in boot. A `SAME_AS_BOOT(name, boot_name);` line is boot
 code: recover `boot_name` in its boot source file under `code/game/` instead, and
 leave the line as it is. The level link uses boot's compiled function, under the
 same 98% rule, and the split's assembly when it cannot. A level image

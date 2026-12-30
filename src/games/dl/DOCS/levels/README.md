@@ -223,6 +223,9 @@ Of `mp`'s 5,145 functions, 2,601 are `SAME_AS_BOOT` and 2,544 are its own
   `tools/game_asm_parts.py` for the INCLUDE_ASM functions, which `ee-as`
   assembles). Every function, INCLUDE_ASM or C, has its own `.game_<name>`
   section, so write C as in boot: `GAME_SECTION(name)` and `__asm__("name")`.
+  Debris (no reference, no jump or branch; DECISIONS.md D21) becomes
+  `JUNK_ASM(name, "...")` with its retail instructions, as in boot. It is
+  replaced by hand when someone reaches it, not generated.
   `// GAME_EXTRA_FLAGS:` lines work as in boot.
 - **Slots.** No registration is needed. `tools/level_link.py` places each
   function's section at the function's retail address in the image; its slot runs

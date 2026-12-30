@@ -13,9 +13,11 @@ so claim it there, not here.
 
 | Agent | Branch | Claim |
 | --- | --- | --- |
-| Claude | `claude/levels-mp` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`), `config/levels/`, the Makefile level targets, naming, and boot object reuse (task 1) |
-| Claude | `claude/levels-mp` | December 30: multiplayer names (task 3) and the data name check (task 2). Both finished; follow-ups are listed under each task. Image 00 (task 4) is not claimed. |
-| Claude | `master` | December 31: level sources (task 5): `tools/level_sources.py`, the level-source parts of `level_link.py`, `compare_elf.py --allow` and the Makefile. The 126 `mp` wrappers are free to claim per piece. |
+| Claude | `master` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`, `level_sources.py`, `include_asm_inventory.py`), `config/levels/`, `compare_elf.py --allow` and the Makefile level targets. Ask before changing these; report a tool problem here instead. Tasks 1, 2, 3 and 5 are finished; image 00 (task 4) is not claimed. |
+
+Decompiling is open to everyone. The 126 `mp` wrappers are free to claim per piece
+in the table below. Adding names to `names.txt` (`tools/level_names.py record`) is
+fine without a claim.
 
 `mp` links 118 boot objects (task 1), and its other 126 pieces are built from level
 sources in `code/game/levels/mp/` (task 5). Claim a piece in the table below before
