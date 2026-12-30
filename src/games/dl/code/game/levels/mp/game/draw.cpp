@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/draw at 0x004bfdf8 (0x77a0 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -22,31 +24,31 @@ SAME_AS_BOOT(SetPalMode, SetPalMode);
 SAME_AS_BOOT(ResetDrawGlobals, ResetDrawGlobals);
 SAME_AS_BOOT(ResetGsRegisters, ResetGsRegisters);
 SAME_AS_BOOT(func_004C1AD0, ResetGsRegistersPr);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C1B48);
+SHARED(func_004C1B48, func_004C1B48);
 SAME_AS_BOOT(func_004C1BE0, mode_creditsInit);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C1C00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C1D40);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C1F10);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C23A8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C2998);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C29B0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C29F0);
+SHARED(func_004C1C00, func_004C1C00);
+SHARED(func_004C1D40, func_004C1D40);
+SHARED(func_004C1F10, func_004C1F10);
+SHARED(func_004C23A8, func_004C23A8);
+SHARED(func_004C2998, func_004C2998);
+SHARED(func_004C29B0, func_004C29B0);
+SHARED(func_004C29F0, func_004C29F0);
 SAME_AS_BOOT(GetFrustumDef, GetFrustumDef);
 SAME_AS_BOOT(GetScreenFrustumIndex, GetScreenFrustumIndex);
 SAME_AS_BOOT(GetScreenFrustumCoords, GetScreenFrustumCoords);
 SAME_AS_BOOT(GetScreenFrustumScales, GetScreenFrustumScales);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C2F98);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3240);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3A80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3AA8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3AD0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3B60);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3B88);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3C50);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C3C90);
+SHARED(func_004C2F98, func_004C2F98);
+SHARED(func_004C3240, func_004C3240);
+SHARED(func_004C3A80, func_004C3A80);
+SHARED(func_004C3AA8, func_004C3AA8);
+SHARED(func_004C3AD0, func_004C3AD0);
+SHARED(func_004C3B60, func_004C3B60);
+SHARED(func_004C3B88, func_004C3B88);
+SHARED(func_004C3C50, func_004C3C50);
+SHARED(func_004C3C90, func_004C3C90);
 SAME_AS_BOOT(SetupGifPaging, SetupGifPaging);
 SAME_AS_BOOT(DoGifPaging, DoGifPaging);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C4048);
+SHARED(func_004C4048, func_004C4048);
 SAME_AS_BOOT(CalcWorldSpaceUV, CalcWorldSpaceUV);
 SAME_AS_BOOT(func_004C41F8, func_00448F90);
 SAME_AS_BOOT(GetEffectTex, GetEffectTex);
@@ -56,13 +58,13 @@ SAME_AS_BOOT(ConstructEffectTex0, ConstructEffectTex0);
 SAME_AS_BOOT(CleanRegisteredDraws, CleanRegisteredDraws);
 SAME_AS_BOOT(RegisterDrawFunction, RegisterDrawFunction);
 SAME_AS_BOOT(ExecuteDrawFunctions, ExecuteDrawFunctions);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C4750);
+SHARED(func_004C4750, func_004C4750);
 SAME_AS_BOOT(FadeToBlack, FadeToBlack);
 SAME_AS_BOOT(DrawLogoAndStart, DrawLogoAndStart);
 SAME_AS_BOOT(DrawSubtitles, DrawSubtitles);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", DrawLetterBox__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", DrawScreenEffect__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", DrawScreenInsertEffect__FP18ScreenInsertEffect);
+SHARED(DrawLetterBox__Fv, DrawLetterBox__Fv);
+SHARED(DrawScreenEffect__Fv, DrawScreenEffect__Fv);
+SHARED(DrawScreenInsertEffect__FP18ScreenInsertEffect, DrawScreenInsertEffect__FP18ScreenInsertEffect);
 SAME_AS_BOOT(DrawScreenOverlay, DrawScreenOverlay);
 SAME_AS_BOOT(DrawRectOverlay, DrawRectOverlay);
 SAME_AS_BOOT(func_004C5968, func_0044A070);
@@ -72,20 +74,20 @@ SAME_AS_BOOT(func_004C5D00, func_0044A408);
 SAME_AS_BOOT(DrawSpriteFont, DrawSpriteFont);
 SAME_AS_BOOT(DrawSpriteFontGouraud, DrawSpriteFontGouraud);
 SAME_AS_BOOT(DrawSpriteFontWithShadow, DrawSpriteFontWithShadow);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C6348);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C6748);
+SHARED(func_004C6348, func_004C6348);
+SHARED(func_004C6748, func_004C6748);
 SAME_AS_BOOT(DrawScreenGQuad, DrawScreenGQuad);
 SAME_AS_BOOT(DrawScreenGQuad___dupe2, DrawScreenGQuad___dupe2);
 SAME_AS_BOOT(DrawTextShadow, DrawTextShadow);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C6B30);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C6B40);
+SHARED(func_004C6B30, func_004C6B30);
+SHARED(func_004C6B40, func_004C6B40);
 SAME_AS_BOOT(func_004C6DB8, func_00459750);
 SAME_AS_BOOT(FastDrawStripInit, FastDrawStripInit);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C70F8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C7138);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C7148);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C71E8);
+SHARED(func_004C70F8, func_004C70F8);
+SHARED(func_004C7138, func_004C7138);
+SHARED(func_004C7148, func_004C7148);
+SHARED(func_004C71E8, func_004C71E8);
 SAME_AS_BOOT(func_004C73D0, Transition_DrawSky);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C7430);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/draw", func_004C7488);
+SHARED(func_004C7430, func_004C7430);
+SHARED(func_004C7488, func_004C7488);
 SAME_AS_BOOT(Screen_FadeOut, Screen_FadeOut);

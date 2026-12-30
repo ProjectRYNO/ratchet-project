@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/transition at 0x005a7c20 (0x31d0 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -14,8 +16,8 @@ SAME_AS_BOOT(Transition_GetLevelFrom, GetLastFreezeDialogType);
 SAME_AS_BOOT(Transition_LoadSoundBank, Transition_LoadSoundBank);
 SAME_AS_BOOT(Transition_PlaySound_cb, astrmCompleteProc_GetSpu2CoreStatus);
 SAME_AS_BOOT(Transition_PlaySound, Transition_PlaySound);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/transition", func_005A7E70);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/transition", func_005A7ED0);
+SHARED(func_005A7E70, func_005A7E70);
+SHARED(func_005A7ED0, func_005A7ED0);
 SAME_AS_BOOT(Transition_UnloadSounds, Transition_UnloadSounds);
 SAME_AS_BOOT(Transition_LoadWad, Transition_LoadWad);
 SAME_AS_BOOT(Transition_LoadSounds, Transition_LoadSounds);

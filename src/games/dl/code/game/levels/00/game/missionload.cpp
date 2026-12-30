@@ -1,0 +1,22 @@
+// Level image 00, .text piece game/missionload at 0x00696160 (0x8f0 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(UpdateMissionLoad, UpdateMissionLoad);
+SHARED(func_00696418, func_005BAE38);
+SHARED(func_00696438, func_005BAE58);
+SHARED(func_00696490, func_005BAEB0);
+SHARED(func_00696560, func_005BAF80);
+SAME_AS_BOOT(IsMissionLoading, GetGameCompleted);
+SHARED(SwitchMissionContext__Fb, SwitchMissionContext__Fb);
+SHARED(LoadMissionContext__Fb, LoadMissionContext__Fb);
+SAME_AS_BOOT(AbortMissionLoad, AbortMissionLoad);
+SAME_AS_BOOT(EndLoadData_CB, EndLoadData_CB);
+SAME_AS_BOOT(EndLoadSound_CB, EndLoadSound_CB);

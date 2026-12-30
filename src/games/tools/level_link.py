@@ -39,7 +39,10 @@ A level source leaves out the functions that are the same as boot
 (BUILD_DIR/same.txt). Each comes from boot's compiled function when boot has it
 in C and it fits the slot (its symbols renamed per function), otherwise from the
 split's assembly. Boot C under the 98% rule is linked too and listed in
-nonmatching.txt, like level C. Both go into BUILD_DIR/auto/PIECE.o.
+nonmatching.txt, like level C. A SHARED(name, shared_name) line works the same way
+with the shared source's object (build/levels/shared/src/PIECE.o, compiled from
+code/game/levels/shared/PIECE.cpp without its INCLUDE_ASM). Both go into
+BUILD_DIR/auto/PIECE.o.
 
   level_link.py IMAGE BUILD_DIR OBJDUMP OVERLAY [AS ARGS...]
                      write BUILD_DIR/IMAGE_link.ld and BUILD_DIR/link_*.ld
@@ -510,12 +513,46 @@ def main():
 	boot_object = {slot["section"][len(".game_"):]: slot["object"]
 		for entry in slotted.values() for slot in entry.get("slots", [])}
 	ld = objdump.replace("objdump", "ld")
-	borrowed = fallback_count = 0
+	borrowed = shared_borrowed = fallback_count = 0
 	# Why a left-out function used the split's assembly: function -> reason (BUILD_DIR/same_fallback.txt).
 	why = {}
+	# Shared level code (code/game/levels/shared/PIECE.cpp): shared name -> its piece. Each
+	# compiles once, without its INCLUDE_ASM (build/levels/shared/src/PIECE.o holds only C).
+	shared_piece = {}
+	for path in sorted(level_sources.SHARED_DIR.rglob("*.cpp")) if level_sources.SHARED_DIR.is_dir() else []:
+		text = path.read_text()
+		spiece = path.relative_to(level_sources.SHARED_DIR).with_suffix("").as_posix()
+		for n in [m[1] for m in re.finditer(r'^INCLUDE_ASM\("[^"]+", (\w+)\);', text, re.M)] + level_sources.SECTION.findall(text):
+			shared_piece.setdefault(n, spiece)
+	# Shared object -> {section: size}, read once. C without GAME_SECTION would never be linked.
+	shared_sections = {}
+	for spiece in sorted(set(shared_piece.values())):
+		source = Path("build/levels/shared/src") / f"{spiece}.o"
+		shared_sections[source] = object_sections(source, objdump) if source.exists() else {}
+		if shared_sections[source].get(".text", 0):
+			raise SystemExit(f"{image}: {source} has code in .text; each shared function needs"
+				f" GAME_SECTION(name) (code/game/levels/shared/{spiece}.cpp)")
 
-	def borrow(piece, func, twin, start, end):
-		"""Boot's compiled section for twin, made into an object for func at start, or None.
+	def borrow_boot(piece, func, twin, start, end):
+		"""Boot's compiled function twin for func (a SAME_AS_BOOT line), or None."""
+		if twin not in compiled or twin not in boot_object:
+			why[func] = f"{twin} is INCLUDE_ASM in boot"
+			return None
+		return borrow(func, twin, OBJECTS / f"{boot_object[twin]}.o", start, end, "boot")
+
+	def borrow_shared(piece, func, twin, start, end):
+		"""The shared source's compiled function twin for func (a SHARED line), or None."""
+		if twin not in shared_piece:
+			why[func] = f"{twin} is in no shared source (code/game/levels/shared/)"
+			return None
+		source = Path("build/levels/shared/src") / f"{shared_piece[twin]}.o"
+		if f".game_{twin}" not in shared_sections[source]:
+			why[func] = f"{twin} is INCLUDE_ASM in the shared source"
+			return None
+		return borrow(func, twin, source, start, end, "shared")
+
+	def borrow(func, twin, source, start, end, kind):
+		"""The compiled section for twin in source, made into an object for func at start, or None.
 
 		Used when it fits the slot. A function that is not byte-exact must meet D29
 		(at least 98% of its words, exact up to 0x100 bytes), have no jump table, and each symbol it references needs an
@@ -525,15 +562,12 @@ def main():
 		def no(reason):
 			why[func] = f"{twin} {reason}"
 			return None
-		if twin not in compiled or twin not in boot_object:
-			return no("is INCLUDE_ASM in boot")
-		source = OBJECTS / f"{boot_object[twin]}.o"
 		if not source.exists():
-			return no(f"has no boot object ({source})")
+			return no(f"has no {kind} object ({source})")
 		have = object_sections(source, objdump)
 		section = f".game_{twin}"
 		if section not in have:
-			return no("has no section in its boot object")
+			return no(f"has no section in its {kind} object")
 		tables = [t for t in have if re.fullmatch(re.escape(section) + r"\.rodata(\.\d+)?", t)]
 		out = build / "auto" / "fn" / f"{func}.o"
 		out.parent.mkdir(parents=True, exist_ok=True)
@@ -541,7 +575,7 @@ def main():
 		try:
 			extract(source, {section: mine, **{t: mine + t[len(section):] for t in tables}}, out)
 		except ValueError as error:
-			return no(f"cannot be taken out of its boot object: {error}")
+			return no(f"cannot be taken out of its {kind} object: {error}")
 		obj = Relocatable(out)
 		if len(obj.bytes.get(mine, b"")) > end - start:
 			return no("is larger than the slot")
@@ -571,7 +605,7 @@ def main():
 			base = next(iter(values.pop(table, {None})))
 			if base is None or table_mismatches(obj, table, base, {mine: start}, retail):
 				return no("has a jump table that differs")
-		prefix = f"boot.{func}."
+		prefix = f"{kind}.{func}."
 		# Everything it defines, and every name the image does not have at the same address
 		# (boot placeholders, boot-only names, offsets from a named variable): those get
 		# this function's own value, so two borrowed functions cannot disagree.
@@ -608,19 +642,26 @@ def main():
 		slots = [(f, vram, funcs[i + 1][1] if i + 1 < len(funcs) else address + size)
 			for i, (f, vram, _) in enumerate(funcs)]
 		left = [(f, start, end) for f, start, end in slots if f".game_{f}" not in own]
-		missing = [f for f, _, _ in left if (name, f) not in twins]
+		# SHARED(name, shared_name) lines of this source.
+		shares = dict(level_sources.SHARE.findall((level_sources.SOURCES / image / f"{name}.cpp").read_text()))
+		missing = [f for f, _, _ in left if (name, f) not in twins and f not in shares]
 		if missing:
 			raise SystemExit(f"{image}: {obj} has no code for {', '.join(missing[:5])}"
 				f"{' and more' if len(missing) > 5 else ''}; each function needs INCLUDE_ASM or C")
-		# Left-out functions: boot's compiled function where it can be linked, else the split's assembly.
+		# Left-out functions: the compiled boot or shared function where it can be linked, else
+		# the split's assembly. A SHARED line wins over the boot test.
 		parts, fallback = [], []
 		for f, start, end in left:
-			part = borrow(name, f, twins[(name, f)], start, end)
+			if f in shares:
+				part = borrow_shared(name, f, shares[f], start, end)
+				shared_borrowed += bool(part)
+			else:
+				part = borrow_boot(name, f, twins[(name, f)], start, end)
+				borrowed += bool(part)
 			if part:
 				parts.append(part)
 			else:
 				fallback.append(f)
-		borrowed += len(parts)
 		fallback_count += len(fallback)
 		auto.parent.mkdir(parents=True, exist_ok=True)
 		folder = level_sources.asm_folder(image, build, name)
@@ -698,11 +739,11 @@ def main():
 			raise SystemExit(f"{image}: {piece_asm} not found in {image}.ld")
 		script = script.replace(text, "\n".join(lines))
 		script = script.replace(f"{piece_asm}(", f"{obj}(")
-	(build / "same_fallback.txt").write_text("# function boot-function reason: same as boot, linked from the split's assembly\n"
+	(build / "same_fallback.txt").write_text("# function boot-or-shared-function reason: SAME_AS_BOOT or SHARED, linked from the split's assembly\n"
 		+ "".join(f"{f} {r}\n" for f, r in sorted(why.items())), newline="\n")
-	if borrowed or fallback_count:
-		print(f"{image}: functions left out of level sources as the same as boot: {borrowed} linked from "
-			f"boot's compiled code, {fallback_count} from the split's assembly")
+	if borrowed or shared_borrowed or fallback_count:
+		print(f"{image}: SAME_AS_BOOT and SHARED functions: {borrowed} linked from boot's compiled code, "
+			f"{shared_borrowed} from the shared sources, {fallback_count} from the split's assembly")
 	(build / "nonmatching.txt").write_text(
 		"# start end differing-words function piece: level-source functions linked but not byte-exact\n"
 		+ "".join(f"{line}\n" for line in nonmatching), newline="\n")

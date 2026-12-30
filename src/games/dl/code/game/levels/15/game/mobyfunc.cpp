@@ -1,0 +1,70 @@
+// Level image 15, .text piece game/mobyfunc at 0x00555e80 (0x2988 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(CreateMoby, CreateMoby);
+SAME_AS_BOOT(InitMobyInstance, InitMobyInstance);
+SAME_AS_BOOT(DeleteMoby, DeleteMoby);
+SAME_AS_BOOT(SetupMobyVars, SetupMobyVars);
+SAME_AS_BOOT(MobyPlayDesiredSound, MobyPlayDesiredSound);
+SAME_AS_BOOT(MobyMayaFrame, MobyMayaFrame);
+SAME_AS_BOOT(SetMobyCollPill, SetMobyCollPill);
+SAME_AS_BOOT(GetMobyBangleStats, GetMobyBangleStats);
+SAME_AS_BOOT(GetMobyBangleVolume, GetMobyBangleVolume);
+SAME_AS_BOOT(MobyCornExists, MobyCornExists);
+SAME_AS_BOOT(GetMobyCornVerts, GetMobyCornVerts);
+SAME_AS_BOOT(GetMobyShadowVolumes, GetMobyShadowVolumes);
+SAME_AS_BOOT(GetMobyShadowVolumesAndJoints, GetMobyShadowVolumesAndJoints);
+SAME_AS_BOOT(AttachManipulator, AttachManipulator);
+SAME_AS_BOOT(DetachManipulator, DetachManipulator);
+SAME_AS_BOOT(GetMobyJointMatrix, GetMobyJointMatrix);
+SHARED(GetMobyJointMatrixMoby__FP12MobyInstanceiR4mtx4, GetMobyJointMatrixMoby__FP12MobyInstanceiR4mtx4);
+SAME_AS_BOOT(GetMobyJointWorld, GetMobyJointWorld);
+SHARED(GetMobyJointMoby__FP12MobyInstanceiR4vec4, GetMobyJointMoby__FP12MobyInstanceiR4vec4);
+SAME_AS_BOOT(GetMobyJointLocs, GetMobyJointLocs);
+SAME_AS_BOOT(func_005570F0, func_0044DD98);
+SAME_AS_BOOT(DmaMobyTextures, DmaMobyTextures);
+SAME_AS_BOOT(PatchMobyGifs, PatchMobyGifs);
+SHARED(UpdateMobyShadowVecs__Fv, UpdateMobyShadowVecs__Fv);
+SAME_AS_BOOT(ProcessMobyShadows, ProcessMobyShadows);
+SAME_AS_BOOT(ProcessMobyTeamTexs, ProcessMobyTeamTexs);
+SAME_AS_BOOT(ProcessMobyAnimData, ProcessMobyAnimData);
+SAME_AS_BOOT(InitMobyClassDists, InitMobyClassDists);
+SAME_AS_BOOT(StashMobyClassDists, StashMobyClassDists);
+SAME_AS_BOOT(RestoreMobyClassDists, RestoreMobyClassDists);
+SAME_AS_BOOT(DrawMobysSetup, DrawMobysSetup);
+SAME_AS_BOOT(DrawMobyList, DrawMobyList);
+SAME_AS_BOOT(DrawMobysCleanup, DrawMobysCleanup);
+SAME_AS_BOOT(DrawMobys, DrawMobys);
+SAME_AS_BOOT(MobyGetInterface, MobyGetInterface);
+SAME_AS_BOOT(MobyGetInterface___dupe2, MobyGetInterface___dupe2);
+SHARED(func_00557B70, func_004F8EF0);
+SHARED(func_00557BC0, func_004F8F40);
+SHARED(func_00557CF0, func_004F9070);
+SHARED(func_00557CF8, func_004F9078);
+SAME_AS_BOOT(MobyDynamicGroup_RemoveMoby, MobyDynamicGroup_RemoveMoby);
+SAME_AS_BOOT(func_00557ED8, func_0046D588);
+SAME_AS_BOOT(MobyDynamicGroup_IsDynamicGroup, MobyDynamicGroup_IsDynamicGroup);
+SHARED(MobySpawnPool_Init__Fv, MobySpawnPool_Init__Fv);
+SHARED(MobySpawnPool_Add__FP12MobyInstance, MobySpawnPool_Add__FP12MobyInstance);
+SHARED(MobySpawnPool_Grab__Fi, MobySpawnPool_Grab__Fi);
+SHARED(MobySpawnPool_Count__Fi, MobySpawnPool_Count__Fi);
+SAME_AS_BOOT(CollSphereFail, InitForCheats);
+SAME_AS_BOOT(CountMobyGridUsage, CountMobyGridUsage);
+SAME_AS_BOOT(ValidateMobyGrids, ValidateMobyGrids);
+SHARED(setVisibility_Default__FP12MobyInstancei, setVisibility_Default__FP12MobyInstancei);
+SAME_AS_BOOT(Moby2dReset, Moby2dReset);
+SAME_AS_BOOT(Moby2dSetWindow, Moby2dSetWindow);
+SAME_AS_BOOT(Moby2dCreate, Moby2dCreate);
+SAME_AS_BOOT(Moby2dDelete, Moby2dDelete);
+SAME_AS_BOOT(Moby2dGetPtr, Moby2dGetPtr);
+SAME_AS_BOOT(Moby2dDraw, Moby2dDraw);
+SAME_AS_BOOT(SetMobyLightDefault, SetMobyLightDefault);
+SHARED(func_00558708, func_004F9A30);

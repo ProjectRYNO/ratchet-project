@@ -1,0 +1,94 @@
+// Level image 11, .text piece game/loaders at 0x00520838 (0x9940 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(IsSceneLevel, GetCurrentFrameRate);
+SHARED(ParseHeightmap__FPi, ParseHeightmap__FPi);
+SAME_AS_BOOT(func_00520898, func_00461438);
+SAME_AS_BOOT(SwizzleTextureInPlace, SwizzleTextureInPlace);
+SAME_AS_BOOT(ParseParticleTexs, ParseParticleTexs);
+SAME_AS_BOOT(ParseEffectTexs, ParseEffectTexs);
+SAME_AS_BOOT(ParseSky, ParseSky);
+SAME_AS_BOOT(LoadArmor, LoadArmor);
+SAME_AS_BOOT(RemapArmor, RemapArmor);
+SAME_AS_BOOT(SwitchArmor, SwitchArmor);
+SAME_AS_BOOT(SwitchArmor2, SwitchArmor2);
+SAME_AS_BOOT(SwitchMobyToCoOpArmor, SwitchMobyToCoOpArmor);
+SAME_AS_BOOT(AttachPaintJobTextures, AttachPaintJobTextures);
+SAME_AS_BOOT(LoadBotTextures, LoadBotTextures);
+SAME_AS_BOOT(LoadLandStalkerTextures, LoadBotTextures);
+SAME_AS_BOOT(LoadDropshipTextures, LoadBotTextures);
+SAME_AS_BOOT(LoadHudBanks, LoadHudBanks);
+SAME_AS_BOOT(LoadCompressedHudBank, LoadCompressedHudBank);
+SAME_AS_BOOT(SetUpVisGif, SetUpVisGif);
+SAME_AS_BOOT(SetUpVisGifViewer, SetUpVisGifViewer);
+SAME_AS_BOOT(ParsePermGsRam, ParsePermGsRam);
+SAME_AS_BOOT(ParseMobyGifs, ParseMobyGifs);
+SAME_AS_BOOT(ParseMobyClass, ParseMobyClass);
+SAME_AS_BOOT(ParseMoby, ParseMoby);
+SHARED(ParseTie__FPcPsT0i, ParseTie__FPcPsT0i);
+SHARED(ParseShrub__FPcPsT0T1i, ParseShrub__FPcPsT0T1i);
+SAME_AS_BOOT(ParseTfrag, ParseTfrag);
+SHARED(ParseColl__FPc, ParseColl__FPc);
+SHARED(PrintMobyMemory__FPiiT0, PrintMobyMemory__FPiiT0);
+SAME_AS_BOOT(func_00523608, InitForCheats);
+SAME_AS_BOOT(LoadFrontData, LoadFrontData);
+SHARED(SetChunkTfragOcclusion__Fv, SetChunkTfragOcclusion__Fv);
+SHARED(ChunkSideOfPlane__FR4vec4, ChunkSideOfPlane__FR4vec4);
+SHARED(ActivateChunkObjects__Fi, ActivateChunkObjects__Fi);
+SHARED(LoadLevelChunk__Fii, LoadLevelChunk__Fii);
+SAME_AS_BOOT(LoadLevelData, LoadLevelData);
+SHARED(func_00524048, func_004EA110);
+SHARED(func_00524060, func_004EA128);
+SAME_AS_BOOT(LoadNpcMobys, LoadNpcMobys);
+SAME_AS_BOOT(ParseNpcMobys, ParseNpcMobys);
+SAME_AS_BOOT(UnloadNpcMobys, UnloadNpcMobys);
+SAME_AS_BOOT(LoadNpcSubtitles, LoadNpcSubtitles);
+SAME_AS_BOOT(PreLoadNpcChunk, PreLoadNpcChunk);
+SAME_AS_BOOT(ParseNpcChunk, ParseNpcChunk);
+SAME_AS_BOOT(ParseSpaceSceneChunk, ParseSpaceSceneChunk);
+SHARED(func_00525CD0, func_004EBD98);
+SAME_AS_BOOT(PushMobyStack, PushMobyStack);
+SAME_AS_BOOT(PopMobyStack, PopMobyStack);
+SAME_AS_BOOT(QueuePifLoad, QueuePifLoad);
+SAME_AS_BOOT(ResetLevelData, ResetLevelData);
+SHARED(func_00526758, func_004EC820);
+SHARED(func_00526AE8, func_004ECBB0);
+SHARED(func_00526BB8, func_004ECC80);
+SHARED(func_00526CD0, func_004ECD98);
+SHARED(func_00526DD0, func_004ECE98);
+SHARED(func_00526DD8, func_004ECEA0);
+SHARED(func_00526EA8, func_004ECF70);
+SHARED(func_005271E0, func_004ED2A8);
+SHARED(func_00527328, func_004ED3F0);
+SHARED(func_00527400, func_004ED4C8);
+SHARED(func_005274E8, func_004ED5B0);
+SHARED(func_005275D8, func_004ED6A0);
+SHARED(func_00527640, func_004ED708);
+SHARED(func_00527698, func_004ED760);
+SHARED(func_00527800, func_004ED8C8);
+SHARED(func_005278D8, func_004ED9A0);
+SHARED(func_005279A0, func_004EDA68);
+SHARED(func_00527AF0, func_004EDBB8);
+INCLUDE_ASM("build/levels/11/asm/nonmatchings/game/loaders", func_00527BD0);
+INCLUDE_ASM("build/levels/11/asm/nonmatchings/game/loaders", func_00527C98);
+INCLUDE_ASM("build/levels/11/asm/nonmatchings/game/loaders", func_00527D60);
+SAME_AS_BOOT(func_00527E28, InitForCheats);
+SHARED(func_00527E30, func_004EDEF8);
+SHARED(func_00527E98, func_004EDF60);
+SHARED(func_00527F00, func_004EDFC8);
+SHARED(func_00528148, func_004EE210);
+SHARED(func_00528170, func_004EE238);
+SHARED(func_00528498, func_004EE560);
+SHARED(func_00528830, func_004EE8F8);
+SHARED(func_00529E10, func_004EFED8);
+SHARED(func_00529FA0, func_004F0068);
+SHARED(func_0052A130, func_004F01F8);
+SAME_AS_BOOT(func_0052A170, InitForCheats);

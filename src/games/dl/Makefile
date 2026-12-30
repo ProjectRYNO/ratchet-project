@@ -300,6 +300,10 @@ LEVEL_REUSE = $(shell [ -f $(LEVEL_CONFIG)/reuse.txt ] && sed -e 's/\#.*//' $(LE
 LEVEL_SRC_DIR = code/game/levels/$(LEVEL)
 LEVEL_SOURCES = $(shell [ -d $(LEVEL_SRC_DIR) ] && cd $(LEVEL_SRC_DIR) && $(FIND) . -name '*.cpp' | sed -e 's|^\./||' -e 's|\.cpp$$||')
 LEVEL_SRC_OBJS = $(LEVEL_SOURCES:%=$(LEVEL_BUILD)/src/%.o)
+# Code two or more level images share (code/game/levels/shared/<piece>.cpp, SHARED lines).
+LEVEL_SHARED_DIR = code/game/levels/shared
+LEVEL_SHARED = $(shell [ -d $(LEVEL_SHARED_DIR) ] && cd $(LEVEL_SHARED_DIR) && $(FIND) . -name '*.cpp' | sed -e 's|^\./||' -e 's|\.cpp$$||')
+LEVEL_SHARED_OBJS = $(LEVEL_SHARED:%=build/levels/shared/src/%.o)
 ifneq ($(strip $(LEVEL_REUSE) $(LEVEL_SOURCES)),)
 LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL)_link.ld
 LEVEL_SYMBOLS = $(foreach k,replaced inferred text data resident,-T $(LEVEL_BUILD)/link_$(k).ld)
@@ -326,11 +330,11 @@ level-split: level-config
 	$(PYTHON) $(TOOLS)/split_dl.py $(LEVEL_CONFIG)/overlay.yaml
 	$(PYTHON) $(TOOLS)/level_sources.py asm $(LEVEL) $(LEVEL_BUILD) $(LEVEL_OVERLAY) $(LEVEL_SRC_AS)
 
-# Write INCLUDE_ASM wrappers in code/game/levels/$(LEVEL)/ for every piece that is not
-# unchanged from boot (or only PIECES="game/camera ..."), after level-split; never overwrites.
-# Run level-split again afterwards so the new sources get their per-function assembly.
+# Write or update the level sources of every image (code/game/levels/<image>/) and the shared
+# sources (code/game/levels/shared/), after level-split of every image; C is never touched.
+# Run level-split again afterwards for images with new sources, so they get their assembly.
 level-sources:
-	$(PYTHON) $(TOOLS)/level_sources.py init $(LEVEL) $(LEVEL_BUILD) $(ASSETS) $(PIECES)
+	$(PYTHON) $(TOOLS)/level_sources.py init $(ASSETS)
 
 level: $(LEVEL_TARGET)
 
@@ -513,8 +517,8 @@ $(OBJ_DIR)/game/boot_loader.o: code/game/boot.h
 GAME_SN_SOURCE = $(filter code/game/%.cpp code/game/%.c,$^)
 $(GAME_SN_OBJS): $(OBJ_DIR)/game/%.o: code/game/%.cpp
 $(GAME_SN_C_OBJS): $(OBJ_DIR)/game/%.o: code/game/%.c
-# Compiles one game object (GAME_SN_SOURCE) to $@; shared by boot and level sources.
-define GAME_SN_RECIPE
+# Compiles the C/C++ of one game object (GAME_SN_SOURCE) to $(@:.o=.cpp.o).
+define GAME_SN_COMPILE
 @$(MKDIR) -p $(dir $@)
 $(EESN136) -x $(if $(filter %.c,$(GAME_SN_SOURCE)),c,c++) -S $(GAME_COMPILE_FLAGS) $(filter-out @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))) $(INCLUDE) -Icode/game $(GAME_SN_SOURCE) -o $(@:.o=.s)
 $(if $(findstring @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))),$(PYTHON) $(TOOLS)/stack_args.py $(@:.o=.s) $(@:.o=.s),)
@@ -522,6 +526,11 @@ $(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
 $(PYTHON) $(TOOLS)/sound_loop_compat.py --likely $(@:.o=.s) $(@:.o=.compat.s)
 $(EEAS_SNAS136) -G8 -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
 $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
+endef
+# Compiles one game object (GAME_SN_SOURCE) to $@ with its INCLUDE_ASM functions; shared by
+# boot and level sources.
+define GAME_SN_RECIPE
+$(GAME_SN_COMPILE)
 $(PYTHON) $(TOOLS)/game_asm_parts.py $(GAME_SN_SOURCE) $(@:.o=.asm.s) $(@:.o=.s)
 $(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s) -o $(@:.o=.asm.o)
 $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
@@ -531,8 +540,16 @@ GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.p
 $(GAME_SN_OBJS) $(GAME_SN_C_OBJS): $(GAME_SN_DEPS)
 	$(GAME_SN_RECIPE)
 ifneq ($(strip $(LEVEL_SOURCES)),)
-# Level sources take functions that are the same as boot from boot's compiled objects.
-$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(GAME_SN_OBJS) $(GAME_SN_C_OBJS) $(LEVEL_BUILD)/same.txt
+# Level sources take SAME_AS_BOOT functions from boot's compiled objects and SHARED ones
+# from the shared sources' objects.
+$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(GAME_SN_OBJS) $(GAME_SN_C_OBJS) $(LEVEL_BUILD)/same.txt $(LEVEL_SHARED_OBJS)
+endif
+# A shared level source compiles once, for every image, and holds only its C: each image
+# links its own split assembly for the functions still INCLUDE_ASM there.
+ifneq ($(strip $(LEVEL_SHARED)),)
+$(LEVEL_SHARED_OBJS): build/levels/shared/src/%.o: $(LEVEL_SHARED_DIR)/%.cpp $(GAME_SN_DEPS) code/include/level_source.h
+	$(GAME_SN_COMPILE)
+	cp $(@:.o=.cpp.o) $@
 endif
 
 $(OBJ_DIR)/%.o: code/%.cpp

@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/mobyfunc at 0x004f7200 (0x2930 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -23,14 +25,14 @@ SAME_AS_BOOT(GetMobyShadowVolumesAndJoints, GetMobyShadowVolumesAndJoints);
 SAME_AS_BOOT(AttachManipulator, AttachManipulator);
 SAME_AS_BOOT(DetachManipulator, DetachManipulator);
 SAME_AS_BOOT(GetMobyJointMatrix, GetMobyJointMatrix);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", GetMobyJointMatrixMoby__FP12MobyInstanceiR4mtx4);
+SHARED(GetMobyJointMatrixMoby__FP12MobyInstanceiR4mtx4, GetMobyJointMatrixMoby__FP12MobyInstanceiR4mtx4);
 SAME_AS_BOOT(GetMobyJointWorld, GetMobyJointWorld);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", GetMobyJointMoby__FP12MobyInstanceiR4vec4);
+SHARED(GetMobyJointMoby__FP12MobyInstanceiR4vec4, GetMobyJointMoby__FP12MobyInstanceiR4vec4);
 SAME_AS_BOOT(GetMobyJointLocs, GetMobyJointLocs);
 SAME_AS_BOOT(func_004F8470, func_0044DD98);
 SAME_AS_BOOT(DmaMobyTextures, DmaMobyTextures);
 SAME_AS_BOOT(PatchMobyGifs, PatchMobyGifs);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", UpdateMobyShadowVecs__Fv);
+SHARED(UpdateMobyShadowVecs__Fv, UpdateMobyShadowVecs__Fv);
 SAME_AS_BOOT(ProcessMobyShadows, ProcessMobyShadows);
 SAME_AS_BOOT(ProcessMobyTeamTexs, ProcessMobyTeamTexs);
 SAME_AS_BOOT(ProcessMobyAnimData, ProcessMobyAnimData);
@@ -43,16 +45,16 @@ SAME_AS_BOOT(DrawMobysCleanup, DrawMobysCleanup);
 SAME_AS_BOOT(DrawMobys, DrawMobys);
 SAME_AS_BOOT(MobyGetInterface, MobyGetInterface);
 SAME_AS_BOOT(MobyGetInterface___dupe2, MobyGetInterface___dupe2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", func_004F8EF0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", func_004F8F40);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", func_004F9070);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", func_004F9078);
+SHARED(func_004F8EF0, func_004F8EF0);
+SHARED(func_004F8F40, func_004F8F40);
+SHARED(func_004F9070, func_004F9070);
+SHARED(func_004F9078, func_004F9078);
 SAME_AS_BOOT(MobyDynamicGroup_RemoveMoby, MobyDynamicGroup_RemoveMoby);
 SAME_AS_BOOT(func_004F9258, func_0046D588);
 SAME_AS_BOOT(MobyDynamicGroup_IsDynamicGroup, MobyDynamicGroup_IsDynamicGroup);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", MobySpawnPool_Init__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", MobySpawnPool_Add__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", MobySpawnPool_Grab__Fi);
+SHARED(MobySpawnPool_Init__Fv, MobySpawnPool_Init__Fv);
+SHARED(MobySpawnPool_Add__FP12MobyInstance, MobySpawnPool_Add__FP12MobyInstance);
+SHARED(MobySpawnPool_Grab__Fi, MobySpawnPool_Grab__Fi);
 SAME_AS_BOOT(CollSphereFail, InitForCheats);
 SAME_AS_BOOT(CountMobyGridUsage, CountMobyGridUsage);
 SAME_AS_BOOT(ValidateMobyGrids, ValidateMobyGrids);
@@ -64,4 +66,4 @@ SAME_AS_BOOT(Moby2dDelete, Moby2dDelete);
 SAME_AS_BOOT(Moby2dGetPtr, Moby2dGetPtr);
 SAME_AS_BOOT(Moby2dDraw, Moby2dDraw);
 SAME_AS_BOOT(SetMobyLightDefault, SetMobyLightDefault);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", func_004F9A30);
+SHARED(func_004F9A30, func_004F9A30);

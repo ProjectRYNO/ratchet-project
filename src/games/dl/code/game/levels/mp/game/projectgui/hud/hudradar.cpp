@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/projectgui/hud/hudradar at 0x00553948 (0x3d10 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -11,8 +13,8 @@ SAME_AS_BOOT(GetHudRadarState, GetMenuSkinScreenState);
 SAME_AS_BOOT(InitCommon, InitForCheats);
 SAME_AS_BOOT(DeinitCommon, DeinitCommon);
 SAME_AS_BOOT(UpdateCommon, UpdateCommon);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/projectgui/hud/hudradar", HudRadar_FindSlot__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/projectgui/hud/hudradar", HudRadar_RegisterBlip__FP12MobyInstanceii);
+SHARED(HudRadar_FindSlot__FP12MobyInstance, HudRadar_FindSlot__FP12MobyInstance);
+SHARED(HudRadar_RegisterBlip__FP12MobyInstanceii, HudRadar_RegisterBlip__FP12MobyInstanceii);
 SAME_AS_BOOT(HudRadar_GetBlipColor, HudRadar_GetBlipColor);
 SAME_AS_BOOT(GetRadarHudState, GetMenuState);
 SAME_AS_BOOT(Init___dupe7, Init___dupe7);

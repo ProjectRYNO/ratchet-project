@@ -1,0 +1,58 @@
+// Level image 14, .text piece game/FXUtil at 0x00513d88 (0x61f0 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(DrawAlphaMaskPoly, DrawAlphaMaskPoly);
+SAME_AS_BOOT(DrawPinchDistort, DrawPinchDistort);
+SAME_AS_BOOT(FXU_SetupRingStripVerts, FXU_SetupRingStripVerts);
+SAME_AS_BOOT(DrawLayeredRing, DrawLayeredRing);
+SAME_AS_BOOT(AttachPointToJoint, AttachPointToJoint);
+SAME_AS_BOOT(CubicLine_Init, CubicLine_Init);
+SAME_AS_BOOT(CubicLine_Update, CubicLine_Update);
+SHARED(FXU_CubicLineInterpSegment__FR4vec4N40f, FXU_CubicLineInterpSegment__FR4vec4N40f);
+SAME_AS_BOOT(FXU_BuildCubicLineGeometry, FXU_BuildCubicLineGeometry);
+SAME_AS_BOOT(CubicLine_Draw, CubicLine_Draw);
+SAME_AS_BOOT(CubicLineSet_Init, CubicLineSet_Init);
+SAME_AS_BOOT(CubicLineSet_SetEndPointPos, CubicLineSet_SetEndPointPos);
+SHARED(func_005162B8, func_004D2528);
+SAME_AS_BOOT(CubicLineSet_SetStyle, CubicLineSet_SetStyle);
+SAME_AS_BOOT(CubicLineSet_Update, CubicLineSet_Update);
+SAME_AS_BOOT(CubicLineSet_Draw, CubicLineSet_Draw);
+SHARED(func_005166B0, func_004D2920);
+SHARED(func_00516720, func_004D2990);
+SHARED(func_00516768, func_004D29D8);
+SAME_AS_BOOT(CubicLineSet_InitAsLightning, CubicLineSet_InitAsLightning);
+SHARED(func_005169D0, func_004D2C40);
+SAME_AS_BOOT(func_00516A38, Contrail_Init);
+SHARED(func_00516AF0, func_004D2D60);
+SHARED(func_00517548, func_004D37B8);
+SHARED(func_005175F8, func_004D3868);
+SHARED(func_00517878, func_004D3AE8);
+SHARED(func_005178F8, func_004D3B68);
+SHARED(func_00517938, func_004D3BA8);
+SHARED(func_005179A8, func_004D3C18);
+SHARED(func_005180F0, func_004D4360);
+SHARED(func_005181C0, func_004D4430);
+SAME_AS_BOOT(IsDrawOK, IsDrawOK);
+SHARED(func_00518280, func_004D44F0);
+SHARED(func_00518648, func_004D48B8);
+SHARED(func_005187A8, func_004D4A18);
+SHARED(func_005187B8, func_004D4A28);
+INCLUDE_ASM("build/levels/14/asm/nonmatchings/game/FXUtil", func_005187F8);
+SHARED(func_00518808, func_004D4A78);
+SHARED(func_00518BB0, func_004D4E20);
+SHARED(func_00518D20, func_01_0055B180);
+SHARED(func_00518D50, func_01_0055B1B0);
+SHARED(func_00518D60, func_004D5370);
+SHARED(func_00518E08, func_01_0055B268);
+SHARED(func_00518E30, func_01_0055B290);
+SHARED(func_00518FC0, func_004D55E8);
+SHARED(func_00519498, func_004D5AC0);
+SHARED(func_00519CA8, func_01_0055C108);

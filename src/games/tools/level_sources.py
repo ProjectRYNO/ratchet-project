@@ -8,9 +8,14 @@ game/camera or unknown/0061c190). The file is compiled like a boot game object
 has its own .game_NAME section. tools/level_link.py places each section at the
 function's retail address in the image.
 
-  level_sources.py init IMAGE BUILD_DIR ASSETS [PIECE...]
-      Write the wrapper for each piece (default: every piece that is not
-      unchanged from boot). Existing files are never overwritten.
+  level_sources.py init ASSETS
+      For every level image (each must be split), write or update the wrapper of
+      each piece that is not unchanged from boot, and the shared sources. A
+      function the same as boot is SAME_AS_BOOT(name, boot_name). One that two or
+      more images have (the same masked words, once in each) is
+      SHARED(name, shared_name) and is listed in code/game/levels/shared/PIECE.cpp,
+      PIECE being the first image's piece (mp, then 00, 01, ...). Every other
+      function is the image's own INCLUDE_ASM. C is never overwritten.
   level_sources.py asm IMAGE BUILD_DIR OVERLAY AS [AS ARGS...]
       After a split, write BUILD_DIR/asm/nonmatchings/PIECE/NAME.s for every piece
       that has a source. Each function is assembled the way game_asm_parts.py
@@ -40,7 +45,8 @@ GLABEL = re.compile(r"^\s*glabel\s+(\S+)")
 ENDLABEL = re.compile(r"^\s*endlabel\s+(\S+)")
 NONMATCHING = re.compile(r"^\s*nonmatching\s+(\S+?),")
 SIZE = re.compile(r"^\s*nonmatching\s+\S+?,\s*(0x[0-9A-Fa-f]+)")
-ERROR = re.compile(r"^(.+?):(\d+): Error:")
+# ee-as reports some words it cannot build (ldc1 on the R5900) as an internal error.
+ERROR = re.compile(r"^(.+?):(\d+): (?:Error:|Internal error)")
 R_MIPS_HI16 = 5
 
 
@@ -81,7 +87,14 @@ def functions(path):
 			vram = next((int(w[2], 16) for w in words if w), None)
 			if vram is None:
 				raise SystemExit(f"{path}: {current[0]} has no instructions")
-			out.append((current[0], vram, body))
+			name = current[0]
+			# A function that a branch from elsewhere reaches is named after splat's local label
+			# (00 0x570a5c, from the DNAS code); C needs a placeholder name.
+			if name.startswith(".L"):
+				name = f"func_{vram:08X}"
+				local = re.compile(re.escape(current[0]) + r"\b")
+				body = [local.sub(name, l) for l in body]
+			out.append((name, vram, body))
 			current, start = None, None
 			continue
 		m = COMMENT.match(line)
@@ -118,7 +131,8 @@ def write_asm(image, build, overlay, assembler):
 		same_lines += [f"{piece} {name} {same[name]}\n" for name, _, _ in funcs if name in same]
 		text = (SOURCES / image / f"{piece}.cpp").read_text()
 		marked = dict(MARK.findall(text))
-		covered = set(re.findall(r'^INCLUDE_ASM\("[^"]+", (\w+)\);', text, re.M)) | set(SECTION.findall(text)) | set(marked)
+		covered = (set(re.findall(r'^INCLUDE_ASM\("[^"]+", (\w+)\);', text, re.M)) | set(SECTION.findall(text))
+			| set(marked) | set(dict(SHARE.findall(text))))
 		names = {f[0] for f in funcs}
 		missing = names - covered
 		extra = covered - names
@@ -128,7 +142,7 @@ def write_asm(image, build, overlay, assembler):
 		if missing or extra or wrong or unmarked:
 			print(f"{image}: code/game/levels/{image}/{piece}.cpp is out of date ({len(missing)} missing, "
 				f"{len(extra)} extra, {len(wrong)} wrong SAME_AS_BOOT, {len(unmarked)} same as boot but INCLUDE_ASM); "
-				f"run make level-sources LEVEL={image}")
+				"run make level-sources (after level-split of every image)")
 		files = {}
 		# Line index -> vram, so a word that assembles wrongly can find its line.
 		where = {}
@@ -140,7 +154,10 @@ def write_asm(image, build, overlay, assembler):
 		original = {name: [COMMENT.match(l) for l in lines] for name, (_, lines) in files.items()}
 		check = folder.parent / (folder.name + ".check.s")
 		obj = folder.parent / (folder.name + ".check.o")
-		for _ in range(8):
+		# A round that fails to assemble always turns a line into .byte, so only the rounds that
+		# compare with retail count (ee-as stops at its first internal error, one word a round).
+		rounds = 0
+		while True:
 			for name, (_, lines) in files.items():
 				(folder / f"{name}.s").write_text("".join(lines), newline="\n")
 			# The same file game_asm_parts.py writes for the object.
@@ -189,8 +206,9 @@ def write_asm(image, build, overlay, assembler):
 			if not changed:
 				break
 			fixed += changed
-		else:
-			raise SystemExit(f"{image}: {piece} still differs from retail after 8 rounds")
+			rounds += 1
+			if rounds == 8:
+				raise SystemExit(f"{image}: {piece} still differs from retail after 8 rounds")
 		check.unlink()
 		obj.unlink()
 		total += len(files)
@@ -256,40 +274,169 @@ def twins(image_words, bodies, funcs, text_addr):
 	return out
 
 
-def init(image, build, assets, wanted):
-	same, boot, img = unchanged(image, assets)
-	pieces = text_pieces(image)
-	if not wanted:
-		wanted = [p for p in pieces if p not in same]
-	bodies = boot_bodies(boot)
-	written = updated = 0
-	for piece in wanted:
-		if piece not in pieces:
-			raise SystemExit(f"{image}: {piece} is not a .text piece in overlay.yaml")
-		path = SOURCES / image / f"{piece}.cpp"
-		funcs = functions(f"{build}/asm/{piece}.s")
-		folder = asm_folder(image, "build/levels/" + image, piece)
-		same = twins(img.raw, bodies, funcs, img.text_addr)
-		if path.exists():
-			updated += update(path, folder, [f[0] for f in funcs], same)
+SHARED_DIR = SOURCES / "shared"
+
+
+def image_order():
+	"""Level images, mp first: the first image with a shared function owns it."""
+	return sorted(level_names.parse_levels(), key=lambda image: (image != "mp", image))
+
+
+def compatible(owner, other):
+	"""Whether two copies of the same masked words are plausibly one function.
+
+	Masked words hide what a reference points at, so two small functions that read
+	different variables look the same. Copies in two pieces named for different boot
+	files, or with two different real names, are not taken as one function.
+	"""
+	(_, opiece, oname), (_, piece, name) = owner, other
+	unknown = opiece.startswith("unknown/") or piece.startswith("unknown/")
+	if opiece != piece and not unknown:
+		return False
+	placeholder = re.compile(r"^func_[0-9A-Fa-f]{8}$")
+	if not placeholder.match(oname) and not placeholder.match(name):
+		import level_proto_names
+		return level_proto_names.base_name(oname) == level_proto_names.base_name(name)
+	return True
+
+
+def plan(assets):
+	"""For every level image: its source pieces, and which functions are shared.
+
+	Needs every image's split (make level-split LEVEL=<image>). Returns
+	(images, shared, files): images[image] = [(piece, funcs, same)] with same the boot
+	twins of the piece; shared[(image, name)] = shared_name; files[shared_piece] =
+	[(shared_name, owner_image, owner_piece)] in owner order.
+	"""
+	import include_asm_inventory as inventory
+	order = image_order()
+	missing = [i for i in order if not (DL / "build" / "levels" / i / "asm").is_dir()]
+	if missing:
+		raise SystemExit(f"no split for {', '.join(missing)}: run make level-split LEVEL=<image> for each first")
+	bodies = None
+	images, seen = {}, {}
+	for image in order:
+		same_pieces, boot, img = unchanged(image, assets)
+		if bodies is None:
+			bodies = boot_bodies(boot)
+		pieces = text_pieces(image)
+		build = DL / "build" / "levels" / image
+		images[image] = []
+		for piece in (p for p in pieces if p not in same_pieces):
+			funcs = functions(build / "asm" / f"{piece}.s")
+			same = twins(img.raw, bodies, funcs, img.text_addr)
+			images[image].append((piece, funcs, same))
+			for name, vram, body in funcs:
+				m = next((SIZE.match(l) for l in body if SIZE.match(l)), None)
+				words = inventory.words_of(img.raw, img.text_addr, vram, int(m[1], 16)) if m else ()
+				if name not in same and words:
+					seen.setdefault(words, []).append((image, piece, name))
+	vram = {(image, name): v for image, entries in images.items() for _, funcs, _ in entries for name, v, _ in funcs}
+	groups = []
+	for words, copies in seen.items():
+		counts = {}
+		for image, _, _ in copies:
+			counts[image] = counts.get(image, 0) + 1
+		# Code repeated within one image is not shared from it: which copy is which is unknown.
+		copies = [c for c in copies if counts[c[0]] == 1]
+		if len({c[0] for c in copies}) < 2:
 			continue
-		address, size = pieces[piece]
+		owner = min(copies, key=lambda c: order.index(c[0]))
+		members = [c for c in copies if c is owner or compatible(owner, c)]
+		if len(members) >= 2:
+			groups.append((owner, members))
+	# In owner order, so the first owner of a name keeps it.
+	groups.sort(key=lambda g: (order.index(g[0][0]), vram[(g[0][0], g[0][2])]))
+	shared, files, names = {}, {}, {}
+	for owner, members in groups:
+		oimage, opiece, oname = owner
+		# Placeholder names are addresses, which repeat from image to image: a shared one
+		# names its owner unless that is mp (func_01_004734A0).
+		m = re.fullmatch(r"func_([0-9A-Fa-f]{8})", oname)
+		if m and oimage != "mp":
+			oname = f"func_{oimage}_{m[1]}"
+		elif oname in names:
+			# One name for two different functions in two images (a level's own version of a
+			# function): the later owner's copy is named for its image.
+			oname = f"{oname}_{oimage}"
+		if oname in names:
+			raise SystemExit(f"shared name {oname} is used by two different functions "
+				f"({names[oname]} and {opiece})")
+		names[oname] = opiece
+		files.setdefault(opiece, []).append((oname, oimage, opiece, owner[2]))
+		for image, _, name in members:
+			shared[(image, name)] = oname
+	# Shared files list their functions in the owners' order.
+	for piece in files:
+		files[piece].sort(key=lambda f: (order.index(f[1]), vram[(f[1], f[3])]))
+	return images, shared, files
+
+
+def init(assets):
+	"""Write or update every level image's wrappers and the shared sources."""
+	images, shared, files = plan(assets)
+	written = updated = 0
+	for image, entries in images.items():
+		pieces = text_pieces(image)
+		for piece, funcs, same in entries:
+			path = SOURCES / image / f"{piece}.cpp"
+			folder = asm_folder(image, "build/levels/" + image, piece)
+			def entry(name, folder=folder, same=same, image=image):
+				if name in same:
+					return f"SAME_AS_BOOT({name}, {same[name]});"
+				if (image, name) in shared:
+					return f"SHARED({name}, {shared[(image, name)]});"
+				return f'INCLUDE_ASM("{folder}", {name});'
+			if path.exists():
+				updated += update(path, [f[0] for f in funcs], entry)
+				continue
+			address, size = pieces[piece]
+			lines = [
+				f"// Level image {image}, .text piece {piece} at 0x{address:08x} (0x{size:x} bytes).",
+				"// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,",
+				*HEADER,
+				'#include "common.h"',
+				'#include "game_section.h"',
+				'#include "level_source.h"',
+				"",
+			] + [entry(name) for name, _, _ in funcs]
+			path.parent.mkdir(parents=True, exist_ok=True)
+			path.write_text("\n".join(lines) + "\n", newline="\n")
+			written += 1
+		own = sum(1 for _, funcs, same in entries for name, _, _ in funcs
+			if name not in same and (image, name) not in shared)
+		print(f"{image}: {len(entries)} level sources; {own} functions of its own, "
+			f"{sum(1 for k in shared if k[0] == image)} shared, {sum(len(s) for _, _, s in entries)} same as boot")
+	for piece, entries in files.items():
+		path = SHARED_DIR / f"{piece}.cpp"
+		where = {name: (owner, opiece, local) for name, owner, opiece, local in entries}
+		def entry(name, where=where):
+			owner, opiece, local = where[name]
+			line = f'INCLUDE_ASM("{asm_folder(owner, "build/levels/" + owner, opiece)}", {name});'
+			# A qualified placeholder (func_01_004734A0): the owner's file keeps its own name.
+			return line if local == name else f"{line} // {local}.s"
+		if path.exists():
+			updated += update(path, [e[0] for e in entries], entry, SHARED_HEADER)
+			continue
 		lines = [
-			f"// Level image {image}, .text piece {piece} at 0x{address:08x} (0x{size:x} bytes).",
+			f"// Shared level code, .text piece {piece}.",
 			"// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,",
-			*HEADER,
+			*SHARED_HEADER,
 			'#include "common.h"',
 			'#include "game_section.h"',
 			'#include "level_source.h"',
 			"",
-		]
-		for name, vram, body in funcs:
-			lines.append(f"SAME_AS_BOOT({name}, {same[name]});" if name in same else f'INCLUDE_ASM("{folder}", {name});')
+		] + [entry(name) for name, _, _, _ in entries]
 		path.parent.mkdir(parents=True, exist_ok=True)
 		path.write_text("\n".join(lines) + "\n", newline="\n")
 		written += 1
-		print(f"{path.relative_to(DL)}: {len(funcs) - len(same)} functions to decompile, {len(same)} same as boot")
-	print(f"{image}: wrote {written} level sources, updated {updated}")
+	# Shared files whose functions are all gone.
+	for path in sorted(SHARED_DIR.rglob("*.cpp")) if SHARED_DIR.is_dir() else []:
+		piece = path.relative_to(SHARED_DIR).with_suffix("").as_posix()
+		if piece not in files:
+			print(f"{path.relative_to(DL)}: no shared functions left; delete it once its C has moved")
+	print(f"wrote {written} sources, updated {updated}; {len(files)} shared sources with "
+		f"{sum(len(e) for e in files.values())} functions")
 
 
 INCLUDE = re.compile(r'^INCLUDE_ASM\("([^"]+)", (\w+)\);')
@@ -298,29 +445,43 @@ SECTION = re.compile(r"(?:GAME_SECTION|JUNK_ASM)\((\w+)")
 
 HEADER = [
 	'// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot',
-	"// function boot_name byte for byte: decompile it in boot's source. The build links",
-	"// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.",
+	"// function boot_name byte for byte: decompile it in boot's source. SHARED(name,",
+	"// shared_name) marks one that other level images have too: decompile it once, in",
+	"// code/game/levels/shared/. The build links the compiled function, or the split's",
+	"// assembly. INCLUDE_ASM lines are this image's own.",
+]
+SHARED_HEADER = [
+	'// "Shared level code". Each function here is in two or more level images (and not in',
+	"// boot); their level sources list it as SHARED(name, shared_name). Decompile it here,",
+	"// once: every image links the compiled function. INCLUDE_ASM points at the split of the",
+	"// first image that has it (mp, then 00, 01, ...); check C with that image's level-check.",
 ]
 MARK = re.compile(r"^SAME_AS_BOOT\((\w+), (\w+)\);", re.M)
+SHARE = re.compile(r"^SHARED\((\w+), (\w+)\);", re.M)
 
 
-def update(path, folder, names, same):
-	"""Bring an existing wrapper's INCLUDE_ASM and SAME_AS_BOOT lines in line with the piece.
+def listed(line):
+	"""The function an INCLUDE_ASM, SAME_AS_BOOT or SHARED line is for, or None."""
+	m = INCLUDE.match(line)
+	if m:
+		return m[2]
+	m = MARK.match(line) or SHARE.match(line)
+	return m[1] if m else None
 
-	A function the same as boot gets SAME_AS_BOOT(name, boot_name); any other function
-	without C gets INCLUDE_ASM. Lines are converted between the two as the boot match
-	changes. Functions the split no longer has are dropped, or renamed in place when
-	a new function takes the same position; new functions get a line before the next
-	function's line. C (GAME_SECTION) is left alone. Returns 1 if the file changed.
+
+def update(path, names, entry, header=None):
+	"""Bring an existing wrapper's INCLUDE_ASM, SAME_AS_BOOT and SHARED lines in line with the piece.
+
+	entry(name) gives the line a function without C should have. Lines are converted
+	as that changes (a boot match, a function becoming shared). Functions the split no
+	longer has are dropped, or renamed in place when a new function takes the same
+	position; new functions get a line before the next function's line. C
+	(GAME_SECTION, JUNK_ASM) is left alone. Returns 1 if the file changed.
 	"""
+	header = header or HEADER
 	text = path.read_text()
 	lines = text.split("\n")
 	current = set(names)
-	def entry(name):
-		return f"SAME_AS_BOOT({name}, {same[name]});" if name in same else f'INCLUDE_ASM("{folder}", {name});'
-	def listed(line):
-		m = INCLUDE.match(line) or MARK.match(line)
-		return (m[2] if m.re is INCLUDE else m[1]) if m else None
 	covered = {listed(l) for l in lines if listed(l)} | {m for l in lines for m in SECTION.findall(l)}
 	gone = [i for i, l in enumerate(lines) if listed(l) and listed(l) not in current]
 	missing = [n for n in names if n not in covered]
@@ -352,7 +513,7 @@ def update(path, folder, names, same):
 			at = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
 		lines.insert(at, entry(name))
 		print(f"{path.relative_to(DL)}: added {name}")
-	# INCLUDE_ASM <-> SAME_AS_BOOT as the boot match says, and current boot names.
+	# Lines follow entry(): INCLUDE_ASM, SAME_AS_BOOT or SHARED, with current names.
 	converted = 0
 	for i, l in enumerate(lines):
 		name = listed(l)
@@ -365,11 +526,11 @@ def update(path, folder, names, same):
 	for name in stale:
 		print(f"{path.relative_to(DL)}: C function {name} is no longer a function of this piece; rename it by hand")
 	for i, l in enumerate(lines[:8]):
-		if l.startswith('// "Level sources".'):
+		if l.startswith(('// "Level sources".', '// "Shared level code".')):
 			k = i + 1
 			while k < len(lines) and lines[k].startswith("// ") and not lines[k].startswith("// Level image"):
 				k += 1
-			lines[i:k] = HEADER
+			lines[i:k] = header
 			break
 	if '#include "level_source.h"' not in lines:
 		at = next((i + 1 for i, l in enumerate(lines) if l == '#include "game_section.h"'), 0)
@@ -378,7 +539,7 @@ def update(path, folder, names, same):
 	if new == text:
 		return 0
 	if converted:
-		print(f"{path.relative_to(DL)}: {converted} lines changed between INCLUDE_ASM and SAME_AS_BOOT")
+		print(f"{path.relative_to(DL)}: {converted} lines changed (INCLUDE_ASM, SAME_AS_BOOT, SHARED)")
 	path.write_text(new, newline="\n")
 	return 1
 
@@ -387,15 +548,12 @@ NOTE = re.compile(r"\s*// same as boot \S+\s*$")
 
 
 def main():
-	if len(sys.argv) < 5 or sys.argv[1] not in ("init", "asm"):
-		raise SystemExit(__doc__)
-	command, image, build = sys.argv[1], sys.argv[2], Path(sys.argv[3])
-	if command == "init":
-		init(image, build, sys.argv[4], sys.argv[5:])
+	if len(sys.argv) == 3 and sys.argv[1] == "init":
+		init(sys.argv[2])
+	elif len(sys.argv) >= 6 and sys.argv[1] == "asm":
+		write_asm(sys.argv[2], Path(sys.argv[3]), sys.argv[4], sys.argv[5:])
 	else:
-		if len(sys.argv) < 6:
-			raise SystemExit(__doc__)
-		write_asm(image, build, sys.argv[4], sys.argv[5:])
+		raise SystemExit(__doc__)
 
 
 if __name__ == "__main__":

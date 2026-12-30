@@ -1,0 +1,20 @@
+// Level image 00, .text piece game/mathutil at 0x00695a30 (0x730 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(VecSlerp, VecSlerp);
+SAME_AS_BOOT(func_00695D88, func_004612A8);
+SAME_AS_BOOT(GetVectorSphere, GetVectorSphere);
+SAME_AS_BOOT(func_00695E20, GetVectorCircle);
+SHARED(VecAngleBetweenVectors__13MathUtilitiesG4vec4T1b, VecAngleBetweenVectors__13MathUtilitiesG4vec4T1b);
+INCLUDE_ASM("build/levels/00/asm/nonmatchings/game/mathutil", func_00695F60);
+SHARED(func_00695FD8, func_005BA9F8);
+SHARED(func_00695FF8, func_005BAA18);
+SAME_AS_BOOT(WrapValue, WrapValue);

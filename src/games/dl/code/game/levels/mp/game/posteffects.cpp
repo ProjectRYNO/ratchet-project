@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/posteffects at 0x005abd58 (0xa620 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -11,8 +13,8 @@ SAME_AS_BOOT(PostEffects_LocalAlloc, PostEffects_LocalAlloc);
 SAME_AS_BOOT(PostEffects_RegisterEngine_AddStrips, PostEffects_RegisterEngine_AddStrips);
 SAME_AS_BOOT(PostEffects_AddStrips, PostEffects_AddStrips);
 SAME_AS_BOOT(PostEffects_RegisterEngine_AddStrips___dupe2, PostEffects_RegisterEngine_AddStrips___dupe2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AC200);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AC6E0);
+SHARED(func_005AC200, func_005AC200);
+SHARED(func_005AC6E0, func_005AC6E0);
 SAME_AS_BOOT(func_005AC8A8, func_0047EBB0);
 SAME_AS_BOOT(PostEffects_RegisterEngine_Clear, PostEffects_RegisterEngine_Clear);
 SAME_AS_BOOT(func_005ACA38, func_0048D028);
@@ -32,29 +34,29 @@ SAME_AS_BOOT(PostEffects_RegisterEngine_Blur64, PostEffects_RegisterEngine_Blur6
 SAME_AS_BOOT(func_005ADA90, func_00438C80);
 SAME_AS_BOOT(PostEffects_RegisterEngine_AddBloomAccum, PostEffects_RegisterEngine_AddBloomAccum);
 SAME_AS_BOOT(func_005ADDF8, func_00438C80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005ADE00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AE0B0);
+SHARED(func_005ADE00, func_005ADE00);
+SHARED(func_005AE0B0, func_005AE0B0);
 SAME_AS_BOOT(func_005AE348, func_0044A408);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AE350);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AE600);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AED20);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AF0A8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AF418);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AF5D8);
+SHARED(func_005AE350, func_005AE350);
+SHARED(func_005AE600, func_005AE600);
+SHARED(func_005AED20, func_005AED20);
+SHARED(func_005AF0A8, func_005AF0A8);
+SHARED(func_005AF418, func_005AF418);
+SHARED(func_005AF5D8, func_005AF5D8);
 SAME_AS_BOOT(func_005AF970, PostEffects_SandStorm_Init_AlphaMappingPalette);
 SAME_AS_BOOT(func_005AFA68, PostEffects_DofCreateA_new);
 SAME_AS_BOOT(func_005AFD38, PostEffects_SandStorm_Init_CreateB);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", func_005AFF38);
+SHARED(func_005AFF38, func_005AFF38);
 SAME_AS_BOOT(PostEffects_SandStorm_Init_Apply, PostEffects_SandStorm_Init_Apply);
 SAME_AS_BOOT(PostEffects_SandStorm_Init_Globals__Fv, PostEffects_SandStorm_Init_Globals);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_UpdateCameraMoveNRot__FG4vec4R4mtx3);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_UpdateWind__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_UpdateTextureScroll__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_Init_Apply2__Fv);
+SHARED(PostEffects_SandStorm_UpdateCameraMoveNRot__FG4vec4R4mtx3, PostEffects_SandStorm_UpdateCameraMoveNRot__FG4vec4R4mtx3);
+SHARED(PostEffects_SandStorm_UpdateWind__Fv, PostEffects_SandStorm_UpdateWind__Fv);
+SHARED(PostEffects_SandStorm_UpdateTextureScroll__Fv, PostEffects_SandStorm_UpdateTextureScroll__Fv);
+SHARED(PostEffects_SandStorm_Init_Apply2__Fv, PostEffects_SandStorm_Init_Apply2__Fv);
 SAME_AS_BOOT(PostEffects_SandStorm_Init, PostEffects_SandStorm_Init);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_CalcViewFrustumPlanes__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_PunchOutZForDoorways__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/posteffects", PostEffects_SandStorm_Create__Fv);
+SHARED(PostEffects_SandStorm_CalcViewFrustumPlanes__Fv, PostEffects_SandStorm_CalcViewFrustumPlanes__Fv);
+SHARED(PostEffects_SandStorm_PunchOutZForDoorways__Fv, PostEffects_SandStorm_PunchOutZForDoorways__Fv);
+SHARED(PostEffects_SandStorm_Create__Fv, PostEffects_SandStorm_Create__Fv);
 SAME_AS_BOOT(PE_GetEnvironmentType, PE_GetEnvironmentType);
 SAME_AS_BOOT(PE_UpdateEnvEffectsForCameraWarp, PE_UpdateEnvEffectsForCameraWarp);
 SAME_AS_BOOT(PostEffects_Init, mode_creditsInit);

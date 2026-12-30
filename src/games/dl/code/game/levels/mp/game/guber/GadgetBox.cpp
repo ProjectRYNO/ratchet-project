@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/guber/GadgetBox at 0x00626ab0 (0x3288 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -11,11 +13,11 @@ SAME_AS_BOOT(AddToQuickSelect, AddToQuickSelect);
 SAME_AS_BOOT(IsGadgetCoopOnly, IsGadgetCoopOnly);
 SAME_AS_BOOT(IsGadgetQuickSelectable, IsGadgetQuickSelectable);
 SAME_AS_BOOT(GB_QueuePrintMsg, GB_QueuePrintMsg);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00626C00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00626C80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00626CB8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00626CE0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00626D10);
+SHARED(func_00626C00, func_00626C00);
+SHARED(func_00626C80, func_00626C80);
+SHARED(func_00626CB8, func_00626CB8);
+SHARED(func_00626CE0, func_00626CE0);
+SHARED(func_00626D10, func_00626D10);
 SAME_AS_BOOT(GetGadgetLevelID, GetGadgetLevelID);
 SAME_AS_BOOT(IsValidGadgetID, IsValidGadgetID);
 SAME_AS_BOOT(FindMaxGadgetLevel, FindMaxGadgetLevel);
@@ -47,7 +49,7 @@ SAME_AS_BOOT(QueueGadgetEvent___dupe2, QueueGadgetEvent___dupe2);
 SAME_AS_BOOT(GadgetBox_ShouldDebrisGadgetsBail, GetCurrentFrameRate);
 SAME_AS_BOOT(PeekGadgetEvent___dupe2, PeekGadgetEvent___dupe2);
 SAME_AS_BOOT(GetGadgetEvent___dupe2, GetGadgetEvent___dupe2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", DeQueueGadgetEvent__9GadgetBox);
+SHARED(DeQueueGadgetEvent__9GadgetBox, DeQueueGadgetEvent__9GadgetBox);
 SAME_AS_BOOT(GetGadgetDef, GetGadgetDef);
 SAME_AS_BOOT(GetGadgetLevelDef, GetGadgetLevelDef);
 SAME_AS_BOOT(HasGadget, HasGadget);
@@ -96,5 +98,5 @@ SAME_AS_BOOT(GrindRailAttach, GrindRailAttach);
 SAME_AS_BOOT(GrindRailDetach, GrindRailDetach);
 SAME_AS_BOOT(GrindRailIsAttached, GrindRailDetach);
 SAME_AS_BOOT(Init___dupe38, Init___dupe38);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00629BA0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GadgetBox", func_00629C80);
+SHARED(func_00629BA0, func_00629BA0);
+SHARED(func_00629C80, func_00629C80);

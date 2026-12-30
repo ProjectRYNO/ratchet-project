@@ -99,11 +99,15 @@ link, not resolve to the original address through a fallback.
 ## Level overlay functions
 
 Level images (`config/levels/levels.txt`) take C in level sources:
-`code/game/levels/<image>/<piece>.cpp`, one per `.text` piece, with one INCLUDE_ASM
-or `SAME_AS_BOOT` line per function. `mp` has them for all 126 pieces that differ from boot; the other
-images do not have any yet. Check
+`code/game/levels/<image>/<piece>.cpp`, one per `.text` piece that differs from
+boot, in every image. Each function has one line. An INCLUDE_ASM line is the
+image's own code: decompile it there. A `SHARED(name, shared_name)` line is code
+that other images have too: decompile `shared_name` once, in
+`code/game/levels/shared/`, and leave the SHARED lines alone. Check it with the
+owner image's `level-check` (its INCLUDE_ASM path names the owner), then with
+every image that lists it. Check
 [LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) and claim the
-piece first, and read "Level sources" in the
+piece first, and read "Level sources" and "Shared level code" in the
 [level code README](../../../src/games/dl/DOCS/levels/README.md). Write C as in boot
 (`GAME_SECTION(name)`, `__asm__("name")`); no slot registration is needed, because
 each function is placed at its retail address in the image. In a fresh tree, run
@@ -123,7 +127,7 @@ picks up the boot object for a whole file only if the file is listed in that ima
 `config/levels/<image>/reuse.txt`. After changing such a file, rerun
 `make -j8 level-check LEVEL=<image>` for each image whose `reuse.txt` lists it. Name
 a level-only function with `tools/level_names.py record` so every image that contains
-it gets the name, then run `make level-sources LEVEL=<image>` to update the wrappers.
+it gets the name, then run `make level-split` for each image and `make level-sources` to update the wrappers.
 
 ## Demonstrate behavior
 

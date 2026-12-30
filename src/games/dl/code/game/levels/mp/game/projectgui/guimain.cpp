@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/projectgui/guimain at 0x005405e8 (0x2290 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -20,7 +22,7 @@ SAME_AS_BOOT(GuiMain_ChangeSelection, GuiMain_ChangeSelection);
 SAME_AS_BOOT(GuiMain_UpdateInOut, GuiMain_UpdateInOut);
 SAME_AS_BOOT(GuiMain_GetScreenMode, GuiMain_GetScreenMode);
 SAME_AS_BOOT(GuiMain_GetBaseFrame, GuiMain_GetBaseFrame);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/projectgui/guimain", GuiMain_GetModeBits__Fi);
+SHARED(GuiMain_GetModeBits__Fi, GuiMain_GetModeBits__Fi);
 SAME_AS_BOOT(GuiMain_GetCanvasOffsets, GuiMain_GetCanvasOffsets);
 SAME_AS_BOOT(GuiMain_GetSlotWeapon, GB_GetHeroFromPlayerIndex);
 SAME_AS_BOOT(func_00540EA0, func_00510DD8);
@@ -28,7 +30,7 @@ SAME_AS_BOOT(GuiMain_SetModeBits, GuiMain_SetModeBits);
 SAME_AS_BOOT(GuiMain_ClearModeBits, GuiMain_ClearModeBits);
 SAME_AS_BOOT(GuiMain_SetNextState, GuiMain_SetNextState);
 SAME_AS_BOOT(GuiMain_GetState, GuiMain_GetState);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/projectgui/guimain", GuiMain_GetNextState__Fi);
+SHARED(GuiMain_GetNextState__Fi, GuiMain_GetNextState__Fi);
 SAME_AS_BOOT(GuiMain_PlaySound, GuiMain_PlaySound);
 SAME_AS_BOOT(GuiMain_PrintCommaNumber, GuiMain_PrintCommaNumber);
 SAME_AS_BOOT(GuiMain_FillTarget, GuiMain_FillTarget);

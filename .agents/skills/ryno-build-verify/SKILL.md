@@ -101,10 +101,12 @@ so rerun `level-check` for every image whose `reuse.txt` lists the changed file.
 Pieces with a level source (`code/game/levels/<image>/<piece>.cpp`) are compiled
 like boot game objects and placed function by function at their retail addresses;
 `make level-split` writes their per-function assembly, and `make level-sources`
-writes or updates the wrappers after name changes. `SAME_AS_BOOT` functions link
-boot's compiled section (non-exact ones are allowed like level C), so a boot C change can also
-change level images that have a level source: rerun their `level-check` too
-(`build/levels/<image>/same_fallback.txt` lists the ones on assembly). `level-check` reports bytes that
+(after every image is split) writes or updates every image's wrappers and the shared
+sources after name changes. `SAME_AS_BOOT` functions link
+boot's compiled section, and `SHARED` functions link the compiled section of
+`code/game/levels/shared/<piece>.cpp`, when it meets the 98% rule. So a boot C change, or a
+shared C change, can also change other level images: rerun `level-check` for every image
+that lists the function (`build/levels/<image>/same_fallback.txt` lists the ones on assembly). `level-check` reports bytes that
 differ inside the slots listed in `build/levels/<image>/nonmatching.txt` (C under
 the 98% rule) separately and fails only on other differences. Each image builds in its own
 `build/levels/<image>/`, so two images can be checked in parallel, but never split

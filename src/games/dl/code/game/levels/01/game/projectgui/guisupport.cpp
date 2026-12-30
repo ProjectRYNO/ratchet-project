@@ -1,0 +1,92 @@
+// Level image 01, .text piece game/projectgui/guisupport at 0x005dbc90 (0x5380 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(GetGuiSupportState, GetMenuSkinScreenState);
+SAME_AS_BOOT(GetGuiSupportState___dupe2, GetMenuState);
+SAME_AS_BOOT(GuiSupport_TransTo, GuiMain_TransTo);
+SAME_AS_BOOT(SetTarget, SetTarget);
+SAME_AS_BOOT(func_005DBEF0, func_0044A408);
+SAME_AS_BOOT(GetLoc, GetLoc);
+SAME_AS_BOOT(func_005DBF60, func_0049B648);
+SAME_AS_BOOT(Update___dupe58, Update___dupe58);
+SAME_AS_BOOT(GuiSupport_Init, GuiSupport_Init);
+SAME_AS_BOOT(GuiSupport_Start, GuiSupport_Start);
+SAME_AS_BOOT(func_005DC118, func_00438C80);
+SAME_AS_BOOT(CommonInit, CommonInit);
+SAME_AS_BOOT(CommonDeinit, InitForCheats);
+SAME_AS_BOOT(CommonUpdate, CommonUpdate);
+SAME_AS_BOOT(Init___dupe3, mode_creditsInit);
+SAME_AS_BOOT(Deinit___dupe3, mode_creditsInit);
+SAME_AS_BOOT(Update___dupe59, Update___dupe59);
+SAME_AS_BOOT(GuiSupport_UpdateCursors, GuiSupport_UpdateCursors);
+SAME_AS_BOOT(GuiSupport_UpdateCursorWidgets, GuiSupport_UpdateCursorWidgets);
+SAME_AS_BOOT(GuiSupport_SetCursorTarget, GuiSupport_SetCursorTarget);
+SAME_AS_BOOT(GuiSupport_SetCursorTarget___dupe2, GuiSupport_SetCursorTarget___dupe2);
+SAME_AS_BOOT(GuiSupport_ShowCursor, GuiSupport_ShowCursor);
+SAME_AS_BOOT(GuiSupport_HideCursor, GuiSupport_HideCursor);
+SAME_AS_BOOT(GuiSupport_ShowCursors, GuiSupport_ShowCursors);
+SAME_AS_BOOT(GuiSupport_ActivateCursor, GuiSupport_ActivateCursor);
+SAME_AS_BOOT(GuiSupport_DeactivateCursor, GuiSupport_DeactivateCursor);
+SAME_AS_BOOT(func_005DCD08, func_0049C3F0);
+SAME_AS_BOOT(GuiSupport_AttachCursor, GuiSupport_AttachCursor);
+SAME_AS_BOOT(GuiSupport_DetachCursor, GuiSupport_DetachCursor);
+SAME_AS_BOOT(GuiSupport_CreatePlayerCursors, GuiSupport_CreatePlayerCursors);
+SAME_AS_BOOT(GuiSupport_UpdateFrames, GuiSupport_UpdateFrames);
+SAME_AS_BOOT(GuiSupport_UpdateFrameWidgets, GuiSupport_UpdateFrameWidgets);
+SAME_AS_BOOT(GuiSupport_SetFrameTarget, GuiSupport_SetFrameTarget);
+SAME_AS_BOOT(GuiSupport_SetFrameTarget___dupe2, GuiSupport_SetDFrameTarget___dupe2);
+SAME_AS_BOOT(GuiSupport_ShowFrame, GuiSupport_ShowFrame);
+SAME_AS_BOOT(GuiSupport_HideFrame, GuiSupport_HideFrame);
+SAME_AS_BOOT(GuiSupport_ShowFrames, GuiSupport_ShowFrames);
+SAME_AS_BOOT(GuiSupport_AttachFrame, GuiSupport_AttachFrame);
+SAME_AS_BOOT(GuiSupport_DetachFrame, GuiSupport_DetachFrame);
+SAME_AS_BOOT(GuiSupport_CreatePlayerFrames, GuiSupport_CreatePlayerFrames);
+SAME_AS_BOOT(GuiSupport_UpdateDFrames, GuiSupport_UpdateDFrames);
+SAME_AS_BOOT(GuiSupport_UpdateDFrameWidgets, GuiSupport_UpdateDFrameWidgets);
+SAME_AS_BOOT(GuiSupport_SetDFrameTarget, GuiSupport_SetDFrameTarget);
+SAME_AS_BOOT(GuiSupport_SetDFrameTarget___dupe2, GuiSupport_SetDFrameTarget___dupe2);
+SAME_AS_BOOT(GuiSupport_ShowDFrame, GuiSupport_ShowDFrame);
+SAME_AS_BOOT(GuiSupport_HideDFrame, GuiSupport_HideDFrame);
+SAME_AS_BOOT(func_005DE958, func_0044A408);
+SAME_AS_BOOT(GuiSupport_CreatePlayerDFrames, GuiSupport_CreatePlayerDFrames);
+SAME_AS_BOOT(GuiSupport_UpdateDialogs, GuiSupport_UpdateDialogs);
+SAME_AS_BOOT(GuiSupport_HandleDialogInput, GuiSupport_HandleDialogInput);
+SAME_AS_BOOT(GuiSupport_MakeSelection, GuiSupport_MakeSelection);
+SAME_AS_BOOT(GuiSupport_UpdateDialogWidgets, GuiSupport_UpdateDialogWidgets);
+SAME_AS_BOOT(GuiSupport_DeselectButton, GuiSupport_DeselectButton);
+SAME_AS_BOOT(GuiSupport_SelectButton, GuiSupport_SelectButton);
+SAME_AS_BOOT(GuiSupport_ClearButtons, GuiSupport_ClearButtons);
+SAME_AS_BOOT(GuiSupport_AddButton, GuiSupport_AddButton);
+SAME_AS_BOOT(GuiSupport_ShowDialog__FiPcPFPv_viibfT5, FUN_0049e790);
+SAME_AS_BOOT(GuiSupport_AbortDialog, GuiSupport_AbortDialog);
+SAME_AS_BOOT(GuiSupport_IsDialogShown, GuiSupport_DialogIgnoringInput);
+SAME_AS_BOOT(GuiSupport_DialogIgnoringInput, GuiSupport_DialogIgnoringInput);
+SAME_AS_BOOT(GuiSupport_CreatePlayerDialogs__Fii, FUN_0049f040);
+SAME_AS_BOOT(GuiSupport_ShowMenu, GuiSupport_ShowMenu);
+SAME_AS_BOOT(GuiSupport_CloseMenu, GuiSupport_CloseMenu);
+SAME_AS_BOOT(GuiSupport_UpdateMenus, GuiSupport_UpdateMenus);
+SAME_AS_BOOT(GuiSupport_SetMenuTarget, GuiSupport_SetMenuTarget);
+SAME_AS_BOOT(GuiSupport_GetMenuRect, GuiSupport_GetMenuRect);
+SAME_AS_BOOT(GuiSupport_GetMenuButtonRect, GuiSupport_GetMenuButtonRect);
+SAME_AS_BOOT(GuiSupport_HandleMenuInput, GuiSupport_HandleMenuInput);
+SAME_AS_BOOT(GuiSupport_ValidMenu, GuiSupport_ValidMenu);
+SAME_AS_BOOT(GuiSupport_SelectMenu, GuiSupport_SelectMenu);
+SAME_AS_BOOT(GuiSupport_DeselectMenu, GuiSupport_DeselectMenu);
+SAME_AS_BOOT(GuiSupport_ChangeMenu, GuiSupport_ChangeMenu);
+SAME_AS_BOOT(GuiSupport_UpdateMenuWidgets, GuiSupport_UpdateMenuWidgets);
+SAME_AS_BOOT(GuiSupport_SetMenuButtons, GuiSupport_SetMenuButtons);
+SAME_AS_BOOT(GuiSupport_SetMenuTitle, GuiSupport_SetMenuTitle);
+SAME_AS_BOOT(GuiSupport_SetMenuHeader, GuiSupport_SetMenuHeader);
+SAME_AS_BOOT(GuiSupport_SetMenuCursor, GuiSupport_SetMenuCursor);
+SAME_AS_BOOT(GuiSupport_GetMenuCursor, GuiSupport_GetMenuCursor);
+SAME_AS_BOOT(GuiSupport_CreatePlayerMenus, GuiSupport_CreatePlayerMenus);
+SAME_AS_BOOT(GuiSupport_CreateWidgets, GuiSupport_CreateWidgets);
+SAME_AS_BOOT(GuiSupport_ClearWidgets, GuiSupport_ClearWidgets);

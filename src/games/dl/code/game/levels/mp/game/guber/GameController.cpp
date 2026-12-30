@@ -1,19 +1,21 @@
 // Level image mp, .text piece game/guber/GameController at 0x0061ed38 (0x7d78 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
 
 SAME_AS_BOOT(GB_SendGameStateCallback, GB_SendGameStateCallback);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", GB_ReceiveGameStateCallback__FP20tNW_GameStateMessage);
+SHARED(GB_ReceiveGameStateCallback__FP20tNW_GameStateMessage, GB_ReceiveGameStateCallback__FP20tNW_GameStateMessage);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", GB_InitMPHelp__Fv);
 SAME_AS_BOOT(GB_DisplayFragMess, GB_DisplayFragMess);
 SAME_AS_BOOT(GB_DisplayGameOverMsg, GB_DisplayGameOverMsg);
 SAME_AS_BOOT(GB_DisplayDroppedPlayerMsg, GB_DisplayDroppedPlayerMsg);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", GB_RegisterDroppedPlayerMsg__FPc);
+SHARED(GB_RegisterDroppedPlayerMsg__FPc, GB_RegisterDroppedPlayerMsg__FPc);
 SAME_AS_BOOT(ClearJuggernaut, ClearJuggernaut);
 SAME_AS_BOOT(GB_UpdateJuggernaut, GB_UpdateJuggernaut);
 SAME_AS_BOOT(GB_CheckForCheaters, GB_CheckForCheaters);
@@ -51,9 +53,9 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", GB_Ini
 SAME_AS_BOOT(GB_SetupMPHud, GB_SetupMPHud);
 SAME_AS_BOOT(GB_UpdateMPHud, GB_UpdateMPHud);
 SAME_AS_BOOT(func_006266B8, func_00448F90);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", Gadget_GetConstantsChecksum__Fv);
+SHARED(Gadget_GetConstantsChecksum__Fv, Gadget_GetConstantsChecksum__Fv);
 SAME_AS_BOOT(func_006267C0, func_00438C80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", Gadget_UnFudge__FiRss);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", Gadget_UnFudge__FiRff);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", Gadget_ApplyConstantsToDefs__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GameController", func_00626A88);
+SHARED(Gadget_UnFudge__FiRss, Gadget_UnFudge__FiRss);
+SHARED(Gadget_UnFudge__FiRff, Gadget_UnFudge__FiRff);
+SHARED(Gadget_ApplyConstantsToDefs__Fv, Gadget_ApplyConstantsToDefs__Fv);
+SHARED(func_00626A88, func_00626A88);

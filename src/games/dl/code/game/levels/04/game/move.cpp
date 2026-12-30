@@ -1,0 +1,89 @@
+// Level image 04, .text piece game/move at 0x0055a550 (0xb818 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(MB_Move_2, MB_Move_2);
+SHARED(func_0055BB68, func_01_005AB0C0);
+SAME_AS_BOOT(func_0055BCB0, GUI_NoInput);
+SAME_AS_BOOT(MB_Move_2___dupe2, MB_Move_2___dupe2);
+SHARED(func_0055BD48, func_01_005AB318);
+SAME_AS_BOOT(MB_Stand_2, MB_Stand_2);
+SHARED(func_0055BDC0, func_01_005AB390);
+SAME_AS_BOOT(func_0055BE28, func_0044A408);
+SHARED(func_0055BE30, func_01_005AB480);
+SHARED(func_0055BE50, func_01_005AB4A0);
+SHARED(func_0055BEC8, func_01_005AB518);
+SAME_AS_BOOT(func_0055BF40, func_00438C80);
+SHARED(func_0055BF48, func_01_005AB5E0);
+SHARED(func_0055BF70, func_01_005AB670);
+SHARED(func_0055C020, func_01_005AB720);
+SHARED(func_0055C3F8, func_01_005ABAF8);
+SHARED(func_0055C628, func_01_005ABD28);
+SHARED(func_0055C6E8, func_01_005ABDE8);
+SHARED(func_0055CA68, func_01_005AC168);
+SHARED(func_0055CB60, func_01_005AC260);
+SAME_AS_BOOT(func_0055CFC0, func_00527048);
+SHARED(func_0055CFC8, func_01_005AC6C8);
+SAME_AS_BOOT(MB_Action_2, MB_Action_2);
+SAME_AS_BOOT(MB_StopAction_2, MB_StopAction_2);
+SHARED(MB_Reaction_2__FP12MobyInstancei, MB_Reaction_2__FP12MobyInstancei);
+SAME_AS_BOOT(MB_StopReaction_2, MB_StopReaction_2);
+SAME_AS_BOOT(MB_ProcessDamage_2___dupe2, MB_ProcessDamage_2___dupe2);
+SAME_AS_BOOT(MB_ProcessDamage_2, MB_ProcessDamage_2);
+SHARED(func_0055EA58, func_005184F8);
+SAME_AS_BOOT(MB_UpdateReaction_2, MB_UpdateReaction_2);
+SHARED(MB_MoveSystemReset__FP12MobyInstance, MB_MoveSystemReset__FP12MobyInstance);
+SAME_AS_BOOT(func_0055FD40, func_00438C80);
+SAME_AS_BOOT(MB_GetMoveAction, MB_GetMoveAction);
+SHARED(MB_GetMoveAnimAction__FP12MobyInstance, MB_GetMoveAnimAction__FP12MobyInstance);
+SAME_AS_BOOT(MB_GetMoveReaction, MB_GetMoveAction);
+SHARED(func_0055FDE0, func_00519740);
+SAME_AS_BOOT(MVE_GetBoundArea, MVE_GetBoundArea);
+SAME_AS_BOOT(MVE_DrawImpactEffect, MVE_DrawImpactEffect);
+SAME_AS_BOOT(func_005603A8, func_00483648);
+SAME_AS_BOOT(MVE_GetGroundInfo2, MVE_GetGroundInfo2);
+SAME_AS_BOOT(MVE_Collision2, MVE_Collision2);
+SAME_AS_BOOT(MB_MoveSystemInit, MB_MoveSystemInit);
+SAME_AS_BOOT(MB_InitCache, MB_InitCache);
+SAME_AS_BOOT(MB_SetAnimCache, MB_SetAnimCache);
+SAME_AS_BOOT(MB_IncomingAnimationMayaFrame, mode_creditsInit);
+SAME_AS_BOOT(MB_IncomingMayaFrameTrigger, MB_MayaFrameTrigger);
+SAME_AS_BOOT(MB_SwitchToDeathState, MB_SwitchToDeathState);
+SHARED(MB_SetDeathHandler__FP12MobyInstanceiiiiiiii, MB_SetDeathHandler__FP12MobyInstanceiiiiiiii);
+SAME_AS_BOOT(MB_HandleDeath, MB_HandleDeath);
+SAME_AS_BOOT(MB_MoveSystemUpdateAction, MB_MoveSystemUpdateAction);
+SAME_AS_BOOT(func_00561FB0, func_00485198);
+SAME_AS_BOOT(MB_UpdateReactionEffects, MB_UpdateReactionEffects);
+SAME_AS_BOOT(MB_MoveSystemUpdateReaction, MB_MoveSystemUpdateReaction);
+SAME_AS_BOOT(MB_MoveSystemUpdateAttach, MB_MoveSystemUpdateAttach);
+SAME_AS_BOOT(MVE_SpawnWaterSplash, MVE_SpawnWaterSplash);
+SAME_AS_BOOT(MVE_SpawnLavaSplash, InitForCheats);
+SAME_AS_BOOT(MVE_SpawnHitGroundDust, MVE_SpawnHitGroundDust);
+SAME_AS_BOOT(MB_UpdateMoveEffects, MB_UpdateMoveEffects);
+SAME_AS_BOOT(MB_MoveSystemUpdate, MB_MoveSystemUpdate);
+SAME_AS_BOOT(MB_SetMoveAnim, MB_SetMoveAnim);
+SAME_AS_BOOT(MB_GetBestAnimSlow, MB_GetBestAnimSlow);
+SAME_AS_BOOT(MB_UseLinearAnim, MB_UseLinearAnim);
+SAME_AS_BOOT(MB_GetBestAnimFast, MB_GetBestAnimFast);
+SHARED(func_005655C8, func_01_005B4CC8);
+SAME_AS_BOOT(func_005657A8, func_00438C80);
+SHARED(func_005657B0, func_01_005B4EB0);
+SAME_AS_BOOT(func_005657E8, func_0053CCE0);
+SAME_AS_BOOT(MB_SetMoveElevation, MB_SetMoveElevation);
+SAME_AS_BOOT(MB_GetMoveElevation, MB_GetMoveElevation);
+SAME_AS_BOOT(func_00565870, MB_SetMoveElevation);
+SAME_AS_BOOT(func_005658C0, MB_GetMoveElevation);
+SHARED(func_005658E8, func_01_005B4FE8);
+SAME_AS_BOOT(func_00565B30, func_00448340);
+SAME_AS_BOOT(MB_SetMoveDistanceThresholds, MB_SetMoveDistanceThresholds);
+SAME_AS_BOOT(MB_SetMoveSpeedLimits, MB_SetMoveSpeedLimits);
+SAME_AS_BOOT(MB_SetMoveAngularSpeeds, MB_SetMoveAngularSpeeds);
+SAME_AS_BOOT(MB_SetMoveDamper, MB_SetMoveDamper);
+SAME_AS_BOOT(MB_GetMoveDamper, MB_GetMoveDamper);

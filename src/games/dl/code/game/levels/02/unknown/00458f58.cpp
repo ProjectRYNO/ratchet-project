@@ -1,0 +1,89 @@
+// Level image 02, .text piece unknown/00458f58 at 0x00458f58 (0xbf20 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SHARED(UpdateMoby_8439__FP12MobyInstance, UpdateMoby_8439__FP12MobyInstance);
+SHARED(func_00458FE0, func_00430640);
+SHARED(func_00459040, func_004306A0);
+SHARED(func_00459800, func_00430E60);
+SHARED(func_00459870, func_00430ED0);
+SHARED(func_00459A58, func_004310B8);
+SHARED(func_00459CC0, func_00431320);
+SHARED(func_00459E10, func_00431470);
+SHARED(func_00459FE0, func_00431640);
+SHARED(func_0045A0E8, func_00431748);
+SHARED(func_0045A300, func_00431960);
+SHARED(func_0045A640, func_00431CA0);
+SAME_AS_BOOT(func_0045A6E0, func_0043D930);
+SHARED(func_0045A6E8, func_00431D48);
+SHARED(func_0045AA38, func_00432098);
+SHARED(func_0045AB38, func_00432198);
+SHARED(func_0045B1C8, func_00432828);
+SAME_AS_BOOT(func_0045B458, M8454_UpdateShotTargeting);
+SHARED(func_0045B508, func_00432B68);
+SHARED(func_0045B6F0, func_00432D50);
+SHARED(func_0045B7C8, func_00432E28);
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/unknown/00458f58", func_0045B938);
+SHARED(func_0045BBB8, func_00433218);
+SHARED(UpdateMoby_8454__FP12MobyInstance, UpdateMoby_8454__FP12MobyInstance);
+SAME_AS_BOOT(func_0045CDC8, func_0044D930);
+SHARED(func_0045CDD0, func_00434430);
+SHARED(func_0045CF38, func_00434598);
+SHARED(func_0045D278, func_004348D8);
+SAME_AS_BOOT(func_0045D300, func_00438C80);
+SHARED(func_0045D308, func_00434968);
+SHARED(func_0045D458, func_00434AB8);
+SHARED(func_0045D8C0, func_00434F20);
+SHARED(func_0045DDE8, func_00435448);
+SHARED(func_0045EBE8, func_00436248);
+SHARED(func_0045ED28, func_00436388);
+SHARED(func_0045F280, func_004368E0);
+SHARED(func_0045F370, func_004369D0);
+SHARED(func_0045F440, func_00436AA0);
+SHARED(func_0045F568, func_00436BC8);
+SHARED(func_0045F730, func_00436D90);
+SHARED(func_0045F950, func_00436FB0);
+SHARED(func_0045FA50, func_004370B0);
+SHARED(func_0045FC38, func_00437298);
+SHARED(func_0045FD28, func_00437388);
+SHARED(func_004601D8, func_00437838);
+SHARED(func_004602A8, func_00437908);
+SHARED(func_004602F8, func_00437958);
+SHARED(func_00460338, func_00437998);
+SHARED(func_004604F8, func_00437B58);
+SAME_AS_BOOT(func_004607C0, InitForCheats);
+SHARED(func_004607C8, func_00437E28);
+SHARED(func_004608F0, func_00437F50);
+SHARED(func_00462680, func_00439CE0);
+SHARED(func_00462950, func_0043C110);
+SHARED(func_00462A68, func_0043C228);
+SHARED(func_00462BD0, func_0043C390);
+SHARED(func_00462CB8, func_0043C600);
+SHARED(func_00462CD8, func_0043C620);
+SHARED(func_00462D00, func_0043C648);
+SHARED(func_00462D58, func_0043C6A0);
+SHARED(func_00462D98, func_0043C6E0);
+SHARED(func_00462DD0, func_0043C718);
+SHARED(func_00462E28, func_0043C770);
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/unknown/00458f58", func_00462E78);
+SHARED(func_004630F8, func_0043CA40);
+SHARED(func_00463138, func_0043CA80);
+SHARED(func_00463620, func_0043CF68);
+SAME_AS_BOOT(func_00463720, M4249_FX_InitStrand);
+SAME_AS_BOOT(func_004637B0, M4249_FX_InitLightning);
+SHARED(func_004637D8, func_0043D120);
+SHARED(func_00463830, func_0043D178);
+SHARED(func_00463860, func_0043D1A8);
+SHARED(func_00463900, func_0043D248);
+SHARED(func_004639E0, func_0043D328);
+SHARED(func_00463D78, func_0043D6C0);
+SHARED(func_00463DC0, func_0043D708);
+SHARED(UpdateMoby_9396__FP12MobyInstance, UpdateMoby_9396__FP12MobyInstance);
+SHARED(UpdateMoby_9450__FP12MobyInstance, UpdateMoby_9450__FP12MobyInstance);
