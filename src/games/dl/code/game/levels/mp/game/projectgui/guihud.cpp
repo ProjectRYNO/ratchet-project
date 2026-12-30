@@ -27,4 +27,4 @@ SAME_AS_BOOT(GuiHud_PanelClosed, GuiHud_PanelClosed);
 SAME_AS_BOOT(GuiHud_Lerp, GuiHud_Lerp);
 SAME_AS_BOOT(GuiHud_ShowPlayer, GuiHud_ShowPlayer);
 SAME_AS_BOOT(GuiHud_HidePlayer, GuiHud_HidePlayer);
-SAME_AS_BOOT(GuiCutScene_Init__Fv, func_00438C80);
+SAME_AS_BOOT(func_00543ED0, func_00438C80);

@@ -17,7 +17,7 @@ SAME_AS_BOOT(func_00544C48, func_0049B648);
 SAME_AS_BOOT(Update___dupe58, Update___dupe58);
 SAME_AS_BOOT(GuiSupport_Init, GuiSupport_Init);
 SAME_AS_BOOT(GuiSupport_Start, GuiSupport_Start);
-SAME_AS_BOOT(GuiSupport_Stop__Fv, func_00438C80);
+SAME_AS_BOOT(func_00544E00, func_00438C80);
 SAME_AS_BOOT(CommonInit, CommonInit);
 SAME_AS_BOOT(CommonDeinit, InitForCheats);
 SAME_AS_BOOT(CommonUpdate, CommonUpdate);

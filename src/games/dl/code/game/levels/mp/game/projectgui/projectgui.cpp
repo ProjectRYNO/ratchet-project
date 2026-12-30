@@ -8,7 +8,7 @@
 #include "level_source.h"
 
 SAME_AS_BOOT(Ige_GetMemoryMap, Ige_GetMemoryMap);
-SAME_AS_BOOT(Ige_GetWidget3dBlock__Fv, func_00438C80);
+SAME_AS_BOOT(func_0053F8F0, func_00438C80);
 SAME_AS_BOOT(GetMultiplayerMap, GetMultiplayerMap);
 SAME_AS_BOOT(GetDigeRam, GB_GetSingleHero);
 SAME_AS_BOOT(InitDigeRam, InitDigeRam);

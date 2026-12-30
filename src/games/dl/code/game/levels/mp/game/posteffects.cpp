@@ -65,7 +65,7 @@ SAME_AS_BOOT(PostEffects_SetDofRamp, PostEffects_SetDofRamp);
 SAME_AS_BOOT(PostEffects_AddRemapAlpha, PostEffects_AddRemapAlpha);
 SAME_AS_BOOT(PostEffects_RegisterEngine_AddRemapAlpha, PostEffects_RegisterEngine_AddRemapAlpha);
 SAME_AS_BOOT(PostEffects_AddRemapAlpha_imm, PostEffects_AddRemapAlpha_imm);
-SAME_AS_BOOT(PostEffects_Temp_AddMulByAlpha__FRPUliiiiiii, func_0043D930);
+SAME_AS_BOOT(func_005B4160, func_0043D930);
 SAME_AS_BOOT(PostEffects_RegisterEngine_AddMulByAlpha, PostEffects_RegisterEngine_AddMulByAlpha);
 SAME_AS_BOOT(PostEffects_Init_new, PostEffects_Init_new);
 SAME_AS_BOOT(PostEffects_FrameInit_new, PostEffects_FrameInit_new);

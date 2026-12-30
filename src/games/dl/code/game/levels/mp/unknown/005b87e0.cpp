@@ -7,4 +7,4 @@
 #include "game_section.h"
 #include "level_source.h"
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/005b87e0", AddWord__16ConfigUtil_CodexPcUi);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/005b87e0", func_005B87E0);

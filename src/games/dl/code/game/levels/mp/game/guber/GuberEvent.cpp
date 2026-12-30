@@ -8,7 +8,7 @@
 #include "level_source.h"
 
 SAME_AS_BOOT(CreateEvent, CreateEvent);
-SAME_AS_BOOT(CreateMasterEvent__10GuberEventP5Guberii, func_00438C80);
+SAME_AS_BOOT(func_00611400, func_00438C80);
 SAME_AS_BOOT(FindEvent, FindEvent);
 SAME_AS_BOOT(func_00611458, EventExists);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GuberEvent", CancelEvent__10GuberEventP10GuberEvent);

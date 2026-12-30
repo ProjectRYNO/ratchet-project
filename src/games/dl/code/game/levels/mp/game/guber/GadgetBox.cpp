@@ -55,7 +55,7 @@ SAME_AS_BOOT(IsGadgetUpgraded, IsGadgetUpgraded);
 SAME_AS_BOOT(MakeAvailable, MakeAvailable);
 SAME_AS_BOOT(RemoveGadget, RemoveGadget);
 SAME_AS_BOOT(StripGadgets, StripGadgets);
-SAME_AS_BOOT(DowngradeGadget__9GadgetBoxi, func_00549030);
+SAME_AS_BOOT(func_00628250, func_00549030);
 SAME_AS_BOOT(GB_QueueUpgradeMsg, GB_QueueUpgradeMsg);
 SAME_AS_BOOT(UpgradeGadget, UpgradeGadget);
 SAME_AS_BOOT(UpgradeGadget___dupe2, UpgradeGadget___dupe2);

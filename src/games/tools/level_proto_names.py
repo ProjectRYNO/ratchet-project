@@ -6,7 +6,9 @@ with its functions in order, including level-only files such as guber/RemoteHero
 Retail level images keep almost the same order. Between two functions the image
 already names (anchors), if the number of unnamed functions equals the number of
 prototype functions not yet named anywhere in the image, they are named in order.
-Gaps that do not count out exactly are left alone.
+Gaps that do not count out exactly are left alone. A gap entry with no jump or
+branch is debris of a function retail dropped (D21): it keeps its place in the
+count but gets no name.
 
 Before that, the image's moby class table names update functions. lvl.vtbl holds
 (class, update function, function table) triples ending at class -1, and the
@@ -43,6 +45,19 @@ def base_name(name):
 	return m[1] if m else name
 
 
+def has_control_flow(words):
+	"""Whether any word is a jump or branch (jr, jalr, j, jal, b*, bc0/1/2)."""
+	for word in words:
+		op = word >> 26
+		if op == 0 and (word & 0x3f) in (0x08, 0x09):
+			return True
+		if op in (0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x14, 0x15, 0x16, 0x17):
+			return True
+		if op in (0x10, 0x11, 0x12) and (word >> 21) & 0x1f == 0x08:
+			return True
+	return False
+
+
 def proto_order(path):
 	"""Prototype functions in link order as [(mangled name, base name, file)]."""
 	out, current = [], None
@@ -62,7 +77,8 @@ def image_functions(image):
 	asm = DL / "build" / "levels" / image / "asm"
 	funcs = []
 	for path in asm.rglob("*.s"):
-		if "/data/" in path.as_posix() or path.parent.name == "net.text":
+		# nonmatchings/ holds per-function copies for level sources (level_sources.py asm).
+		if "/data/" in path.as_posix() or path.parent.name == "net.text" or "nonmatchings" in path.parts:
 			continue
 		piece = path.relative_to(asm).with_suffix("").as_posix()
 		piece = None if piece.startswith(("unknown/", "text/")) else re.sub(r"_[0-9a-f]{8}$", "", piece)
@@ -178,7 +194,11 @@ def main():
 			if len(names) != len(gap):
 				continue
 			for (address, _, words, _), (mangled, _, source) in zip(gap, names):
-				found.append((address, mangled, f"prototype order, {source}", words))
+				# A fragment with no jump or branch cannot be a function (DECISIONS.md D21):
+				# it is what is left of a prototype function retail dropped, so the count
+				# still works out, but the name does not belong on it.
+				if has_control_flow(words):
+					found.append((address, mangled, f"prototype order, {source}", words))
 		found = [f for f in found if f[1] not in {n for _, n, _, _ in named}]
 		if not found:
 			break

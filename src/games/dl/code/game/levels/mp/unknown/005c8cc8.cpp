@@ -7,4 +7,4 @@
 #include "game_section.h"
 #include "level_source.h"
 
-SAME_AS_BOOT(UpdateFrame__6iFrameR17BoundingRectangle, func_00438C80);
+SAME_AS_BOOT(func_005C8CC8, func_00438C80);

@@ -9,7 +9,7 @@
 
 SAME_AS_BOOT(IsSceneLevel, GetCurrentFrameRate);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/loaders", ParseHeightmap__FPi);
-SAME_AS_BOOT(ParsePif__FP9PifHeaderPUl, func_00461438);
+SAME_AS_BOOT(func_004E6960, func_00461438);
 SAME_AS_BOOT(SwizzleTextureInPlace, SwizzleTextureInPlace);
 SAME_AS_BOOT(ParseParticleTexs, ParseParticleTexs);
 SAME_AS_BOOT(ParseEffectTexs, ParseEffectTexs);

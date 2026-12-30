@@ -18,7 +18,7 @@ SAME_AS_BOOT(Update___dupe90, mode_creditsInit);
 SAME_AS_BOOT(DeInit, InitForCheats);
 SAME_AS_BOOT(Pause_PreRender__Fv, InitForCheats);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/projectgui/pausemode/pausemode", Pause_PreRender2__Fv);
-SAME_AS_BOOT(Pause_PostRender__Fv, func_00438C80);
+SAME_AS_BOOT(func_0057D6D8, func_00438C80);
 SAME_AS_BOOT(PreRender, mode_creditsInit);
 SAME_AS_BOOT(Mode_PauseUnInit, Mode_PauseUnInit);
 SAME_AS_BOOT(Update_HudBitsRepeat, Update_HudBitsRepeat);

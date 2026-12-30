@@ -12,7 +12,7 @@ SAME_AS_BOOT(GB_GetVehicle, GB_GetVehicle);
 SAME_AS_BOOT(GB_GetVehicleForMoby, GB_GetVehicleForMoby);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Vehicle", GB_RegisterVehicleTypeByOClass__Fi);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Vehicle", GB_InitShotTypesForVehicle__FP18VehicleInterface_t);
-SAME_AS_BOOT(GB_InitShotTypesForAllVehicles__Fv, func_0044D930);
+SAME_AS_BOOT(func_00614D78, func_0044D930);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Vehicle", GB_VehicleGetBaseStruct__FiP12MobyInstance);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Vehicle", GB_VehicleSetupHealthAndDamage__FP11VehicleBasefff);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Vehicle", GB_VehicleSendPosRotMessage__FP11VehicleBaseibN22);

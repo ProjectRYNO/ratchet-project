@@ -9,7 +9,7 @@
 
 SAME_AS_BOOT(VecSlerp, VecSlerp);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mathutil", VecCylindricalSlerp__13MathUtilitiesG4vec4N21ffbT6);
-SAME_AS_BOOT(VecComponetize__13MathUtilitiesR4vec4N31, func_00438C80);
+SAME_AS_BOOT(func_005BA3E0, func_00438C80);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mathutil", VecAngleBetweenVectors__13MathUtilitiesG4vec4T1b);
 SAME_AS_BOOT(GetVectorSphere, GetVectorSphere);
 SAME_AS_BOOT(func_005BA558, GetVectorCircle);

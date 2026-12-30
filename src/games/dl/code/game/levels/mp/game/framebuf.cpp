@@ -12,7 +12,7 @@ SAME_AS_BOOT(func_004DDA40, func_004393F8);
 SAME_AS_BOOT(SetMovieDrawSmallVIFChain, SetMovieDrawSmallVIFChain);
 SAME_AS_BOOT(SetupFS_AA_buffer, SetupFS_AA_buffer);
 SAME_AS_BOOT(SetBackgroundColor, SetBackgroundColor);
-SAME_AS_BOOT(UpdateDispBuffer__Fv, func_00438C80);
+SAME_AS_BOOT(func_004DE760, func_00438C80);
 SAME_AS_BOOT(PutDispBuffer, PutDispBuffer);
 SAME_AS_BOOT(PutDrawBufferLarge, PutDrawBufferLarge);
 SAME_AS_BOOT(ClearDrawBufferLarge, ClearDrawBufferLarge);

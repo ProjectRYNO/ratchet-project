@@ -221,3 +221,8 @@ same masked words as the boot file.
   exact up to 0x100 bytes) is linked too and allowed like level C; boot's
   unfinished C below the bar stays on assembly. `mp`: 1,610 from boot's code
   (26 non-exact), 991 from assembly, 0 differing bytes outside the allowed slots.
+- December 31: 105 prototype-order names removed from `names.txt` (90 first seen
+  in `mp`, 6 in `00`, 8 in `01`, 1 in `07`). Each sat on debris with no jump or
+  branch, the leftover of a prototype function that retail dropped, so it now has
+  a `func_` name again. `level_proto_names.py` no longer names such entries. The
+  `mp` wrappers were updated (66 lines). All 14 images pass `level-check`.

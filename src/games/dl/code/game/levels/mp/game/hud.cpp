@@ -11,7 +11,7 @@ SAME_AS_BOOT(Hud_HeapAlloc, Hud_HeapAlloc);
 SAME_AS_BOOT(Hud_HeapReset, Hud_HeapReset);
 SAME_AS_BOOT(Hud_GsStashFreeRam, Hud_GsStashFreeRam);
 SAME_AS_BOOT(LinkHudBank, LinkHudBank);
-SAME_AS_BOOT(UnlinkHudBank__Fi, func_0045E9C0);
+SAME_AS_BOOT(func_004E4B08, func_0045E9C0);
 SAME_AS_BOOT(Hud_SendResidentBank, Hud_SendResidentBank);
 SAME_AS_BOOT(Hud_GetIconIndex, Hud_GetIconIndex);
 SAME_AS_BOOT(GetIconFrame, GetIconFrame);

@@ -75,7 +75,11 @@ between two consecutive matches get the prototype's names only when the counts
 are exactly equal. Hiding 10% of the known names and recovering them this way got
 984 of 985 right. Names are written to `names.txt` with their full GCC 2.95
 mangled names and a comment giving the method and source file. Use `--dry-run`
-to count first.
+to count first, and check what it would add. A gap entry with no jump or branch
+gets no name. It is debris of a prototype function that retail dropped
+(DECISIONS.md D21): it fills that function's place in the count but is not that
+function. The pass used to name these, and the 105 such names were removed from
+`names.txt` on December 31.
 
 The same tool reads each image's moby class table first. `lvl.vtbl` holds
 (class, update function, function table) triples ending at class -1, and the

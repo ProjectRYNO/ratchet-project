@@ -17,7 +17,7 @@ SAME_AS_BOOT(MobyFreeAnimLayer, MobyFreeAnimLayer);
 SAME_AS_BOOT(MobyResetAnimLayerCache, MobyResetAnimLayerCache);
 SAME_AS_BOOT(MobyAttachAnimLayer, MobyAttachAnimLayer);
 SAME_AS_BOOT(MobyDetachAnimLayer, MobyDetachAnimLayer);
-SAME_AS_BOOT(MobyTransitionAnimLayer__FP12MobyInstanceP13MobyAnimLayerP7MobySeqifi, func_00448F90);
+SAME_AS_BOOT(func_004FB2E0, func_00448F90);
 SAME_AS_BOOT(MobyTransitionSequence, MobyTransitionSequence);
 SAME_AS_BOOT(CleanupAnimLayers, CleanupAnimLayers);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyanim_c", AnimLayerCacheCleanup__Fv);

@@ -11,7 +11,7 @@ SAME_AS_BOOT(memcard_RestoreGame, memcard_RestoreGame);
 SAME_AS_BOOT(memcard_ResetGame, memcard_ResetGame);
 SAME_AS_BOOT(memcard_Update, memcard_Update);
 SAME_AS_BOOT(memcard_MakeWholeSave, memcard_MakeWholeSave);
-SAME_AS_BOOT(memcard_Init__Fv, func_00438C80);
+SAME_AS_BOOT(func_004F40C8, func_00438C80);
 SAME_AS_BOOT(memcard_GetDataSize, memcard_GetDataSize);
 SAME_AS_BOOT(_memcard_Checksum, _memcard_Checksum);
 SAME_AS_BOOT(memcard_Checksum, memcard_Checksum);

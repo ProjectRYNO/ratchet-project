@@ -27,7 +27,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", GetMobyJointMatrix
 SAME_AS_BOOT(GetMobyJointWorld, GetMobyJointWorld);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", GetMobyJointMoby__FP12MobyInstanceiR4vec4);
 SAME_AS_BOOT(GetMobyJointLocs, GetMobyJointLocs);
-SAME_AS_BOOT(GetMobyJointMats__FP12MobyInstanceiPiP4mtx4, func_0044DD98);
+SAME_AS_BOOT(func_004F8470, func_0044DD98);
 SAME_AS_BOOT(DmaMobyTextures, DmaMobyTextures);
 SAME_AS_BOOT(PatchMobyGifs, PatchMobyGifs);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", UpdateMobyShadowVecs__Fv);

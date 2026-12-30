@@ -1437,7 +1437,7 @@ Pieces in the order of the table above; functions by address. `Note` gives the t
 | `PostDrawFX__4HeroP12MobyInstance` | 0x5d2930 | 0x29b4 | new |  | 14 |  |
 | `PostPreDrawFX__4HeroP12MobyInstance` | 0x5d52e8 | 0x5f8 | new |  | 14 |  |
 | `FontDrawFX__4HeroP12MobyInstance` | 0x5d58e0 | 0x858 | new |  | 14 |  |
-| `RegisterGadgetGlow__4HeroR4vec4iff` | 0x5d6138 | 0x4 | new |  | 14 |  |
+| `func_005D6138` | 0x5d6138 | 0x4 | new |  | 14 |  |
 | `UpdateGadgetGlows__4Hero` | 0x5d6140 | 0xd0 | new |  | 14 |  |
 | `UpdateShadow__4Hero` | 0x5d63b0 | 0xce4 | new |  | 14 |  |
 | `CaptureJoints__4HeroP12MobyInstance` | 0x5d75d0 | 0x140 | new |  | 14 |  |
@@ -2928,7 +2928,7 @@ Pieces in the order of the table above; functions by address. `Note` gives the t
 | `GB_SizeOnlyCB__H1i8_P21NetTypeConnectionInfoiiPv_i` | 0x62b040 | 0x8 | new |  | 14 |  |
 | `GB_SizeOnlyCB__H1i16_P21NetTypeConnectionInfoiiPv_i` | 0x62b050 | 0x8 | new |  | 14 |  |
 | `DR_InitVars__FP8tDR_VarsP4vec4i` | 0x62b068 | 0x8 | new |  | 14 |  |
-| `DR_ForceCurrentPos__FP8tDR_VarsP4vec4` | 0x62b100 | 0xc | new |  | 14 |  |
+| `func_0062B100` | 0x62b100 | 0xc | new |  | 14 |  |
 | `DR_UpdateLocalProxy__FP8tDR_VarsP4vec4Pi` | 0x62b110 | 0x860 | new |  | 14 |  |
 | `DR_TrackRemotePos__FP8tDR_Vars` | 0x62b978 | 0x140 | new |  | 14 |  |
 | `DR_RecomputeLocalPath__FP8tDR_VarsR4vec4ib` | 0x62bab8 | 0x61c | new |  | 14 |  |
@@ -2977,7 +2977,7 @@ Pieces in the order of the table above; functions by address. `Note` gives the t
 | `func_0059F628` | 0x59f628 | 0x84 | new |  | 14 |  |
 | `WPN_DecShieldChargerInvincibilityTimer__Fv` | 0x59f740 | 0x24 | new |  | 1 |  |
 | `WPN_IsShieldChargerActive__Fv` | 0x59f768 | 0x8 | new |  | 1 |  |
-| `WPN_InitShieldCharger__Fi` | 0x59f770 | 0x4 | new |  | 14 |  |
+| `func_0059F770` | 0x59f770 | 0x4 | new |  | 14 |  |
 | `WPN_ZeroShieldCharger__Fv` | 0x59f778 | 0x10 | new |  | 14 |  |
 | `func_005A2988` | 0x5a2988 | 0x8c | new |  | 14 |  |
 | `func_005A2A18` | 0x5a2a18 | 0x1fc | new |  | 14 |  |
@@ -3693,7 +3693,7 @@ Pieces in the order of the table above; functions by address. `Note` gives the t
 | --- | --- | ---: | --- | ---: | ---: | --- |
 | `PadSetLagFrames__FP3PADi` | 0x527260 | 0x24 | new |  | 14 |  |
 | `Pad_NonLaggedBitsOn__FP3PAD` | 0x527288 | 0xa4 | new |  | 14 |  |
-| `Pad_NonLaggedBitsOff__FP3PAD` | 0x527330 | 0x4 | new |  | 14 |  |
+| `func_00527330` | 0x527330 | 0x4 | new |  | 14 |  |
 | `func_00527D98` | 0x527d98 | 0x6c | new |  | 14 |  |
 | `func_00528368` | 0x528368 | 0x10 | new |  | 14 |  |
 
@@ -3844,7 +3844,7 @@ Pieces in the order of the table above; functions by address. `Note` gives the t
 
 | Function | Address | Size | Class | Similar | Images | Note |
 | --- | --- | ---: | --- | ---: | ---: | --- |
-| `AddWord__16ConfigUtil_CodexPcUi` | 0x5b87e0 | 0x1c | new |  | 14 |  |
+| `func_005B87E0` | 0x5b87e0 | 0x1c | new |  | 14 |  |
 
 #### `game/stream`
 

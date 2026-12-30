@@ -12,7 +12,7 @@ SAME_AS_BOOT(func_00527200, func_0048F800);
 SAME_AS_BOOT(Pad_NonLaggedBits, Pad_NonLaggedBits);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/pad", PadSetLagFrames__FP3PADi);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/pad", Pad_NonLaggedBitsOn__FP3PAD);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/pad", Pad_NonLaggedBitsOff__FP3PAD);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/pad", func_00527330);
 SAME_AS_BOOT(PadRingBitsOn, PadRingBitsOn);
 SAME_AS_BOOT(func_005273C8, func_0048F908);
 SAME_AS_BOOT(PadRingAng, PadRingAng);
