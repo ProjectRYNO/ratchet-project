@@ -13,9 +13,9 @@ so claim it there, not here.
 
 | Agent | Branch | Claim |
 | --- | --- | --- |
-| Claude | `claude/levels-mp` (uncommitted) | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`), `config/levels/`, the Makefile level targets, and naming for `mp` |
+| Claude | `claude/levels-mp` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`), `config/levels/`, the Makefile level targets, naming, and boot object reuse (task 1) |
 
-No one is writing C for a level image yet.
+No one is writing level-only C yet. `mp` links 11 boot objects; see task 1.
 
 ## Status
 
@@ -63,18 +63,22 @@ same masked words as the boot file.
 ## Open tasks
 
 1. **Reuse boot objects.** Link boot's compiled object for each boot file that
-   is unchanged in an image, instead of its assembly. This needs, per image:
-   a slot list for the object's `.text`, `.data` and `.lit` parts; boot
-   placeholder names (`func_`, `D_`) pointed at the image's addresses; and data
-   names checked against the image's bytes.
-   Probe on `mp` (December 29): 141 of its 143 unchanged files build as boot
-   objects (`snow_c` and `transitionfunc` fail at the symtab fix-up step). 12 of
-   the 141 have no data of their own and every undefined symbol already resolves
-   in `mp`'s symbol files. 82 have their own data, which must be carved out of the
-   image. Of the rest, nearly all unresolved references are boot placeholders
-   (561 `D_` and 21 `FUN_` references). The address pairs `level_names.py` already
-   builds map 495 of the 511 distinct placeholders, so an alias file generated from
-   them is the next step.
+   is unchanged in an image, instead of its assembly (README, "Reusing boot
+   objects"). `mp` now links 11 boot objects through `config/levels/mp/reuse.txt`
+   and still passes `level-check`. No other image has a `reuse.txt` yet.
+   Next:
+   - **More `mp` files.** 141 of its 143 unchanged files build as boot objects
+     (`snow_c` and `transitionfunc` fail at the symtab fix-up step). Most of the
+     rest have data of their own (82 files). Those need their `.data`, `.rodata`
+     and `.lit` parts placed at the image's addresses, which `level_link.py` does
+     not do yet.
+   - **moby9454.** Its boot assembly reaches the variable at 0x224ed0 as
+     `LocalHostId + 0x2DAC`, which relocates wrongly in `mp` (6 bytes). Seventeen
+     boot assembly files use `LocalHostId + offset`. Naming those variables in
+     boot's symbols, then re-splitting boot, would fix this. That is a boot change,
+     so claim it on the game root board.
+   - **Other images.** Write a `reuse.txt` for each one, starting from the same
+     files.
 2. **Data names.** About 760 per image, from matched code. Check them against
    the bytes, especially `.lit`.
 3. **Multiplayer names.** Name the `mp` code that has no boot copy. The
@@ -91,3 +95,7 @@ same masked words as the boot file.
   `level-check`. `startLevel` recorded. Prototype-order and moby class table
   names added for every image. In hold-out checks, 984 of 985 hidden names were
   recovered correctly in `mp`, and 1,121 of 1,121 in `01`.
+- December 29: boot object reuse. `level_names.py` writes `symbols_alias.txt`
+  (2,270 boot placeholders at `mp` addresses). `level_link.py` and the Makefile
+  link the boot objects listed in `reuse.txt`. `mp` links 11 boot objects and
+  passes `level-check`. moby9454 is left out (see task 1).

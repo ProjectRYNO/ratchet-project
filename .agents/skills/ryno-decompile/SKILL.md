@@ -103,8 +103,10 @@ linked into them yet, and there is no slot manifest for them. Check
 [LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) for whether an
 image accepts C before writing any. About half of each image is the same code as
 the boot ELF, so recover such a function in its boot source file under
-`code/game/`. Level images do not link boot objects yet (open task 1 on the board),
-so this does not yet change any level image. Put code found only in level images in
+`code/game/`. A level image picks up the boot object for a file only if the file
+is listed in that image's `config/levels/<image>/reuse.txt`. After changing such a
+file, rerun `make -j8 level-check LEVEL=<image>` for each image whose `reuse.txt`
+lists it. Put code found only in level images in
 `code/game/levels/shared/` (several images) or `code/game/levels/<image>/` (one
 image); the boot build never compiles those folders. Name a level-only function with
 `tools/level_names.py record` so every image that contains it gets the name.

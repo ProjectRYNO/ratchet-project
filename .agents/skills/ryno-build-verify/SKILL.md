@@ -93,7 +93,11 @@ their generators (`tools/level_config.py`, `tools/level_names.py`) or inputs
 (`levels.txt`, `names.txt`), never the output. Split `.s` files are assembled by
 `tools/level_asm.py`, which writes words gas would change or reject as `.byte` and
 checks every word without a relocation against splat's comment. If an image stops
-matching after a splat change, fix that tool, not the `.s` files. Each image builds in its own
+matching after a splat change, fix that tool, not the `.s` files. An image with
+a `config/levels/<image>/reuse.txt` links the listed files as boot objects through
+`tools/level_link.py`. Split the boot ELF first: its `build/undefined_syms_auto.txt`
+supplies the placeholder aliases. A boot source change can therefore break a level
+image, so rerun `level-check` for those images too. Each image builds in its own
 `build/levels/<image>/`, so two images can be checked in parallel, but never split
 and check the same image at once. `make iso` does not install level overlays.
 

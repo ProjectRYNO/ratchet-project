@@ -293,7 +293,17 @@ LEVEL_TARGET = $(LEVEL_BUILD)/$(LEVEL).elf
 # The image's entry point, read from the retail overlay's ELF header.
 LEVEL_ENTRY = 0x$(strip $(shell od -An -tx4 -j24 -N4 $(LEVEL_OVERLAY)))
 # The split writes the linker script; its object list is only known afterwards.
-LEVEL_OBJS = $(shell [ -f $(LEVEL_BUILD)/$(LEVEL).ld ] && grep -o '$(LEVEL_BUILD)/[^ ]*\.o' $(LEVEL_BUILD)/$(LEVEL).ld | sort -u)
+LEVEL_ASM_OBJS = $(shell [ -f $(LEVEL_BUILD)/$(LEVEL).ld ] && grep -o '$(LEVEL_BUILD)/[^ ]*\.o' $(LEVEL_BUILD)/$(LEVEL).ld | sort -u)
+# Boot files whose compiled boot object replaces the image's assembly (reuse.txt).
+LEVEL_REUSE = $(shell [ -f $(LEVEL_CONFIG)/reuse.txt ] && sed -e 's/\#.*//' $(LEVEL_CONFIG)/reuse.txt | awk 'NF { print $$1 }')
+ifneq ($(strip $(LEVEL_REUSE)),)
+LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL)_link.ld
+LEVEL_SYMBOLS = $(foreach k,alias text data resident,-T $(LEVEL_BUILD)/link_$(k).ld)
+else
+LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL).ld
+LEVEL_SYMBOLS =
+endif
+LEVEL_OBJS = $(filter-out $(LEVEL_REUSE:%=$(LEVEL_BUILD)/asm/%.o),$(LEVEL_ASM_OBJS)) $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
 
 # Regenerate the image's split config from the overlay's section headers and its names.
 level-config: level-names
@@ -314,8 +324,12 @@ level: $(LEVEL_TARGET)
 level-check: $(LEVEL_TARGET)
 	$(PYTHON) $(TOOLS)/compare_elf.py --loaded-only $(LEVEL_OVERLAY) $(LEVEL_TARGET)
 
-$(LEVEL_TARGET): $(LEVEL_OBJS) $(LEVEL_BUILD)/$(LEVEL).ld
-	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(LEVEL_ENTRY) -T $(LEVEL_BUILD)/undefined_funcs_auto.txt -T $(LEVEL_BUILD)/undefined_syms_auto.txt -T $(LEVEL_BUILD)/$(LEVEL).ld -Map $(LEVEL_BUILD)/$(LEVEL).map $(LEVEL_OBJS) -o $@
+$(LEVEL_TARGET): $(LEVEL_OBJS) $(LEVEL_LD)
+	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(LEVEL_ENTRY) $(LEVEL_SYMBOLS) -T $(LEVEL_BUILD)/undefined_funcs_auto.txt -T $(LEVEL_BUILD)/undefined_syms_auto.txt -T $(LEVEL_LD) -Map $(LEVEL_BUILD)/$(LEVEL).map $(LEVEL_OBJS) -o $@
+
+# Swap reused boot objects into the linker script and convert the image's symbols.
+$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(LEVEL_BUILD)/$(LEVEL).ld $(LEVEL_CONFIG)/reuse.txt $(TOOLS)/level_link.py $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
+	$(PYTHON) $(TOOLS)/level_link.py $(LEVEL) $(LEVEL_BUILD) $(CROSS)-objdump
 
 # level_asm.py keeps data in .text that the R5900 assembler rejects as raw bytes.
 $(LEVEL_BUILD)/asm/%.o: $(LEVEL_BUILD)/asm/%.s $(TOOLS)/level_asm.py

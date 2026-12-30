@@ -1,0 +1,14 @@
+# Boot files linked into mp as their compiled boot object instead of assembly.
+# Each must be unchanged from boot, have no data of its own, and keep level-check
+# at 0 differing bytes. See DOCS/levels/README.md, "Reusing boot objects".
+game/update/moby112
+game/update/moby122
+game/update/moby357
+game/update/moby639
+game/update/moby775
+game/update/moby4261
+game/update/moby6298
+game/update/moby9456
+game/projectgui/guicutscene
+game/projectgui/controls/ctlbox
+game/projectgui/controls/ctllist
