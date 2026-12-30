@@ -40,12 +40,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("original")
     ap.add_argument("rebuilt")
+    ap.add_argument("--loaded-only", action="store_true",
+                    help="skip the header check; extracted level overlays have synthesized headers")
     args = ap.parse_args()
     entry, segments, sections = read_elf(args.original)
     new_entry, new_segments, _ = read_elf(args.rebuilt)
     print(f"Entry: original=0x{entry:08X}, rebuilt=0x{new_entry:08X}")
-    failed = runtime_layout(args.original) != runtime_layout(args.rebuilt)
-    print("Runtime headers: " + ("DIFFER" if failed else "match"))
+    failed = False
+    if not args.loaded_only:
+        failed = runtime_layout(args.original) != runtime_layout(args.rebuilt)
+        print("Runtime headers: " + ("DIFFER" if failed else "match"))
     for addr, data in segments:
         rebuilt = bytearray(len(data))
         covered = bytearray(len(data))

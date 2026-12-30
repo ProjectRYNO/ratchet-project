@@ -23,7 +23,8 @@ functions verified against retail. Retained assembly does not count as decompile
 | [newlib/libm mathematics](DOCS/libraries/NEWLIB_LIBM.md) | 37 | 37 / 37 (100.00%) | 37 / 37 (100.00%) |
 | **Boot ELF tracked total** | **8,594** | **1,155 / 8,594 (13.44%)** | **1,125 / 8,594 (13.09%)** |
 
-**Level overlays are outside this table and have not been started.** Boot ELF
+**Level overlays are outside this table.** The multiplayer image splits and relinks
+byte-for-byte from assembly; see [level code](DOCS/levels/README.md). Boot ELF
 completion does not represent completion of the entire game.
 
 The game/runtime rows still contain unidentified assembly entries, some of which

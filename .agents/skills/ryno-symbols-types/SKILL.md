@@ -41,6 +41,21 @@ export; it does not authorize blind import. Keep accepted provenance in
 Inspect current tool arguments with `--help`; the mapping document has an example.
 Resplit and force rebuild after symbol edits; run the global-address and ELF audits.
 
+### Level overlay names
+
+Level overlays have no symbols. `make level-names LEVEL=<image>` matches boot's
+named functions into the image and writes `config/levels/<image>/symbols_*.txt`,
+which are generated and not tracked. A boot rename therefore reaches every image
+on its next `level-names`. For a function that exists only in level images,
+record it once with `tools/level_names.py record <image> <name> <address> <size>`;
+the entry goes into `config/levels/names.txt` and is matched into every image with
+one copy of the same code (and, with its `at=` field, the recorded copy when an
+image has several). `tools/level_proto_names.py <image> --proto dlfuncs.txt` adds
+names from the prototype build's function order; run it with `--dry-run` first.
+Data names are placed from matched code into `symbols_data.txt`; they are not all
+checked against the bytes, so confirm a `.lit` name before relying on it. Never
+edit the generated symbol files.
+
 ## Structs and declarations
 
 Find the original module owner before choosing a header. Read the full definition

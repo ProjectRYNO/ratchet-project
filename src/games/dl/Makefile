@@ -1,4 +1,4 @@
-.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136 ee-gcc32
+.PHONY: dump config split iso FORCE elf ps2dev ee-gcc296 ee-gcc29 ee-gcc-sn136 ee-gcc32 level-config level-names level-split level level-check
 .DEFAULT_GOAL := elf
 
 SHELL := /bin/bash
@@ -74,9 +74,10 @@ EESN136 = $(WIBO) $(EESN136_DIR)/bin/ee-gcc.exe
 EEAS_SN136 = $(WIBO) $(EESN136_DIR)/lib/gcc-lib/ee/2.95.3/as.exe
 
 # Collect sources
-SRC_C   = $(filter-out code/newlib/libm/upstream/%,$(shell $(FIND) code -type f -name '*.c'))
+SRC_C   = $(filter-out code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
 SRC_S = $(shell $(FIND) code -type f -name '*.s' | grep -v "asm/matchings\|asm/nonmatchings\|asm/build/core.bss.data.s\|asm/build/bss.data.s\|asm/build/cod/001A5180.bss.s\|asm/build/bss/00221080.bss.s")
-SRC_CPP = $(shell $(FIND) code -type f -name '*.cpp')
+# code/game/levels/ holds level-image-only sources; boot never links them.
+SRC_CPP = $(filter-out code/game/levels/%,$(shell $(FIND) code -type f -name '*.cpp'))
 SRC_BIN = $(shell [ -d assets ] && $(FIND) assets -type f -name '*.bin' || true)
 INCLUDE = -Icode/include
 
@@ -280,6 +281,45 @@ $(OBJ_DIR)/sdk/%.o: code/sdk/%.c
 	@$(MKDIR) -p $(dir $@)
 	$(EEGCC296) -S $(SDK_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.s)
 	$(EEAS296) $(SDK_AS_FLAGS) $(@:.o=.s) -o $@
+
+# Level code images (config/levels/levels.txt). Each image is the game relinked for a
+# group of levels; LEVEL selects one, e.g. `make level-split level LEVEL=mp`.
+LEVEL ?= mp
+LEVEL_SOURCE = $(shell awk '$$1 == "$(LEVEL)" { print $$2 }' config/levels/levels.txt)
+LEVEL_CONFIG = config/levels/$(LEVEL)
+LEVEL_BUILD = $(BUILD_DIR)/levels/$(LEVEL)
+LEVEL_OVERLAY = $(ASSETS)/levels/$(LEVEL_SOURCE)/code/overlay.elf
+LEVEL_TARGET = $(LEVEL_BUILD)/$(LEVEL).elf
+# The image's entry point, read from the retail overlay's ELF header.
+LEVEL_ENTRY = 0x$(strip $(shell od -An -tx4 -j24 -N4 $(LEVEL_OVERLAY)))
+# The split writes the linker script; its object list is only known afterwards.
+LEVEL_OBJS = $(shell [ -f $(LEVEL_BUILD)/$(LEVEL).ld ] && grep -o '$(LEVEL_BUILD)/[^ ]*\.o' $(LEVEL_BUILD)/$(LEVEL).ld | sort -u)
+
+# Regenerate the image's split config from the overlay's section headers and its names.
+level-config: level-names
+	$(PYTHON) $(TOOLS)/level_config.py --assets $(ASSETS) $(LEVEL)
+
+# Regenerate the image's symbol files from the boot symbols and config/levels/names.txt.
+level-names:
+	$(PYTHON) $(TOOLS)/level_names.py --assets $(ASSETS) apply $(LEVEL)
+
+level-split: level-config
+	@$(MKDIR) -p $(LEVEL_BUILD)
+	$(PYTHON) $(TOOLS)/elf_to_rom.py $(LEVEL_OVERLAY) $(LEVEL_CONFIG)/overlay.yaml $(LEVEL_BUILD)/$(LEVEL).rom
+	$(PYTHON) $(TOOLS)/split_dl.py $(LEVEL_CONFIG)/overlay.yaml
+
+level: $(LEVEL_TARGET)
+
+# Compare the bytes loaded into memory with the retail overlay.
+level-check: $(LEVEL_TARGET)
+	$(PYTHON) $(TOOLS)/compare_elf.py --loaded-only $(LEVEL_OVERLAY) $(LEVEL_TARGET)
+
+$(LEVEL_TARGET): $(LEVEL_OBJS) $(LEVEL_BUILD)/$(LEVEL).ld
+	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(LEVEL_ENTRY) -T $(LEVEL_BUILD)/undefined_funcs_auto.txt -T $(LEVEL_BUILD)/undefined_syms_auto.txt -T $(LEVEL_BUILD)/$(LEVEL).ld -Map $(LEVEL_BUILD)/$(LEVEL).map $(LEVEL_OBJS) -o $@
+
+# level_asm.py keeps data in .text that the R5900 assembler rejects as raw bytes.
+$(LEVEL_BUILD)/asm/%.o: $(LEVEL_BUILD)/asm/%.s $(TOOLS)/level_asm.py
+	$(PYTHON) $(TOOLS)/level_asm.py $< $@ $(CROSS)-as $(INCLUDE) -EL -no-pad-sections -march=5900 -mabi=eabi
 
 elf: $(TARGET)
 

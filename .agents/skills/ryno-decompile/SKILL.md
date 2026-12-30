@@ -96,6 +96,19 @@ Account for compiler-generated helpers, pools, and constants too. Avoid global
 compiler-flag changes to fit one function. Missing implementations must fail to
 link, not resolve to the original address through a fallback.
 
+## Level overlay functions
+
+Level images (`config/levels/levels.txt`) are currently assembly only: no C is
+linked into them yet, and there is no slot manifest for them. Check
+[LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) for whether an
+image accepts C before writing any. About half of each image is the same code as
+the boot ELF, so recover such a function in its boot source file under
+`code/game/`. Level images do not link boot objects yet (open task 1 on the board),
+so this does not yet change any level image. Put code found only in level images in
+`code/game/levels/shared/` (several images) or `code/game/levels/<image>/` (one
+image); the boot build never compiles those folders. Name a level-only function with
+`tools/level_names.py record` so every image that contains it gets the name.
+
 ## Demonstrate behavior
 
 Run the strict original/rebuilt comparison, the ELF slot audit, and relevant

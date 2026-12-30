@@ -1,0 +1,23 @@
+# Deadlocked level code images.
+#
+# Each line: image, the extracted overlay it is built from
+# (assets/dl/levels/<ID>/code/overlay.elf), then every level ID that loads it.
+# Level IDs sharing an image have byte-identical code overlays on the retail disc.
+# Images are named by their lowest level ID; all multiplayer maps share `mp`.
+# The disc's 80-entry level table has no WAD for IDs 3, 9, 12, 16-20, 23, 29, 32,
+# 36-40, 43, 49, 52, 55-60, 63, 69, 72 or 75-79.
+
+00	0000	0
+01	0001	1 21
+02	0002	2 22
+04	0004	4 24
+05	0005	5 25
+06	0006	6 26
+07	0007	7 27
+08	0008	8 28
+10	0010	10 30
+11	0011	11 31
+13	0013	13 33
+14	0014	14 34
+15	0015	15 35
+mp	0041	41 42 44 45 46 47 48 50 51 53 54 61 62 64 65 66 67 68 70 71 73 74

@@ -12,6 +12,8 @@ pointers for assistants that look in those conventional locations.
 | [skills/ryno-decompile/SKILL.md](skills/ryno-decompile/SKILL.md) | Function recovery and fixed-address placement |
 | [skills/ryno-symbols-types/SKILL.md](skills/ryno-symbols-types/SKILL.md) | Global symbols, struct layouts, and headers |
 | [skills/ryno-build-verify/SKILL.md](skills/ryno-build-verify/SKILL.md) | Compilation, audits, troubleshooting, and ISO verification |
+| [Deadlocked level code](../src/games/dl/DOCS/levels/README.md) | Level overlay images, names, split and byte check |
+| [LEVELS_WORK.md](../src/games/dl/DOCS/levels/LEVELS_WORK.md) | Who is working on which level image, and open tasks |
 
 Assistants without skill support can read the corresponding SKILL.md directly.
 Shared technical documentation starts at [docs/README.md](../docs/README.md).

@@ -22,6 +22,14 @@ publishing, deleting someone else's work, or changing unrelated tools.
   matched C for most of the game. `src/games/dl/DOCS/symbols/OPENRAC_FUNCTION_MAP.tsv`
   pairs 3,867 of our functions with their source files, each verified by address, size
   and bytes. Use the checkout read-only (DECISIONS.md D30).
+* Check the Deadlocked work boards before editing, and add your claim first:
+  [GAME_ROOT_WORK.md](../src/games/dl/DOCS/libraries/GAME_ROOT_WORK.md) for game root
+  files, [GUBER_WORK.md](../src/games/dl/DOCS/libraries/GUBER_WORK.md) for `game/guber`,
+  and [LEVELS_WORK.md](../src/games/dl/DOCS/levels/LEVELS_WORK.md) for level overlays.
+* Deadlocked level overlays (the code in each level WAD) are separate code images
+  with their own split, names and byte check. Read
+  [level code](../src/games/dl/DOCS/levels/README.md) before touching
+  `config/levels/`, `code/game/levels/` or `build/levels/`.
 * Load only the relevant skills below. They are ordinary Markdown instructions;
   assistants without a skill loader should read the indicated `SKILL.md` directly.
 
@@ -30,6 +38,7 @@ publishing, deleting someone else's work, or changing unrelated tools.
 | Replace an INCLUDE_ASM function with C/C++ | [.agents/skills/ryno-decompile/SKILL.md](skills/ryno-decompile/SKILL.md) |
 | Recover global names, declarations, structs, or headers | [.agents/skills/ryno-symbols-types/SKILL.md](skills/ryno-symbols-types/SKILL.md) |
 | Split, compile, diagnose builds, audit an ELF, or pack an ISO | [.agents/skills/ryno-build-verify/SKILL.md](skills/ryno-build-verify/SKILL.md) |
+| Split, name or byte-check a Deadlocked level overlay | [.agents/skills/ryno-build-verify/SKILL.md](skills/ryno-build-verify/SKILL.md) (level overlays section) |
 
 ## Invariants
 

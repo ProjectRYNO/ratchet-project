@@ -2,10 +2,11 @@
 
 See the [main Deadlocked README](../README.md#boot-elf-decompilation-progress) for
 boot ELF decompilation and byte-matching progress by section. Level overlays are
-tracked separately and have not been started.
+tracked separately in [levels](levels/README.md).
 
 | Folder | Documents and data |
 | --- | --- |
+| levels | [Level code images, names and split pipeline](levels/README.md) |
 | progress | [Function tracker, byte status, and research notes](progress/README.md) |
 | build | [ELF reconstruction and build history](build/ELF_REBUILD.md), [VU microcode (.vutext)](build/VU_MICROCODE.md) |
 | sound | [989snd decompilation notes](sound/989SND_REUSE.md), [function inventory](sound/989SND_INVENTORY.csv) |

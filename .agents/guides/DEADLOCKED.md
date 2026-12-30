@@ -174,6 +174,19 @@ extracts through the CLI, performs full-clean through compilation sequentially,
 audits the executable, and builds/verifies a new ISO. `/reports` retains the logs,
 strict matching result, ELF, and ISO. The active host build is never cleaned.
 
+## Level code images
+
+Each level WAD carries a code overlay: the whole game relinked for that level. The
+47 overlays on the disc reduce to 14 code images, listed in
+`config/levels/levels.txt`: `mp` (every multiplayer map) and `00`-`15`
+(single-player levels; 21-35 reuse 1-15). Each image has its own split config,
+generated names and loaded-byte check, separate from the boot ELF build. Read
+[level code](../../src/games/dl/DOCS/levels/README.md) for the layout, the
+naming method and the commands, and claim an image or task on
+[LEVELS_WORK.md](../../src/games/dl/DOCS/levels/LEVELS_WORK.md) before starting.
+Level-only sources go in `code/game/levels/`, which the boot build skips. Shared
+code stays in its boot source file under `code/game/`.
+
 ## ISO and emulator evidence
 
 `make iso` now depends on `elf` and invokes `ratchet-ps2 map build-boot` with

@@ -237,7 +237,11 @@ def main():
     for path in (root / opts["asm_path"]).rglob("*.s"):
         original = path.read_text()
         normalized = normalize_assembly(original, path.name == "crt0.s")
-        relative = path.relative_to(root / opts["src_path"]).with_suffix("").as_posix()
+        # Level images keep their generated assembly under build/, outside src_path.
+        if path.is_relative_to(root / opts["src_path"]):
+            relative = path.relative_to(root / opts["src_path"]).with_suffix("").as_posix()
+        else:
+            relative = None
         if relative in replacements.get("rodata", {}):
             normalized = carve_rodata(normalized, replacements["rodata"][relative]["slots"], ".data" if relative.endswith(".data") else ".rodata")
         if normalized != original:
