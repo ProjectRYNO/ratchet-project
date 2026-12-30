@@ -47,8 +47,8 @@ sizes are estimates from overlapping 8-word windows, not function counts.
 | `build/levels/<image>/` | ROM, split assembly, objects, linker script and linked ELF |
 
 The boot build skips `code/game/levels/`. No level-only C exists yet. Boot
-objects for unchanged files can be linked into an image; see "Reusing boot
-objects" below.
+objects for unchanged files are linked into an image when listed in its
+`reuse.txt`; see "Reusing boot objects" below.
 
 ## Names
 
@@ -123,30 +123,63 @@ comment and rewrites any that differ, up to 8 rounds.
 
 ## Reusing boot objects
 
-A boot file listed in `config/levels/<image>/reuse.txt` is linked into that
-image as its compiled boot object (`build/code/<file>.o`) instead of the
-image's assembly, so its C source counts for the level too. `tools/level_link.py`
-writes `build/levels/<image>/<image>_link.ld`. It swaps the object in and pads its
-`.text` to the piece's exact size; boot leaves 8-byte alignment padding between
-files that the object does not contain. The tool refuses any object that has data
-of its own or is larger than its piece. Images without a `reuse.txt` link as
-before.
+A boot file listed in `config/levels/<image>/reuse.txt` is linked into that image
+as its compiled boot object (`build/code/<file>.o`) instead of the image's
+assembly, so its C source counts for the level too. `tools/level_link.py` writes
+`build/levels/<image>/<image>_link.ld` and the symbol files the link needs. Images
+without a `reuse.txt` link as before. For each listed file:
 
-The objects reference names the image's assembly may not, so the link also takes
-the image's symbol files and `symbols_alias.txt`. That file gives boot
-placeholder names (`D_`, `FUN_`, `func_`) their address in this image, taken from
-the same matched code as the data names. `level_names.py` reads boot's data
-placeholders from `build/undefined_syms_auto.txt`, which the boot split writes.
-Split the boot ELF first.
+- **Placement.** A plain `.text` object is padded to its piece's exact size.
+  Boot leaves 8-byte alignment padding between files that the object does not
+  contain. Compiled functions sit in their own `.game_<name>` sections, at the
+  addresses registered in `config/decompiled_functions.yaml`. Because the file is
+  unchanged, the same layout is used, moved by (piece address - boot file start).
+- **Exact bytes.** Every word without a relocation must equal the retail word. A
+  word with a relocation must match with its address field masked. This refuses
+  compiled functions that only meet the 98% rule, and code with hard-coded boot
+  addresses or `$gp` offsets (inline asm).
+- **Symbols.** Each relocation (`jal`, `%hi`/`%lo`, `$gp`) is read back against
+  the retail word at the object's address. That gives the exact value every
+  undefined symbol, and every C common symbol, must have. These go to
+  `link_inferred.ld`. A file whose references to one symbol disagree with each
+  other is refused.
+- **Offsets from named variables.** Boot's assembly sometimes reaches a variable
+  as an offset from a named one, e.g. `LocalHostId + 0x2DAC` in
+  `game/update/moby9454`. In a level image the two have moved apart. If all of an
+  object's references agree on one value for the name, the object gets that
+  value under its own name, and `level_link.py` prints `reaches other variables
+  through <name>`. Each such notice is a boot symbol to fix: name the real
+  variable in boot's symbols.
+- **Placeholder names.** A boot placeholder such as `D_21ED90` names a boot
+  address. The image's own split can use the same name for something else, for a
+  name the object references and for a label it defines (in `02`, `game/cmecpu`
+  jumps to its own `func_00440F88`, which the image also has). And
+  boot's assembly sometimes reaches a variable as an offset from an unrelated
+  placeholder (`D_0022597F + 0x4101`). So each object is linked as a copy in
+  `build/levels/<image>/reuse/` with its placeholders renamed per file, e.g.
+  `boot.game.update.moby3709.D_0022597F`.
+- **Labels.** The rest of the image (jump tables, function pointers in `.data`)
+  still names labels of the replaced assembly. Those labels are defined at their
+  retail addresses in `link_replaced.ld`.
+- **Jump tables.** A compiled function's `.game_<name>.rodata` table lives in the
+  image's `.data`, whose assembly already holds its bytes. The table's address is
+  read back from the code's relocations. Every word is checked against the retail
+  data, then the section is placed `NOLOAD` at that address. The code's references
+  then resolve there, and the image keeps its own bytes.
 
-A file can be unchanged from boot and still fail to relocate. The masked
-comparison ignores address fields, and boot's assembly sometimes reaches one
-variable as an offset from another. In `game/update/moby9454`, boot's
-splat output wrote the variable at 0x224ed0 as `LocalHostId + 0x2DAC`. In `mp`
-the two variables are no longer that far apart, so the reused object differs in
-6 bytes. Seventeen boot assembly files use `LocalHostId + offset` this way.
-`level-check` catches these cases. Add a file to `reuse.txt` only if
-`level-check` still reports 0 differing bytes.
+`level_link.py` stops the build with the reason when a listed file cannot be
+reused. Refusals it reports:
+
+- `differs from the retail image`: not byte-exact, see above.
+- `jump table ... differs from the retail data`: the compiled table does not
+  match the image's.
+- `has sections that cannot be placed yet`: data the tool does not place.
+- `references disagree`: references to one symbol imply different addresses.
+- `has slots from other objects`: a file whose range holds another object's
+  functions (`game/chunk` and `game/chunkPivot`).
+
+A change to a listed boot file can make its level image refuse it. Rerun
+`level-check` for every image whose `reuse.txt` lists the file.
 
 ## Commands
 

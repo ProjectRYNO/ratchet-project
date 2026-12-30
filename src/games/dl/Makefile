@@ -298,12 +298,12 @@ LEVEL_ASM_OBJS = $(shell [ -f $(LEVEL_BUILD)/$(LEVEL).ld ] && grep -o '$(LEVEL_B
 LEVEL_REUSE = $(shell [ -f $(LEVEL_CONFIG)/reuse.txt ] && sed -e 's/\#.*//' $(LEVEL_CONFIG)/reuse.txt | awk 'NF { print $$1 }')
 ifneq ($(strip $(LEVEL_REUSE)),)
 LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL)_link.ld
-LEVEL_SYMBOLS = $(foreach k,alias text data resident,-T $(LEVEL_BUILD)/link_$(k).ld)
+LEVEL_SYMBOLS = $(foreach k,replaced inferred text data resident,-T $(LEVEL_BUILD)/link_$(k).ld)
 else
 LEVEL_LD = $(LEVEL_BUILD)/$(LEVEL).ld
 LEVEL_SYMBOLS =
 endif
-LEVEL_OBJS = $(filter-out $(LEVEL_REUSE:%=$(LEVEL_BUILD)/asm/%.o),$(LEVEL_ASM_OBJS)) $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
+LEVEL_OBJS = $(filter-out $(LEVEL_REUSE:%=$(LEVEL_BUILD)/asm/%.o),$(LEVEL_ASM_OBJS)) $(LEVEL_REUSE:%=$(LEVEL_BUILD)/reuse/%.o)
 
 # Regenerate the image's split config from the overlay's section headers and its names.
 level-config: level-names
@@ -328,8 +328,11 @@ $(LEVEL_TARGET): $(LEVEL_OBJS) $(LEVEL_LD)
 	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(LEVEL_ENTRY) $(LEVEL_SYMBOLS) -T $(LEVEL_BUILD)/undefined_funcs_auto.txt -T $(LEVEL_BUILD)/undefined_syms_auto.txt -T $(LEVEL_LD) -Map $(LEVEL_BUILD)/$(LEVEL).map $(LEVEL_OBJS) -o $@
 
 # Swap reused boot objects into the linker script and convert the image's symbols.
-$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(LEVEL_BUILD)/$(LEVEL).ld $(LEVEL_CONFIG)/reuse.txt $(TOOLS)/level_link.py $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
-	$(PYTHON) $(TOOLS)/level_link.py $(LEVEL) $(LEVEL_BUILD) $(CROSS)-objdump
+$(LEVEL_BUILD)/$(LEVEL)_link.ld: $(LEVEL_BUILD)/$(LEVEL).ld $(LEVEL_CONFIG)/reuse.txt $(TOOLS)/level_link.py $(LEVEL_CONFIG)/symbols_text.txt $(LEVEL_REUSE:%=$(OBJ_DIR)/%.o)
+	$(PYTHON) $(TOOLS)/level_link.py $(LEVEL) $(LEVEL_BUILD) $(CROSS)-objdump $(LEVEL_OVERLAY)
+
+# level_link.py writes the renamed copies of the reused objects with the script.
+$(LEVEL_REUSE:%=$(LEVEL_BUILD)/reuse/%.o): $(LEVEL_LD) ;
 
 # level_asm.py keeps data in .text that the R5900 assembler rejects as raw bytes.
 $(LEVEL_BUILD)/asm/%.o: $(LEVEL_BUILD)/asm/%.s $(TOOLS)/level_asm.py

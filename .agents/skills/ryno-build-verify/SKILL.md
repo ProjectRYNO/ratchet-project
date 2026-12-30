@@ -95,9 +95,9 @@ their generators (`tools/level_config.py`, `tools/level_names.py`) or inputs
 checks every word without a relocation against splat's comment. If an image stops
 matching after a splat change, fix that tool, not the `.s` files. An image with
 a `config/levels/<image>/reuse.txt` links the listed files as boot objects through
-`tools/level_link.py`. Split the boot ELF first: its `build/undefined_syms_auto.txt`
-supplies the placeholder aliases. A boot source change can therefore break a level
-image, so rerun `level-check` for those images too. Each image builds in its own
+`tools/level_link.py`, which stops the build if a listed object no longer matches
+the retail image exactly. A boot source change can therefore break a level image,
+so rerun `level-check` for every image whose `reuse.txt` lists the changed file. Each image builds in its own
 `build/levels/<image>/`, so two images can be checked in parallel, but never split
 and check the same image at once. `make iso` does not install level overlays.
 
