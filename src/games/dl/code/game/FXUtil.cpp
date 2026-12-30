@@ -1241,6 +1241,7 @@ static inline s128 shellRead(const s128 &a)
 }
 
 // Build the pole and alternating latitude strips. Negative row counts disable the color fade.
+/* Not byte-exact yet: 8 instruction words differ from retail. */
 GAME_SECTION(DrawShellEdgeFaded)
 void DrawShellEdgeFaded(void *self, mtx4 &mat, int texture, float scroll, int colorIn, int rowsIn, int blend,
 						float edge, float scale)

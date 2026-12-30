@@ -10,6 +10,7 @@
 #include "globals.h"
 #include "wad.h"
 #include "sound.h"
+#include "stream.h"
 
 
 struct SoundInstance;
@@ -471,7 +472,616 @@ GAME_SECTION(sound_LevelInit) void sound_LevelInit()
 	GadgetCache::Reset();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/sound", sound_Update);
+extern "C" {
+	void snd_AutoReverb(int, int, int, int);
+	void snd_SetReverbEx(int, int, int, int, int);
+	int snd_GetDopplerPitchMod(int);
+	void snd_StopSound(u32);
+	void snd_SoundIsStillPlaying_CB(u32, void (*)(u32, unsigned long), unsigned long);
+	void snd_SetSoundParams_CB(u32, u32, int, int, int, int, void (*)(u32, unsigned long), unsigned long);
+	void snd_PlaySoundVolPanPMPB_CB(u32, int, int, int, int, int, void (*)(u32, unsigned long), unsigned long);
+}
+extern float NtscPalFrameTimeInSecondsFloat __asm__("NtscPalFrameTimeInSecondsFloat");
+extern int gameMode __asm__("gameMode");
+extern u8 InFrontEnd __asm__("InFrontEnd");
+extern int KLUDGEVOL __asm__("D_21EDA0");
+extern vec4 sound_ZeroVel __asm__("D_21FCD0");
+extern int worldUpdateTime __asm__("worldUpdateTime");
+extern int g_gameType __asm__("g_gameType");
+extern StreamInterface StreamSys __asm__("StreamSys");
+Hero *GB_GetLocalHeroFromSlot(int) __asm__("GB_GetLocalHeroFromSlot");
+void FastMemSet(void *, int, int) __asm__("FastMemSet");
+int FastDecTimer(int &) __asm__("FastDecTimer");
+int FastCountChars(void *, int) __asm__("FastCountChars");
+void music_Update() __asm__("music_Update");
+void astrmProcess() __asm__("Process");
+void gadgetCacheProcess() __asm__("Process___dupe2");
+
+static inline u8 sound_IsMpLevel()
+{
+	int mp = 0;
+	if (Level == 0 || Level >= 0x28)
+		mp = 1;
+	return mp;
+}
+
+int sound_Update() __asm__("sound_Update");
+
+/* Not byte-exact yet: 19 instruction words differ from retail. */
+GAME_SECTION(sound_Update) int sound_Update()
+{
+	int i;
+	int underwater;
+	const int channelOffset = (char *)Sound.channels - (char *)&Sound;
+	float waterheight;
+	vec4 cam_ofs_pos;
+	vec4 cam_rel;
+	vec4 cam_vel;
+	int avg_count;
+	float actualFromExternalSpeed;
+	Hero *pHero;
+
+	underwater = g_gameType != 1 && GameCamera[0].CamUnderWater != 0;
+	waterheight = 0.0f;
+	if (underwater)
+		waterheight = g_Hero[0]->ground.waterHeight;
+	snd_FlushSoundCommands();
+	sound_setVolumes();
+	StreamSys.Update(NtscPalFrameTimeInSecondsFloat);
+	{
+		register SoundData *base __asm__("$5") = Sound.channels;
+		SoundGlobals *sys = (SoundGlobals *)((char *)base - channelOffset);
+		if (sys->reverb_changed & 8) {
+			snd_SetReverbEx(2, 0, 0, 0, 0);
+		} else if (sys->reverb_changed & 0x13) {
+			snd_SetReverbEx(2, sys->reverb_type, sys->reverb_depth, sys->reverb_delay, sys->reverb_feedback);
+		} else if (sys->reverb_changed & 4) {
+			snd_AutoReverb(2, sys->reverb_depth, 0xc, 3);
+		}
+	}
+	SoundGlobals *audio = (SoundGlobals *)((char *)Sound.channels - channelOffset);
+	audio->reverb_changed = 0;
+	/* Retail assumes a 0/1 game type on multiplayer levels. Any nonzero value
+	   skips this setup, but only 1 skips the later occlusion pass. */
+	if (g_gameType == 0 || !sound_IsMpLevel()) {
+		if ((gameMode == 0 || gameMode == 2) && !InFrontEnd)
+			sound_CamOfs(cam_ofs_pos, 0);
+	}
+	int curr = Sound.cam_history_pos;
+	Sound.cam_history_pos = (curr + 1) % 4;
+	cam_vel.v = 0;
+	avg_count = 0;
+	Sound.cam_history[Sound.cam_history_pos] = Camera.pos;
+	actualFromExternalSpeed = 0.0f;
+	pHero = GB_GetLocalHeroFromSlot(0);
+	if (pHero) {
+		s128 tmp[2];
+		s128 v = pHero->move.actualFromExternal.v;
+		s128 one = vecOneFree();
+		s128 root;
+		v = vecSquareSelfFree(v);
+		one = vecSum3Free(one, v);
+		qSqrt(one);
+		tmp[0] = one;
+		qWait();
+		root = qRead();
+		tmp[1] = root;
+		actualFromExternalSpeed = vecXFloat(vecToGprFree(root));
+	}
+	int upd_arr[52];
+	int upd_fade_arr[52];
+	float upd_speed_arr[52];
+	float *upd_speed;
+	int *upd = upd_arr;
+	int *upd_fade = upd_fade_arr;
+	upd_speed = upd_speed_arr;
+	{
+		int last = Sound.cam_history_pos;
+		int j = (last + 3) % 4;
+		while (j != Sound.cam_history_pos) {
+			s128 tmp[2];
+			s128 one = vecOneFree();
+			s128 prev = vecLoadFree(Sound.cam_history[j].v);
+			s128 d = vecLoadFree(Sound.cam_history[last].v);
+			VU0_ASM("vsub.xyz %0,%0,%1" : "+j"(d) : "j"(prev));
+			s128 sq;
+			sq = vecSquareFree(d);
+			register s128 sum __asm__("vf2");
+			register s128 root __asm__("vf1");
+			s128 acc = accSum2Free(sq);
+			VU0_OP("vmaddz.x %0, %2, %1z" : "=j"(sum) : "j"(sq), "j"(one), "j"(acc));
+			qSqrt(sum);
+			tmp[0] = sum;
+			qWait();
+			root = qRead();
+			tmp[1] = root;
+			register u8 ok __asm__("$3") = 1;
+			float speed = vecLowFloat(vecToGpr(root));
+			if (!(speed < actualFromExternalSpeed + 1.0f))
+				ok = 0;
+			register int keep __asm__("$2") = (u8)ok;
+			if (!keep)
+				break;
+			cam_vel.v = vecAdd3Free(cam_vel.v, d);
+			last = j;
+			j = (j + 3) % 4;
+			avg_count++;
+		}
+	}
+	if (avg_count >= 2) {
+		s128 scale;
+
+		/* Keep these declarations together for SN GCC scheduling. */
+		register s128 vel __asm__("vf1") = cam_vel.v; float count = avg_count; register float inverse __asm__("$f1") = 1.0f / count;
+		register s32 raw __asm__("$3");
+		FLOAT_BITS_REG(raw, inverse);
+		register int bits __asm__("$2") = raw;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bits));
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(vel) : "j"(scale));
+		cam_vel.v = vel;
+	}
+	if (KLUDGEVOL != 0 || Sound.kludgeVolState > 0) {
+		float div = 1.0f;
+		register float vol __asm__("$f4") = (float)Sound.sfxVol;
+		int v;
+		if (KLUDGEVOL == 0) {
+			if (Sound.kludgeVolState == 2) {
+				Sound.kludgeVolState = 3;
+				Sound.kludgeVolTimer = 30;
+			}
+		} else if (Sound.kludgeVolState == 0) {
+			if (KLUDGEVOL == 2) {
+				Sound.kludgeVolState = 2;
+			} else {
+				Sound.kludgeVolState = 1;
+				Sound.kludgeVolTimer = 30;
+			}
+		}
+		Sound.kludgeVolTimer--;
+		switch (Sound.kludgeVolState) {
+		case 3:
+			div = ((float)Sound.kludgeVolTimer / 30.0f) * 3.0f + 1.0f;
+			if (Sound.kludgeVolTimer <= 0)
+				Sound.kludgeVolState = 0;
+			break;
+		case 1:
+			div = (1.0f - (float)Sound.kludgeVolTimer / 30.0f) * 3.0f + 1.0f;
+			if (Sound.kludgeVolTimer <= 0)
+				Sound.kludgeVolState = 2;
+			break;
+		case 2:
+			div = 4.0f;
+			break;
+		}
+		{
+			float result = vol / div;
+			v = (int)result;
+		}
+		snd_SetMasterVolume(0, v);
+		snd_SetMasterVolume(3, v);
+	} else if (gameMode == 2) {
+		Sound.musicVol = 0;
+		snd_SetMasterVolume(1, 0);
+		Sound.sfxVol >>= 1;
+		snd_SetMasterVolume(0, Sound.sfxVol);
+		Sound.ambientVol >>= 1;
+		snd_SetMasterVolume(3, Sound.ambientVol);
+	} else {
+		if (Sound.volFlags & 2) {
+			int vol = Sound.musicVol;
+			if (underwater)
+				vol = vol * 3 / 5;
+			Sound.musicVol = vol;
+			snd_SetMasterVolume(1, vol);
+		}
+		if (Sound.volFlags & 1)
+			snd_SetMasterVolume(0, Sound.sfxVol);
+		if (Sound.volFlags & 8)
+			snd_SetMasterVolume(3, Sound.ambientVol);
+	}
+	if (Sound.volFlags & 0x10)
+		snd_SetMasterVolume(4, Sound.shellVol);
+	if (Sound.volFlags & 4) {
+		if (Sound.dialogVol < 5) {
+			snd_SetMasterVolumeDucker(0, 0);
+			snd_SetMasterVolumeDucker(1, 0);
+		} else {
+			duckerDef_t ducker;
+			ducker.source_group = 6;
+			ducker.full_duck_mult = 0x6666;
+			ducker.target_groups = 0x3b;
+			ducker.attack_time = 0x8000;
+			ducker.release_time = 0x8000;
+			snd_SetMasterVolumeDucker(0, &ducker);
+			ducker.attack_time = 0x8000;
+			ducker.source_group = 7;
+			ducker.target_groups = 0x3b;
+			ducker.full_duck_mult = 0x8ccc;
+			ducker.release_time = 0x8000;
+			snd_SetMasterVolumeDucker(1, &ducker);
+		}
+		snd_SetMasterVolume(7, Sound.dialogVol);
+		snd_SetMasterVolume(6, Sound.dialogVol);
+		snd_SetMasterVolume(8, Sound.dialogVol);
+	}
+	register SoundGlobals *sys __asm__("$3") = &Sound;
+	if (sys->volFlags & 0x20)
+		snd_SetMasterVolume(5, sys->mpegVol);
+
+	SoundData *arr = Sound.channels;
+	SoundData *ch = Sound.channels;
+	int *channelFlags = upd;
+	FastMemSet(upd, 0, sizeof(upd_arr));
+	FastMemSet(upd_fade, 0, sizeof(upd_fade_arr));
+	FastMemSet(upd_speed, 0, sizeof(upd_speed_arr));
+	register int stride __asm__("$23") = 0;
+	int *channelFade = upd_fade;
+	i = 0;
+	for (; i < 52; channelFlags++, ch++, channelFade++, i++, stride += 4) {
+		moby *pMoby;
+		int dead;
+		int seven = 7;
+		if (ch->status == seven) {
+			pMoby = ch->pMoby;
+		} else {
+			if (ch->handle == 0 || ch->handle == 0xffffffff)
+				continue;
+			pMoby = ch->pMoby;
+		}
+		dead = false;
+		if (pMoby) {
+			if (pMoby->state == 0xfe)
+				goto dying;
+			if (pMoby->state != 0xfd)
+				goto alive;
+		dying:
+			dead = true;
+		alive:;
+		}
+		if (dead)
+			ch->pMoby = 0;
+		int *tm = &arr[i].delay;
+		if (!FastDecTimer(*tm))
+			continue;
+		int state = ch->status;
+		register int four __asm__("$2") = 4;
+		if (state == four)
+			goto sndStop;
+		{
+			register int six __asm__("$2") = 6;
+			if (state == six || !dead || !ch->def->loop)
+				goto sndCheck;
+		}
+	sndStop: {
+		register int flags __asm__("$2") = 32;
+		*channelFlags = flags;
+		continue;
+	}
+	sndCheck:
+		if (gameMode == 0 || gameMode == 2 || gameMode == 6 || gameMode == 4 || gameMode == 9 ||
+			ch->status == 7) {
+			s128 vel;
+			s128 pos;
+			int fade;
+			int offset;
+			if (ch->flags & 0x100)
+				ch->pos = Camera.pos;
+			if (ch->pMoby && !(ch->flags & 8)) {
+				if (ch->flags & 0x40) {
+					mtx3 &matrix = pMoby->rMtx;
+					s128 ofs = vecLoadFree(ch->offset.v);
+					register s128 p __asm__("vf1");
+					s128 fx = vecLoad(matrix.m_v0.v);
+					register s128 fy __asm__("vf2") = matrix.m_v1.v;
+					accMulX(fx, ofs);
+					register s128 fz __asm__("vf1") = vecLoad(matrix.m_v2.v);
+					accMaddY(fy, ofs);
+					accMaddZ(fz, ofs);
+					s128 origin = vecLoad(pMoby->pos.v);
+					VU0_ASM("vmaddw.xyzw %0, vf0, %1w" : "=j"(p) : "j"(ofs));
+					s128 previous = vecLoad(ch->pos.v);
+					p = vecAdd3Free(p, origin);
+					vel = vecCopy(p);
+					vecStore(ch->pos.v, p);
+					vel = vecSub3(vel, previous);
+					pos = ch->pos.v;
+					goto ready;
+				} else {
+					s128 old = vecLoadFree(ch->pos.v);
+					{
+						int bit = 0x3f800000;
+						register s128 oldZ __asm__("vf1");
+						VU0_OP("qmtc2.ni %1,%0" : "=j"(oldZ) : "r"(bit));
+						old = vecSubZFree(old, oldZ);
+					}
+					s128 p;
+					ch->pos.v = old;
+					p = ch->pMoby->pos.v;
+					vel = vecCopyFree(p);
+					register int bit __asm__("$3") = 0x3f800000;
+					s128 unitZ;
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(unitZ) : "r"(bit));
+					vecStore(ch->pos.v, p);
+					vel = vecSub3(vel, old);
+					p = vecAddZFree(p, unitZ);
+					ch->pos.v = p;
+				}
+			} else {
+				register vec4 *zerovec __asm__("$2") = &sound_ZeroVel;
+				vel = vecLoadFree(zerovec->v);
+			}
+			pos = ch->pos.v;
+		ready: {
+			s128 saved[2];
+			register s128 unit __asm__("vf1") = vecOne();
+			s128 rel = vecLoad(Camera.pos.v);
+			vec4 *pRel = &cam_rel;
+			rel = vecSub3(rel, pos);
+			s128 relvel;
+			relvel = vecCopy(vel);
+			s128 cv = cam_vel.v;
+			relvel = vecSub3(relvel, cv);
+			register s128 one __asm__("vf6");
+			one = vecCopy(unit);
+			register s128 sq __asm__("vf2");
+			VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(rel));
+			unit = vecSum3Free(unit, sq);
+
+			pRel->v = rel;
+			saved[0] = unit;
+			int low = vecBitsFree(unit);
+			qInvSqrt(unit);
+			if (low != 0) {
+				qWait();
+				pRel->v = qScale3(pRel->v);
+			} else {
+				s128 zero = vecZero3();
+				cam_rel.v = zero;
+				vecStore(saved[1], zero);
+			}
+			{
+				offset = stride;
+				register s128 ax __asm__("vf3") = cam_rel.v;
+				register s128 dot __asm__("vf1");
+				VU0_OP("vmul.xyzw %0, %1, %2" : "=j"(dot) : "j"(ax), "j"(relvel));
+				s128 acc = accSum2Free(dot);
+				dot = accAddZSelfFree(dot, one, acc);
+				float *speed = (float *)((char *)upd_speed + stride);
+				saved[0] = dot;
+				*speed = vecXFloatVu(saved[0]);
+			}
+		}
+			if (!(ch->flags & 0x10)) {
+				s128 *cp = &Sound.channels[i].pos.v;
+				fade = sound_GetFade(ch, *cp, 0, false);
+				*channelFade = fade * ch->volumeMod / 1024;
+				if (!(ch->def->flags & 2))
+					*channelFlags |= 8;
+			} else {
+				fade = 0x400;
+				*(int *)((char *)upd_fade + offset) = ch->volumeMod;
+				if (ch->flags & 0x200)
+					*(int *)((char *)upd + offset) |= 8;
+			}
+			if (underwater && !(ch->def->flags & 4)) {
+				register u8 inAir __asm__("$2") = 1;
+				if (!(waterheight < ((vec4f *)&ch->pos)->z))
+					inAir = 0;
+				if ((u8)inAir)
+					*channelFade /= 2;
+			}
+			*channelFlags |= 1;
+			if (fade < 0x20 && *(int *)((char *)upd_fade + offset) < 32 && (ch->flags & 4)) {
+				int flags = 32;
+				*channelFlags = flags;
+			} else if ((!(*(u8 *)&ch->flags & 1))) {
+				int old = *channelFlags;
+				*channelFlags = old | 2;
+				if (!(ch->flags & 0x20) && !(ch->def->flags & 0x10))
+					*channelFlags = old | 6;
+			}
+		} else {
+			*channelFlags = 0x10;
+		}
+	}
+	{
+		register SoundData *ch __asm__("$18") = arr;
+		i = 0;
+		register int *fade __asm__("$20") = upd_fade;
+		for (; i < 52; i++, fade++, ch++) {
+			if (g_gameType == 1 || !(upd[i] & 8))
+				continue;
+			int status = ch->status;
+			int playing = 7;
+			int off = i * sizeof(SoundData);
+			if (status == playing) {
+				int mode = gameMode;
+				int two = 2;
+				if ((mode == 0 || mode == two) && !InFrontEnd) {
+					int occlcnt = 0;
+					SoundData *channels = Sound.channels;
+					int j;
+					int k;
+					if (worldUpdateTime != Sound.cam_ofs_frame) {
+						for (k = 0; k < 6; k++)
+							sound_CamOfs(Sound.cam_ofs[k], 0);
+						Sound.cam_ofs_frame = worldUpdateTime;
+					}
+					SoundData *cur = (SoundData *)((char *)channels + off);
+					register char *dst __asm__("$21") = cur->occl;
+					for (k = 0, j = 0; j < 36; j += 6, k++) {
+						register SoundData *voice __asm__("$22") = cur;
+						int l;
+						dst[j] = sound_Occl(voice, Sound.cam_ofs[k], 0);
+						for (l = 1; l < 6; l++)
+							channels[i].occl[j + l] = ((SoundData *)((char *)channels + off))->occl[j];
+						u8 check = cur->occl[j];
+						occlcnt = check ? occlcnt + 6 : occlcnt;
+					}
+					if (occlcnt >= 36)
+						*fade = 0;
+					else if (occlcnt >= 19)
+						*fade = (36 - occlcnt) * *fade / 18;
+				}
+			} else {
+				int cnt;
+				int mode = gameMode;
+				register int pair __asm__("$4") = 2;
+				if ((mode == 0 || mode == pair) && !InFrontEnd) {
+					int doit;
+					int sum = ch->occlpos + 1;
+					int pos = sum % 36;
+					ch->occlpos = pos;
+					int tick = worldUpdateTime;
+					int idx = i;
+					doit = (idx ^ tick) & 1;
+					int flags = ch->flags;
+					if (!(flags & 4))
+						doit = (idx & 3) == (tick & 3);
+					if (doit) {
+						int sample = sound_Occl(ch, cam_ofs_pos, 0);
+						register int slot __asm__("$3") = ch->occlpos;
+						ch->occl[slot] = sample;
+					} else
+						ch->occl[ch->occlpos] = ch->occl[(ch->occlpos + 35) % 36];
+				}
+				cnt = FastCountChars(Sound.channels[i].occl, 36);
+				if (cnt >= 36)
+					*fade = 0;
+				else if (cnt >= 19)
+					*fade = (36 - cnt) * *fade / 18;
+			}
+		}
+	}
+	{
+		SoundData *ch = arr;
+		float *speed = upd_speed;
+		int stride = 0;
+		i = 0;
+		do {
+			{
+				register char *rec __asm__("$3");
+				int pan;
+				int panChange;
+				u32 last;
+				int pm;
+				int pitch;
+				u32 mask;
+				register u32 handle __asm__("$19");
+				int update = upd[i];
+				if (!update)
+					goto advance;
+				int stop = update & 0x20;
+				handle = ch->handle;
+				register u32 invalid __asm__("$2") = 0xffffffff;
+				ch->handle = invalid;
+				register int offset __asm__("$21") = stride;
+				if (stop) {
+					int seven = 7;
+					int status = ch->status;
+					if (status == seven) {
+						ch->pMoby = 0;
+						ch->pAmbient = 0;
+						ch->status = 0;
+						goto advance;
+					}
+					snd_StopSound(handle);
+					ch->status = 6;
+					snd_SoundIsStillPlaying_CB(handle, sound_FreshenCB,
+											   (unsigned long)((char *)Sound.channels + stride));
+					{
+						int delta = stride;
+						register char *sysBase __asm__("$5") = (char *)Sound.channels - channelOffset;
+						rec = delta + sysBase;
+					}
+					goto fresh;
+				} else if (update & 0x10) {
+					snd_SoundIsStillPlaying_CB(handle, sound_FreshenCB,
+											   (unsigned long)((char *)Sound.channels + stride));
+					{
+						int dst = offset;
+						SoundGlobals *base = &Sound;
+						rec = ((char *)base + dst);
+						goto fresh;
+					}
+				} else {
+					panChange = update & 2;
+					pan = 0;
+					pm = 0;
+					pitch = ch->pitch;
+					mask = 1;
+					int vol;
+					if (panChange && !(ch->flags & 0x100)) {
+						pan = sound_GetPan(ch, ch->pos);
+						mask = 7;
+					}
+					float *sp;
+					sp = speed;
+					if (upd[i] & 4) {
+						float f;
+						register float spd __asm__("$f1") = *sp;
+						mask |= 8;
+						f = 300.0f;
+						if (ch->flags & 2)
+							f = 500.0f;
+						spd *= f;
+						pm = snd_GetDopplerPitchMod((int)spd);
+					}
+					mask = pitch ? mask | 0x10 : mask;
+					int mod;
+					mod = ch->pitchMod;
+					if (mod) {
+						pm += mod;
+						mask |= 8;
+					}
+					if (underwater && !(ch->def->flags & 8)) {
+						mask |= 8;
+						pm -= 0x5f4;
+					}
+					last = ch->status;
+					if (last != 7) {
+						vol = upd_fade[i];
+						if (vol > 0x400)
+							vol = 0x400;
+						snd_SetSoundParams_CB(handle, mask, vol, pan, pm, pitch, sound_FreshenCB,
+											  (unsigned long)((int)offset + (int)arr));
+						rec = ((char *)&Sound + offset);
+					fresh:
+						((SoundData *)(rec + channelOffset))->pad16_0 = ((SoundData *)(rec + channelOffset))->unused0;
+					} else {
+						SoundDef *sd = ch->def;
+						if (!sd || (int)Sound.handles[sd->bank_index] == -1 ||
+							!Sound.handles[sd->bank_index]) {
+							ch->pMoby = 0;
+							ch->pAmbient = 0;
+							ch->status = 0;
+							goto advance;
+						}
+						ch->status = 1;
+						vol = upd_fade[i];
+						if (vol > 0x400)
+							vol = 0x400;
+						snd_PlaySoundVolPanPMPB_CB(Sound.handles[sd->bank_index], sd->index, vol, pan, pm,
+												   pitch, sound_PlayCB,
+												   (unsigned long)((char *)Sound.channels + offset));
+					}
+				}
+			}
+		advance:
+			ch++;
+			speed++;
+			i++;
+			stride += sizeof(SoundData);
+		} while (i < 52);
+	}
+	music_Update();
+	astrmProcess();
+	gadgetCacheProcess();
+	snd_FlushSoundCommands();
+	Sound.occl_ignore = 0;
+	Sound.volFlags = 0;
+	return 0;
+}
 
 GAME_SECTION(IsMobyPlayingSound) int IsMobyPlayingSound(moby *pMoby, short handle)
 {

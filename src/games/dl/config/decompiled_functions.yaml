@@ -643,6 +643,7 @@ functions:
   GetEffectTex: 0x00448F98
   Bot_ResetGlobalComm: 0x0047D520
   Camera_BlendCamsPosQuat: 0x0043B9C0
+  Camera_BlendCamsPolQuat: 0x0043bb50
   MB_AlignWithNormal: 0x0047AF98
   TransitionDraw_Space: 0x004F60B8
   DamageSphereAtPos: 0x004742D8
@@ -1477,6 +1478,7 @@ functions:
   sound_Kill: 0x004E1AE8
   IsMobyPlayingSound: 0x004E1978
   sound_LevelInit: 0x004E0820
+  sound_Update: 0x004e0858
   MCSTATE_CommandIsSet: 0x00465E80
   MCSTATE_ClearCommand: 0x00465DF8
   csf_prompt_save_overwrite: 0x00465A20
@@ -1583,6 +1585,10 @@ functions:
   CleanRegisteredDraws: 0x004493B0
   GetFrustumDef: 0x00448A20
   HandleCameraUnderWaterOverlay: 0x0043CF28
+  FX_DrawCamFacingPoly: 0x00452e98
+  WPN_DrawReticule: 0x004e8dd0
+  WPN_MP_CalcProjectileVelocity: 0x004e9498
+  WPN_UpgradeModeUpdate: 0x004eb388
   WPN_PostFX_Showcase: 0x004ebd30
   WPN_ClearCachedTargets: 0x004EA790
   DMAC_VIF1_Disable: 0x004E80F8
@@ -5274,6 +5280,12 @@ functions:
   _getpic: 0x001418E8
 
 objects:
+  game/effects:
+    text_start: 0x00452e98
+    text_end: 0x004534a0
+    slots:
+      - {object: game/effects, section: .game_FX_DrawCamFacingPoly, start: 0x00452e98, end: 0x00453410}
+      - {object: game/effects, section: .game_func_00453410, start: 0x00453410, end: 0x004534a0}
   game/guber/HeroBehavior:
     text_start: 0x005274a0
     text_end: 0x005301f8
@@ -13247,6 +13259,7 @@ rodata:
       - {object: game/bmain, function: startlevel, section: .game_startlevel.rodata, start: 0x003CFA80, end: 0x003CFAC8}
       - {object: game/mcstate, function: MCSTATE_SetCommand, section: .game_MCSTATE_SetCommand.rodata, start: 0x003D0980, end: 0x003D099C}
       - {object: game/FXUtil, function: CalcCycleFade, section: .game_CalcCycleFade.rodata, start: 0x003D03A0, end: 0x003D03C4}
+      - {object: game/weapons, function: WPN_UpgradeModeUpdate, section: .game_WPN_UpgradeModeUpdate.rodata, start: 0x003d2f50, end: 0x003d2f70}
       - {object: game/weapons, function: WPN_BangelizeWeapons, section: .game_WPN_BangelizeWeapons.rodata, start: 0x003D2F70, end: 0x003D2FA8}
       - {object: game/mobyutil, function: Bot_HasCommandAbility, section: .game_Bot_HasCommandAbility.rodata, start: 0x003D0DF0, end: 0x003D0E28}
       - {object: game/mcstate, function: MCSTATE_TransToState, section: .game_MCSTATE_TransToState.rodata, start: 0x003D0900, end: 0x003D097C}

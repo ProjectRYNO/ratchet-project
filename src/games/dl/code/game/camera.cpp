@@ -952,7 +952,7 @@ GAME_SECTION(Camera_BlendCamsPosQuat) int Camera_BlendCamsPosQuat(UpdateCam *pCu
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/camera", Camera_BlendCamsPolQuat);
+
 
 GAME_SECTION(Camera_BlendCams) void Camera_BlendCams(UpdateCam *pCurr)
 {
@@ -1527,3 +1527,819 @@ JUNK_ASM(func_0043DA90,
 	"\tnop\n"
 	"\taddiu $29, $29, 0x20\n"
 	"\tnop\n");
+
+/* v rotated by the quaternion q. */
+static inline s128 camRotate(s128 v, s128 q, s128 k)
+{
+	s128 t;
+	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(q) : "j"(k));
+	int acc;
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(q), "j"(v));
+	VU0_OP("vmsubaw.xyz ACC,%1,%2w" : "+l"(acc) : "j"(v), "j"(q));
+	VU0_OP("vopmsub.xyz %0,%1,%2" : "=j"(t) : "j"(v), "j"(q), "l"(acc));
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(q), "j"(t));
+	VU0_OP("vmaddaw.xyz ACC,%1,vf0w" : "+l"(acc) : "j"(v));
+	VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(v) : "j"(t), "j"(q), "l"(acc));
+	return v;
+}
+
+static inline s128 vecSinCosFree(s128 angle)
+{
+	register s128 arg __asm__("vf15") = angle;
+	s128 res;
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(res), "+j"(arg) : "i"(VU0_SIN_COS));
+	return res;
+}
+
+/* Blend position in polar coordinates and update the camera quaternion. */
+/* Not byte-exact yet: 14 instruction words differ from retail. */
+GAME_SECTION(Camera_BlendCamsPolQuat) int Camera_BlendCamsPolQuat(UpdateCam *pCurr, CamBlenderPolarQuat *pBlend)
+{
+	GAMECAMERA *gameCam;
+	CameraHeroData *camHeroData;
+	float fac;
+	PolarSm targetPol;
+	vec4 fwd;
+	vec4 up;
+	vec4 side;
+	vec4 center;
+	float orgSub;
+	vec4 vec2cam;
+	register float ang __asm__("$f4");
+	vec4 res;
+
+	float rotationAngle;
+	s128 fullRot;
+	float rotDirUp;
+	float one1;
+	s128 zero;
+	s128 one;
+	register s128 sqrt2Hi __asm__("$16");
+
+	if (pBlend->interpFrames <= 0)
+		return 1;
+	gameCam = &GameCamera[pCurr->gameCamIdx];
+	one1 = 1.0f;
+	fac = one1 / MB_CosineInterpolate(one1, (float)pBlend->reqInterpFrames,
+									  (float)pBlend->interpFrames * pBlend->interpMaxInv);
+	camHeroData = &gameCam->camHeroData;
+	/* Use the stored camera basis for polar blends, otherwise use the hero axes. */
+	if (gameCam->blender.type == 2) {
+		register s128 f __asm__("vf1") = pBlend->fwd.v;
+		s128 u = pBlend->up.v;
+		int acc;
+		vec4 *pCenter = &center;
+		vec4 *pFwd = &fwd;
+		vec4 *pUp = &up;
+		*pCenter = gameCam->camHeroData.pos;
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(u), "j"(f));
+		pFwd->v = f;
+		VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(f) : "j"(u), "l"(acc));
+		side.v = f;
+		pUp->v = u;
+		Camera_Pos2Polar3d(targetPol, pCurr->pos, center, fwd, side, up);
+		one = vecOneFree();
+	} else {
+		register s128 initialOne __asm__("vf2");
+		center = pCurr->pos;
+		initialOne = vecOneFree();
+		one = initialOne;
+		{
+			s128 tmp[2];
+			vec4 unit;
+			vec4 *p = &unit;
+			register s128 v __asm__("vf1") = vecLoadFree(camHeroData->pMoby->rMtx.m_v0.v);
+			s128 prod;
+
+			s64 len;
+			prod = vecSquareFree(v);
+
+			initialOne = vecSum3(initialOne, prod);
+			unit.v = v;
+			len = vecBits(initialOne);
+			tmp[0] = initialOne;
+			qInvSqrt(initialOne);
+			if (len) {
+				qWait();
+				v = p->v;
+				v = qScale3Free(v);
+				p->v = v;
+			} else {
+				v = vecZero3Free();
+				tmp[1] = v;
+				unit.v = v;
+			}
+			fwd = unit;
+		}
+		{
+			s128 tmp[2];
+			vec4 unit;
+			vec4 *p = &unit;
+			register s128 src __asm__("vf1") = camHeroData->pMoby->rMtx.m_v2.v;
+			s128 sum;
+			sum = vecLengthSq3(src, one);
+			unit.v = src;
+			int len = vecBits(sum);
+			tmp[0] = sum;
+			qInvSqrt(sum);
+			if (len) {
+				qWait();
+				src = p->v;
+				src = qScale3Free(src);
+				p->v = src;
+			} else {
+				src = vecZero3Free();
+				tmp[1] = src;
+				unit.v = src;
+			}
+			up = unit;
+		}
+		targetPol.azimuth = 3.1415927f;
+		targetPol.radius = 0.0f;
+		targetPol.elevation = 0.0f;
+	}
+	/* Interpolate the polar coordinates before rotating the offset back into world space. */
+	orgSub = FastSubRots(targetPol.azimuth, pBlend->orgPol.azimuth);
+	pBlend->orgPol.azimuth = FastAddRots(pBlend->orgPol.azimuth, orgSub * fac);
+	float elev =
+		FastAddRots(pBlend->orgPol.elevation, FastSubRots(targetPol.elevation, pBlend->orgPol.elevation) * fac);
+	register vec4 *base __asm__("$5");
+	vec4 *next;
+	s128 upOriginal;
+	s128 ray;
+	{
+		/* Keep the current radius read ahead of the target, as in the retail interpolation. */
+		float radius = *(volatile float *)&pBlend->orgPol.radius;
+		float end = *(volatile float *)&targetPol.radius;
+		float delta = end - radius;
+		pBlend->orgPol.elevation = elev;
+		s128 tmp[1];
+		s128 v = fwd.v;
+		s128 c = vecCopy(v);
+		delta *= fac;
+		s128 sq = vecSquare(c);
+		register s128 u __asm__("vf5") = one;
+		int ac;
+		VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(ac) : "j"(sq));
+		VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(u), "l"(ac));
+		radius += delta;
+		vecStore(tmp[0], sq);
+		int raw = floatBits(radius);
+		int bits = vecBits(sq);
+		/* Keep the transfer and reciprocal square root together to avoid a second nop. */
+		s128 x; VU0_ASM("qmtc2.ni %1, %0" : "=j"(x) : "r"(raw)); VU0_ASM("vrsqrt Q, %0x, %1x" : : "j"(x), "j"(sq));
+		pBlend->orgPol.radius = radius;
+		if (bits) {
+			qWait();
+			c = vecCopyFree(v);
+			c = qScale3Free(c);
+		} else {
+			VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(c));
+		}
+		upOriginal = up.v;
+		ray = c;
+		base = &vec2cam;
+		base->v = c;
+	}
+	{
+		s128 v;
+		quat q;
+		register quat *pq __asm__("$4");
+		float az;
+		vec4 unit;
+		{
+			s128 tmp[2];
+			register vec4 *p __asm__("$3");
+			register s128 src __asm__("vf1") = upOriginal;
+			s128 sum = vecSquareFree(src);
+			int atok;
+			VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(atok) : "j"(sum));
+			register s128 argOne __asm__("vf6") = one;
+			VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(argOne), "l"(atok));
+			next = base;
+			az = pBlend->orgPol.azimuth;
+			v = vecCopy(ray);
+			int len = vecBitsFree(sum);
+			pq = &q;
+			p = &unit;
+			vecStore(unit.v, src);
+			qInvSqrt(sum);
+			tmp[0] = sum;
+			if (len) {
+				qWait();
+				src = p->v;
+				src = qScale3Free(src);
+				p->v = src;
+			} else {
+				src = vecZero3Free();
+				tmp[1] = src;
+				unit.v = src;
+			}
+		}
+		s128 u = unit.v;
+		s128 k = vecFromBitsFree(0x3fb504f3);
+		float half = az * 0.5f;
+		int xb;
+		FLOAT_BITS_REG(xb, half);
+		register s128 z0 __asm__("vf4");
+		VU0_OP("vsub.xyzw %0, vf0, vf0" : "=j"(z0));
+		zero = z0;
+		s128 sc = vecSinCosFree(vecFromBitsFree(xb));
+		u = vecScale3Free(u, sc);
+		VU0_OP("vsuby.w %0,%1,%2y" : "+j"(u) : "j"(z0), "j"(sc));
+		pq->q = u;
+		base->v = camRotate(v, q.q, k);
+	}
+	/* The half-angle rotations use the bit pattern 0x3fb504f3 for sqrt(2). */
+	sqrt2Hi = WORDS_CONST_X(0x3fb50000);
+	{
+		register s128 upv __asm__("vf3") = vecLoad(up.v);
+		register s128 v __asm__("vf1") = vecLoad(vec2cam.v);
+		vec4 *sptr = &side;
+		int token;
+		VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(upv), "j"(v));
+		VU0_OP("vopmsub.xyz %0,%0,%1" : "+j"(v) : "j"(upv), "l"(token));
+		s128 tmp[2];
+		s128 sum = vecSquareFree(v);
+		int accum;
+		VU0_OP("vadday.x ACC,%1,%1y" : "=l"(accum) : "j"(sum));
+		side.v = v;
+		register s128 unitOne __asm__("vf1") = one;
+		VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(unitOne), "l"(accum));
+		int len = vecBits(sum);
+		tmp[0] = sum;
+		qInvSqrt(sum);
+		if (len) {
+			qWait();
+			v = vecLoadFree(sptr->v);
+			v = qScale3Free(v);
+			sptr->v = v;
+		} else {
+			v = vecZero3Free();
+			tmp[1] = v;
+			side.v = v;
+		}
+	}
+	{
+		s128 saved1;
+		s128 top;
+		s128 saved2;
+		s128 upper;
+		{
+			vec4 *pv = next;
+			quat q;
+			quat *pq = &q;
+			float el;
+			vec4 unit;
+			s128 axis7;
+			{
+				s128 tmp[2];
+
+				s128 v = side.v;
+				s128 prod;
+				register s128 sum __asm__("vf2");
+				s64 len;
+				prod = vecSquareFree(v);
+				register s128 unitOne __asm__("vf3") = one;
+				int accum;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=l"(accum) : "j"(prod));
+				el = pBlend->orgPol.elevation;
+				VU0_ASM("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(unitOne), "j"(prod), "l"(accum));
+				axis7 = vecLoad(vec2cam.v);
+				vec4 *p = &unit;
+				len = vecBits(sum);
+				vecStore(unit.v, v);
+				qInvSqrt(sum);
+				tmp[0] = sum;
+				if (len) {
+					qWait();
+					v = p->v;
+					v = qScale3Free(v);
+					p->v = v;
+				} else {
+					v = vecZero3Free();
+					tmp[1] = v;
+					unit.v = v;
+				}
+			}
+			register s128 z0 __asm__("vf4") = zero;
+			s128 k;
+			int h = 0x3fb504f3;
+			k = vecFromBitsFree(h);
+			s128 u = unit.v;
+			register float half __asm__("$f0") = el * 0.5f;
+			register int bit __asm__("$2");
+			FLOAT_BITS_REG(bit, half);
+			s128 sc = vecSinCosFree(vecFromBitsFree(bit));
+			u = vecScale3Free(u, sc);
+			VU0_OP("vsuby.w %0,%1,%2y" : "+j"(u) : "j"(z0), "j"(sc));
+			pq->q = u;
+			s128 rot = q.q;
+			s128 t;
+			int ac;
+			VU0_ASM("vmulx.xyzw %0,%0,%1x" : "+j"(rot) : "j"(k));
+			s128 fwd8 = fwd.v;
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(ac) : "j"(rot), "j"(axis7));
+			float rad = targetPol.radius;
+			VU0_ASM("vmsubaw.xyz ACC,%1,%2w" : "+l"(ac) : "j"(axis7), "j"(rot));
+			s128 ctr = center.v;
+			VU0_ASM("vopmsub.xyz %0,%1,%2" : "=j"(t) : "j"(axis7), "j"(rot), "l"(ac));
+			s128 c = vecCopy(fwd8);
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(ac) : "j"(rot), "j"(t));
+			s128 m;
+			m = vecSquareFree(c);
+			VU0_ASM("vmaddaw.xyz ACC,%1,vf0w" : "+l"(ac) : "j"(axis7));
+			int xb;
+			FLOAT_BITS_REG(xb, rad);
+			VU0_ASM("vopmsub.xyz %0,%1,%2" : "+j"(axis7) : "j"(t), "j"(rot), "l"(ac));
+			register s128 x __asm__("vf5") = vecFromBits(xb);
+			pv->v = axis7;
+			s128 tmp[1];
+			s128 sq;
+			VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(ac) : "j"(m));
+			VU0_ASM("vmaddz.x %0,%1,%2z" : "=j"(sq) : "j"(one), "j"(m), "l"(ac));
+			s128 vo = vec2cam.v;
+			qRsqrt(x, sq);
+			ctr = vecAdd3Free(ctr, vo);
+			int bits = vecBits(sq);
+			pBlend->pos.v = ctr;
+			tmp[0] = sq;
+			if (bits) {
+				qWait();
+				c = vecCopyFree(fwd8);
+				c = qScale3Free(c);
+			} else {
+				VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(c));
+			}
+			top = up.v;
+			saved1 = c;
+		}
+		{
+			vec4 *pv = next;
+			quat q;
+			quat *pq = &q;
+			register float el __asm__("$f1");
+			vec4 unit;
+			s128 v;
+			{
+				vec4 *ptr;
+				s128 tmp[2];
+				register s128 sum __asm__("vf2") = vecSquareFree(top);
+				int acc;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sum));
+				register s128 o __asm__("vf3") = one;
+				v = vecCopy(saved1);
+				VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(o), "l"(acc));
+				vec2cam.v = saved1;
+				el = targetPol.azimuth;
+				int len = vecBits(sum);
+				ptr = &unit;
+				unit.v = top;
+				qInvSqrt(sum);
+				tmp[0] = sum;
+				if (len) {
+					qWait();
+					top = ptr->v;
+					top = qScale3Free(top);
+					ptr->v = top;
+				} else {
+					top = vecZero3Free();
+					tmp[1] = top;
+					unit.v = top;
+				}
+			}
+			register s128 z0 __asm__("vf3") = zero;
+			s128 k;
+			register int h __asm__("$3") = 0x3fb504f3;
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(k) : "r"(h));
+			s128 u = unit.v;
+			register float half __asm__("$f0") = el * 0.5f;
+			int bit;
+			FLOAT_BITS_REG(bit, half);
+			s128 sc = vecSinCosFree(vecFromBitsFree(bit));
+			u = vecScale3Free(u, sc);
+			VU0_OP("vsuby.w %0,%1,%2y" : "+j"(u) : "j"(z0), "j"(sc));
+			pq->q = u;
+			upper = up.v;
+			saved2 = camRotate(v, q.q, k);
+			vecStore(pv->v, saved2);
+		}
+		{
+			vec4 *p = &side;
+			s128 upv = upper;
+			s128 v = vec2cam.v;
+			int token;
+			VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(upv), "j"(v));
+			VU0_OP("vopmsub.xyz %0,%0,%1" : "+j"(v) : "j"(upv), "l"(token));
+			s128 tmp[2];
+			register s128 sum __asm__("vf2") = vecSquareFree(v);
+			int accum;
+			VU0_OP("vadday.x ACC,%1,%1y" : "=l"(accum) : "j"(sum));
+			p->v = v;
+			register s128 unitOne __asm__("vf4") = one;
+			VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(unitOne), "l"(accum));
+			int len = vecBits(sum);
+			tmp[0] = sum;
+			qInvSqrt(sum);
+			if (len) {
+				qWait();
+				v = vecLoadFree(p->v);
+				v = qScale3Free(v);
+				p->v = v;
+			} else {
+				v = vecZero3Free();
+				side.v = v;
+				vecStore(tmp[1], v);
+			}
+		}
+		vec4 vec;
+		vec4 *dest;
+		register s128 m0 __asm__("vf3");
+		register s128 q15 __asm__("vf15");
+		{
+			vec4 *pv = next;
+			quat q;
+			register quat *pq __asm__("$4") = &q;
+			float el;
+			vec4 unit;
+			s128 fifth;
+			{
+				s128 tmp[2];
+
+				s128 v = side.v;
+
+				register s128 sum __asm__("vf2");
+				s64 len;
+				sum = vecSquareFree(v);
+				register s128 unitOne __asm__("vf6") = one;
+				int accum;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=l"(accum) : "j"(sum));
+				el = targetPol.elevation;
+				VU0_ASM("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(unitOne), "j"(sum), "l"(accum));
+				fifth = vecLoad(vec2cam.v);
+				vec4 *p = &unit;
+				len = vecBits(sum);
+				vecStore(unit.v, v);
+				qInvSqrt(sum);
+				tmp[0] = sum;
+				if (len) {
+					qWait();
+					v = p->v;
+					v = qScale3Free(v);
+					p->v = v;
+				} else {
+					v = vecZero3Free();
+					tmp[1] = v;
+					unit.v = v;
+				}
+			}
+			s128 v = fifth;
+			register float half __asm__("$f0") = el * 0.5f;
+			register int raw __asm__("$2") = 0x3fb504f3;
+			register s128 u __asm__("vf3") = unit.v;
+			s128 k;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(k) : "r"(raw));
+			register int bit __asm__("$3");
+			FLOAT_BITS_REG(bit, half);
+			gameCam->pos = pBlend->pos;
+			register s128 scTemp __asm__("$5") = vecSinCos(vecFromBitsFree(bit));
+			s128 sc;
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(sc) : "r"(scTemp));
+			dest = &vec;
+			register s128 z0 __asm__("vf2") = zero;
+			VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(u) : "j"(sc));
+			VU0_ASM("vsuby.w %0,%1,%2y" : "+j"(u) : "j"(z0), "j"(sc));
+			register s128 src __asm__("vf2") = vecLoadFree(pBlend->orgQuat.q);
+			pq->q = u;
+			q15 = src;
+			m0 = pCurr->mtx.m_v0.v;
+			v = camRotate(v, q.q, k);
+			vecStore(pv->v, v);
+		}
+		mtx3 lastMtx;
+		float dot;
+
+		{
+
+			register s128 r0 __asm__("vf27");
+			register s128 r1 __asm__("vf28");
+			register s128 r2 __asm__("vf29");
+
+			s128 t;
+
+			VU0_ASM("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q15));
+
+			s128 one4;
+			{
+				s128 tmp[1];
+				register s128 prod __asm__("vf1");
+				int token;
+				VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(prod) : "j"(r2), "j"(m0));
+				t = vecCopyFree(r2);
+				VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(token) : "j"(prod));
+				lastMtx.m_v0.v = r0;
+				one4 = one;
+				VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(prod) : "j"(one4), "l"(token));
+				vecStore(lastMtx.m_v1.v, r1);
+				tmp[0] = prod;
+				dot = vecXFloatVu(prod);
+			}
+			lastMtx.m_v2.v = r2;
+
+			s128 x = vecFromBitsFree(wordsFromFloat(dot));
+			t = vecScale3Free(t, x);
+			m0 = vecSub3Free(m0, t);
+			{
+				s128 v;
+				s128 tmp[2];
+				s128 sum;
+				int len;
+				sum = vecSquareFree(m0);
+				vecStore(vec.v, m0);
+				int ac;
+				VU0_OP("vadday.x ACC,%1,%1y" : "=l"(ac) : "j"(sum));
+				VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(one4), "l"(ac));
+				len = vecBits(sum);
+				tmp[0] = sum;
+				qInvSqrt(sum);
+				if (len) {
+					qWait();
+					v = dest->v;
+					v = qScale3Free(v);
+					dest->v = v;
+				} else {
+					v = vecZero3Free();
+					tmp[1] = v;
+					vec.v = v;
+				}
+			}
+		}
+		float arc;
+		{
+			s128 tmp[1];
+			s128 v = vecLoadFree(vec.v);
+			s128 l = vecLoadFree(lastMtx.m_v0.v);
+			l = vecMul4Free(l, v);
+			s128 z = one;
+			int tok;
+			VU0_OP("vadday.x ACC,%1,%1y" : "=l"(tok) : "j"(l));
+			VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(l) : "j"(z), "l"(tok));
+			s128 product = l;
+			tmp[0] = product;
+			arc = FastArcSin(vecXFloatVu(product));
+		}
+		{
+			s128 tmp[1];
+			s128 l = vecLoad(vec.v);
+			s128 v = vecLoad(lastMtx.m_v1.v);
+			l = vecMul4Free(l, v);
+			s128 z = one;
+			float half = 1.5707964f;
+			int tok;
+			VU0_OP("vadday.x ACC,%1,%1y" : "=l"(tok) : "j"(l));
+			VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(l) : "j"(z), "l"(tok));
+			s128 product = l;
+			tmp[0] = product;
+			ang = half - arc;
+			if (vecXFloatVu(product) < 0.0f)
+				ang = -ang;
+		}
+		if (fastAbs(orgSub) > 1.5707964f) {
+			if ((orgSub >= 0.0f && ang < 0.0f) || (orgSub < 0.0f && ang >= 0.0f)) {
+				if (ang < 0.0f)
+					ang += 6.2831855f;
+				else
+					ang -= 6.2831855f;
+			}
+		}
+		register s128 uu __asm__("vf6");
+		s128 sideRot;
+		{
+			register s128 side __asm__("vf5");
+			/* Turn the previous camera basis towards the new view direction. */
+			rotationAngle = ang * fac;
+			if (fastAbs(rotationAngle) < 1e-05f) {
+				res = lastMtx.m_v0;
+				side = lastMtx.m_v1.v;
+			} else {
+				register s128 q __asm__("vf1") = lastMtx.m_v2.v;
+				register s128 rz __asm__("vf5") = zero;
+				register s128 k __asm__("vf2") = vecFromBitsFree(0x3fb504f3);
+				s128 trigBits = vecSinCosFree(vecFromBitsFree(floatBits(rotationAngle * 0.5f)));
+				register s128 sc __asm__("vf4");
+				sc = trigBits;
+				q = vecScale3Free(q, sc);
+				VU0_OP("vsuby.w %0,%1,%2y" : "+j"(q) : "j"(rz), "j"(sc));
+				{
+					s128 q2;
+					VU0_OP("vmulx.xyzw %0, %1, %2x" : "=j"(q2) : "j"(q), "j"(k));
+					s128 v = lastMtx.m_v0.v;
+					s128 t;
+					int token;
+					register int raw __asm__("$2") = 0x3fb504f3;
+					s128 sk;
+					VU0_OP("qmtc2 %1,%0" : "=j"(sk) : "r"(raw));
+					s128 xside = lastMtx.m_v1.v;
+					VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(q2), "j"(v));
+					VU0_OP("vmulx.xyzw %0,%0,%1x" : "+j"(q) : "j"(sk));
+					VU0_OP("vmsubaw.xyz ACC,%1,%2w" : "+l"(token) : "j"(v), "j"(q2));
+					VU0_OP("vopmsub.xyz %0,%1,%2" : "=j"(t) : "j"(v), "j"(q2), "l"(token));
+					VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(q2), "j"(t));
+					VU0_OP("vmaddaw.xyz ACC,%1,vf0w" : "+l"(token) : "j"(v));
+					VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(v) : "j"(t), "j"(q2), "l"(token));
+					VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(q), "j"(xside));
+					vecStore(res.v, v);
+					s128 t2;
+					VU0_OP("vmsubaw.xyz ACC,%1,%2w" : "+l"(token) : "j"(xside), "j"(q));
+					VU0_OP("vopmsub.xyz %0,%1,%2" : "=j"(t2) : "j"(xside), "j"(q), "l"(token));
+					VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(token) : "j"(q), "j"(t2));
+					VU0_OP("vmaddaw.xyz ACC,%1,vf0w" : "+l"(token) : "j"(xside));
+					VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(xside) : "j"(t2), "j"(q), "l"(token));
+					side = xside;
+				}
+			}
+			if (fastAbs(ang) < 1e-05f) {
+				fullRot = lastMtx.m_v0.v;
+			} else {
+				s128 vx = lastMtx.m_v0.v;
+				s128 axis = lastMtx.m_v2.v;
+				s128 scale = vecFromBitsFree(0x3fb504f3);
+				s128 zz = zero;
+				register float halfVal __asm__("$f0") = ang * 0.5f;
+				int halfBits;
+				FLOAT_BITS_REG(halfBits, halfVal);
+				register s128 angleArg __asm__("vf15") = vecFromBitsFree(halfBits);
+				register s128 trigBits __asm__("$3");
+				VU0_OP("vcallms %2\n\tqmfc2.i %0,%1" : "=r"(trigBits), "+j"(angleArg) : "i"(VU0_SIN_COS));
+				s128 trig;
+				trig = trigBits;
+				s128 rot = axis;
+				rot = vecScale3Free(rot, trig);
+				VU0_OP("vsuby.w %0,%1,%2y" : "+j"(rot) : "j"(zz), "j"(trig));
+				fullRot = camRotate(vx, rot, scale);
+			}
+			s128 f0;
+			f0 = pCurr->mtx.m_v0.v;
+			s128 f1 = fullRot;
+			s128 sq;
+			VU0_ASM("vmul.xyzw %0,%1,%2" : "=j"(sq) : "j"(f1), "j"(f0));
+			register s128 uu __asm__("vf3") = one;
+			int token;
+			VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(token) : "j"(sq));
+			sideRot = side;
+			VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(uu), "l"(token));
+			s128 tmp[1];
+			tmp[0] = sq;
+			dot = FastArcSin(vecXFloatVu(sq));
+		}
+		register float initH __asm__("$f1") = 1.5707964f;
+		register s128 sum __asm__("vf1");
+		register s128 axis __asm__("vf5");
+		register float delta __asm__("$f4") = initH - dot;
+		{
+			s128 f0 = pCurr->mtx.m_v2.v;
+			register s128 f1 __asm__("vf4") = fullRot;
+			register s128 sq __asm__("vf1");
+			VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(sq) : "j"(f1), "j"(f0));
+			uu = one;
+			int token;
+			VU0_OP("vadday.x ACC,%1,%1y" : "=l"(token) : "j"(sq));
+			VU0_OP("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(uu), "l"(token));
+			s128 tmp[1];
+			tmp[0] = sq;
+			axis = sideRot;
+			rotDirUp = vecXFloatVu(sq);
+			float origin = 0.0f;
+			if (rotDirUp >= origin)
+				rotDirUp = 1.0f;
+			else
+				rotDirUp = -1.0f;
+		}
+		{
+			VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(sum) : "j"(axis));
+			s128 old;
+			register vec4 *pv __asm__("$5");
+			quat q;
+			register quat *pq __asm__("$4");
+			vec4 unit;
+			float turn = delta * rotDirUp;
+			{
+				vec4 *p;
+				s128 v;
+				s128 tmp[2];
+
+				int len;
+				int token;
+				VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(token) : "j"(sum));
+				VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sum) : "j"(uu), "l"(token));
+				pv = &res;
+				old = vecLoadFree(res.v);
+				turn *= fac;
+				len = vecBits(sum);
+
+				pq = &q;
+				p = &unit;
+				vecStore(unit.v, axis);
+				qInvSqrt(sum);
+				tmp[0] = sum;
+				if (len) {
+					qWait();
+					v = p->v;
+					v = qScale3Free(v);
+					p->v = v;
+				} else {
+					v = vecZero3Free();
+					unit.v = v;
+					vecStore(tmp[1], v);
+				}
+			}
+			s128 un = unit.v;
+			s128 k = vecFromBitsFree((long)sqrt2Hi + 0x4f3);
+			s128 z0 = zero;
+			float halfTurn = turn * 0.5f;
+			int halfBits;
+			FLOAT_BITS_REG(halfBits, halfTurn);
+			vec4 n0;
+			vec4 *nptr = &n0;
+			s128 trig = vecSinCosFree(vecFromBitsFree(halfBits));
+			un = vecScale3Free(un, trig);
+			VU0_OP("vsuby.w %0,%1,%2y" : "+j"(un) : "j"(z0), "j"(trig));
+			pq->q = un;
+			pv->v = camRotate(old, q.q, k);
+			{
+				s128 tmp[2];
+
+				s128 v = res.v;
+				s128 prod;
+				register s128 sum __asm__("vf2");
+				s64 len;
+				prod = vecSquare(v);
+				register s128 unit6 __asm__("vf6") = one;
+				int token;
+				VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(token) : "j"(prod));
+				VU0_ASM("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(unit6), "j"(prod), "l"(token));
+				n0.v = v;
+				len = vecBits(sum);
+				tmp[0] = sum;
+				qInvSqrt(sum);
+				if (len) {
+					qWait();
+					v = nptr->v;
+					v = qScale3Free(v);
+					nptr->v = v;
+				} else {
+					VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(v));
+					tmp[1] = v;
+					n0.v = v;
+				}
+			}
+			register s128 s __asm__("vf3");
+			register s128 rv __asm__("vf1") = vecLoadFree(res.v);
+			s128 g = vecLoadFree(camHeroData->groundGravity.v);
+			int acc;
+			VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(g), "j"(rv));
+			float neg = -1.0f;
+			s = vecCopyFree(rv);
+			int xb;
+			FLOAT_BITS_ORDERED(xb, neg);
+			VU0_ASM("vopmsub.xyz %0,%1,%2" : "+j"(s) : "j"(rv), "j"(g), "l"(acc));
+			{
+				s128 tmp[1];
+				s128 sq;
+				register s128 uu __asm__("vf5") = one;
+				VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(s));
+				s128 x = vecFromBits(xb);
+				VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+				s128 ct = vecCopy(s);
+				VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(uu), "l"(acc));
+				vec4 row0 = n0;
+				qRsqrt(x, sq);
+				int bits = vecBits(sq);
+				tmp[0] = sq;
+				s128 c;
+				if (bits) {
+					qWait();
+					c = vecCopy(ct);
+					c = qScale3Free(c);
+				} else {
+					c = vecCopy(s);
+					VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(c));
+				}
+				s = vecCopyFree(c);
+				gameCam->uMtx.m_v0 = row0;
+			}
+			mtx3 *m = &gameCam->uMtx;
+			__typeof__(&pBlend->q) dest = &pBlend->q;
+			s128 vv = res.v;
+			VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(vv), "j"(s));
+			m->m_v1.v = s;
+			VU0_OP("vopmsub.xyz %0,%0,%1" : "+j"(s) : "j"(vv), "l"(acc));
+			m->m_v2.v = s;
+			/* Store the orientation for the next blend frame. */
+			SetFromMat3(dest, *m);
+		}
+		pBlend->orgQuat = pBlend->q;
+		FastDecTimer(pBlend->interpFrames);
+	}
+	return 0;
+}

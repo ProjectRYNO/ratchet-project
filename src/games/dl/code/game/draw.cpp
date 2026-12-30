@@ -1,5 +1,5 @@
-// GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf12
-/* retail draw code was built with VU0 allocation limited to vf0-vf12 (matching retail's flags; FadeToBlack matches only with it) */
+// GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf14
+/* ComposeCameraMatrix uses vf13 and vf14 in the retail projection code. */
 #include "common.h"
 #include "game_section.h"
 #include "mobyutil.h"
@@ -379,7 +379,231 @@ GAME_SECTION(SetupUVMatrix) void SetupUVMatrix()
 	uvScaleRows(&uvCameraRows[5], m, uvJoin(uvQuadFloats(uvVecX(size), uvVecY(size)), zwPair));
 }
 
+#ifndef GAME_DRAFT_COMPOSE_CAMERA_MATRIX
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ComposeCameraMatrix);
+#else
+extern volatile s32 D_21EB78[];
+extern unsigned char CheatsActivated[8] __asm__("CheatsActivated");
+extern CAMERA CameraState __asm__("D_229A80");
+extern vec4 FastFrustum[8];
+void ComposeCameraMatrix() __asm__("ComposeCameraMatrix");
+
+static inline float cameraW(s128 v) { return vecYFloat(wordsJoinHighFree(v, v)); }
+
+/* Not byte-exact yet: 223 instruction words differ from retail. */
+GAME_SECTION(ComposeCameraMatrix)
+void ComposeCameraMatrix()
+{
+	vec4f basis[3];
+	s32 acc;
+	if (CheatsActivated[1]) {
+		mtx3 &u = CameraState.uMtx;
+		s128 x = u.m_v0.v, z = u.m_v2.v;
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(x), "j"(z));
+		VU0_OP("vopmsub.xyz %0, %0, %1" : "+j"(z) : "j"(x), "l"(acc));
+		u.m_v1.v = z;
+	}
+	{
+		/* Convert the camera basis to the render coordinate system. */
+		__builtin_memcpy(basis, &CameraState.uMtx, sizeof(basis));
+		{
+			mtx4 &r = CameraState.rMtx;
+			const mtx4 &f = VC.fMtx;
+			const mtx4 &nf = VC.nfMtx;
+			const mtx4 &h = VC.hMtx;
+			{
+				register s128 unit __asm__("vf0");
+				*(volatile s128 *)&r.m_v3.v = unit;
+			}
+			{
+				{
+					float x = -basis[1].x;
+					float y = -basis[2].x;
+					s32 w = D_21EB78[0];
+					s32 t;
+					__builtin_memcpy(&t, &basis[0].x, sizeof(t));
+					register s128 zw __asm__("$3");
+					zw = wordsMergeLowFree(w, t);
+					s32 xb = floatBits(x);
+					s32 yb = floatBits(y);
+					s128 xy;
+					xy = wordsMergeLowFree(yb, xb);
+					s128 bits;
+					bits = WORDS_JOIN_XY_ZW(xy, zw);
+					register s128 row __asm__("vf4");
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(row) : "r"(bits));
+					r.m_v0.v = row;
+				}
+				{
+					float x = -basis[1].y;
+					register float y __asm__("$f1") = -basis[2].y;
+					float side = basis[0].y;
+					s32 w = 0;
+					s32 t = floatBits(side);
+					s32 xb = floatBits(x);
+					register s32 yb __asm__("$2");
+					FLOAT_BITS_REG(yb, y);
+					s128 xy;
+					xy = wordsMergeLowFree(yb, xb);
+					register s128 zw __asm__("$2");
+					zw = wordsMergeLowFree(w, t);
+					s128 bits;
+					bits = WORDS_JOIN_XY_ZW(xy, zw);
+					register s128 row __asm__("vf3");
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(row) : "r"(bits));
+					r.m_v1.v = row;
+				}
+				{
+					float x = -basis[1].z;
+					float y = -basis[2].z;
+					float side = basis[0].z;
+					s32 w = 0;
+					s32 t = floatBits(side);
+					register s32 xb __asm__("$14");
+					FLOAT_BITS_REG(xb, x);
+					register s32 yb __asm__("$2");
+					FLOAT_BITS_REG(yb, y);
+					register s128 xy __asm__("$3");
+					xy = wordsMergeLowFree(yb, xb);
+					register s128 zw __asm__("$2");
+					zw = wordsMergeLowFree(w, t);
+					register s128 bits __asm__("$14");
+					bits = WORDS_JOIN_XY_ZW(xy, zw);
+					register s128 row __asm__("vf2");
+					VU0_OP("qmtc2.ni %1,%0" : "=j"(row) : "r"(bits));
+					r.m_v2.v = row;
+				}
+				{
+					register mtx4 *dst __asm__("$8") = &CameraState.fMtx;
+					s128 bx = f.m_v0.v;
+					register s128 by __asm__("vf8") = f.m_v1.v;
+					register s128 bz __asm__("vf6") = f.m_v2.v;
+					register s128 bw __asm__("vf5") = f.m_v3.v;
+					s128 a0 = r.m_v0.v;
+					s128 a1 = r.m_v1.v;
+					register s128 a2 __asm__("vf2") = r.m_v2.v;
+					register s128 a3 __asm__("vf1") = r.m_v3.v;
+					register s128 o0 __asm__("vf14");
+					uvTurnRow(o0, a0, bx, by, bz, bw, acc);
+					s128 o1;
+					uvTurnRow(o1, a1, bx, by, bz, bw, acc);
+					register s128 o2 __asm__("vf10");
+					uvTurnRow(o2, a2, bx, by, bz, bw, acc);
+					s128 o3;
+					uvTurnRow(o3, a3, bx, by, bz, bw, acc);
+					dst->m_v0.v = o0;
+					dst->m_v1.v = o1;
+					dst->m_v2.v = o2;
+					dst->m_v3.v = o3;
+				}
+				/* Apply the viewport offset in homogeneous coordinates. */
+				mtx4 &out = CameraState.nfMtx;
+				register s128 a __asm__("vf12") = nf.m_v0.v;
+				s128 b = nf.m_v1.v;
+				register s128 c __asm__("vf9") = nf.m_v2.v;
+				s128 d = nf.m_v3.v;
+				register s128 ra0 __asm__("vf4") = r.m_v0.v;
+				register s128 ra1 __asm__("vf3") = r.m_v1.v;
+				register s128 ra2 __asm__("vf2") = r.m_v2.v;
+				s128 ra3 = r.m_v3.v;
+				vec4 p[1];
+				uvTurnRow(p[0].v, ra0, a, b, c, d, acc);
+				s128 q;
+				uvTurnRow(q, ra1, a, b, c, d, acc);
+				s128 s;
+				uvTurnRow(s, ra2, a, b, c, d, acc);
+				s128 t;
+				uvTurnRow(t, ra3, a, b, c, d, acc);
+				out.m_v0.v = p[0].v;
+				out.m_v1.v = q;
+				out.m_v2.v = s;
+				out.m_v3.v = t;
+				{
+					vec4 step[1];
+					step[0] = VC.hvdf;
+					s128 scale = vecFromFloatFree(vecWFloatMemory(p[0].v));
+					step[0].v = vecScale3Free(step[0].v, scale);
+					p[0].v = vecAdd3Free(p[0].v, step[0].v);
+				}
+				{
+					vec4 step[1];
+					step[0].v = vecCopyFree(VC.hvdf.v);
+					s128 scale = vecFromFloatFree(vecWFloatMemory(q));
+					step[0].v = vecScale3Free(step[0].v, scale);
+					q = vecAdd3Free(q, step[0].v);
+				}
+				{
+					s128 shift = vecCopyFree(VC.hvdf.v);
+					s128 scale = vecFromFloatFree(cameraW(s));
+					shift = vecScale3Free(shift, scale);
+					s = vecAdd3Free(s, shift);
+				}
+				{
+					s128 shift = vecCopyFree(VC.hvdf.v);
+					s128 scale = vecFromFloatFree(cameraW(t));
+					shift = vecScale3Free(shift, scale);
+					t = vecAdd3Free(t, shift);
+				}
+				out.m_v0.v = p[0].v;
+				out.m_v1.v = vecToGprFree(q);
+				out.m_v2.v = vecToGprFree(s);
+				out.m_v3.v = vecToGprFree(t);
+				{
+					/* Build both the normal and guard-band projections. */
+					mtx4 &hs = CameraState.hsMtx;
+
+					mtx4 &clip = CameraState.hMtx;
+					s128 gy;
+					register s128 x __asm__("vf10") = h.m_v0.v;
+					register s128 y __asm__("vf11") = h.m_v1.v;
+					s128 z = h.m_v2.v;
+					s128 w = h.m_v3.v;
+					register s128 a __asm__("vf4") = r.m_v0.v;
+					register s128 b __asm__("vf3") = r.m_v1.v;
+					register s128 c __asm__("vf2") = r.m_v2.v;
+					register s128 d __asm__("vf1") = r.m_v3.v;
+					s128 temp[2];
+					uvTurnRow(temp[0], a, x, y, z, w, acc);
+					uvTurnRow(temp[1], b, x, y, z, w, acc);
+					uvTurnRow(q, c, x, y, z, w, acc);
+					uvTurnRow(clip.m_v3.v, d, x, y, z, w, acc);
+					hs.m_v0.v = vecScale3Free(x, vecFromFloatFree(VC.guard.x));
+					gy = vecScale3Free(vecCopyFree(y), vecFromFloatFree(VC.guard.y));
+					hs.m_v1.v = gy;
+					vecStore(hs.m_v2.v, z);
+					hs.m_v3.v = w;
+					{
+						vec4 guardRow[1];
+						s128 gx = hs.m_v0.v;
+						uvTurnRow(guardRow[0].v, a, gx, gy, z, w, acc);
+						hs.m_v0.v = guardRow[0].v;
+						uvTurnRow(guardRow[0].v, b, gx, gy, z, w, acc);
+						hs.m_v1.v = guardRow[0].v;
+						uvTurnRow(guardRow[0].v, c, gx, gy, z, w, acc);
+						hs.m_v2.v = guardRow[0].v;
+						uvTurnRow(guardRow[0].v, d, gx, gy, z, w, acc);
+						hs.m_v3.v = guardRow[0].v;
+					}
+					clip.m_v0.v = temp[0];
+					vecStore(clip.m_v1.v, temp[1]);
+					clip.m_v2.v = q;
+					{
+						FastFrustum[0].v = r.m_v0.v;
+						FastFrustum[1].v = vecLoadFree(r.m_v1.v);
+						s128 finalPos =
+							vecCopyWFree(vecScale3Free(vecCopyFree(CameraState.pos.v), vecFromBitsFree(0x44800000)),
+										 WORDS_JOIN_XY_ZW(0, (u64)0x4480 << 48));
+						register s128 bits __asm__("$4") = finalPos;
+						vecStore(FastFrustum[2].v, r.m_v2.v);
+						FastFrustum[3].v = bits;
+						SetupUVMatrix();
+					}
+				}
+			}
+		}
+	}
+}
+#endif // GAME_DRAFT_COMPOSE_CAMERA_MATRIX
 
 GAME_SECTION(UpdateFog) void UpdateFog(int cameraIndex)
 {
@@ -1355,11 +1579,13 @@ GAME_SECTION(FadeToBlack) void FadeToBlack(int frames, unsigned int b_sound)
 		ClearDrawBufferLarge(1);
 		PutDrawBufferSmall();
 		VU1_addGSregister(0x42, 0x8000000044, false);
-		VU1_addGSregister(1, (long)(0x80 - (i << 7) / (i + 1)) << 24, false);
+		register u32 gs __asm__("$4") = 1;
+		VU1_addGSregister(gs, (long)(0x80 - (i << 7) / (i + 1)) << 24, false);
+		register u64 end __asm__("$6") = 0x50000014;
 		(*vu1_bufPtr)[0] = 0x30000014;
 		(*vu1_bufPtr)[1] = (unsigned int)gif_clear_frame_buf;
 		(*vu1_bufPtr)[2] = 0;
-		(*vu1_bufPtr)[3] = 0x50000014;
+		(*vu1_bufPtr)[3] = end;
 		vu1_bufPtr++;
 		VU1_syncChain(1);
 		sceGsSyncV(0);

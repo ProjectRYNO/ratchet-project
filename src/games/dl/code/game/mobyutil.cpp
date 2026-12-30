@@ -4816,6 +4816,7 @@ static inline s128 cmdShortenRay(s128 delta, s128 one, vec4 &to)
 	return dir;
 }
 
+/* Not byte-exact yet: 12 instruction words differ from retail. */
 GAME_SECTION(MB_FindVisibleContextCommand)
 bool MB_FindVisibleContextCommand(contextCommand_t &result, int slot, moby *pCurrentCommand)
 {
@@ -6094,6 +6095,7 @@ static inline s128 rppInSphere(float r, s128 &one, vec4 *work)
 
 /* Up to maxPoints random points inside the moby's enabled collision prims (those in primMask), about
    pointDensity per unit of volume, each prim picked in proportion to its volume. */
+/* Not byte-exact yet: 8 instruction words differ from retail. */
 GAME_SECTION(MB_randPrimPoints)
 int MB_randPrimPoints(MobyInstance *pMoby, float pointDensity, int maxPoints, vec4 *pPoints, int primMask)
 {
@@ -6498,6 +6500,7 @@ moby *MB_autoTarget3D(vec4, vec4, float, float, float, int &, moby **, int, moby
 
 GAME_SAVE_GPR128_PRIMER(targetScorePrimer);
 /* Rank targetable mobys by angle and distance, test visibility and put the selected target first. */
+/* Not byte-exact yet: 16 instruction words differ from retail. */
 GAME_SECTION(MB_autoTarget3D)
 moby *MB_autoTarget3D(vec4 pos, vec4 fwdIn, float maxYawIn, float maxElvIn, float maxDist, int &hitCnt, moby **pHitList,
 					  int listMax, moby **pIgnoreList, float scaleElvIn, float scaleYaw, int allowCrates,
