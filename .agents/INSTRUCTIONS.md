@@ -36,7 +36,7 @@ publishing, deleting someone else's work, or changing unrelated tools.
 | Task | Repository skill |
 | --- | --- |
 | Replace an INCLUDE_ASM function with C/C++ | [.agents/skills/ryno-decompile/SKILL.md](skills/ryno-decompile/SKILL.md) |
-| Decompile a Deadlocked level image function (`code/game/levels/<image>/`) | [.agents/skills/ryno-decompile/SKILL.md](skills/ryno-decompile/SKILL.md) ("Level overlay functions") |
+| Decompile a Deadlocked level image function (`code/game/levels/<image>/`, or `code/game/levels/shared/` for SHARED lines) | [.agents/skills/ryno-decompile/SKILL.md](skills/ryno-decompile/SKILL.md) ("Level overlay functions") |
 | Recover global names, declarations, structs, or headers | [.agents/skills/ryno-symbols-types/SKILL.md](skills/ryno-symbols-types/SKILL.md) |
 | Split, compile, diagnose builds, audit an ELF, or pack an ISO | [.agents/skills/ryno-build-verify/SKILL.md](skills/ryno-build-verify/SKILL.md) |
 | Split, name or byte-check a Deadlocked level overlay | [.agents/skills/ryno-build-verify/SKILL.md](skills/ryno-build-verify/SKILL.md) (level overlays section) |

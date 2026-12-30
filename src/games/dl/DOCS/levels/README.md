@@ -339,11 +339,58 @@ of `01`-`15`. Each is decompiled once, here, and every image links it.
   renamed per function (`shared.<name>.*`), with symbol values read from that
   image's retail words. Until the function has C, each image links its own split
   assembly. The reasons are in `same_fallback.txt`.
-- **Checking C.** Write the function in the shared file, in place of its INCLUDE_ASM
-  line, with `GAME_SECTION(name)` as in boot (the link stops on shared C left in
-  `.text`). Run `level-check` for the
-  owner image first, then for the other images that list it (`grep -rl
-  "SHARED(.*, name)" code/game/levels`). Each image must still pass.
+
+A shared source looks like an image's, but its lines are all INCLUDE_ASM:
+
+```cpp
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/camera", Camera_CollOff__Fi);
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/unknown/0046c5c0", func_01_004734A0); // func_004734A0.s
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/globals", RebootToFrontEnd_04); // RebootToFrontEnd.s
+```
+
+The first image in the path is the owner. Its split holds the function's assembly:
+`<path>/<name>.s`, or the file the line's comment names when the shared name was
+qualified. The images that link it are the ones whose sources have
+`SHARED(<their name>, <shared name>);` (`grep -rl "SHARED(.*, func_01_004734A0);"
+code/game/levels`).
+
+### Decompiling a shared function
+
+1. Claim the shared piece on [LEVELS_WORK.md](LEVELS_WORK.md) (image `shared`).
+2. Split the owner image (`make level-split LEVEL=<owner>`) and read the function's
+   `.s` there. Every image that lists the function has the same instructions up to
+   address fields, so one image's assembly serves for all of them.
+3. Replace the INCLUDE_ASM line with the C, as in boot. `GAME_SECTION(<shared
+   name>)` is what links it, so it must name the shared name exactly, qualified
+   or suffixed if the line was. The C++ name can differ, and must when two
+   functions in one file would have the same signature:
+   ```cpp
+   GAME_SECTION(func_004ECE98) int loaderReturnSecond(int a, int b)
+   {
+   	return b;
+   }
+   ```
+   C without `GAME_SECTION` stops every image's link (`has code in .text`).
+   Only the function's section (and its jump table) is linked. Its constants and
+   strings are not: each reference to them gets the image's retail address, so the
+   image's own copy is used, as for boot's compiled functions.
+4. Name references by any name the build knows (boot names, the owner's names,
+   `extern` with `__asm__`). The compiled function is linked into each image with
+   each referenced address read back from that image's own retail words, so it
+   reaches the right function or variable in every image. In C that is not
+   byte-exact yet, a reference whose word does not match retail has no value to
+   read. It needs a real name that every image has (`names.txt` or boot's
+   symbols), not a placeholder like `func_004AED40`, which names an `mp` address.
+5. Run `make -j8 level-check LEVEL=<owner>`, then the same for every image that
+   lists the function. Each must pass. `build/levels/<image>/same_fallback.txt`
+   says why an image still used its assembly (below D29, a jump table in non-exact
+   code, a reference with no value). The SHARED lines in image sources stay as they
+   are.
+
+The 98% rule applies as in boot: exact up to 0x100 bytes, else at least 98% of the
+words. Debris (DECISIONS.md D21) becomes `JUNK_ASM(<shared name>, "...")` here. When
+an image has the same code twice, that image keeps both copies as its own
+INCLUDE_ASM; give them C there too, or leave them.
 
 ## Commands
 

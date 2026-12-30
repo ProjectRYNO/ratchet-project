@@ -190,8 +190,8 @@ same masked words as the boot file.
      because `BFG_TargetList` had no name; that name is now in boot's symbols.
 6. **All images and shared code (December 31).** All 14 images build their
    non-boot pieces from level sources (1,727 wrappers). 3,187 functions that two or
-   more images have are in 132 shared sources, decompiled once (README, "Shared
-   level code"). Left to decompile in level code: 10,466 image-only INCLUDE_ASM
+   more images have are in 132 shared sources, decompiled once (README, "Decompiling a shared
+   function"). Left to decompile in level code: 10,466 image-only INCLUDE_ASM
    functions and the 3,187 shared ones. Per-image counts are in the README, "Level
    sources". Every image passes `level-check`.
 

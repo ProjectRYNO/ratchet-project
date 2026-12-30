@@ -411,7 +411,9 @@ def report(boot, level, assets, csv_path, functions_csv):
 		"as an object must be byte-exact, though: one function under 100% stops the image from "
 		"reusing the whole file. Inside a level source (`code/game/levels/<image>/`), a function the "
 		"same as boot is a `SAME_AS_BOOT` line and links boot's compiled function when it meets that "
-		"bar; the image's own functions are INCLUDE_ASM lines until they get C.\n")
+		"bar. A function that two or more images have and boot does not is a `SHARED` line, "
+		"decompiled once in `code/game/levels/shared/` and linked into each image the same way; the "
+		"image's own functions are INCLUDE_ASM lines until they get C.\n")
 
 	# Summary.
 	groups = {"core": [0, 0, 0], "update": [0, 0, 0], "other": [0, 0, 0]}
@@ -465,7 +467,9 @@ def report(boot, level, assets, csv_path, functions_csv):
 		"guber classes, camera and sound table entries. A note `resembles X (NN%)` names the closest "
 		f"function of the piece's boot file when it is {int(HINT * 100)}% or more alike.")
 	w(f"- **Images**: how many of the {images} level images contain the function's masked code, searched "
-		f"in each retail overlay's `.text`. {images} means shared gameplay code, 1 means only `{image}`.")
+		f"in each retail overlay's `.text`. {images} means shared gameplay code, 1 means only `{image}`. "
+		"Changed or new code with 2 or more is usually a `SHARED` line in the level source (code an "
+		"image holds twice stays its own); the level source says which.")
 	w("- **Drafts**: functions with an unfinished `#ifndef GAME_DRAFT_...` replacement in the source.\n")
 
 	# Cheap wins.
