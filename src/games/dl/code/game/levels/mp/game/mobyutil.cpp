@@ -233,7 +233,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050F190);
 SAME_AS_BOOT(MB_IsPntInArea, MB_IsPntInArea);
 SAME_AS_BOOT(MB_GetBogeyVars, MB_GetBogeyVars);
 SAME_AS_BOOT(MB_GetBogeyType, MB_GetBogeyType);
-SAME_AS_BOOT(func_0050F430, MB_SetBogeyType);
+SAME_AS_BOOT(MB_SetBogeyType__FP12MobyInstancei, MB_SetBogeyType);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", MB_ValidateBogey__FP12MobyInstanceP9BogeyVarsT0b);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", MB_UpdateAccum__FP9BogeyVarsP12MobyInstanceiG4vec4i);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", MB_UpdateBogey__FP12MobyInstance);
