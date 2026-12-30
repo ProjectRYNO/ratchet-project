@@ -4315,3 +4315,98 @@ GetAlignmentFlagsCommand = 0x00336590;
 GetRotationCommand = 0x003366B0;
 SetTextScrollCommand = 0x003366F8;
 SetTextScrollXYCommand = 0x00336758;
+
+// Boot .bss that assembly reached as an offset from a neighbouring name
+// (setAPTJmtx, M3137_NumDying, MenuCinematics_Screen, MenuSkills_Screen,
+// misc_text_buffer, D_0022597F). Names from prototype dlglobals.txt and
+// function statics; static guards are named after the object they initialise.
+M3303_currentInstance = 0x002210c0; // size:0x8
+S9874Cache_guard = 0x002210cc; // size:0x4
+S3709Cache_guard = 0x002210d0; // size:0x4
+S270Cache_guard = 0x002210d4; // size:0x4
+S7107Cache_guard = 0x002210d8; // size:0x4
+BFG_FirePos = 0x002210e0; // size:0x10
+BFG_NumTargets = 0x002210f0; // size:0x4
+BFG_WorldFireTime = 0x002210f4; // size:0x4
+MenuSkillsState0_guard = 0x0022194c; // size:0x4
+MenuSkillsState1_guard = 0x00221950; // size:0x4
+MenuSkillsState2_guard = 0x00221954; // size:0x4
+MenuSkillsState3_guard = 0x00221958; // size:0x4
+MenuHelplogState0_guard = 0x0022196c; // size:0x4
+MenuHelplogState1_guard = 0x00221970; // size:0x4
+MenuHelplogState2_guard = 0x00221974; // size:0x4
+MenuHelplogState3_guard = 0x00221978; // size:0x4
+APTJ_MTX = 0x00222460; // size:0x30
+_M167_Xform_StripXYZ0 = 0x002224a0; // 0x930 bytes, but D_0022297F and D_00222D7F fall inside it
+M3303_SparkleEmitters = 0x00222ec0; // size:0x240
+M3303_Sparkles = 0x00223100; // size:0x1400
+M3303_BoltExp = 0x00224500; // size:0x840
+M3303_DustPos = 0x00224d40; // size:0x190
+M9454_SparkleEmitters = 0x00224ed0; // size:0x240
+M9454_Sparkles = 0x00225110; // 0x2800 bytes, but D_0022597F ($gp) falls inside it
+M3137_DyingData = 0x00227920; // size:0x800
+S9874Cache = 0x00228120; // size:0x2c0
+S3709Cache = 0x002283e0; // size:0x2c0
+S270Cache = 0x002286a0; // size:0x2c0
+S7107Cache = 0x00228960; // size:0x2c0
+BFG_TargetList = 0x00228c20; // size:0x78
+_M9923_ExhaustNodes = 0x00228ca0; // size:0xc00
+// Not variables: $gp fill words (0xaf84c000, sw $4, -0x4000($gp)) and CmeUnpack,
+// which uses $28 as a general register, reach these odd addresses. Placeholders
+// keep tools/level_names.py from counting them as references to the names above.
+D_0022197F = 0x0022197f;
+D_0022297F = 0x0022297f;
+D_00222D7F = 0x00222d7f;
+D_0022596F = 0x0022596f;
+
+// Data that tools/level_names.py counted as part of the name before it
+// (in_boot_state, kCam0SphericalInterpTime, M3137_SootTex, setAPTJmtx).
+// Names from prototype dlglobals.txt and file statics, checked against the
+// retail values (M4249_LEVEL_COLL_FLAGS = 2, colours, spawn counters).
+M4249_LEVEL_COLL_FLAGS = 0x0021e458; // size:0x4
+M4249_iGunCoreColor = 0x0021e460; // size:0x8
+M4249_iGunGlowColor = 0x0021e468; // size:0x8
+M6295_TotalActiveCount = 0x0021e850; // size:0x4
+M6295_LastSpawnFrame = 0x0021e854; // size:0x4
+M8263_RingRot6 = 0x002210a4; // size:0x4
+M8263_RingRot7 = 0x002210a8; // size:0x4
+M8263_RingRot8 = 0x002210ac; // size:0x4
+M8263_RingRot9 = 0x002210b0; // size:0x4
+M8263_RingRot10 = 0x002210b4; // size:0x4
+M8263_RingRot11 = 0x002210b8; // size:0x4
+// Objects with no solid name yet, or whose placeholder name C/C++ sources use
+// (bmain.cpp, freeze.cpp, vendor.cpp, water.h). Listing splat's own names keeps
+// the assembly unchanged and keeps level_names.py from crediting their
+// references to the named symbol before them.
+D_21E1F0 = 0x0021e1f0;
+D_21E1F4 = 0x0021e1f4;
+D_21E2E4 = 0x0021e2e4;
+D_21E2E8 = 0x0021e2e8;
+D_21E30C = 0x0021e30c;
+D_21E310 = 0x0021e310;
+D_21E318 = 0x0021e318;
+D_21E570 = 0x0021e570;
+D_21E5A0 = 0x0021e5a0;
+D_21E5B0 = 0x0021e5b0;
+D_21E5C0 = 0x0021e5c0;
+D_21E5D0 = 0x0021e5d0;
+D_21E5E0 = 0x0021e5e0;
+D_21E5E4 = 0x0021e5e4;
+D_21E5E8 = 0x0021e5e8;
+D_21E5EC = 0x0021e5ec;
+D_21E858 = 0x0021e858;
+D_21E85C = 0x0021e85c;
+D_21ED10 = 0x0021ed10;
+D_21ED14 = 0x0021ed14;
+D_21ED18 = 0x0021ed18;
+D_21ED1C = 0x0021ed1c;
+D_21ED20 = 0x0021ed20;
+D_3DB1C0 = 0x003db1c0;
+D_3DB1E0 = 0x003db1e0;
+D_3DB200 = 0x003db200;
+D_3DB220 = 0x003db220;
+D_3DB270 = 0x003db270;
+D_3DB2C0 = 0x003db2c0;
+D_3DB310 = 0x003db310;
+D_3DB380 = 0x003db380;
+D_3DB490 = 0x003db490;

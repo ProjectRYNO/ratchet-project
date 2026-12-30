@@ -93,9 +93,20 @@ Data names come from matched code. When boot and image code build an address the
 same way (`lui`/offset or `$gp`), the two addresses are paired. A named boot data
 symbol is placed when every pair inside it gives the same offset and either one
 pair hits its first byte or at least two pairs hit it. Data names are written to
-`symbols_data.txt`. They have not been checked against the bytes in every case.
-Some `.lit` constants differ between builds, so a name placed in `.lit` may be
-wrong.
+`symbols_data.txt`.
+
+A placed name must also land in the image section of the same name. In
+initialized data its first word must match boot's (a pointer into the same
+section counts as equal). A symbol reached only past its first byte must match up
+to its furthest reference, or, in `.bss`, have boot neighbours on both sides that
+moved by the same offset. All data names were checked against the bytes on
+December 30, and none of the remaining ones differ.
+
+A reference past a boot symbol's first byte usually means an unnamed variable
+follows it. Naming that variable in boot's symbols lets it be placed too. Boot
+code that uses `$28` as an ordinary register (`CmeUnpack`) and `$gp` fill words
+give false `$gp` pairs; boot names them with placeholders such as `D_0022297F` so
+they are not credited to a real name.
 
 ## Split
 
@@ -149,7 +160,8 @@ without a `reuse.txt` link as before. For each listed file:
   object's references agree on one value for the name, the object gets that
   value under its own name, and `level_link.py` prints `reaches other variables
   through <name>`. Each such notice is a boot symbol to fix: name the real
-  variable in boot's symbols.
+  variable in boot's symbols. All notices seen so far were fixed this way on
+  December 30, so none are printed now.
 - **Placeholder names.** A boot placeholder such as `D_21ED90` names a boot
   address. The image's own split can use the same name for something else, for a
   name the object references and for a label it defines (in `02`, `game/cmecpu`
@@ -180,6 +192,11 @@ reused. Refusals it reports:
 
 A change to a listed boot file can make its level image refuse it. Rerun
 `level-check` for every image whose `reuse.txt` lists the file.
+
+The boot objects are compiled from boot's split assembly (`INCLUDE_ASM` paths
+under `code/asm`). After a boot symbol change, run boot's `make split` and
+rebuild the listed objects before `level-check`. Otherwise the objects still
+carry the old names, and the old offset notices come back.
 
 ## Commands
 

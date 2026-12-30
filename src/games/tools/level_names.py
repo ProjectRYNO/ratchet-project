@@ -240,25 +240,59 @@ def follow_addresses(boot, image, functions, kept):
 	return {b: i.pop() for b, i in pairs.items() if len(i) == 1}
 
 
-def map_data(symbols, pairs, boot_lo, boot_hi, image_lo, image_hi):
+def same_data(boot, image, b, i, size):
+	"""Compare initialized data; a word pointing into the same level section in both counts as equal."""
+	bsec, isec = boot.section_of(b), image.section_of(i)
+	bb = boot.sections[bsec][2][b - boot.sections[bsec][0]:][:size]
+	ib = image.sections[isec][2][i - image.sections[isec][0]:][:size]
+	if len(bb) != size or len(ib) != size:
+		return False
+	if b % 4 or i % 4 or size % 4:
+		return bb == ib
+	for bw, iw in zip(struct.unpack(f"<{size // 4}I", bb), struct.unpack(f"<{size // 4}I", ib)):
+		if bw != iw and not (LEVEL_LO <= bw < LEVEL_HI and boot.section_of(bw) is not None
+				and boot.section_of(bw) == image.section_of(iw)):
+			return False
+	return True
+
+
+def map_data(boot, image, symbols, pairs, boot_lo, boot_hi, image_lo, image_hi):
 	"""Place each named boot data symbol where every reference into it moved by one delta."""
 	data = sorted((a, n, rest) for a, n, rest in symbols if boot_lo <= a < boot_hi)
 	starts = [a for a, _, _ in data]
-	deltas, refs, exact = {}, {}, set()
+	deltas, refs, exact, reach = {}, {}, set(), {}
 	for b, i in pairs.items():
 		if boot_lo <= b < boot_hi and image_lo <= i < image_hi:
 			k = bisect_left(starts, b + 1) - 1
 			if k >= 0:
 				deltas.setdefault(k, set()).add(i - b)
 				refs[k] = refs.get(k, 0) + 1
+				reach[k] = max(reach.get(k, 0), b - starts[k])
 				if b == starts[k]:
 					exact.add(k)
+	moved = {k: next(iter(d)) for k, d in deltas.items() if len(d) == 1 and k in exact}
 	out = []
 	for k, found in deltas.items():
 		a, n, rest = data[k]
 		# A lone reference into the middle of a symbol could belong to an unnamed neighbour.
-		if len(found) == 1 and (k in exact or refs[k] > 1) and not PLACEHOLDER.match(n):
-			out.append((a + found.pop(), n, rest))
+		if len(found) != 1 or not (k in exact or refs[k] > 1) or PLACEHOLDER.match(n):
+			continue
+		delta = next(iter(found))
+		section = boot.section_of(a)
+		if section is None or image.section_of(a + delta) != section:
+			continue
+		if boot.sections[section][2]:
+			# Initialized data must hold the same first word, or, when it is reached
+			# only past its first byte, the same bytes up to the furthest reference.
+			end = starts[k + 1] if k + 1 < len(starts) else boot_hi
+			size = 4 if k in exact else reach[k] + 4
+			if not same_data(boot, image, a, a + delta, min(size, end - a)):
+				continue
+		elif k not in exact and not moved.get(k - 1) == delta == moved.get(k + 1):
+			# Uninitialized data reached only past its first byte keeps its name when
+			# the boot symbols on both sides moved by the same delta.
+			continue
+		out.append((a + delta, n, rest))
 	return out
 
 
@@ -289,7 +323,7 @@ def apply(image_name, assets):
 		name = names.get(src)
 		if name and src not in kept and text_lo <= dst < text_hi and dst not in out:
 			out[dst] = name
-	data = map_data(symbols, pairs, LEVEL_LO, boot.text_addr, LEVEL_LO, image.text_addr)
+	data = map_data(boot, image, symbols, pairs, LEVEL_LO, boot.text_addr, LEVEL_LO, image.text_addr)
 	# Level-only names recorded from earlier work.
 	recorded = read_names_txt()
 	keys = {}

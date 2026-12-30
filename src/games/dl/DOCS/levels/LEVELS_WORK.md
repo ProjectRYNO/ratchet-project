@@ -14,6 +14,7 @@ so claim it there, not here.
 | Agent | Branch | Claim |
 | --- | --- | --- |
 | Claude | `claude/levels-mp` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`), `config/levels/`, the Makefile level targets, naming, and boot object reuse (task 1) |
+| Claude | `claude/levels-mp` | December 30: multiplayer names (task 3) and the data name check (task 2). Both finished; follow-ups are listed under each task. Image 00 (task 4) is not claimed. |
 
 No one is writing level-only C yet. `mp` links 118 boot objects; see task 1.
 
@@ -24,20 +25,20 @@ reports 0 differing loaded bytes and a matching entry point.
 
 | Image | Level IDs | Function names | Data names | `.text` pieces | Boot files placed | Unchanged from boot | Boot objects linked | `level-check` |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `mp` | 41 42 44 45 46 47 48 50 51 53 54 61 62 64 65 66 67 68 70 71 73 74 | 3958 | 757 | 269 | 230 | 143 | 118 | pass |
-| `00` | 0 | 4071 | 769 | 283 | 237 | 158 | 131 | pass |
-| `01` | 1 21 | 3748 | 756 | 262 | 224 | 137 | 115 | pass |
-| `02` | 2 22 | 3772 | 759 | 264 | 226 | 141 | 117 | pass |
-| `04` | 4 24 | 3773 | 759 | 264 | 226 | 141 | 117 | pass |
-| `05` | 5 25 | 3790 | 759 | 265 | 226 | 141 | 118 | pass |
-| `06` | 6 26 | 3788 | 758 | 263 | 226 | 141 | 117 | pass |
-| `07` | 7 27 | 3808 | 758 | 265 | 227 | 142 | 118 | pass |
-| `08` | 8 28 | 3804 | 757 | 264 | 226 | 141 | 117 | pass |
-| `10` | 10 30 | 3806 | 759 | 264 | 227 | 141 | 117 | pass |
-| `11` | 11 31 | 3809 | 759 | 265 | 227 | 141 | 117 | pass |
-| `13` | 13 33 | 3782 | 755 | 260 | 224 | 140 | 116 | pass |
-| `14` | 14 34 | 3807 | 760 | 264 | 226 | 141 | 117 | pass |
-| `15` | 15 35 | 3807 | 757 | 263 | 227 | 140 | 117 | pass |
+| `mp` | 41 42 44 45 46 47 48 50 51 53 54 61 62 64 65 66 67 68 70 71 73 74 | 4138 | 764 | 269 | 230 | 143 | 118 | pass |
+| `00` | 0 | 4122 | 786 | 283 | 237 | 158 | 131 | pass |
+| `01` | 1 21 | 3894 | 774 | 262 | 224 | 137 | 115 | pass |
+| `02` | 2 22 | 3887 | 777 | 264 | 226 | 141 | 117 | pass |
+| `04` | 4 24 | 3888 | 777 | 264 | 226 | 141 | 117 | pass |
+| `05` | 5 25 | 3874 | 777 | 265 | 226 | 141 | 118 | pass |
+| `06` | 6 26 | 3871 | 776 | 263 | 226 | 141 | 117 | pass |
+| `07` | 7 27 | 3889 | 776 | 265 | 227 | 142 | 118 | pass |
+| `08` | 8 28 | 3886 | 775 | 264 | 226 | 141 | 117 | pass |
+| `10` | 10 30 | 3888 | 777 | 264 | 227 | 141 | 117 | pass |
+| `11` | 11 31 | 3890 | 777 | 265 | 227 | 141 | 117 | pass |
+| `13` | 13 33 | 3865 | 773 | 260 | 224 | 140 | 116 | pass |
+| `14` | 14 34 | 3889 | 778 | 264 | 226 | 141 | 117 | pass |
+| `15` | 15 35 | 3886 | 775 | 263 | 227 | 140 | 117 | pass |
 
 Names counts include names carried from boot, calls, function pointers and
 `names.txt`. Boot objects linked is the number of files in the image's
@@ -50,14 +51,16 @@ same masked words as the boot file.
   same function is the entry point of all 14 images, so it is named in all of
   them. It was first recorded as `startLevel_mp` and renamed at the user's
   request.
-- `names.txt` has 629 entries: `startLevel`, 587 from the prototype's
-  function order and 41 from the moby class tables. 488 were found in `mp`, 100
+- `names.txt` has 773 entries. 629 date from December 29: `startLevel`, 587
+  from the prototype's function order and 41 from the moby class tables. On
+  December 30, 144 `mp` names were added (12 camera, 132 guber); see task 3.
+  Of the first 629, 488 were found in `mp`, 100
   in `01`, 33 in `00`, 5 in `02` and one each in `05` and `07`. Each is applied
   to every image holding exactly one copy of that code. Where an image holds
   several copies, only the copy at its `at=` address is named.
-- The function name counts above are from the full `level-check` run. The
-  single-player names were added after it. They rename labels only: all 14
-  `overlay.yaml` files are unchanged with them.
+- The name counts above are from the December 30 `level-check` run of all 14
+  images. Names rename labels only: all 14 `overlay.yaml` files are unchanged
+  with them.
 - `mp` has no DNAS code. The multiplayer frontend runs on the boot ELF's level
   image.
 
@@ -82,32 +85,64 @@ same masked words as the boot file.
    - **Offsets from named variables.** `menuskills` and `menuhelplog` reach other
      variables as offsets from `MenuSkills_Screen`, and moby9454 does the same from
      `LocalHostId`. They link with per-object values, and `level_link.py` prints
-     a notice for each. Naming the real variables in boot's symbols, then
-     re-splitting boot, would remove the notices. That is a boot change, so claim
-     it on the game root board.
+     a notice for each. Fixed December 30: the real variables are now named in
+     boot's symbols, and no notices remain.
    - **Layout (1 file).** `game/chunk` holds `game/chunkPivot`'s functions in its
      range. `game/transitionmulti`, the last `.text` piece, differs from retail in
      827 words in `mp`.
    - **Other images.** All 13 single-player images have a `reuse.txt` (115 to 131
      files each) and pass `level-check`. They are refused for the same reasons as
      `mp`. `00` also refuses `FXRegistry`, `move` and `stats`, which differ from
-     retail. It also refuses `update/moby9747`, which needs two values for
-     `D_0022597F` in one object. Offset-base notices: `menuhelplog` and
-     `menuskills` (`MenuSkills_Screen`) and `moby9454` (`LocalHostId`) in every
-     image, `moby167` (`LocalHostId`) in the single-player images except `00`,
-     and `moby3709` (`M3137_NumDying`) and `moby8244` (`LocalHostId`) in `00`.
+     retail. It also refuses `update/moby9747`, which needed two values for
+     `D_0022597F` in one object because `BFG_TargetList` had no boot name. It
+     is now named; adding `moby9747` back to `00`'s `reuse.txt` still needs a
+     test. The offset-base notices (`menuhelplog`, `menuskills`, `moby9454`,
+     `moby167`, `moby3709`, `moby8244`) were fixed by naming the boot `.bss`
+     variables they reached: static guards and the M9454, M3303, M167, M8244,
+     M3137, M3709, M9747 and M9923 arrays.
    - **cmecpu in 02 (fixed).** `game/cmecpu` defines the boot placeholder label
      `func_00440F88`, and `02`'s own split has a label of that name at image
      address 0x440f88. `level_link.py` now renames defined placeholders per
      object too, and `cmecpu` links in all 14 images.
-2. **Data names.** About 760 per image, from matched code. Check them against
-   the bytes, especially `.lit`.
-3. **Multiplayer names.** Name the `mp` code that has no boot copy. The
-   prototype files the boot ELF lacks (RemoteHero, TeamMaster, Shot, Powerup,
-   rc2Hud) have no anchor in `mp` yet, so prototype order cannot reach them. The
-   prototype's function bodies are empty stubs, so there is no code to match.
-   Strings, call targets or the `lvl.camvtbl` and `lvl.sndvtbl` tables may give
-   anchors.
+2. **Data names (done December 30).** Every data name was checked against the
+   bytes. Four were wrong in each image and are no longer placed:
+   `GIFtag_FontSprite` and `kFpsCameraExtRadius` everywhere, `in_boot_state` in
+   `mp`, `kCam0SphericalInterpTime` in `00`, and `M3137_SootTex` and
+   `TBL_EnemySkinDefTable` in the single-player images. `level_names.py` now
+   checks section and bytes before placing a name (README, "Names"). Left over:
+   - `follow_addresses()` treats every access through `$28` as `$gp`. Boot
+     placeholders cover the false targets found so far, but the tool should skip
+     them itself.
+   - Many `Get...State` guards are still reached as `<Screen> + 0xc..0x18`
+     (`BotHud_CommonData`, `GuiMenu_CommonData`, `HudAmmo_Panel`,
+     `MenuControls_Screen` and more). Naming them in boot would place them.
+   - `bmain.cpp`, `freeze.cpp`, `vendor.cpp` and `water.h` define variables under
+     placeholder names (`D_21E1F0`, `D_21ED10`, `D_3DB1C0`, `D_3DB380` and
+     others). Real names need a source rename on the game root board.
+3. **Multiplayer names.** 144 names added on December 30, all limited to `mp`.
+   - The multiplayer guber files are inside the `mp` guber pieces, not in
+     `unknown/` pieces. RemoteHero is in the `GuberEvent` piece; TeamMaster,
+     GuberMobyMaster, shots and PadStream are in the `GuberMoby` piece.
+   - They were found through the C++ class vtables in `.data`, which the
+     boot-named `INIT_MPOBJECT_MEMORY` and `INIT_MPMASTER_MEMORY` functions load,
+     then by prototype order checked on the code. Named: RemoteHero, LocalHero,
+     TeamMaster, GuberMobyMaster, Powerup, Base, Team, VehicleBase, shots,
+     Master, Guber, GuberFunc, GuberEvent, GuberMoby, GameController, Gadget,
+     PadStream, Targeting and the message handlers.
+   - Camera types 0, 4 and 5 are named from `lvl.camvtbl`, whose entries are
+     (type, Activate, Init, Update, Exit). Types 7, 0x13, 0x1d and 0x20 and all
+     11 `lvl.sndvtbl` entries have no prototype names.
+   - `rc2HudMoby.cpp` is not in `mp`.
+   - The large unnamed spans (0x451378..0x49a000 and others) hold update code
+     for about 70 moby classes that the prototype does not have.
+   - The splitter merges a function into the one before it when retail left a
+     dead fragment in between. Known cases: `IsMyLookCamDisabled__10RemoteHero`
+     at 0x614c40, `ReNewMe__9LocalHero` at 0x60e210,
+     `UpdatePadInputStream__9PadStream...` at 0x61e1e8, and `lvl.sndvtbl`
+     entry 2 at 0x4a54c0.
+   - `mp` 0x611458 and 0x62a410 are byte-identical to boot's `EventExists` and
+     `GB_SetGunpointMobyIfTarget`, but `level-names` does not carry those names
+     over. Not yet explained.
 4. **Image 00.** About 815 KB of code in no other image.
 
 ## Log
@@ -123,3 +158,8 @@ same masked words as the boot file.
   and checks every word. This replaces the placeholder alias file. Jump tables are
   checked against the retail data and placed `NOLOAD`. Offset-base references
   get per-object values. `mp` links 118 boot objects and passes `level-check`.
+- December 30: the other 13 images link 115-131 boot objects each and pass
+  `level-check`.
+- December 30: multiplayer names (task 3), data name check (task 2) and boot
+  `.bss` names for the offset-base notices. Boot `check_main_elf` passes with
+  64,850 changed bytes, unchanged. All 14 images pass `level-check`.
