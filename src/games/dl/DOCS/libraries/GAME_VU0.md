@@ -76,7 +76,7 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
     `CS_MoveFree` and `CS_MoveFree_Sphere`.
 - **Quaternion to matrix.** One non-volatile statement:
   `VU0_OP("vcallms %3\n\tvnop" : "=j"(r0), "=j"(r1), "=j"(r2) : "i"(VU0_QUAT_TO_MATRIX), "j"(q));`
-  with `q` pinned to vf15 and `r0`â€“`r2` pinned to vf27â€“vf29 (`CS_MoveFree`).
+  with `q` pinned to vf15 and `r0`Ã¢â‚¬â€œ`r2` pinned to vf27Ã¢â‚¬â€œvf29 (`CS_MoveFree`).
 - **Storing a zero quadword.** Retail's `sq $0, off($x)` is `register s128 zero __asm__("$0"); p->v = zero;`.
   Assigning `0` gives `por $x,$0,$0` and a `sq` of that register.
 - **Draft without register pins.** On December 16 about half of the pins in the game code, GPR, FPR and VU, turned out
@@ -149,7 +149,7 @@ under decision D20 in [DECISIONS.md](../../../../../docs/decompilation/DECISIONS
     - Each zero form tried: `0.0f`, `(float)0`, `1.0f - 1.0f`, `-0.0f`, and `short`/`char`/`long`/`double`.
     - With the `"rF"` constraint, GCC prints the constant itself as an immediate, which is not valid for
       `pextlw`.
-  - **Lead: argument registers.** Retail uses `$5`â€“`$8` for x, y, z, w, with `$4` free, which is the
+  - **Lead: argument registers.** Retail uses `$5`Ã¢â‚¬â€œ`$8` for x, y, z, w, with `$4` free, which is the
     register order of a call to `vec4::Set(this, x, y, z, w)`. Each operand appears to be loaded right
     before its own `pextlw` (separate `lui`s).
   - **Lead: the assembler.** `addiu $8,$0,0` probably comes from the assembler expanding text such as
@@ -209,21 +209,21 @@ which encodes the same as the literal. They were identified from the reversed mi
 
 | Name | Entry | Program | What it does | Calls |
 |---|---|---|---|---|
-| `VU0_SIN_COS` | 0xc60 | resident library | angle in `vf15.x` â†’ `vf15.x` = sin, `vf15.y` = cos | 250 |
-| `VU0_COS_SIN` | 0xc78 | resident library | angle in `vf15.x` â†’ `vf15.x` = cos, `vf15.y` = sin (`FastCos`) | 3 |
-| `VU0_QUAT_TO_MATRIX` | 0xd28 | resident library | quaternion in `vf15` â†’ rotation rows `vf27`â€“`vf29` | 13 |
-| `VU0_ACOS` | 0xda0 | resident library | `vf15.x` â†’ acos (A&S polynomial Ã— âˆš(1âˆ’x)) | 1 |
-| `VU0_SAVE_VF16_23` | 0xe10 | resident library | store `vf16`â€“`vf23` to VU0 data 16â€“23 | 11 |
-| `VU0_SAVE_VF16_23_1_14` | 0xe50 | resident library | store `vf16`â€“`vf23`, then `vf1`â€“`vf14` | 0 |
-| `VU0_SAVE_VF1_14` | 0xe90 | resident library | store `vf1`â€“`vf14` | 11 |
-| `VU0_LOAD_VF16_23` | 0xf00 | resident library | reload `vf16`â€“`vf23` | 10 |
-| `VU0_LOAD_VF1_14` | 0xf40 | resident library | reload `vf1`â€“`vf14` | 11 |
-| `VU0_MAT3_MUL` | 0xa40 | `_dma_7` | `vf5`â€“`vf7` Ã— `vf1`â€“`vf3` â†’ `vf20`â€“`vf22` | 2 |
+| `VU0_SIN_COS` | 0xc60 | resident library | angle in `vf15.x` Ã¢â€ â€™ `vf15.x` = sin, `vf15.y` = cos | 250 |
+| `VU0_COS_SIN` | 0xc78 | resident library | angle in `vf15.x` Ã¢â€ â€™ `vf15.x` = cos, `vf15.y` = sin (`FastCos`) | 3 |
+| `VU0_QUAT_TO_MATRIX` | 0xd28 | resident library | quaternion in `vf15` Ã¢â€ â€™ rotation rows `vf27`Ã¢â‚¬â€œ`vf29`; overwrites ACC.xyzw, I, vf17 and vf22-vf26 | 13 |
+| `VU0_ACOS` | 0xda0 | resident library | `vf15.x` Ã¢â€ â€™ acos (A&S polynomial Ãƒâ€” Ã¢Ë†Å¡(1Ã¢Ë†â€™x)) | 1 |
+| `VU0_SAVE_VF16_23` | 0xe10 | resident library | store `vf16`Ã¢â‚¬â€œ`vf23` to VU0 data 16Ã¢â‚¬â€œ23 | 11 |
+| `VU0_SAVE_VF16_23_1_14` | 0xe50 | resident library | store `vf16`Ã¢â‚¬â€œ`vf23`, then `vf1`Ã¢â‚¬â€œ`vf14` | 0 |
+| `VU0_SAVE_VF1_14` | 0xe90 | resident library | store `vf1`Ã¢â‚¬â€œ`vf14` | 11 |
+| `VU0_LOAD_VF16_23` | 0xf00 | resident library | reload `vf16`Ã¢â‚¬â€œ`vf23` | 10 |
+| `VU0_LOAD_VF1_14` | 0xf40 | resident library | reload `vf1`Ã¢â‚¬â€œ`vf14` | 11 |
+| `VU0_MAT3_MUL` | 0xa40 | `_dma_7` | `vf5`Ã¢â‚¬â€œ`vf7` Ãƒâ€” `vf1`Ã¢â‚¬â€œ`vf3` Ã¢â€ â€™ `vf20`Ã¢â‚¬â€œ`vf22` | 2 |
 | `VU0_ANIM_SAVE_REGS` | 0x0 | `_dma_1` | `AnimSaveRegs` | 1 |
 | `VU0_ANIM_RESTORE_REGS` | 0xf0 | `_dma_1` | `AnimRestoreRegs` | 1 |
 | `VU0_ANIM_RESOLVE_MATS` | 0x738 | `_dma_1` | `AnimResolveMats` | 2 |
 
-- **Resident library:** `InitOnce` loads the chain at 0x10f1e0 (`mpg_0010f1ec`, micro 0xb10â€“0xfb0) at boot.
+- **Resident library:** `InitOnce` loads the chain at 0x10f1e0 (`mpg_0010f1ec`, micro 0xb10Ã¢â‚¬â€œ0xfb0) at boot.
 - **Animation programs:** `_dma_1` (0x1170d0) and `_dma_7` (0x117a60) are swapped in by mobyfunc and
   transition through `VU0_loadMicroProgram`. Their entries are valid only while that program is loaded.
 - **Other user of 0x0:** `CmeUnpack` calls micro 0x0 while a different program is loaded, so it does not
@@ -343,13 +343,18 @@ which encodes the same as the literal. They were identified from the reversed mi
 | `MB_autoTarget3D` | mobyutil | VU0/MMI | Project directions onto the local ground plane and score target angles. Pin the direction for Z extraction before the elevation test. |
 | `MB_randPrimPoints` | mobyutil | VU0/MMI | Weight collision primitives by volume, sample points inside the chosen primitive and transform them to world space. |
 | `MB_FindVisibleContextCommand` | mobyutil | VU0/MMI | Compare horizontal distances, average matching hack positions and shorten the visibility ray by four units. |
+| `FX_DrawCamFacingPoly` | effects | VU0/MMI | Build the camera-facing basis, rotate it with VU0_SIN_COS when requested and transform the four strip corners. The sqrt(2) high word uses WORDS_CONST_X before adding the low bits in C++. |
+| `WPN_UpgradeModeUpdate` | weapons | VU0/MMI | Build the display camera and interpolate the saved position from the hero height. Copy the Z lane into the FPU with pextuw and mtc1. |
+| `Camera_BlendCamsPolQuat` | camera | VU0 | Normalize the camera axes and rotate the offset with half-angle quaternions. Preserve W on masked writes. The sine and cosine microprogram returns through the interlocked vf15 transfer. |
+| `WPN_DrawReticule` | weapons | VU0/MMI | Rotate two reticule quads around the surface normal. The local sine/cosine macros pair VU0_SIN_COS with the interlocked result transfer from vf15. |
+| `WPN_MP_CalcProjectileVelocity` | weapons | VU0/MMI | Rotate the aim vector and compensate for gravity over the flight time. The projection reductions share ACC.x and return through $f4. |
 | `WPN_PostFX_Showcase` | weapons | VU0/MMI | Form camera and weapon quads, tilt the view with VU0_SIN_COS and normalize their axes. In-place operations keep strip corners in the same vector registers. |
 | `DrawShellEdgeFaded` | FXUtil | VU0/MMI | Transform shell normals and positions and use the view direction to fade each strip. |
 | `DrawPinchDistort` | FXUtil | VU0/MMI | Rotate the distortion ring and transform its vertices for the mask and texture strips. |
 | `CubicLine_Draw` | FXUtil | VU0/MMI | Build camera-facing core and glow strips from the line tangents and interpolated colors. |
-| `CubicLine_Update` | FXUtil | VU0 | âˆš2 via `long` bits + qmtc2; two 3-op `VU0_OP` quaternion-rotate groups, registers pinned |
+| `CubicLine_Update` | FXUtil | VU0 | Ã¢Ë†Å¡2 via `long` bits + qmtc2; two 3-op `VU0_OP` quaternion-rotate groups, registers pinned |
 | `sound_GetFade___dupe2` | sound | VU0 | distance: vmaxw/vsub/vmul `VU0_OP`, vadday/vmaddz/vsqrt/vwaitq `VU0_ASM`, float out via qmfc2 `"=r"` |
-| `CS_DoCollision_Sphere` | chunk | VU0 | matrixÃ—vector `VU0_OP` chain via dummy `acc`, pinned registers; `CollOutputPush` = `CollOutput + 0x30` |
+| `CS_DoCollision_Sphere` | chunk | VU0 | matrixÃƒâ€”vector `VU0_OP` chain via dummy `acc`, pinned registers; `CollOutputPush` = `CollOutput + 0x30` |
 | `CS_AttachPivot` | chunk | VU0 | `acc` chain, `"memory"` clobber on vmulax, vmadday+vmaddaz in one statement |
 | `MB_getJumpPeak` | mobyutil | MMI | two `MMI_ASM("pextuw ...")` with float outputs in GPRs |
 | `GetMobyBangleStats` | mobyfunc | MMI | `MMI_OP("plzcw ...")`; non-volatile so the scheduler moves the `li`/store across it |

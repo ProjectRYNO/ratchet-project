@@ -807,6 +807,14 @@ static inline float vecZFloat(s128 v)
 	return res;
 }
 
+/* Read the W lane of a vector stored in memory. */
+static inline float vecWFloatMemory(const s128 &v)
+{
+	float w;
+	__builtin_memcpy(&w, (const u8 *)&v + 0x0c, sizeof(w));
+	return w;
+}
+
 /* Sine in x and cosine in y of angle.x. */
 static inline s128 vecSinCos(s128 angle)
 {

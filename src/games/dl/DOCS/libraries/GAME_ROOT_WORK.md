@@ -1,12 +1,12 @@
 # Deadlocked game root coordination
 
-December 29, 2026. Shared live board in D:/Repos/ProjectRYNO/ratchet-project. Please add your claims here before starting and leave other agents' lines intact.
+December 30, 2026. Shared live board in D:/Repos/ProjectRYNO/ratchet-project. Please add your claims here before starting and leave other agents' lines intact.
 
 ## Current checkpoint
 
-Claude has released the game root files. Codex owns the eight remaining game functions in camera, draw, effects, FXSpawn, sound and weapons. The older claims below are historical. Follow current project decisions for all new work, including the restrictions on empty barriers.
+Codex stopped at Troy's request for Claude's level overlay work. No active Codex claims. Earlier claims below are historical. On resume, check for new claims before editing draw.cpp or FXSpawn.cpp. Keep the default build on the retail fallbacks for ComposeCameraMatrix and ShadowVolume_Fire until the drafts qualify under D29.
 
-Claude's commits 0e954db and f6d2025 are the base for 18 additional C/C++ conversions (7 exact, 11 under D29). The branch ELF passed check_main_elf.py with 64,850 changed bytes. The eight drafts are local experiments only. See the latest entries at the end of this file for scores.
+Codex completed 24 conversions after Claude's 0e954db and f6d2025 (7 exact, 17 under D29). WPN_MP_CalcProjectileVelocity now links by default at 550/561. The default ELF passed check_main_elf.py with 65,058 changed bytes. Two guarded drafts remain, camera at 52/275 and fire at 605/662. The combined draft image passed with 66,030 changed bytes.
 
 ## Codex history
 
@@ -162,3 +162,846 @@ FX update. fx335.cpp supersedes fxr28 in ignored build/game-work/codex. Verified
 Claude claim (December 30, branch `claude/levels-mp`). One Claude agent is fixing boot data names that level images reach only through an offset from another variable: `LocalHostId`, `MenuSkills_Screen` and `M3137_NumDying` plus offsets. This changes symbol lines in `config/symbols_*.txt` only, and the boot ELF bytes stay the same. No `code/game/guber` files and no Codex function claims are touched. If a placeholder name that Codex source uses gets a real name, it is listed here before merging.
 
 Claude result (December 30). Done. `config/symbols_core.text.txt` gained 95 lines of boot `.bss` names (static guards and moby arrays between 0x21e458 and 0x2298a0) plus explicit placeholders. No existing name was renamed, so no source changes. `check_main_elf` passes with 64,850 changed bytes, the same as before. Source that defines variables under placeholder names, and could take real names later: `bmain.cpp` (`D_21E1F0`..`D_21E318`), `freeze.cpp` (`D_21ED10`..`D_21ED20`), `vendor.cpp` (`D_3DB1C0`..`D_3DB310`), `water.h` (`D_3DB380`).
+
+## December 30, 2026
+
+Codex is responsible for all eight remaining game-root INCLUDE_ASM conversions. Claude is working on a separate ProjectRYNO task and has no INCLUDE_ASM claims. Keep these changes in the codex/game-root worktree.
+
+The combined private link reached 339/350 for FX_DrawCamFacingPoly (fx339.cpp) and 586/618 for WPN_UpgradeModeUpdate (weapons/upgrade586.inc, starting at the function declaration). Both are under build/game-work/codex. The effects draft needs four more matches. Outstanding word indices are 98, 99, 101, 103, 229, 233, 237, 239, 243, 245 and 249. The upgrade helper now computes the scaled timer, height difference and angle before the ordered float transfer. Layout check passed with 68,573 changed bytes for the trial. No changes outside the eight slots against 181148f.
+
+The branch now includes FX_DrawCamFacingPoly (345/350) and WPN_UpgradeModeUpdate (606/618). Both pass D29. The effects code adds the low bits of sqrt(2) to a high word with zero low bits, equivalent to retail ori. Two independent pairs are reordered. The upgrade code reorders setup and zoom operations. Its eight switch targets at 0x003d2f50 and the eight-byte countdown and overlay view at 0x00221e94 match retail. The 0x003cfff0 corners and 0x003d0030 UVs also match. No loaded changes outside the two slots vs 181148f. Full split, link and check_main_elf.py passed. No gameplay test. Keep the existing JUNK_ASM tail in effects.cpp. Five prior D29 markers were added after checking their linked differences.
+
+Open functions are Camera_BlendCamsPolQuat, ComposeCameraMatrix, ShadowVolume_Fire, sound_Update, WPN_DrawReticule and WPN_MP_CalcProjectileVelocity. Preserve the new weapons.cpp declarations when moving scratch code into the branch.
+
+December 30, 2026. WPN_DrawReticule linked at 0x004e8dd0 with 423/431 matching words (98.14%, D29). Differences at +0x160/16c/170/174 move the scale store and stack addresses and use a different temporary. +0x338/33c reorder a store and multiply. +0x550/558 use a different register for the color address. D_220858 matches both retail colors. Call order matches. No loaded changes outside the function versus the 20-function checkpoint. check_main_elf.py passed. Keep the sum inside fastSqrt to avoid two assembler stalls. No gameplay test.
+
+Codex retains WPN_MP_CalcProjectileVelocity, sound_Update, ShadowVolume_Fire, Camera_BlendCamsPolQuat and ComposeCameraMatrix. Claude is working elsewhere.
+
+December 30 private trial only. In projectryno-svo75 /tmp/join10.9_jkw2or, check_main_elf.py passed with 67,932 changed bytes. No loaded changes outside the five draft slots versus the 21-conversion build. WPN_MP_CalcProjectileVelocity 524/561 (rootboot.5q2qaJM6/pv16.inc), sound_Update 941/1096 (spotSnd16safe), ShadowVolume_Fire 588/662 (sv143), Camera_BlendCamsPolQuat 361/784 and ComposeCameraMatrix 37/275. All five direct call sequences match. Both projectile steep-aim paths now match via shared PV_STEEP. Remaining differences are +0x3a4..404 (vf9 reload arrives late) and +0x840..8a4 (return sequence). Explicit saved vector shifted the stack frame. Keep the original fallbacks until D29 and logic review pass.
+
+December 30 private follow-up in /tmp/join10.9_jkw2or. check_main_elf.py passed (67,920 changed bytes). All loaded changes vs the 21-conversion build still confined to the five drafts, with identical direct call sequences. WPN_MP_CalcProjectileVelocity 531/561 (rootboot.5q2qaJM6/pv23.inc, pr22 tail and 10 fewer pins). sound_Update 944/1096 (cameraSpot.2Fr5mX/spotSnd29.txt, 22 fewer pins than spotSnd25clean). Check cam_ofs_pos initialization against the possible game types before promotion. ShadowVolume_Fire 589/662 (mbvec.BY2TZVjt/current/sv156.inc, native vector store). Camera drafts unchanged. No gameplay test.
+
+December 30 camera and sound trial, /tmp/join10.9_jkw2or. Camera_BlendCamsPolQuat now 402/784 (cam9.inc and cam9h.inc in rootboot.5q2qaJM6). Keep side in vf5 until after the full angle rotation. The next store precedes FastArcSin on both paths. sound_Update 946/1096 (spotSnd33min.txt). Known g_gameType modes 0 and 1 use the same camera offset guards as retail at 0x4e096c and 0x4e137c. No proof about external overlays changing the mode during a frame. check_main_elf.py passed with 67,765 changed bytes, no loaded changes outside the five trial slots versus the 21-function build. None of these drafts meet D29 yet.
+
+December 30 private link in /tmp/join10.9_jkw2or. Camera_BlendCamsPolQuat reached 464/784 (cam15.inc plus cam9h.inc in /tmp/rootboot.5q2qaJM6). The last 29 pin removals and the switch to shared vector helpers in pv30.inc preserved every loaded byte and segment header versus pre16cleanup.elf. check_main_elf.py passed with 67,544 changed bytes. Other scores unchanged. ShadowVolume_Fire prototype FXSpawn.cpp:863 confirms separate particle position/velocity locals on each path. Passing by reference shifted the frame, and moving the tint initialization did not hoist the velocity pointer to word 376. Keep the by-value draft for now.
+
+December 30 local recovery copy at build/game-work/codex/dec30/draft471 in ryno-root (ignored, 11 files checked against sha256.txt). Private trial source snapshots include machine-specific paths and extra draft registrations. Port by function, never overwrite whole files. Camera_BlendCamsPolQuat reached 471/784 after changing the first rotation. Other scores unchanged. auditcam.py checked symbolic inputs and writes across 1,002 branch sequences assuming the existing microcall ABI. No hardware timing or gameplay verification. check_main_elf.py passed with 67,518 changed bytes. No loaded changes outside the five draft slots versus the 21-conversion build.
+
+Later Dec 30. Use build/game-work/codex/dec30/camera486.cpp in place of the draft471 camera snapshot. The two fullRot dot products now have explicit ACC dependencies. Private linked 486/784, 1,002 symbolic XYZ and W cases passed, check_main_elf.py passed (67,456 changed bytes). Calls and loaded bytes outside the five drafts still match the 21-conversion build. No promotion.
+
+December 30 private camera checkpoint. Use build/game-work/codex/dec30/camera602.cpp over camera486.cpp. Camera_BlendCamsPolQuat 602/784, 560-byte frame, final 16 linked words exact. Preserve camCrossNormalizeUp before the function and the live pointer to vec at sp+336 through the final projection. The first elevation, up-vector reuse, cross product, and split dot products account for most of the improvement. Symbolic XYZ event and W store checks each passed 1,002 sequences. check_main_elf.py passed (67,030 changed bytes). Loaded differences vs the 21-conversion build remain confined to the five private drafts. No gameplay test or promotion.
+
+December 30 follow-up. Local camera snapshot build/game-work/codex/dec30/camera713.cpp replaces camera602.cpp in the recovery set. Private link 713/784 (90.94%), 71 differences. The s128 sideRot declaration immediately before the side rotation and direct use in the final axis normalization place the spill at sp+464. Keep the shared camCrossNormalizeUp pointer load to preserve gameCam in s4. First remaining differences 61/63 and 135/136 are load order, largest group 651..669 is sideRot reloading late. The vf5 pin alone adds a second load at 669. XYZ and W tests passed 1,002 symbolic paths each. check_main_elf.py passed with 66,739 changed bytes. No loaded changes outside the five private slots versus the 21-conversion build. No promotion.
+
+December 30 private camera checkpoint. build/game-work/codex/dec30/camera756.cpp supersedes camera713.cpp. Camera_BlendCamsPolQuat 756/784 linked, both symbolic tests passed 1,002 paths each. No changes outside the private test slots against the branch build. Keep the two ordered radius reads, direct base pointer cross product loads, and native final matrix stores. Main remaining difference is the sideRot reload before the turn comparison at 651..669. Pinning vf5 duplicates the reload, exceeding the slot. Still below 769 words, keep INCLUDE_ASM.
+
+December 30, 2026. Camera_BlendCamsPolQuat is now C++ on codex/game-root. Linked at 0x0043bb50 with 770/784 matching words (98.21%, D29), the same calls and no changes outside its slot versus the 21-conversion ELF. The five lui instructions rematerialize the 0x3fb5 high half. The final daddiu forms 0x3fb504f3 from 0x3fb50000. The other changes reorder independent operations and reuse vf6 for one while reloading the same side axis before the store. Keep qmtc2 and vrsqrt together to avoid an extra nop. Symbolic XYZ events and W stores passed 1,002 cases each. check_main_elf.py passed with 64,975 changed bytes and matching runtime headers. No gameplay test. This supersedes all private camera checkpoints above.
+
+December 30 private four-function checkpoint after the camera conversion. SHA-256 verified snapshots under build/game-work/codex/dec30/draft950, for extracting drafts only. Do not copy entire translation units onto the branch. The isolated ELF differs from the 22-conversion build only in the four trial slots and preserves every call sequence. check_main_elf.py passed with 66,521 changed bytes. No gameplay test.
+- sound_Update 950/1096. Pin pair in the gameMode comparison and assign offset before ax. Seven other pins removed without affecting loaded bytes. Investigate Sound base hoisting around words 735-800.
+- WPN_MP_CalcProjectileVelocity 531/561. PV_ZEROXYZ preserves W at scale. Replaced 19 local macro uses and simplified float transfers with the same loaded bytes. The first PV_TURN alone can use shared helpers. More introduce row copies. The final scheduler places vf9 reload after both volatile multiplies, and the s0 restore after the ordered reciprocal transfer. Freeing both multiplies and pinning vf9 independently did not resolve the reload. Avoid the explicit spill struct, which displaced the camera locals.
+- ShadowVolume_Fire 589/662. Retail hoists the kick velocity pointer rather than tint. ComposeCameraMatrix 37/275. Both symbolic paths passed, arithmetic counts agree, but register moves and stack traffic remain different.
+
+December 30 sound correction. Do not use draft950/sound.cpp, su27, or su48. At word 788 the compiler adds the Sound.channels occlusion base twice. The other three draft950 files are unaffected. Use build/game-work/codex/dec30/sound956.cpp (su67, 956/1096 linked, 880-byte frame) for sound_Update. The copy now fills positions 1 through 5 in each group using a countdown. The local check_occl.py accepts retail and trial ELFs. From the verified loop entry state it checks the six calls, addresses, resulting bytes and count for all 52 channels and all 64 binary response patterns. Both passed. This is a focused instruction check, not gameplay validation. No changes outside the four trial slots. check_main_elf.py passed for the joint trial with 66,518 changed bytes. Keep all four fallbacks.
+
+December 30 draft957. Private sources in build/game-work/codex/dec30/draft957 supersede draft950 and sound956.cpp. Extract specific functions and helpers only. No fallbacks removed. Sound 957/1096 passed the 52 x 64 occlusion test again. ShadowVolume_Fire 590/662 with the origin loaded before qRead and the point offset after it. ComposeCameraMatrix 41/275 with a 224-byte frame, 262 emitted words and matches through word 12. Both cheat states matched input addresses and per-address output histories. The row helper and MMI simplification removed 25 direct operations, preserving all loaded bytes. Projectile remains 531/561. The isolated joint link passed check_main_elf.py at 66,538 changed bytes and differed from the 22-conversion build only within these four slots. No emulator test.
+
+December 30 projectile checkpoint. build/game-work/codex/dec30/draftPV52 supersedes draft957. All four source copies verified. In weapons.cpp the three rotation rows now use native vec4 assignments instead of inline sqc2. Rebuilt joint boot_elf.elf is identical to the previously verified draft957 ELF, including runtime headers and data. Projectile remains 531/561. Neither 128 camera load and ordering variants nor 256 variants varying row stores, moby position reads and VU ordering improved it. Tail helper trials tied. Preserve all four fallbacks. Claude is on other work. Codex retains the four current root claims.
+
+December 30 projectile 532/561. Use draftPV56 over draftPV52, SHA checked all four private sources. Loading velocity after the reciprocal transfer and ordering the following vector store recovered word 534. Joint link retained the same calls, no changes outside the four private slots, check_main_elf.py passed with 66,531 changed bytes. Still 18 short. Experimental pv60.inc in rootboot.5q2qaJM6 recovered the vf9 load at 243 and the correct frame by grouping all working vectors, but lost the initial position load ordering, the virtual call spill and Bias1 reload timing (57 differences). Do not adopt it. All four original fallbacks retained.
+
+December 30 projectile verification. build/game-work/codex/dec30/check_projectile.py takes retail and trial ELF paths. On draftPV56 it checked equal words outside [232,260) and [527,553), matching symbolic reads and ordered stores including the velocity output inside both, assuming equal entry state, disjoint objects and documented VU0_QUAT_TO_MATRIX ABI. Only caller-saved v1 and a0 differ at the common return sequence. Negative controls changing the store source at 247 or 552 failed as expected. No timing or gameplay validation. The pv61 and pv62 camera base, direction pointer and vector transfer trials (504 and 432 variants) tied 532/561. Retain draftPV56 and existing fallbacks.
+
+December 30 sound checkpoint. draftSU82 supersedes draftPV56 in build/game-work/codex/dec30. Removed the two camera history pins via direct C++ index update and one float pin. Full joint ELF SHA256 unchanged, 457f2e3589e8b84abb11ede8da06c7c94a9c4c0998169b42c2bf0d632f91d0ce. Sound remains 957/1096. Do not adopt su76..78 copy loops. A pinned fp source collided with cam_ofs in su76, and su77 recovered the retail copy at 788..795 but changed outer induction spills and exceeded the slot. Keep all four fallbacks.
+
+December 30 draftFire592 supersedes draftSU82. SHA checked all four local TU backups. ShadowVolume_Fire 592/662 linked after assigning the incoming style to the prototype s2 before copying to the local. Versus draftSU82 only +0x28 and +0x30 swapped, both now exact. Joint link preserved calls and every loaded byte outside the four private slots. check_main_elf.py passed at 66,523 changed bytes. Camera spotCC146.inc independently linked within the 0x450 slot, including the trailing zero. Both cheat states passed input address and output history checks, but 26/275 versus 41/275, so restored draftFire592 and verified identical full ELF SHA256. Keep all four fallbacks.
+
+December 30 draftSound958 supersedes draftFire592. SHA checked all four backups. sound_Update 958/1096 linked. Calculate stop before reading handle, use u32 handle. Only words 906/908 swapped (handle invalidation and stack reload), 906 now exact. Both linked ELFs passed check_occl.py 52 x 64. Joint check_main_elf.py passed with 66,516 changed bytes and no changes outside the four private slots versus the 22-conversion build. Camera cc160 basis and cc166 tail searches tied 41/275. Keep all four fallbacks.
+
+December 30 draftSound959 supersedes draftSound958. All four SHA checked. Sound 959/1096 from computing panChange before pan initialization. Linked retail and trial passed 52 x 64 occlusion cases. Camera 43/275 via vecCopyFree on last three hvdf inputs, 262 emitted words. Both cheat states matched input addresses, final outputs and write histories. Joint link kept direct calls, changed nothing outside four trial slots versus 22-conversion build, check_main_elf.py passed at 66,514 differing bytes. No flag changes. Static review of fire592 found the conditional color store at +8a0 equivalent on both paths, all 37 calls match in order. No hardware test. Keep all four fallbacks and Codex claims.
+
+December 30 draftCamera35 supersedes draftSound959. Verified all four backup hashes. Camera cc178 drops nine pins (44 to 35), keeps the same 43 retail matches at identical offsets and 262 emitted words. Changed 17 already differing words. Both cheat states passed input address and per-address output history checks. No changes outside the four trial slots against the 22-conversion build. Joint check_main_elf.py passed at 66,510 changed bytes. cc175 keeping axes live across matrix blocks did not improve the score. Keep all four fallbacks.
+
+December 30 draftCamera50 supersedes draftCamera35, all four backup hashes checked. Projectile pv65 linked 533/561 using floatBits(k) in a0 and vecScale3Free twice. check_projectile.py now reports no differing registers in either region and identical symbolic writes. Fire 592/662 unchanged after removing three pins and using sveSetW1. Camera cc199 linked 50/275 with 224-byte frame, exact final eight instructions plus alignment, and no o1 pin. Uses q after the nf stores as the third clip temporary. Both cheat states passed input and external output histories, two extra internal stack stores in each. Sound 959/1096 unchanged. Direct calls preserved. No loaded changes outside the four slots vs the 22-conversion build. Joint check_main_elf.py passed at 66,491 changed bytes. No gameplay test. Preserve all four fallbacks.
+
+December 30 draftProjectile69 supersedes draftCamera50. Projectile pv69 uses the prototype dlfuncs.txt:54452 vec4 worldGrav and targetPos, mtx3 horzMtx and adjMtx, ticks, trcp and newMaxDist. Removed four pins on dm, f0, t and bThrow. Whole trial ELF before and after SHA256 acf94936d71e6a66d08d1187f51808975464c85aa853d01a1c9f4023f91e2266, still 533/561. ACC constraint and ordered/free rotation variants in pv67 did not improve the early reload. No change to the four claims or fallbacks.
+
+December 30 draftSound960 supersedes draftProjectile69. SHA checked all four sources. Sound 960/1096 via vecXFloat(vecToGprFree(dot)) for speed. Only loaded changes at 0x4e119c and 0x4e11a0 (qmfc2 and scratch store exchanged), all 52 x 64 occlusion tests passed for retail and trial. Fire uses vecFromBitsV0Free(weight) and i * sizeof(vec4) without changing linked words. Direct calls unchanged, no loaded changes outside the four slots versus 22-conversion build. Joint check_main_elf.py passed at 66,487 changed bytes. All four remain under D29, preserve retail fallbacks and claims.
+
+December 30 draftCC218 supersedes draftSound960. SHA checked all four backups. Camera uses WORDS_JOIN_XY_ZW instead of local uvWConst, removed unused composeMul, uvLoadX and uvLoadPair. Eight loaded words changed in the camera alone, still 50/275, same calls. Both camera states passed input address and external write history checks. Joint check_main_elf.py passed at 66,487 changed bytes. Sound su90 candidate 6224 recovered countdown and exit but allocated a third call spill and 896-byte frame. Explicit camera pointer variants su93 restored 880 but regressed elsewhere. Keep 960 and all four fallbacks.
+
+December 30 fire compiler findings, draftCC218 remains current. sv93..96: assigning prims[0] to a pinned a2 before por recovers words 76 and 78 but SN removes the initial partPos store at 79, shifting through the next branch and losing over 200 matches. Retain the full struct copy. Changing the fire alpha fallback to literal 0x48 results in movz and a smaller frame, 652 words. No tested change to that block improved 592/662. Projectile explicit saved vector tests moved the reload to 243 but used sp+112 instead of +272. Retain all four fallbacks.
+
+December 30 draftPV72 supersedes draftCC218. All four source hashes verified. Projectile helper cleanup from help5.inc removes 7 of 18 PV macros and uses shared vector product, zeroing and float transfers. Remaining macros are scoped with undef after function. Rebuilt full linked ELF identical SHA256 a32b42af8c173fa6755f1d1107a6532a2dbb390039813b42762ed7e53018d00a. No matched-word change. Fire sv97..100: helper passing by reference preserved score, wordsWidenLowFree plus WORDS_JOIN_XY_ZW and by pinned to a0 recovered words 129..130 but lost 126..127. Keep existing copy and all four fallbacks.
+
+December 30 draftSound963 supersedes draftPV72. All four source hashes verified. Camera cc219 51/275 gains 171 via h[0] and h[1] in vf10/vf11. Both cheat states passed symbolic input and output histories. Sound 963/1096 recovered 836 via (idx & 3) == (tick & 3), 845 via reading occlpos after sound_Occl into v1 and writing ch->occl[slot], and 946 by removing stop pin. No seven temporary needed. Both 52 x 64 occlusion checks passed. Joint check_main_elf.py passed at 66,482 changed bytes. Same direct calls and no loaded changes outside four private trial slots vs 22-conversion build. No emulator run. Preserve fallbacks. Do not use spotSh16 scratch outputs.
+
+December 30 draftSound965 supersedes draftSound963. Verified hashes for all four backups. Native fy = matrix.m_v1.v reads the second row at 16(v0) for word 527. The six-call copy loop now uses k < 6 and the indexed channel source with sizeof(SoundData), dropping two pointer pins. Sound 965/1096 linked, both check_occl.py passes (52 x 64). Direct calls unchanged. No loaded changes outside the four slots against 22-conversion build. Joint check_main_elf.py passed with 66,476 changed bytes. Projectile pv74 CSE trials did not advance the vf9 reload. Prototype line 2392 associates the reload with dot reduction and both +48 scratch stores, line 2450 with +64. Keep all four fallbacks.
+
+December 30 draftSound967 supersedes draftSound965. Verified all four hashes. Reordered advance increments in last sound loop (ch, speed, i, stride) and used sizeof(SoundData). Only 1059 and 1065 changed, both exact, 967/1096. Simulated linked words 1056..1068 from expected loop state on both builds for 52 increments and branch decisions. 52 x 64 occlusion tests passed. Camera 52/275 via vecCopyFree(y) and vecStore(hs[2], z), both cheat states passed input and external write history checks. Joint check_main_elf.py passed at 66,465 differing bytes. Same direct calls and no loaded differences outside four trial slots versus 22-conversion build. Keep all four retail fallbacks.
+
+December 30 draftSound985 supersedes draftSound967. Verified all four source hashes. su105 hoists the three update arrays and declares pointers in speed, update, fade order before assigning them in array order. This recovers the stack spills including 720/724/728. Channel status changes recover 910 and 911. Sound now 985/1096 linked. Both builds passed 52 increments and branch decisions and 52 x 64 occlusion cases. Direct calls unchanged and no loaded changes outside four trial slots versus 22-conversion build. Joint check_main_elf.py passed at 66,445 changed bytes. su106 camera history base pins regressed. Retain all four fallbacks until D29. No gameplay test.
+
+December 30 draftSound987 supersedes draftSound985. All four hashes verified. su112 uses the native nested occlusion loop with ch->occl[j] and channels[i].occl[j+l]. 987/1096 linked. Trial word 741 addiu s3,s2,92 supplies the current channel occlusion address at loop entry, s7 zeroed at 738. With that entry state both linked loops passed 52 x 64 cases, plus final 52 increments and branches. Calls unchanged and no differences outside four draft slots versus 22-conversion build. Joint check_main_elf.py passed with 66,417 changed bytes. No gameplay test. Four retail fallbacks remain.
+
+December 30 draftSound991 supersedes draftSound987. All four hashes verified. su116 removes the reverb sys pin and both local pins after the stopped callback. Direct channel-base expression recovered 925/926/927/929. Linked 919..929 exact, 991/1096 overall. Both 52 x 64 occlusion tests and final 52 increments and branch decisions passed. Calls unchanged, no changes outside the four slots relative to the 22-conversion build. Joint check_main_elf.py passed with 66,404 changed bytes. su113 gen(2) fixes most of 738..754 using (Sound.channels+i)->occl[j] but regresses later words. Explicit oc pointer in outer loop regressed. Keep four fallbacks. No gameplay test.
+
+December 30 draftSound992Fire594 supersedes draftSound991. All four hashes verified. su122 uses unpinned u8 check for word 798. Sound 992/1096, both 52 x 64 and final 52 increment and branch checks passed. Fire 594/662 via unpinned float dot = vecXFloatVu(product), reorders 459..474. Joint calls unchanged, no loaded differences outside four slots versus 22-conversion build, check_main_elf.py passed at 66,387 differing bytes. No gameplay test. Four fallbacks remain. su120 gen(140) had a separate delay pointer from first in $3 but lost three net words. snn3.txt recovers 738..755 except 740 at cost of s3/s4 swap in first loop. Fire hoists an extra fourth pointer at sp+304.
+
+December 30 draftSound1019 supersedes draftSound992Fire594. Four hashes verified. su126 combines ch->occl via src in $30 then row, channels base for cur, and callback handle in $19. Removed off and dst pins. Linked sound 1019/1096 (+27), with 738..755 exact. Normal entry interpreter now works without 741 adjustment. Retail and trial passed 52 x 64 occlusion cases and 52 increments and branch decisions. All direct calls unchanged, no loaded changes outside the four draft slots versus 22-conversion build. Joint check_main_elf.py passed with 66,306 differing bytes. su127 declaration order had no gain. Fire fourth pointer belongs to second particle velocity and earlier address use changes its stack offset. Four fallbacks retained. No gameplay test.
+
+December 30 draftSound1021 supersedes draftSound1019. Verified all four hashes. su133 direct cam_rel.v initializer recovers 585/586. Sound linked 1021/1096. Linked 578..599 matches apart from 594/595, independent sqc2 vf1,0(sp) and mtc1 v0,f0 reversed. Both 52 x 64 occlusion runs and 52 final increments and branch decisions passed. Calls unchanged, no loaded changes outside four slots versus 22-conversion build. Joint check_main_elf.py passed with 66,298 differing bytes. su128..132 direct pointer increments, aliases and delay pointer variants did not improve. No gameplay test. Keep four fallbacks.
+
+December 30 draftFire596 supersedes draftSound1021. Verified four hashes. sv136 uses a local s128 reference to vel.v in the rising branch and native reads of dp->v and pMoby->pos.v. Fire linked 596/662. Comparing all loaded segments to pre596.elf confirmed only words 510 and 511 swapped, both exact. Same direct calls and no loaded differences outside four slots versus 22-conversion build. Joint check_main_elf.py passed at 66,290 differing bytes. Projectile direct throwPos.v lost three words. pv75 256 ACC ordering variants had no gain. Keep ordered V5/V6 multiplies because moving both can interleave separate ACC chains. Four fallbacks remain. Gameplay untested.
+
+December 30 draftTypedCamera supersedes draftFire596. All four hashes verified. Prototype cMtx is mtx3 at sp+0. cc254 uses a matrix union for the scalar view, typed mtx4 references and direct FastFrustum fields. Removed copyCameraBasis. All PT_LOAD headers and contents identical to preTyped.elf. Both cheat paths passed input and external write history comparisons, still two extra stack stores. Camera remains 52/275. cc255 variant 177 removes the first two early vector spills but loses 14 matching words, retained separately as cc177alt.inc in private scratch. Joint check_main_elf.py passed with 66,290 differing bytes. Four retail fallbacks remain. No gameplay test.
+
+December 30 draftCameraRows supersedes draftTypedCamera. Four hashes verified. cc265 replaced first projection W cast and single-element step arrays with typed views, removed redundant view pointer. Output identical to preTyped.elf across PT_LOAD. Both cheat states retained input addresses, external write histories and final values. check_main_elf.py passed at 66,290 differing bytes. Camera still 52/275. Removing any individual non-vf0 pin changes code. Explicit q storage pushes the prototype +176 slot to +64. Changing nf second-row lifetime and 256 store combinations did not improve. Keep four retail fallbacks. Gameplay untested.
+
+December 30 draftPV536 supersedes draftCameraRows. Verified four hashes. pv78 supersedes the earlier V5/V6 warning specifically in combination with native cm rows 1 and 2, vecLoadFree row 0 and unpinned cm. Movable V5/V6 now keep all ACC chains intact. Projectile linked 536/561. V6 product at word 243 is live through vcallms. vutext.vsm 8325..8339 uses vf15 input, writes vf17,22..29, ACC and I, leaves vf6 intact. Checked linked 232..259 and 527..552 with check_projectile.py including microcall scratch and ACC clobbers. Same reads, writes and register states. No timing or gameplay test. pv79 dp forms did not improve. Calls unchanged and no loaded changes outside four trial slots versus 22-conversion build. Joint check_main_elf.py passed with 66,277 differing bytes. Keep four fallbacks.
+
+December 30 draftPV86 supersedes draftPV536. Four source hashes verified, saved pv86check.py modeling vf17,22..26 and ACC clobbers. Reused PV_MUL for V5, cleaned up epilogue. All loaded segments identical to prePV86.elf, both symbolic regions passed. Still 536/561. ep.cc.sched2 trial3 confirms nonvolatile reciprocal transfer and store make s0/s2/s4 restores eligible at cycle 25, but s0 chosen at 34 after FP/VU operations. pv83 native V3=negOne moved s0 to 535 at cost of register and order losses. pv84 explicit register variants did not improve. Keep four fallbacks. No hardware timing or gameplay test.
+
+December 30 draftFire144 supersedes draftPV86. Verified four hashes. Reused vecMul4Free, accSum2Free and accAddZSelfFree for the fire timer dot product. All PT_LOAD contents identical to pre144.elf. check_main_elf.py passed at 66,277 differing bytes. Fire remains 596/662. sv137..142 moving tint inside the outer loop shifts 382..445. Explicit second velocity references put it at +240; grouped dir and four particle vectors start at +160 instead of +240. sv145 alternate helper/pin combinations did not help. Keep four fallbacks. No gameplay test.
+
+December 30 draftSound1023 supersedes draftFire144. Four hashes verified. su148 saves dot in saved[0] before vecXFloatVu(saved[0]), and reuses accSum2Free and accAddZSelfFree. Only linked words 594 and 595 changed. Both now exact, entire 459..690 exact. Sound 1023/1096. Both 52 x 64 occlusion runs and 52 final increments and branch decisions passed. Calls unchanged, no loaded changes outside four slots versus 22-conversion build. Joint check_main_elf.py passed at 66,273 changed bytes. Prototype dlfuncs.txt:52358 lists three 52-element arrays, no pointer aliases. su149 array references and restrict variants did not improve. No config symbol found at 0x1d24c0. Keep four fallbacks. Gameplay untested.
+
+December 30 draftSound1023 verification. Added independent check_first_channel.py to ignored checkpoint. Run with retail and draft ELF arguments. Tested both volume flag paths, the three array pointer spills and 208-byte clears, live registers at entry and 10 exit paths x 52 indices x two ELFs. All passed. Assumes call ABI and entry state per exit, no processing body simulation. Pitch and callback low half at 1009/1012 swap across jal delay slot but set all eight arguments before transfer. su150..152 type, initialization and scope variants did not improve. Four fallbacks remain.
+
+December 30 Fire 596 verification. Added check_fire_first.py to ignored draftSound1023, run with retail and linked trial ELF arguments. All 32 differing words in 0..375 fit checked permutations or scratch substitutions. This checks encodings only, assumes ABI and independent scratchpad and stack. No score credit or runtime claim. sv146..152 no gains. Word 79 is a compiler spill of promoted partPos, disappears after pinning por input directly. Scalar bit copy 107 is daddu v0,v0,zero vs daddu v0,a0,zero; natural pinning removes that word. Keep four fallbacks.
+
+December 30 draftSound1024 supersedes draftSound1023. Verified all four hashes. su156 uses shared SoundGlobals reference for channel base and volume flags, initializes upd and upd_fade at declaration. Linked 1024/1096. Both volume paths, all three clears, entry and first-loop 520 exits per ELF passed, plus 52 x 64 occlusion and 52 final increments/branches per ELF. Calls unchanged, no loaded differences outside four trial slots versus 22-conversion build. Joint check_main_elf.py passed at 66,267 differing bytes. Keep signed shared index i. Checkers remain in draftSound1023. Four fallbacks remain. No gameplay test.
+
+December 30 camera verification on draftSound1024. Added check_camera_return.py to that ignored checkpoint (pass retail then draft ELF). Flags 0, 1, 255 passed symbolic input sets, external write histories per word including W lanes (96/100 words), ACC, callee saved GPR and modeled return checks. Treats SetupUVMatrix as opaque ABI-preserving; no cross-address store order, hardware timing or gameplay coverage. cc266..270 variable projection row outputs, inline helper variants, all 576 pairs of F and NF store orders and rotation row loads did not improve 52/275. No tracked source promotions. Four fallbacks remain.
+
+December 30 follow-up on draftSound1024. Four genuine root includes remain. Projectile 536/561: spelling out the PV_TURN accumulator chain on R0..R2 plus both PV_MUL operations recovers 248/250/252/253 but changes the camera and direction base registers at 255/257/283/286. No net gain in 1,280 trials including pointer pins and dp->v accesses. Next focus on the 15 differences at 528..549. Sound callback wrapper variants still swap 1009/1012. Fire 412..420 address timing and 552/607 color branch inversion did not improve the linked baseline. Camera draft is in private drawCamera.cpp, not draw.cpp. No draft promoted.
+
+December 30 draftSound1024. Saved check_fire_second.py next to the archived drafts. Pass retail ELF then private linked ELF. All 34 second-half differences checked against the reviewed instruction pattern including stack offsets 416..432, branch-likely color store and 72 alpha via saved s8. Assumes ordinary ABI, distinct valid memory and no timing effects. This complements check_fire_first.py, not a gameplay test. Fire still 596/662. Projectile 896 output/store variants and 1024 transfer and store scheduling variants did not improve the last 15 mismatches. Sound early high-half allocation did not respond to local pointer lifetime changes; investigate shared spill allocation.
+
+December 30 draftSound1029 supersedes draftSound1024 for the joint trial. sul8 reuses arr for final channel loop and snd_SetSoundParams_CB address. EE 0x1d24c0 plus 0..6528 fits signed int. 1029/1096, need 46 more for D29. Both volume paths and clears, 520 first-loop cases per ELF, 52 x 64 occlusion and 52 final increments passed. Call order unchanged. No changes outside four drafts vs 22 conversions, check_main_elf.py passed at 66,256 changed bytes. No gameplay test. Altering 36 and 0x400 cap pins recovered 83..99 but disrupted stack bases at 140. Explicit running ch with pinned sys at $4 fixed 423..428 but starts channel loop two words early. Four fallbacks remain.
+
+December 30 draftSound1039 supersedes draftSound1029. sun4 scopes volume access via sys in $3, initializes arr and running ch before first clear, i after that clear. The first loop uses ch++ and now branches to retail 0x720. channel1039.py checks this target and s0 directly for both ELFs and the second loop setup at 700..711. Both volume flag paths, three clears, 520 exits per ELF, 52 x 64 occlusion and 52 final increment tests passed. Linked 1039/1096 (94.80%), 36 more needed. Calls unchanged, outside four draft slots unchanged vs 22 conversions. Joint check_main_elf.py passed with 66,217 changed bytes. No gameplay test. Four fallbacks remain.
+
+December 30 draftSound1047 supersedes draftSound1039. All four archived hashes verified. suy2 initializes second ch from arr, i before fade, uses unpinned base for FastCountChars. 1047/1096 linked, need 28 more. channel1039.py passed including second loop setup, both 52 x 64 occlusion runs and final increments passed. Joint check_main_elf.py 66,186 changed bytes, no loaded differences outside four drafts vs 22 conversions and same calls. Retail 760 loads the running occlusion address from 740(sp) into s8. Substituting base[i].occl or a separate advancing pointer for ch->occl disturbs earlier allocation. Four fallbacks unchanged. No gameplay test.
+
+December 30 draftSound1052 supersedes draftSound1047. su52.inc uses s47a first-loop channelFade cursor; s4 increment in word 699 delay slot. 1052/1096 linked, need 23 more. Both volume paths, three clears, 520 first loop exits per ELF including fade advancement, second loop setup, 52 x 64 occlusion and 52 final increments passed. Same calls, no changes outside four draft slots vs 22 conversions. Joint check_main_elf.py passed with 66,169 changed bytes. Explicit shared occlusion pointers tried in suoc1/2 duplicated induction slots or shifted the frame. No gameplay test. Four fallbacks remain.
+
+Dec 30 sound_Update alternate sou150.inc (private only) ties 1052 masked. It computes cur from Sound.channels and src from channels[i].occl. Restores 775, 778, 780, 784, 786, 796 but regresses 757, 779, 781, 783, 809, 811. Inspect 809/811 next. GCC -da shows FastCountChars base[i].occl becomes pseudo1047 at sp+740. Explicit row pointer changes which value spills, often moving off to 740. Keep linked su52 as baseline.
+
+Dec 30 draftSound1052Clean supersedes draftSound1052. Formatted sound_Update and compared entire linked ELF byte-for-byte with beforefmt.elf (identical). Keep vel, count, inverse on one line in avg_count >= 2; splitting them produced 1098 words instead of 1096. Use the Clean copy only. Alternate sou150 changes 809/811 because 36 uses a0 instead of a1. Bound and callback cap register changes regressed. ComposeCameraMatrix has no shifted run longer than two words in the current draft. Four includes remain.
+
+Dec 30 draftPV536Clean supersedes draftSound1052Clean. Rebuilt after projectile formatting and gravity comments. Entire linked ELF still byte identical to beforefmt.elf. Symbolic comparison 232..260 and 527..553 passed again. 317 projectile grouping variants identical; 432 end-store/transfer variants produced 105 distinct sequences but no improvement. No declaration grouping gain in camera, fire or projectile matrix. Four includes remain, no gameplay test.
+
+Dec 30 camera investigation. Prototype dlfuncs.txt 16060..16136 describes separate f/nf/h/hs vector groups. Retail uses only two vmove.xyzw instructions, both for guard scale. Linked draft has six and five extra qmfc2. Explicit clip2 instead of q plus earlier h temporaries peaked at 43 matches in 270 words, earlier guard at 46/275. Dedicated nf row 1 spill and ordered partial uvTurnRow variants regressed or tied. Keep 52/275. A new approach should address why the final stores extract five extra GPR values instead of reloading stacked rows. No promotion.
+
+Dec 30 ComposeCameraMatrix private alternatives in draftPV536Clean. RTL confirms eight of ten qmfc2 from explicit helpers. cc6moves.inc reuses p.v for hs0 and hs1 with vecLoadGprFree, native hs2/hs3. Six transfers, 224 frame, 275 words, 52 matches. cc5moves.inc extends to hs2 and q load, removes finalPos copy, five transfers as retail, 224 frame, 275 words, 48 matches. Both passed external write history and read set symbolic comparison for both cheat paths in relocated object tests only. Keep joint draft unchanged. Whole mtx4 assignments caused extra s0 save or 288+ frame.
+
+Dec 30 Fire: GCC loop pass hoists second velocity address (pseudo 544) just to inner loop. Declaring falling copy before outer loop hoisted an address but changed stack slot to 240 instead of 304. Evaluating life before copying velocity removed extra word at 559; passing explicit position and by-value velocity in firevel4 restored 596/662, no gain. Literal alpha replaces branch with movz, texture argument placement tied. Retain linked draft.
+
+Dec 30 draftPV540 supersedes draftPV536Clean. Restore prototype horzComp and vertComp from dlfuncs.txt:54453, use PV_TURN for V7 and PV_MUL for V6, consume dp pinned to $4 directly in PV_NORMALIZEP, retain local pointer in PV_NORMALIZE wrapper. Only loaded words 248/250/252/253 changed vs beforefmt.elf, all now retail. 540/561 linked, 10 more needed. Remaining differences 233/237/239/241/243/254 and 15 in 528..549. Both symbolic regions passed, calls unchanged. Joint check_main_elf.py passed with 66,159 changed bytes. Four fallbacks remain. No gameplay test.
+
+Dec 30 draftPV541 supersedes draftPV540. pvdelay2.inc puts vecLoad(pHero->camUMtx.m_v0.v) immediately before vmove.w, with linked changes confined to projectile words 233/237/239/241/254. 241 recovered. 541/561, nine more for D29. Remaining 233/237/239 rotate the cm and dp setup with the camera load. 243 and 254 swap vf9 reload with vf6 square. 15 more near return. Symbolic states and call checks passed for the changed regions, joint check_main_elf.py passed with 66,157 changed bytes. All four fallbacks retained. No gameplay test.
+
+Dec 30 draftPV543 supersedes draftPV541. pv543.inc adapted from spotPV145.txt. Assign dp before hb, load V3 before V1, use vecCopyFree for vf15. 543/561 linked, seven more needed. Only 233/235/239 differ in matrix block (cm address, dp address, axis load rotate), 15 near return. Both symbolic comparisons passed. Calls and other loaded slots unchanged, joint check_main_elf.py passed with 66,150 changed bytes. Four fallbacks remain, gameplay untested.
+
+Dec 30 draftPV543Clean supersedes draftPV543. pvwrap.inc removes dp register pin and replaces axis scaling asm with vecScale3. Rebuilt full joint ELF byte identical to previous verified version, both symbolic regions passed. Native V3 = negOne shifts 539..546 and changes vf3 to vf1 without net gain. No other isolated register pin removal retained exact draft bytes. Four includes remain.
+
+Dec 30 tracked unfinished projectile draft in weapons.cpp. GAME_DRAFT_WPN_MP_CALC_PROJECTILE_VELOCITY is off by default. The original INCLUDE_ASM remains active and counted. Do not register this draft as finished. The game_asm_parts.py collector recognizes #ifndef GAME_DRAFT_ immediately before INCLUDE_ASM and still requires the matching compiler section before omitting it. Four mixed Guber/game guard tests passed. In the isolated joint build, force weapons.o to rebuild with make --eval='build/code/game/weapons.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_WPN_MP_CALC_PROJECTILE_VELOCITY' -j8 elf (retain container settings). Rebuild that object again when switching back. Default and joint draft builds each reproduce their own pre-guard ELF byte-for-byte. Joint uses the separate draft manifest; default manifest stays unchanged for this function. Strict projectile draft 543/561, seven more required. Gameplay untested.
+
+Dec 30 tracked unfinished sound_Update in sound.cpp under GAME_DRAFT_SOUND_UPDATE. Default INCLUDE_ASM and manifest unchanged. To test in isolated joint tree force sound.o rebuild using --eval='build/code/game/sound.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_SOUND_UPDATE' alongside weapons switch above. Preserve both flags during subsequent joint rebuilds. Cleanup removed 13 pins, replaced eight direct vector ops with shared helpers and split the camera sum using accSum2Free. SN compiler confirms unsigned long callback data is 64 bits. Both final ELFs byte identical to respective pre-guard images. Sound remains nonmatching 1052/1096. Checks passed for both volume paths, three clears, 520 first-loop exits per ELF, second loop setup, 52 x 64 occlusion paths and final increments. Retail camera-offset initialization guard preserved; behavior for g_gameType outside 0/1 not established. No gameplay test. Four active fallbacks remain.
+
+Dec 30. ShadowVolume_Fire is now a guarded C++ draft in FXSpawn.cpp (596/662).
+For the joint build also force FXSpawn.o rebuild with
+--eval='build/code/game/FXSpawn.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_SHADOW_VOLUME_FIRE'
+alongside the weapons and sound switches and private drawCamera.cpp. The shared
+waitForShadowPoints helper reuses Electric's existing delay loop. Both default
+and joint ELFs reproduced their respective pre-guard images byte for byte.
+No manifest change. Four fallbacks still active. No gameplay test.
+Fire color branch variants (768) tied at best. Projectile camera-load variants
+(168) tied and final vector/store reorders (540) regressed. Keep 543/561.
+
+Dec 30 joint ComposeCameraMatrix verification. Run python3 camera_linked_data.py
+from /tmp/rootboot.5q2qaJM6 (local backup draftPV543Clean). Compares linked
+retail and draft EE/VU expressions on both cheat paths through the SetupUVMatrix
+delay slot. Same final addresses and values for all 96 lanes plus four on cheat.
+76 lanes store at different instruction indices. This symbolic comparison does
+not check pipeline hazards, runtime behavior or intermediate store visibility.
+Instruction score remains 52/275. Keep fallback. Projectile 768 combinations
+of movable/ordered helpers and native stores tied at best, with earliest s0
+restore at word 543 among the best candidates (retail 528).
+
+Dec 30. sound_Update words 69..82 skip camera setup for any nonzero game
+type on MP levels. Words 713..715 skip occlusion for exactly 1. The reference
+to sp+0x290 at 841..843 may thus be uninitialized outside 0/1 in retail too.
+Preserved both tests and added a source comment. Both ELFs unchanged.
+Projectile sched2 dump shows the volatile vf1 store delays s0/s2/s4 restores.
+Native store removes that dependency but still loses to the math critical path.
+Camera first-row pins, vf0 store placements and earlier position loads did
+not improve 52. Future changes should address stacked matrix intermediates.
+
+Dec 30. camera_store_order.py in rootboot and draftPV543Clean extends the
+symbolic camera comparison to include overwritten vector stores. Both linked
+paths have identical per-address sequences (32 and 33 writes respectively).
+Cross-address ordering differs. NF row storage trials did not exceed 52/275.
+Projectile now uses a named pair of dot/root vectors and a separate projected
+gravity vector in place of scratch arrays and destructive worldGrav reuse.
+Both default and joint linked images identical to their preguard references.
+
+Dec 30. Guarded sound_Update now 1055/1096 (96.26%, needs 20 more).
+channelFlags advances with ch and channelFade. Initialize i after the three
+FastMemSet calls. Only words 441,452,691,692,694,696,699 changed against
+joint preguard.elf. Combined the two Fire volume particle helpers with no
+linked changes. Default ELF byte identical. Joint check_main_elf PASS, 66145
+changed bytes, runtime headers match. Direct calls match. Both volume paths,
+three clears, 520 first-loop exit cases, second loop setup, 52 increments
+and 52 x 64 occlusion tests passed for each ELF. Four active fallbacks.
+
+Dec 30. sound_Update 1057/1096 (96.44%, 18 more needed). Reverb reset
+via channel base matches words 83,89,93,97,99. After stop callback words
+925..927 now load the same 736(sp) into a0 and 0x1d2200 into a1 using
+v1 for the high half. Word 929 overwrites v1 with the same a0+a1.
+Only those eight words changed vs su1055.elf in rootboot. Fire dispatch
+simplification identical in linked build. Channel tests pass, joint ELF
+audit passes with 66149 changed bytes, default unchanged. Four fallbacks.
+
+Dec 30. Simplified Fire timer and normalization locals. Joint ELF identical
+to rootboot/su1057.elf, default identical to rootlink/preguard.elf.
+Sound 740(sp) is the existing history pointer used by FastCountChars.
+Explicit history induction (256), shared before-branch history pointers
+(512) and second loop flag induction (240) regressed. Check GCC loop
+strength reduction for duplicate address calculations near word 756 next.
+
+Dec 30. sound_Update 1068/1096 (97.45%, seven more required). Occlusion
+replication reads the same channel via channels + byte offset. Keep dst in
+$21 and initialize k then j. Changing the load to cur->occl or dst regresses
+GCC loop strength reduction. Sixteen words changed, all in 756..796 vs
+rootboot/su1057.elf. Verified both volume paths, clears, 520 first loop
+exits, second loop setup, 52 increments, 52 x 64 occlusion cases per ELF.
+Fire shares armor and water texture setup, unchanged code. Default identical.
+Joint ELF audit passed 66107 changed bytes. Remaining sound words 433 435
+436 442 452 696 699 700 701 702 710 716 717 759 760 761 763 764 766 769
+776 897 898 925 926 927 1009 1012. Four fallbacks remain.
+
+Dec 30. Guarded sound_Update 1073/1096 (97.90%, two more needed).
+Binding voice at the inner call only fixes 759,761,766,769,776. No other
+loaded words changed vs rootboot/su1068.elf. Joint main ELF PASS 66102
+changed bytes, default unchanged. Both 52 x 64 occlusion suites, first
+channel exits, second setup, volume, clears and increments passed. Still
+433 435 436 442 452 696 699 700 701 702 710 716 717 760 763 764 897
+898 925 926 927 1009 1012. Direct Sound.channels in FastCountChars trades
+registers and has different LO16 addend at 702, beware masked ties.
+
+Dec 30. sound_final137.py (rootboot, local draftPV543Clean) compares final
+loop changed blocks 892..899, 925..929, 999..1012 including delay slots.
+All 52 channel indices produced identical register, stack and control
+transfer results in the linked retail and 1073 draft. No timing simulation.
+GCC loop dump 4768 and 4780 are position and timer address advances
+inserted together before index increment 2944. Explicit timer or second
+index reduced size to 1094 and shifted the rest. Keep existing loop.
+
+Dec 30. Use su141.py in rootboot (backup draftPV543Clean) for sound
+variant screening. Applies linked symbol values including Sound field
+addends. Verified 178 relocations and every word against the 1073 draft
+ELF. Still run the full link on gains. Direct Sound.channels[i].occl in
+FastCountChars actually scores 1072, not a tie. Alternate camera base
+pointer in a0 gains one back but no improvement over current source.
+
+Dec 30. sound_Update is active C++ on codex/game-root. Remove the sound
+draft switch from future rebuilds. Linked at 0x004e0858..0x004e1978
+(exclusive end), 1077/1096 matching words, 98.27%, 57 differing bytes.
+Using Sound.channels[i].occl in FastCountChars and dropping the playing
+pin together corrected the second loop setup. Words 702/704 form the
+same address (0x1d2200 + 796 vs 0x1d24c0 + 92). Other differences are
+433/435/436/442/452, 696/699, 760/763/764, 897/898, 925..927, 1009/1012.
+No loaded changes outside sound_Update vs default preguard.elf. Same
+direct calls. Both volume paths, three clears, 520 first-loop exits, second
+setup, 52 x 64 occlusion cases, all increments and final changed blocks
+passed for retail and built ELF. No gameplay test. Joint draft tree still
+has older sound source. Use rootlink for the current default reference.
+
+Dec 30. Joint tree now uses active sound_Update. Rebuild with only the
+Fire and weapons flags plus private drawCamera.cpp. D31 PASS default 65032,
+joint 66100, no loaded changes outside three draft slots vs default.
+Removed PV_STEEP m_ pin with identical joint image. Native V3 = negOne
+gets qmtc2 at 544 but uses vf1 and regresses 546. Pinning vmulx input at
+use undoes the scheduling change. Keep 543/561. Camera 52/275, Fire 596/662.
+
+Dec 30 Fire. Replaced duplicate sveSetW1 with vecSetW1Free, draft ELF
+identical, D31 PASS 66100. Prototype dlfuncs.txt 17464+ and FXSpawn.cpp
+863+ support four inline blocks, fallback j=0 single emission and target
+height >5. Retail words 6/8/12/366 establish primMask,color,style argument
+order. Retail hoists sp+304 address into sp+432 at words 376/380 while
+draft hoists the tint. Moving tint inside plus explicit vector pairs
+regressed. Keep 596/662. Radius constant and texture order variants tied
+at best. No change to active fallbacks.
+
+Dec 30. ComposeCameraMatrix in draw.cpp under GAME_DRAFT_COMPOSE_CAMERA_MATRIX.
+Rebuild draw.o with --eval='build/code/game/draw.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_COMPOSE_CAMERA_MATRIX'
+after touching draw.cpp. Add ComposeCameraMatrix: 0x00446e90 only to the
+isolated audit manifest. Use draw.cpp standard vf12 settings. Retail frame
+224, 275 words, 33 matched. Both symbolic paths verified all per-address
+stores (32/33), not cross-address order or pipeline timing. Opt-in ELF
+camera163.elf passed audit 65907, no changes outside camera slot. New
+FastFrustum mapping 0x002374c0 is the first half of the 8-vector array.
+Default restored, all PT_LOAD unchanged and D31 PASS 65032. Keep joint
+drawCamera.cpp vf14 experiment (52 matches) separate and do not use both
+camera definitions. No promotion. Three remaining.
+
+Dec 30. Guarded draw.cpp vf12 camera now 36/275, frame 224. Load nf rows
+2,1,0,3 and compute p,t,q,s. Exhaustive 2520 valid nf row compute/store
+interleavings tied at best. camera169.elf PASS 65886 changed bytes, direct
+calls same, no differences outside slot vs default. Both paths matched all
+32/33 symbolic per-address writes. Private vf14 version remains at 52.
+Replaced three projectile vmulq sites with qScale3. Joint and restored default
+ELFs identical to previously verified references. Three fallbacks remain.
+
+Dec 30. Three active fallbacks remain. Replaced 11 projectile inline ops
+with shared helpers. Joint and default images unchanged, D31 joint PASS
+66100. Axis reload, address and transfer tests and 1024 epilogue variants
+did not improve 543/561. Fire point, tint and dispatch trials tied 596/662.
+Removed both side pins in guarded draw.cpp. Other single pin removals
+changed code and three groups of pin subsets gave no improvement. Normal
+vf12 camera trial 36/275, calls unchanged, symbolic stores 32/33 equivalent
+on both paths, D31 trial PASS 65886, restored default ELF byte identical.
+Keep separate experimental vf14 52/275 draft for further investigation.
+
+Dec 30. ComposeCameraMatrix VC.fMtx base in $4 with vecLoadFree row
+subsets, unit store placement and W load variants recovered words 13..15
+in 134/256 vf12 trials. No score gain. Direct VU loads via the same base
+recovered these words 182 times but none at 275 words. Best such trial
+had a 256-byte frame and an extra copy at word 17. Revisit the lifetimes
+of the matrix products before pinning VC. Fire inner-loop tint restored
+local timing but fell to 518. Projectile native dot store and pinned V2
+lost eight matches, and 832 direction/axis variants tied 543. No promotion.
+
+Dec 30. Projectile V6 uses vecSquareFree(V3). Only this substitution
+among 54 combinations of shared product helpers preserved both builds.
+Joint and default ELF identical to verified baselines, no changes outside
+trial slots. Camera vf14 first projection: 345 of 2520 interleavings
+had length 275, best 52 matches. Moving the vf0 identity store alongside
+the first projection and deferring a3 load to the fourth row never matched
+word 72. Guard scale/shift reuse and Fire radius order tests tied baseline.
+Three active fallbacks. No gameplay test.
+
+Dec 30. Fire: prototype confirms inner position sp+272/velocity sp+256,
+second pair position sp+288/velocity sp+304. Explicit position and
+velocity locals in that order of offsets peaked at 590/662. No pre-loop
+sp+304 hoist. Unpinning fireVolumeParticle's MB_rand range or splitting
+its color/non-color paths recovers 317/318, but exchanges sp+208/224 in
+38/45 and the argument registers in 279/286. Pointer pin tests did not
+fix the allocation. Keep 596. Camera vf3 row1 retention eliminated spill
+68 but gave 30/274. Projectile 512 final transfer trials tied baseline.
+
+Dec 30. Projectile scheduler trials: 1152 native/free store and transfer
+combinations without the ordered vf1 store restored s0 at word 540 or
+later (target 528). 1536 final operation/store permutations tied at best,
+same 18 offsets. The distinct tie swaps 539/541 only. Across four tied
+sources, none of 320 substitutions of shared transfer helpers held 543.
+Keep separate qSqrt/qWaitRead, since vecSqrtXSaved stores root too early.
+Camera row1 spill at 85 vs 68 scored 36/275. Fire f0 radius pin loses
+its value across the life RNG call and must not be used. No promotion.
+
+Dec 30. SN 2.95.3-136 cc1plus has MMI builtins but no VU arithmetic
+builtins. For projectile cosine W packing, __builtin_pcpyld widened
+the signed 64-bit operand with extra move/por, best 563 vs 561 words.
+A 64-bit MMI helper tied only with output pinned to $2, no net reduction.
+Native cosine bit copies required at least one extra word. Keep current
+source. Camera vf14 across all draw.cpp regressed FadeToBlack; best
+recovery 122/126. Preserve exact vf12. Fire pin audit found no neutral
+single removal. All three claims remain active.
+
+Dec 30. ShadowVolume_Fire guarded draft now 603/662 (91.09%, needs 46).
+Early return for explicit color, shared fireFlameTexture and u8 alpha
+restore 552..555,616,617,622. All seven changed words vs pre205.elf
+now match. First 376 checked via check_fire_first.py, remaining 286 via
+check_fire603.py in rootboot, including four color cases and spawn offsets.
+Joint link D31 PASS 66080, direct calls unchanged, default ELF identical.
+No gameplay test. Three active includes. Camera vf12/vf14 combinations
+did not improve the draft. Keep vf12 on draw.cpp for FadeToBlack.
+
+Dec 30. Guarded ShadowVolume_Fire now 605/662 (91.39%, needs 44).
+fireVolumeParticle uses MB_rand(4) without range pin and shares waterPart.
+Only words 317/318 changed vs pre211.elf, now both exact. Joint PASS
+66072. Default identical. check_fire_first605.py and check_fire603.py
+cover first 376 and last 286 respectively. No gameplay test. Sphere
+position pin to $6 can recover 76/78 but displaced 79 and later words.
+Prototype projectile vf3/vf5 lifetimes conflict with later dot/root stores.
+Three genuine fallbacks still active.
+
+Dec 30. Guarded draw.cpp camera improves to 37/275 under regular vf12.
+NF first row now vf8, fourth free. Same 224-byte frame, same calls,
+32/33 per-address stores equivalent, no changes outside slot, opt-in
+D31 PASS 65884. Restored default byte identical. Separate vf14 still 52.
+Fire first radius near-match was a false alignment from losing word 107.
+No gains from random offset Z transfer, scale order or sphere pins.
+Three genuine includes remain. No gameplay test.
+
+Dec 30. Regular vf12 ComposeCameraMatrix now 38/275. Store o1 right
+after producing it. Linked camera-only D31 PASS 65881, calls unchanged,
+32/33 stores per-address equivalent, no loaded changes outside slot.
+Restored default identical. Corrected earlier second fire pair note from
+retail loads 583/585 via stack pointers 428/432 respectively. Both call
+pairs pass check_fire_second605.py in rootboot with source tracing.
+Manual particle argument locals peaked at 599/662. Keep 605. Three
+active fallbacks. No gameplay test.
+
+Dec 30. Removed PV_FROMF1 in favor of vecFromBitsFree(floatBits(maxSpeed))
+and passed guard rows directly to uvTurnRow. Joint and default ELFs
+unchanged. Regular camera trial 38/275, D31 PASS 65881, both symbolic
+paths agree. 768 combined f/nf orders topped at 38. Explicit base point
+loads around fire Z packing regressed even when 129/130 were recovered.
+No promotion. Three active fallbacks.
+
+Dec 30. Guarded camera uses floatBits for two side values and row1 x.
+Of 729 native and helper transfer combinations, these three together
+kept all instructions. Replacing the three row qmtc2 operations regressed.
+Trial cam233.elf in rootboot 38/275, both symbolic paths passed, D31
+65881, default restored identical. Private vf14 draft under regular vf12
+flags uses 286 words. Fire timer and projectile rotation trials no gains.
+Three active fallbacks.
+
+Dec 30. Supersedes vf12 notes. draw.cpp now uses vf14. Pinning the
+GS register argument to $4 and the final packet constant as u64 in $6
+preserves FadeToBlack. Full default ELF identical to default163.elf.
+Guarded ComposeCameraMatrix now 52/275 in draw.cpp, no drawCamera.o.
+Joint scratch uses all three GAME_DRAFT flags on their original objects.
+D31 PASS 66072, calls match, no loaded changes outside trial slots,
+both camera paths and fire spawn argument checks passed. Fire 605/662,
+projectile 543/561. Three active fallbacks, no gameplay test.
+
+Dec 30. Preserve weapons/FXSpawn register limits. Projectile vf9..31
+tied 543, vf8 overflowed. Fire vf6..31 tied 605, low limits regressed
+other functions. Camera guard mtx4 result required 288 stack bytes.
+Individual vec4 outputs fit 224, best still 52. Current vf14 draft has
+five excess qmfc2, four excess vmove.xyzw, four fewer lq and five fewer
+move. Retail vmove.xyzw at 120/135 is from vf10/11, inspect guard X/Y
+instead of viewport offset. VC.hvdf aggregate loads with copied guard X
+reduced frame to 208; consider separate W/position storage next.
+Three fallbacks remain. No production code changes this pass.
+
+Dec 30. Removed texture, alpha and intensity pins in guarded Fire, used
+existing style enum values. All 662 words preserved, both ELFs identical,
+D31 joint PASS 66072, both fire path checks and spawn offsets passed.
+Camera prototype dlfuncs.txt 16060..16136 plus retail confirm p/q at
+sp+0x30/0xb0, s/t vf8/vf7 and W in f0..3. Guard X/Y use copied h0/h1,
+Y sp+0x70. h outputs 1..3 sp+0x50/0x60/0xc0. hs0 sp+0x80. Shift s/t
+copies sp+0xa0/0x40, pos sp+0x90. Pinning s/t tied 52. Explicit
+transfer pin sets increased stack spills. No promotion. No gameplay test.
+
+Dec 30. Separate clip rows shortened camera to 268..272. Array-only
+outputs changed the frame; combining a pair with q tied 52. Guard bit
+loads via memcpy lost matches despite removing two transfer pairs.
+Projectile V2=axis before ordered pcpyld, ordered vecFromBits(hw) and
+cm declaration near row1 shifted 233/235/239 to 237/238/239. Alternate
+loads recovered 237 only at 562 words. No acceptable gain. Fire helper
+for 108..116 reduced overall to 601. Keep all three guarded drafts.
+
+Dec 30. Folded projectile projected temporary into vertComp. Default
+and joint ELF byte-identical to verified builds. sched2 restore depends
+on ordered dot store 3756 in tr264, on bThrow transfer 3655 in native
+tr266. 512 root store placements and 864 horizontal load variants tied
+at best. Fire falling argument swaps did not hoist sp+304. Camera NF
+GPR reuse peaked at 49. Three active fallbacks.
+
+Dec 30. Camera 768 ordered/free input load combinations tied at best.
+Late frustum rows 0/2 can reuse a/c but row1 still needs the reload;
+native row2 stores changed 9 words even on a 52 tie. Retained source.
+Passing gravity scale separately into fireParticle did not improve
+words 450..477 across 336 forms. Reciprocal bit transfer via a union
+tied current projectile memcpy. No promotion. Three active fallbacks.
+
+Dec 30. Corrected projectile slot 15 virtual call to match Hero.cpp
+and prototype InitBodyState s32(Hero *,s32,s32,bool,bool). Use the
+HeroInitBodyState.h look and targeting states. Instructions unchanged.
+
+Fresh rootclean.oVc3Zc6R build from tracked working files, including
+uncommitted changes. Ran rom, split, elf. Default ELF identical, D31
+PASS 65032. To reproduce drafts in an isolated copy after splitting,
+force each source to recompile with these target-specific make settings:
+
+    build/code/game/draw.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_COMPOSE_CAMERA_MATRIX
+    build/code/game/FXSpawn.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_SHADOW_VOLUME_FIRE
+    build/code/game/weapons.o: GAME_COMPILE_FLAGS += -DGAME_DRAFT_WPN_MP_CALC_PROJECTILE_VELOCITY
+
+All three sections already have slot mappings. Verified emitted .s
+sections and absence of their fallbacks in .asm.s. Loaded segments
+identical to joint, 52/275, 605/662, 543/561, no changes beyond these
+slots vs default. Default manifest correctly rejected 1040 changed
+bytes. Check draft only with the three additional names/addresses
+in an isolated manifest (0x446e90, 0x44ec80, 0x4e9498). D31 PASS
+66072. Restored scratch manifest. Never register these in the checkout
+until they qualify. No gameplay test.
+
+Dec 30. Verified vecWFloatMemory in draw and FXSpawn and typed particle
+point indexing. Clean default ELF identical, joint loaded segments identical,
+call targets unchanged. Both camera paths passed symbolic store checks
+(32/33), Fire particle argument pairs agreed. No gameplay test.
+Projectile 543/561. 256 scratch-store and transfer variants followed by
+512 pinning horzComp to V2 with different loads and final adds failed to
+advance restores. Without ordered vecStore the native load can move to
+word 543 and switch to vf1. Separate 512 cm/dp tests tied. Camera preload
+and shift reuse tied 52/275. Fire wordsWidenLowFree recovers 130 but
+swaps 128/129. Retain 605/662. Three fallbacks remain.
+
+Dec 30. Projectile now uses native V3 = negOne and shares weaponMulX
+with Showcase to consume pinned vf3 directly. Both default and joint
+ELFs identical to previous verified builds. Using vecScale3Free here
+instead picks vf1. sched2 shows the three restores depend on the
+ordered scratch store, but with native stores the restores still lose
+priority to math. Native transfers of the two 32-bit float patterns
+added instructions. No score changes or promotions.
+
+Dec 30. ComposeCameraMatrix draft uses typed vec4 row buffers for p and
+both viewport shifts, eliminating three unions and the inactive W read.
+The first shift needs a whole-row copy. Combining step buffers or changing
+to individual vec4 locals changed generated code. Both linked ELFs
+identical to previous checks. Symbolic stores matched on both paths
+(32/33). Guard loads at 111/113 vs retail 116/129 yielded only 31/275.
+No promotions. Three fallbacks remain.
+
+Dec 30 Fire. Separate falling-branch inline helper taking velocity
+by reference peaked at 597/662. Taking both position and velocity by
+reference with branch-local copies after life RNG restored 605/662,
+same 57 differences. 512 lifetime, radius and size-factor declaration
+and pin variants tied at best. The radius loads at 142/229 still precede
+the life moves. No draft change. Next investigate register allocation of
+the second partPos/kickVel copies independently of the size constants.
+
+Dec 30. Guarded camera uses one typed guardRow for all four hs rows.
+qmfc2 count drops from ten to six (retail five), 224-byte frame,
+52/275 words. Five-transfer variants 226/234 failed symbolic checks.
+New joint link passes both symbolic store paths and check_main_elf.py
+(66071 changed bytes). Default ELF identical. No gameplay test.
+Fire second volume copies as reference parameters load v0/v1 but
+lose hoisted addresses at 38. Aggregate values retain a0/v0 and
+605/662. Three active fallbacks.
+
+Dec 30. Camera finalPos now transfers to the existing $4 variable
+through a native assignment. Six qmfc2 still emitted (retail five).
+Storing shifted t separately gave 274 words at frame 224. Using
+vecCopyFree for guard X and a gx reload restored size at 43 matches.
+Direct pinned q/s/t output combinations scored at most 49. Current
+joint 52/275 passes both symbolic paths and D31 (66071 changed
+bytes), default identical. Three active fallbacks.
+
+Dec 30. Fire sphere position at 336(sp) is sensitive to the
+addressability of partPos. Loading prims[0] directly into $6 recovers
+76/78 but removes 79. A volatile write changes the slot to 176(sp).
+Early-clobber on the por introduces another por, so retain current
+source. Projectile transfer width tests (1024 variants) never improved
+the 15 mismatches at 528..549. Ordered pcpyld recovers 233 but loses 236.
+No draft changes or promotions.
+
+Dec 30 projectile RTL. sched2 insn 1330 (cm = s0+11504) originates in
+vecLoad's reference argument, before the ordered load 1334. Direct
+memory operands or a helper taking const Hero & recover 235 but fold
+later row addresses into s0+11520/11536, change dp to v1 and produce
+562 words. Explicit cm operands for both later loads can restore the
+address at 241 but introduce VU copies and 563 words. Retain 543/561.
+Next keep the reference-based first load and examine dp lifetime in
+the preceding branch. No source promotion.
+
+Dec 30. Fire targetPoint now uses &points[at / sizeof(vec4)].
+Only drafted word 418 changed, from 0x00bd1821 to 0x03a51821. At 417
+daddu a1,v1,zero guarantees sp+a1 equals retail v1+sp at 420.
+Scratch check_fire_typed341.py checks exact opcodes and operands,
+color paths and spawn arguments. No project verifier changes. Both
+halves pass, 605/662. Joint D31 passes 66071 changed bytes, default
+identical. 400 projectile dp lifetime variants tied at best. Three
+fallbacks still active. No gameplay test.
+
+Dec 30 projectile. Rechecked linked regions 232..260 (7 reads, 4
+stores) and 527..553 (6 reads, 4 stores). No differing final registers.
+Without the ordered dot store, 768/1024 scheduling variants and
+896/1024 transfer variants retained length. Earliest s0 restore was 539
+vs retail 528, with 27 differences overall and velocity load at 547.
+Keep 543/561. Moving more transfers to native memcpy alone does not
+resolve the priority conflict. No promotions.
+
+Dec 30 camera. Replaced basis union with vec4f[3] and bit copies.
+Default and joint ELF unchanged, both symbolic paths verified. Relative
+to retail the camera draft still has nine extra sqc2 and four extra
+vmove.xyzw, and lacks four lq, three sq and five moves. Guard bit loads
+plus long-lived pinned basis rows brought the opcode count gap from
+38 to 25 but only 272 words and fewer matches. Prototype projectile
+signature and register_precision verified again. Three fallbacks.
+
+Dec 30 camera region scoring. Current 52 splits 41/114, 3/79,
+0/74 and 8/8 at offsets 0,114,193,267. Computing finalPos before
+the fourth guard row with ordered vecFromBits recovered 248 and
+passed symbolic checks, but FastFrustum switched to v0, losing
+four words. Pinning fr to v1 added a reload. Dropping the position
+copy restored length but gave 50/275. Delaying bits separately
+peaked at 49. No tracked source changes. Preserve baseline.
+
+Dec 30. D30 throw_solve_velocity uses a one-element saved dot and
+two-element saved length with all transfers movable. In our TU distinct
+scoped arrays moved the root store to 499 instead of 547 and scored at
+best 509/561. Separate inline dot helper yielded 560 words. Rewriting
+the whole tail as expression-based rise/drop/pull with native transfers
+yielded 556/558/561 words and at least 74 differences. The OpenRAC
+float-to-quad move is outside D25. Keep current draft. No promotions.
+
+Dec 30. Projectile gravityOffset uses vecFromBitsV0Free(src) from
+mathfunc_inline.h, replacing the local dst pin and qmtc2. Both ELFs
+identical. Clarification to previous note: game_vu0.h already contains
+wordsFromFloat, no new move helper required. Its scratch trials tied
+at best. Fire const-reference inputs with local position and velocity
+copies in both particle helpers also tied at best. Three fallbacks.
+
+Dec 30. Fire particle rise now uses vecFromBitsV0Free in both helpers.
+Removed two local $2 pins and two direct qmtc2 sites. Default and joint
+ELF identical, both Fire checks passed. Reference-style projectile
+accumulator dependency using an integer token for selected reductions
+tied at best, whole rise/drop/pull version scored lower. No promotions.
+
+Dec 30. Fire interpolation now uses vecFromBitsV0Free too. Joint and
+default ELFs identical, Fire checks pass. Projectile expression rewrite
+with vecSqrtXSaved and Q token moved s0 to 519 (560 words), or 520
+with pinned normalization (561). Q token alone reached 537 at best
+for slot-sized variants, still 33 total differences. No promotions.
+
+Dec 30. Hybrid projectile return trials. Discard pv369/370 cases
+with a duplicated subtraction. Corrected pv371 and pv372 at 561 words
+placed the first restore at 530 or later vs 528. Best 34 differences.
+The direct store of the horizontal component and Q-token variants
+change scheduling well before the desired restore. No checkout
+changes to the drafts or build. Three active fallbacks.
+
+Dec 30. C vs C++ isolated projectile calculation (cmp374), eight
+expressions at vf9 and vf31. All 16 gave identical instruction text
+for C pointers, C++ pointers and C++ references. This is not a full
+C port. Independent inline ACC tokens introduced mflo/mtlo around
+overlapping sums. Shared token removed both but produced 558 words.
+Dedicated resize weight plus independent projection weight yielded
+561 words with 416-byte frame instead of 400. Do not change flags.
+Three active fallbacks.
+
+Dec 30. Projectile 416-byte frame traced to extra spill at sp+256
+(words 130/388/449/468), moving the gravity and unit spills up 16.
+Changing the resize and length weight lifetimes gave 16 variants at
+400 bytes and 561 words in pv377. pv378 variant 232 hit restore 528
+but sent worldGrav to vf9 and targetPos to vf8, 116 differences.
+Reusing pinned operands in the subsequent scale trial triggered
+SN internal error haifa-sched.c:7808. Subset without those two pins
+compiled, no gain. Preserve current 543/561. No promotions.
+
+Dec 30 projectile vf8/vf6 lifetime. Only test aliases after last call.
+Discard pv381 self-initializers. Corrected pv382 52 slot-sized cases,
+best 74 differences. Hybrid length + shared reduction pv383 variant
+74 matched the opcode inventory from 490 except one missing vmaxw.
+Restoring the weight in pv384 yielded 48 slot-sized cases but at least
+24 mismatches from 528 onward. Keep original prefix and pinned sums.
+No promotions or changes to verified draft code.
+
+Dec 30. Shared fireSpawn holds the spin RNG and SpawnPart_085 scale
+expressions for both paths. Reference parameters, with RNG inside
+the helper, are byte-neutral. Sharing the whole velocity calculation
+cost at least 13 matches. Both linked builds identical to prior
+references, both Fire checks passed. Three fallbacks remain.
+
+Dec 30. Projectile PV_TURN now consumes all three adjMtx rows. The first
+row retains vf27. Both default and joint links identical to prior builds.
+Symbolic checks at 232..260 and 527..553 agree on stores and registers.
+Restricting allocation to vf9 or vf14 alone still gives 543/561.
+Fire center/radius helper trials (128) and camera matrix pointer and store
+trials (512) stayed at 605/662 and 52/275 respectively. All three remain
+guarded. Check resident 0xd28 microcode for ACC writes before considering
+any additional call outputs. No gameplay test.
+
+Dec 30. Confirmed MPG at 0x10f1ec, 0xd28 starts at 0x10f408.
+mula[i].xyzw writes all ACC lanes. Projectile now declares that output
+using the existing acc token. Default and joint linked images unchanged,
+both symbolic windows passed. No gain from the call constraints. Camera
+vf9 pin reductions still at least 15 words too large. Fire earlier color
+extraction tied at 605/662. Keep all three fallbacks.
+
+Dec 30. Projectile inline sum and root helpers retained stores but moved
+them early. Both saved dot products with inline kept used sp+80 at words
+511 and 517 instead of sp+48 at 538 and 542. One delay nop disappears,
+leaving 560 words even with vf9. Reusing work.dot at the two reads kept
+561 but at best 39 differences across 256 trials. Keep the inner work
+lifetime. Camera frustum (512) and Fire velocity/radius (168) no gain.
+
+Dec 30. ComposeCameraMatrix prototype cMtx at entry sp-0xe0. Actual mtx3
+with scalar lane copies never fit the 275-word and frame gates in 128
+variants. A const mtx3 reference feeding the vec4f array or 16-byte
+alignment tied the current draft. Unit store placement, earlier guard
+scaling and NF row array tests also tied at best. Retail 114..139
+interleaves guard scaling with NF accumulation, draft delays scaling.
+Mirror W and frustum scale checked independently. Fire first volume
+pointer hoist regressed to 596, point-array hoist tied. No promotions.
+
+Dec 30. D30 private full projectile port solver407.inc in rootboot,
+logic reference OpenRAC weapons/throw_solve_velocity.c, project VU helpers
+and original ABI, packing and magnetic branch. vf9 gives 562 words and
+480-byte frame. Narrowing quaternion and sight lifetimes brought this to
+432 bytes. vf12..14 can reach 400 bytes but 544 words, far below the
+current draft in matching words. Reference tail with existing body gives
+558 words and 416 bytes. Removing scratch assignments cost stores without
+reducing frame. Do not import these candidates. Existing 543/561 stands.
+
+Dec 30. Fire sphere radius uses wordsJoinHighFree, vecFromBitsFree and
+wordsYzx, removing a local pcpyud and the hi pin. Default and joint
+ELFs unchanged. Keep endHigh separate. Projectile sched2 shows volatile
+work.dot store and reciprocal qmtc2 block restores. Relaxing both plus
+varying output store, load and register constraints did not improve the
+18 differences. Camera unit store replacement exceeded the retail slot
+or lost matches. Three guarded drafts remain.
+
+Dec 30. Fire interpolation floatBits(f) replaced FLOAT_BITS_ORDERED.
+Default and joint linked images unchanged. For sphere input, pinning
+src to a2 and vecStoreGprFree recovered the load and por but forced
+partPos to sp+176 instead of sp+336 and broke the branch delay slot.
+Keeping the ordinary assignment dropped the first store. Inline copy
+and interpolation pin sweeps did not improve 605/662. No promotions.
+
+Dec 30. Prototype ECOFF file 139 symbols 22419..22429 identify
+SpawnPart_085 frames and heroMult. Corrected declaration parameter names.
+Default and joint ELFs unchanged. Projectile all four div.s retain
+retail 1/2/2/2 preceding nops. Both symbolic windows passed. No timing
+emulation. Camera vf0 unit store relies on SN fixed register behavior.
+uvStoreAxis adds a word and enlarges the frame to 240. Changing the
+base operand and row lifetimes did not recover the 275/224 gates.
+
+Dec 30. Diagnostic compiler sweep only. Scheduling flags did not improve
+projectile. Native nonvolatile tail trace n422.cc.sched2: s0 eligible at
+cycle 25 but lower priority until cycle 34. Wide transfer variant 215
+reached s0 at 528 but por replaced move and added one word overall.
+576 wordsFromFloat combinations still >=30 differences. Keep default
+flags. Camera vf15..31 undersize the frame. Fire vf6..31 all 605/662
+and lower limits affect neighboring functions. No source promotions.
+
+Dec 30. Pairwise pin audit removed Fire sphere bits/lane and Camera F bx
+and NF d pins. Each pair together retained all linked words. Default and
+joint images unchanged. Camera normal/mirror symbolic stores passed
+32/33. No removable single or pair found for projectile outside required
+microcode registers. Separating Fire radius from W replacement changed
+the spill and copy order, no match gain. All three still guarded.
+
+Dec 30. Fire capsule XY uses wordsMergeLowNewFree with FLOAT_BITS_REG.
+Removed direct pextlw and xy register pin. Both linked images identical.
+SN compiler offers MMI packing builtins but no equivalent VU transfers.
+Builtin pextlw/pcpyld combinations on camera did not retain frame and
+size together. Projectile cosine packing needs literal zero operand,
+helper variants added words. Three guarded drafts remain.
+
+Dec 30. Fire delta packing extracted to fireDelta, camera F stores now
+in row order. Default and joint linked contents unchanged. Camera pointer
+bindings, combined FLOATS_LOAD_PAIR and in-place rows did not improve
+the match within slot and frame. Fire wordsWidenLowFree puts the Z
+transfer before the position reload, costing one more word. Keep current
+drafts guarded. No promotions.
+
+Dec 30. Projectile order447 sched2: cm computed ahead of first camera
+row reference load. Inline addressing moved it later but defeated two
+spills and changed vf allocation. Fire second loop: explicit final
+velocity pointer before do and tint after dot recover words 377..379,
+but array allocates before the first path temps. Outlining the points
+loop shifts velocity to sp+320 and adds pointer spills. Keep existing
+slot-sized drafts. No promotion.
+
+Dec 30 verification. check_main_elf passed again on default (65032
+changed bytes) and joint (66071), including runtime headers and loaded
+bytes outside registered function and rodata slots. Fire inline points
+helper keeps a points-pointer spill across MB_randPrimPoints even with
+array references. Camera HVDF row permutations did not improve 52/275.
+No promotions. All three fallbacks still active by default.
+
+Dec 30. Prototype ECOFF file 83 locals 2342..2511 place radiusVec
+and maxTimer before i in the pointCnt-positive scope. Restored names
+and lifetime in Fire. Confirmed j executes once and maxTimer adjusts
+particle life. Linked default and joint images unchanged. Moving at
+ahead of the 0.8 transfer shifted the lui/ori pair apart and lost
+matches. Three unpromoted drafts remain.
+
+Dec 30. Projectile locals adjAng, worldPlaneDist and plnDistSclr restored
+from prototype dlfuncs.txt 54452 onward by register and use. Search
+across 1728 schedules yielded 1363 distinct tails, no score gain.
+Replaced Fire endHigh pcpyud with shared helpers. Both linked images
+unchanged and projectile symbolic traces passed. No promotions.
+
+Dec 30. Inferred tsn from prototype f4 and used one local for the three
+nonoverlapping projections. Removed two pins. Fire radius extraction
+shares fireWToLow. Default and joint links unchanged, projectile symbolic
+checks passed. Camera search (1585 distinct outputs) and projectile
+wide temporary trials (1024) did not improve the current matches.
+
+Dec 30. Projectile scratch k482(2) reproduced all four restores and
+61/71 final words using pvKept, wordsFromFloat, time in f2 and half
+in f3. The vf9 pin on one changes allocation starting at word 80,
+leaving 344 total differences. Removing that pin and passing one
+through the resize helper (512 trials) still cost at least 64 words.
+Keep 543/561. Fire color branches already match after li.s expansion.
+Investigate 460..477 instead of 552/607. Three fallbacks remain.
+
+Dec 30. Restored projectile horzComp and vertComp to function scope
+per dlfuncs.txt (82, 84). Both links identical to prior images, D31
+passed (65032 default, 66071 with drafts), symbolic checks passed.
+1024 final transfer and 768 vector weight variants gave no gain.
+Scoped camera basis union shrank the frame to 0xb0 and ran two words
+over slot. Keep the basis alive through projection. Three remain.
+
+Dec 30. SN GCC -dS block 49: current final issue cycle 50 vs 42
+in k482(2). The latter has only vwaitq ordered. Replacing sqrt and
+temporary stores alone in two 512-variant sets yielded 560 words,
+best 64 differences. No promotion. Keep target-position copy explicit
+in this family to avoid haifa-sched.c:7808. Independent static check
+confirmed vf2.w survives normalization, reload at 534 and xyz-only
+addition at 550 through the full store at 552.
+
+Dec 30. GCC -dR -dS trial.cc.sched2 block 49 shows the s0 restore
+depends on the last ordered asm. Movable dot store moves that dependency
+to qmtc2 or vmove and shifts the velocity reload. 576 movable-store
+and 768 transfer variants top out at 26 and 30 differences respectively.
+Prototype sp+48/+64 overlap expired horzMtx rows. work fields inferred.
+Static Fire RNG order and camera matrix expression checks passed for
+reviewed paths. No gameplay run. Keep all three current drafts.
+
+Dec 30. Shared fireFlameTexture on override and fireFlameAlpha on
+both flame paths. Kept default bank pin. Camera projection references
+now const. Both images unchanged, D31 passed 65032/66071. Projectile
+MB_computeLobVelocity-style length and negation variants did not beat
+543/561. Three draft fallbacks remain.
+
+Dec 30. Updated guarded WPN_MP_CalcProjectileVelocity draft to 544/561
+at 0x4e9498. New native gravity correction uses vecSqrtXSaved and
+wordsFromFloat. All words from 513 through return match. Shared ACC
+variable for both projections is important. Per-call token added three
+words. Remaining 206/207/208/209/210/215 swap vf2 and vf3 before
+FastSin, 225/227 independent reload, 233/235/239 camera addresses,
+503/504/506/508/511/512 reorder 1.0 and 0.5 with temporary f0 vs f4.
+Checked linked register substitutions, constant flow and symbolic
+camera trace. D31 passed default 65032 and draft 66036 changed bytes.
+Six more matching words needed. No promotion. Three remain.
+
+Dec 30. Codex promoted WPN_MP_CalcProjectileVelocity in ryno-root
+weapons.cpp. Supersedes 544/561. Default link 550/561 (98.04% D29),
+26 bytes different within 0x4e9498..0x4e9d5c exclusive. Only 206..215
+vf2/vf3 substitutions, 225/227 independent reload and 233/235/239
+camera addresses differ. Linked trace verified and every word from
+240 on matches. Pin projection X at f4, keep the shared ACC variable.
+D31 default PASS 65058 bytes. No other loaded changes. Two root
+gameplay fallbacks left under Codex claim in draw.cpp (ComposeCameraMatrix)
+and FXSpawn.cpp (ShadowVolume_Fire). No gameplay test.
+
+Dec 30. Fire second path. Reversing declarations of five explicit
+copies restored sp+304 and sp+288 stores at 568/570. Early pointer
+lifetime shifted the velocity address back to +240 or +224 in a
+combined struct. Keep existing by-value calls. No promotion.
+
+Dec 30 camera. GCC first scheduler reverses guard loads. Earlier
+guard reads usually shrink the frame to 208. Explicit NF row 1
+spill plus guard loads reached 48/275 with equivalent symbolic stores.
+Delaying viewport adjustment until after H products only moved first
+guard vmulax from 226 to 225 (retail 204) and failed symbolic check.
+Current 52/275 retained. Investigate first H vmulax at 129 vs 140 and
+NF row 3 at 121 vs 127. No Fire gain on index shift or Z packing.
+
+Dec 30 camera. Confirmed zero word at 0x21eb78 in linked and retail
+ELFs. FLOATS_LOAD_PAIR with literal 0.0f creates $LC0 in .sdata.
+With D_21EB78[0], address and unit placement tests peaked at 31/275
+and deferred viewport variants at 19/275 in a 224-byte frame. Changing
+the external to const alone produced 277 words. Earlier guard scale
+and NF transfer combinations topped out at 46. Keep 52. Fire pins
+on tint and radius did not improve 605.

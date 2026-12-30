@@ -15,8 +15,8 @@ def main():
     # INCLUDE_ASM is scanned as text. Only omit an opt-in draft's fallback
     # when this compilation actually emitted its matching game section.
     drafts = set()
-    if len(sys.argv) > 3 and '#else // GUBER_DRAFT_' in text:
-        guarded = re.findall(r'^#else // GUBER_DRAFT_\w+\nINCLUDE_ASM\("[^"]+", (\w+)\);', text, re.M)
+    if len(sys.argv) > 3 and '_DRAFT_' in text:
+        guarded = re.findall(r'^(?:#else // GUBER|#ifndef GAME)_DRAFT_\w+\nINCLUDE_ASM\("[^"]+", (\w+)\);', text, re.M)
         with open(sys.argv[3], encoding='utf-8', errors='replace') as compiler:
             emitted = re.findall(r'^\s*\.section\s+\.game_(\w+),', compiler.read(), re.M)
         drafts = set(guarded).intersection(emitted)

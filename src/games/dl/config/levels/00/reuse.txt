@@ -29,7 +29,6 @@ game/update/moby6249
 game/update/camera4
 game/astrm/ee/src/astrm
 game/cmecpu
-game/effects
 game/gearmenu
 game/group_control
 game/init
