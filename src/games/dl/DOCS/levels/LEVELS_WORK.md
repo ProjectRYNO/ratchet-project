@@ -15,17 +15,15 @@ so claim it there, not here.
 | --- | --- | --- |
 | Claude | `master` | Level pipeline tools (`level_names.py`, `level_config.py`, `level_asm.py`, `level_proto_names.py`, `level_link.py`, `level_sources.py`, `include_asm_inventory.py`), `config/levels/`, `compare_elf.py --allow` and the Makefile level targets. Ask before changing these; report a tool problem here instead. Tasks 1, 2, 3 and 5 are finished; image 00 (task 4) is not claimed. |
 
-Decompiling is open to everyone. The 126 `mp` wrappers are free to claim per piece
-in the table below. Adding names to `names.txt` (`tools/level_names.py record`) is
-fine without a claim.
-
-`mp` links 118 boot objects (task 1), and its other 126 pieces are built from level
-sources in `code/game/levels/mp/` (task 5). Claim a piece in the table below before
-writing C in it.
+Decompiling is open to everyone. Every image's level sources
+(`code/game/levels/<image>/`) and the shared sources (`code/game/levels/shared/`,
+image `shared` below) are free to claim per piece in the table below. Claim a piece
+before writing C in it. Adding names to `names.txt` (`tools/level_names.py record`)
+is fine without a claim.
 
 | Agent | Image | Pieces (level sources) | Notes |
 | --- | --- | --- | --- |
-| | | | |
+| Claude | `mp` | Every `mp` piece except `game/guber/*`: the 675 INCLUDE_ASM lines in `code/game/levels/mp/` (December 31; 646 before the strict check) | New types go in `code/game/levels/include/` (named for the owning module) until boot game root and `game/update` are done; then they merge into the `code/game/` headers. `code/game/` headers are read only. Guber pieces wait for Codex. The shared sources come next. |
 
 ## Status
 
@@ -186,11 +184,17 @@ same masked words as the boot file.
    - Decompile `mp`'s own functions (the INCLUDE_ASM lines), piece by piece. Claim
      pieces in the table above. `SAME_AS_BOOT` functions are decompiled in boot's
      source; the level picks them up at the next build.
-   - Single-player images: run `make level-sources LEVEL=<image>`. Most of their
-     non-boot code is shared between `01`-`15`, so plan one source per function
-     before writing C for them (README, "Level sources", last paragraph).
+   - Done December 31: every image has level sources, and code two or more images
+     share is in `code/game/levels/shared/` (task 6).
    - Add `game/update/moby9747` to `00`'s `reuse.txt` and check it. It was refused
      because `BFG_TargetList` had no name; that name is now in boot's symbols.
+6. **All images and shared code (December 31).** All 14 images build their
+   non-boot pieces from level sources (1,727 wrappers). 3,908 functions that two or
+   more images have are in 134 shared sources, decompiled once (README, "Decompiling a shared
+   function"). Left to decompile in level code: 7,291 image-only INCLUDE_ASM
+   functions and the 3,908 shared ones (after the strict check; see the log).
+   Per-image counts are in the README, "Level sources". Every image passes
+   `level-check`.
 
 ## Log
 
@@ -228,3 +232,26 @@ same masked words as the boot file.
   branch, the leftover of a prototype function that retail dropped, so it now has
   a `func_` name again. `level_proto_names.py` no longer names such entries. The
   `mp` wrappers were updated (66 lines). All 14 images pass `level-check`.
+- December 31: level sources for every image, and shared level code (task 6).
+  `make level-sources` is now global (`level_sources.py init`, after every image's
+  `level-split`): 1,601 new image wrappers, 126 `mp` ones updated (1,727 in all), and 132 shared
+  sources in `code/game/levels/shared/` with 3,187 functions, which images list as
+  `SHARED(name, shared_name)`. `level_link.py` links the shared compiled section
+  like boot's, and stops on shared C outside `GAME_SECTION`. `00`'s DNAS piece
+  needed two tool fixes: words ee-as rejects with an internal error (`ldc1`) are
+  kept as bytes, and assembly rounds no longer count toward the 8-round limit. Its
+  function at 0x570a5c, which splat named after a branch label (`.L00570A5C`), is
+  `func_00570A5C`. All 14 images pass `level-check` with 0 notices and 0 out of
+  date; `00` links 1,721 functions from boot's code. A test function in a shared
+  source was linked from it in `mp` and `01`, then removed.
+- December 31: strict SAME_AS_BOOT and SHARED test (`level_sources.py`), after
+  Codex found seven false `SAME_AS_BOOT` lines in `mp` (`M8299_IsAttached` +0x224
+  against boot's +0x70, `M4249_FX_InitLightning`, and five `M8263_*` functions).
+  Masked words hid structure offsets. Now every word that cannot hold an address
+  must be equal (README, "Same as boot"). The shared grouping uses the same test
+  and splits a masked group into sets of equal copies, so copies the old grouping
+  left as image code are now shared. 600 wrappers updated and 2 shared sources
+  added: 7,291 image-only and 3,908 shared functions are left (were 10,466 and
+  3,187). `mp`: 2,566 `SAME_AS_BOOT` (1,675 from boot's code, 26 non-exact), 1,864
+  `SHARED`, 715 INCLUDE_ASM. All 14 images pass `level-check` with 0 differing
+  bytes outside the allowed slots, the retail entry point and 0 out of date.

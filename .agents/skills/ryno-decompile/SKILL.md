@@ -99,17 +99,28 @@ link, not resolve to the original address through a fallback.
 ## Level overlay functions
 
 Level images (`config/levels/levels.txt`) take C in level sources:
-`code/game/levels/<image>/<piece>.cpp`, one per `.text` piece, with one INCLUDE_ASM
-or `SAME_AS_BOOT` line per function. `mp` has them for all 126 pieces that differ from boot; the other
-images do not have any yet. Check
+`code/game/levels/<image>/<piece>.cpp`, one per `.text` piece that differs from
+boot, in every image. Each function has one line. An INCLUDE_ASM line is the
+image's own code: decompile it there. A `SHARED(name, shared_name)` line is code
+that other images have too (not boot): decompile `shared_name` once, in its
+`code/game/levels/shared/<piece>.cpp`, and leave the SHARED lines alone. The shared
+file's INCLUDE_ASM path names the owner image, whose split has the `.s` (the line's
+comment gives the file when the name is qualified, as in `func_01_004734A0`). The C
+must carry `GAME_SECTION(shared_name)` with that exact name; the C++ name is free.
+Each image reads every referenced address from its own retail words, so the owner's
+names work in all of them. Non-exact C needs real names for references at words
+that differ. Check with the owner image's `level-check`, then with every image that
+lists it (`grep -rl "SHARED(.*, shared_name);" code/game/levels`); each must pass.
+The steps are in the README's "Decompiling a shared function". Check
 [LEVELS_WORK.md](../../../src/games/dl/DOCS/levels/LEVELS_WORK.md) and claim the
-piece first, and read "Level sources" in the
+piece first, and read "Level sources" and "Shared level code" in the
 [level code README](../../../src/games/dl/DOCS/levels/README.md). Write C as in boot
 (`GAME_SECTION(name)`, `__asm__("name")`); no slot registration is needed, because
 each function is placed at its retail address in the image. In a fresh tree, run
-`make level-split LEVEL=<image>` first: it writes the per-function assembly the
-INCLUDE_ASM lines read. Verify with `make -j8 level-check LEVEL=<image>` (it also
-rebuilds the boot objects that SAME_AS_BOOT lines link): a function that is not byte-exact yet is listed
+`make level-split LEVEL=<image>` first, for every image you will check: it writes
+the per-function assembly the INCLUDE_ASM lines read. Verify with
+`make -j8 level-check LEVEL=<image>` (it also rebuilds the boot objects that
+SAME_AS_BOOT lines link and the shared objects that SHARED lines link): a function that is not byte-exact yet is listed
 in `build/levels/<image>/nonmatching.txt` and its slot's bytes are reported apart.
 Debris works as in boot (DECISIONS.md D21). A `func_` entry that nothing
 references and that has no `jr`, `j` or branch is replaced by
@@ -123,7 +134,7 @@ picks up the boot object for a whole file only if the file is listed in that ima
 `config/levels/<image>/reuse.txt`. After changing such a file, rerun
 `make -j8 level-check LEVEL=<image>` for each image whose `reuse.txt` lists it. Name
 a level-only function with `tools/level_names.py record` so every image that contains
-it gets the name, then run `make level-sources LEVEL=<image>` to update the wrappers.
+it gets the name, then run `make level-split` for each image and `make level-sources` to update the wrappers.
 
 ## Demonstrate behavior
 

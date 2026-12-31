@@ -1,18 +1,20 @@
 // Level image mp, .text piece game/update/moby3137 at 0x003b0180 (0xf3b0 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
 
 SAME_AS_BOOT(MB_RegisterOrganicDeathEffect, MB_RegisterOrganicDeathEffect);
 SAME_AS_BOOT(UpdateMoby_3303__FP12MobyInstance, UpdateMoby_3303);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B1010);
+SHARED(func_003B1010, func_003B1010);
 SAME_AS_BOOT(func_003B1258, M3303_InitDust);
 SAME_AS_BOOT(func_003B1320, M3303_DrawDust);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", M3303_EffectValidForHP__Fv);
+SHARED(M3303_EffectValidForHP__Fv, M3303_EffectValidForHP__Fv);
 SAME_AS_BOOT(func_003B14F8, M3303_AddSparkleEmitter);
 SAME_AS_BOOT(func_003B1660, M3303_UpdateSparkleEmitters);
 SAME_AS_BOOT(func_003B18B0, M3303_AddSparkle);
@@ -29,45 +31,45 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2A
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2B38);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2E28);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2E88);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3178);
+SHARED(func_003B3178, func_003B3178);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3540);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3780);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3930);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3AA8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3C88);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3EF8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B44F8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5A90);
+SHARED(func_003B3780, func_003B3780);
+SHARED(func_003B3930, func_003B3930);
+SHARED(func_003B3AA8, func_003B3AA8);
+SHARED(func_003B3C88, func_003B3C88);
+SHARED(func_003B3EF8, func_003B3EF8);
+SHARED(func_003B44F8, func_003B44F8);
+SHARED(func_003B5A90, func_003B5A90);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5BD0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5C30);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5C80);
+SHARED(func_003B5C30, func_003B5C30);
+SHARED(func_003B5C80, func_003B5C80);
 SAME_AS_BOOT(func_003B5DE0, InitForCheats);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5DE8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B60B0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B6158);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B6370);
+SHARED(func_003B5DE8, func_003B5DE8);
+SHARED(func_003B60B0, func_003B60B0);
+SHARED(func_003B6158, func_003B6158);
+SHARED(func_003B6370, func_003B6370);
 SAME_AS_BOOT(func_003B6548, M4244_UpdateShotTargeting);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B66A0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B6C28);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", UpdateMoby_4244__FP12MobyInstance);
+SHARED(func_003B66A0, func_003B66A0);
+SHARED(func_003B6C28, func_003B6C28);
+SHARED(UpdateMoby_4244__FP12MobyInstance, UpdateMoby_4244__FP12MobyInstance);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B7BF0);
 SAME_AS_BOOT(func_003B7C10, InitForCheats);
 SAME_AS_BOOT(func_003B7C18, InitForCheats);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B7C20);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B7DE8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B8120);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B8290);
+SHARED(func_003B7C20, func_003B7C20);
+SHARED(func_003B7DE8, func_003B7DE8);
+SHARED(func_003B8120, func_003B8120);
+SHARED(func_003B8290, func_003B8290);
 SAME_AS_BOOT(func_003B8440, M3303_CapBolt);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B8468);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B8A80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B9288);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BA308);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BA3E8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BA618);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BAD00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BAFD0);
+SHARED(func_003B8468, func_003B8468);
+SHARED(func_003B8A80, func_003B8A80);
+SHARED(func_003B9288, func_003B9288);
+SHARED(func_003BA308, func_003BA308);
+SHARED(func_003BA3E8, func_003BA3E8);
+SHARED(func_003BA618, func_003BA618);
+SHARED(func_003BAD00, func_003BAD00);
+SHARED(func_003BAFD0, func_003BAFD0);
 SAME_AS_BOOT(func_003BB238, Spawn_Moby6736);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", UpdateMoby_6736__FP12MobyInstance);
+SHARED(UpdateMoby_6736__FP12MobyInstance, UpdateMoby_6736__FP12MobyInstance);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BB850);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BB8D8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBA70);
@@ -83,7 +85,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD5
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD5A8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD870);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD898);
-SAME_AS_BOOT(func_003BD8D0, GetCanvasId);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8D0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8E0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD950);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDAE0);
@@ -96,5 +98,5 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEE
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF128);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF358);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF4A0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF4B8);
+SHARED(func_003BF4B8, func_003BF4B8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF4F8);

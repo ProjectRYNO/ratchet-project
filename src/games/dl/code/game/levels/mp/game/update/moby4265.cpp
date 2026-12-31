@@ -1,16 +1,18 @@
 // Level image mp, .text piece game/update/moby4265 at 0x003ff000 (0x6950 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
 
 SAME_AS_BOOT(M4265_AddGadgetXP, M4265_AddGadgetXP);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", M4265_GetTeam__FP4Hero);
+SHARED(M4265_GetTeam__FP4Hero, M4265_GetTeam__FP4Hero);
 SAME_AS_BOOT(M4265_GetHoloshieldDuration__Fi, FUN_004332b0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", SpawnMoby_4265__FP12MobyInstanceP4HeroG4vec4T2fb);
+SHARED(SpawnMoby_4265__FP12MobyInstanceP4HeroG4vec4T2fb, SpawnMoby_4265__FP12MobyInstanceP4HeroG4vec4T2fb);
 SAME_AS_BOOT(M4265_DoneGrowing, M4265_DoneGrowing);
 SAME_AS_BOOT(M4265_GrowShield, M4265_GrowShield);
 SAME_AS_BOOT(M4265_AdjustPosVsGround, M4265_AdjustPosVsGround);
@@ -34,15 +36,15 @@ SAME_AS_BOOT(M4265_DrawParticleTrail, M4265_DrawParticleTrail);
 SAME_AS_BOOT(M4265_AddHoloShield, M4265_AddHoloShield);
 SAME_AS_BOOT(M4265_HoloShieldCacheFull, M4265_HoloShieldCacheFull);
 SAME_AS_BOOT(M4265_RemoveHoloShield, M4265_RemoveHoloShield);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00402DC0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00402E20);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00402FC8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_004032A0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00403720);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00403968);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00403C08);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", UpdateMoby_6244__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00405498);
+SHARED(func_00402DC0, func_00402DC0);
+SHARED(func_00402E20, func_00402E20);
+SHARED(func_00402FC8, func_00402FC8);
+SHARED(func_004032A0, func_004032A0);
+SHARED(func_00403720, func_00403720);
+SHARED(func_00403968, func_00403968);
+SHARED(func_00403C08, func_00403C08);
+SHARED(UpdateMoby_6244__FP12MobyInstance, UpdateMoby_6244__FP12MobyInstance);
+SHARED(func_00405498, func_00405498);
 SAME_AS_BOOT(func_00405748, M6244_UpdateShotTargeting);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00405920);
 SAME_AS_BOOT(func_00405940, InitForCheats);

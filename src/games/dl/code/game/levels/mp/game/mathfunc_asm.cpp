@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/mathfunc_asm at 0x005b9a30 (0x4f8 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -13,8 +15,8 @@ SAME_AS_BOOT(VecReflect3, VecReflect3);
 SAME_AS_BOOT(SinCos, SinCos);
 SAME_AS_BOOT(SetRotX, SetRotX);
 SAME_AS_BOOT(SetRotX___dupe2, SetRotX___dupe2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mathfunc_asm", func_005B9BF8);
-SAME_AS_BOOT(SetRotZ, SetRotX___dupe2);
+SHARED(func_005B9BF8, func_005B9BF8);
+SAME_AS_BOOT(SetRotZ, SetRotZ);
 SAME_AS_BOOT(QuatSlerp, QuatSlerp);
 SAME_AS_BOOT(QuatLerp, QuatLerp);
 SAME_AS_BOOT(FastPointInSphere, FastPointInSphere);

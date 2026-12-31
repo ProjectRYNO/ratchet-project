@@ -1,17 +1,19 @@
 // Level image mp, .text piece unknown/0043fb90 at 0x0043fb90 (0x2240 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", UpdateMoby_9456__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", func_00440348);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", func_00440608);
+SHARED(UpdateMoby_9456__FP12MobyInstance, UpdateMoby_9456__FP12MobyInstance);
+SHARED(func_00440348, func_00440348);
+SHARED(func_00440608, func_00440608);
 SAME_AS_BOOT(func_00440A18, SpawnMoby_9475);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", UpdateMoby_9475__FP12MobyInstance);
+SHARED(UpdateMoby_9475__FP12MobyInstance, UpdateMoby_9475__FP12MobyInstance);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", func_00440B38);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", func_00440C50);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0043fb90", func_00440CB8);

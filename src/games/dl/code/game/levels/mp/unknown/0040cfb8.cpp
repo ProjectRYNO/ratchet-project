@@ -1,23 +1,25 @@
 // Level image mp, .text piece unknown/0040cfb8 at 0x0040cfb8 (0x10448 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040CFB8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D070);
+SHARED(func_0040CFB8, func_0040CFB8);
+SHARED(func_0040D070, func_0040D070);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D2E0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D308);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D468);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D4C8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D510);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040D970);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040DA20);
+SHARED(func_0040D308, func_0040D308);
+SHARED(func_0040D468, func_0040D468);
+SHARED(func_0040D4C8, func_0040D4C8);
+SHARED(func_0040D510, func_0040D510);
+SHARED(func_0040D970, func_0040D970);
+SHARED(func_0040DA20, func_0040DA20);
 SAME_AS_BOOT(func_0040DAB0, InitForCheats);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040DAB8);
+SHARED(func_0040DAB8, func_0040DAB8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040DC50);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040DC70);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0040DCA0);
@@ -89,29 +91,29 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413000);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413148);
 SAME_AS_BOOT(func_00413528, func_00438C80);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413530);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413738);
+SHARED(func_00413738, func_00413738);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413758);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413780);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_004137A8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_004137D0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413818);
+SHARED(func_00413818, func_00413818);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413890);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_004138B8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413A28);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413B60);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413C20);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00413F80);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414178);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", UpdateMoby_6908__FP12MobyInstance);
+SHARED(func_004138B8, func_004138B8);
+SHARED(func_00413A28, func_00413A28);
+SHARED(func_00413B60, func_00413B60);
+SHARED(func_00413C20, func_00413C20);
+SHARED(func_00413F80, func_00413F80);
+SHARED(func_00414178, func_00414178);
+SHARED(UpdateMoby_6908__FP12MobyInstance, UpdateMoby_6908__FP12MobyInstance);
 SAME_AS_BOOT(func_00414660, M6908_SpawnMoby);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414740);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414910);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414988);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414C08);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00414CF8);
+SHARED(func_00414740, func_00414740);
+SHARED(func_00414910, func_00414910);
+SHARED(func_00414988, func_00414988);
+SHARED(func_00414C08, func_00414C08);
+SHARED(func_00414CF8, func_00414CF8);
 SAME_AS_BOOT(func_00415018, M6908_Icon_Update);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_004150F8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00415190);
+SHARED(func_004150F8, func_004150F8);
+SHARED(func_00415190, func_00415190);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00415280);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00415B78);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00415C00);
@@ -120,7 +122,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00416380);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00416798);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00416E38);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00417010);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00417078);
+SHARED(func_00417078, func_00417078);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00417338);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00417410);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_004174A8);
@@ -140,8 +142,8 @@ SAME_AS_BOOT(func_00418CE0, InitForCheats);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_00418CE8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041A048);
 SAME_AS_BOOT(func_0041A2B0, SpawnMoby_7257);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", UpdateMoby_7257__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041B270);
+SHARED(UpdateMoby_7257__FP12MobyInstance, UpdateMoby_7257__FP12MobyInstance);
+SHARED(func_0041B270, func_0041B270);
 SAME_AS_BOOT(func_0041B440, M7326_Init);
 SAME_AS_BOOT(func_0041B888, M7326_SetColorsByType);
 SAME_AS_BOOT(func_0041B9A8, M7326_SpawnSmoke);
@@ -150,12 +152,12 @@ SAME_AS_BOOT(func_0041BE60, M7326_CollisionRockEffect);
 SAME_AS_BOOT(func_0041C158, M7326_ConcreteEffectByPos);
 SAME_AS_BOOT(UpdateMoby_7326__FP12MobyInstance, UpdateMoby_7326);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041C7D0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041C7F0);
+SHARED(func_0041C7F0, func_0041C7F0);
 SAME_AS_BOOT(func_0041C958, func_00459750);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041C960);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041CA78);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041CB38);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0040cfb8", func_0041CEF0);
+SHARED(func_0041C960, func_0041C960);
+SHARED(func_0041CA78, func_0041CA78);
+SHARED(func_0041CB38, func_0041CB38);
+SHARED(func_0041CEF0, func_0041CEF0);
 SAME_AS_BOOT(func_0041D0F0, M9532_DamageSphere);
 SAME_AS_BOOT(func_0041D1D8, M8076_Init);
 SAME_AS_BOOT(func_0041D3E0, mode_creditsInit);

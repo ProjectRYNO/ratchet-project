@@ -1,0 +1,93 @@
+// Level image 11, .text piece game/draw at 0x004f1618 (0x77a0 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(SetupUVMatrix, SetupUVMatrix);
+SAME_AS_BOOT(ComposeCameraMatrix, ComposeCameraMatrix);
+SAME_AS_BOOT(UpdateFog, UpdateFog);
+SAME_AS_BOOT(ParseOcclGrid, ParseOcclGrid);
+SAME_AS_BOOT(GetOcclGridFromPair, GetOcclGridFromPair);
+SAME_AS_BOOT(BuildOcclVisibility, BuildOcclVisibility);
+SAME_AS_BOOT(UpdateOcclusion, UpdateOcclusion);
+SAME_AS_BOOT(CalcAdditionalScrnInfo, CalcAdditionalScrnInfo);
+SAME_AS_BOOT(InitViewContext, InitViewContext);
+SAME_AS_BOOT(UpdateViewContext, UpdateViewContext);
+SAME_AS_BOOT(func_004F2CD0, func_00448340);
+SAME_AS_BOOT(SetPalMode, SetPalMode);
+SAME_AS_BOOT(ResetDrawGlobals, ResetDrawGlobals);
+SAME_AS_BOOT(ResetGsRegisters, ResetGsRegisters);
+SAME_AS_BOOT(func_004F32F0, ResetGsRegistersPr);
+SHARED(func_004F3368, func_004C1B48);
+SAME_AS_BOOT(func_004F3400, mode_creditsInit);
+SHARED(func_004F3420, func_004C1C00);
+SHARED(func_004F3560, func_004C1D40);
+SHARED(func_004F3730, func_004C1F10);
+SHARED(func_004F3BC8, func_004C23A8);
+SHARED(func_004F41B8, func_004C2998);
+SHARED(func_004F41D0, func_004C29B0);
+SHARED(func_004F4210, func_004C29F0);
+SAME_AS_BOOT(GetFrustumDef, GetFrustumDef);
+SAME_AS_BOOT(GetScreenFrustumIndex, GetScreenFrustumIndex);
+SAME_AS_BOOT(GetScreenFrustumCoords, GetScreenFrustumCoords);
+SAME_AS_BOOT(GetScreenFrustumScales, GetScreenFrustumScales);
+SHARED(func_004F47B8, func_004C2F98);
+SHARED(func_004F4A60, func_004C3240);
+SHARED(func_004F52A0, func_004C3A80);
+SHARED(func_004F52C8, func_004C3AA8);
+SHARED(func_004F52F0, func_004C3AD0);
+SHARED(func_004F5380, func_004C3B60);
+SHARED(func_004F53A8, func_004C3B88);
+SHARED(func_004F5470, func_004C3C50);
+SHARED(func_004F54B0, func_004C3C90);
+SAME_AS_BOOT(SetupGifPaging, SetupGifPaging);
+SAME_AS_BOOT(DoGifPaging, DoGifPaging);
+SHARED(func_004F5868, func_004C4048);
+SAME_AS_BOOT(CalcWorldSpaceUV, CalcWorldSpaceUV);
+SAME_AS_BOOT(func_004F5A18, func_00448F90);
+SAME_AS_BOOT(GetEffectTex, GetEffectTex);
+SAME_AS_BOOT(LoadTexToGs, LoadTexToGs);
+SAME_AS_BOOT(LoadPalToGs, LoadPalToGs);
+SAME_AS_BOOT(ConstructEffectTex0, ConstructEffectTex0);
+SAME_AS_BOOT(CleanRegisteredDraws, CleanRegisteredDraws);
+SAME_AS_BOOT(RegisterDrawFunction, RegisterDrawFunction);
+SAME_AS_BOOT(ExecuteDrawFunctions, ExecuteDrawFunctions);
+SHARED(func_004F5F70, func_004C4750);
+SAME_AS_BOOT(FadeToBlack, FadeToBlack);
+SAME_AS_BOOT(DrawLogoAndStart, DrawLogoAndStart);
+SAME_AS_BOOT(DrawSubtitles, DrawSubtitles);
+SHARED(DrawLetterBox__Fv, DrawLetterBox__Fv);
+SHARED(DrawScreenEffect__Fv, DrawScreenEffect__Fv);
+SHARED(DrawScreenInsertEffect__FP18ScreenInsertEffect, DrawScreenInsertEffect__FP18ScreenInsertEffect);
+SAME_AS_BOOT(DrawScreenOverlay, DrawScreenOverlay);
+SAME_AS_BOOT(DrawRectOverlay, DrawRectOverlay);
+SAME_AS_BOOT(func_004F7188, func_0044A070);
+SAME_AS_BOOT(DrawSprite, DrawSprite);
+SAME_AS_BOOT(DrawSprite___dupe2, DrawSprite___dupe2);
+SAME_AS_BOOT(func_004F7520, func_0044A408);
+SAME_AS_BOOT(DrawSpriteFont, DrawSpriteFont);
+SAME_AS_BOOT(DrawSpriteFontGouraud, DrawSpriteFontGouraud);
+SAME_AS_BOOT(DrawSpriteFontWithShadow, DrawSpriteFontWithShadow);
+SHARED(func_004F7B68, func_004C6348);
+SHARED(func_004F7F68, func_004C6748);
+SAME_AS_BOOT(DrawScreenGQuad, DrawScreenGQuad);
+SAME_AS_BOOT(DrawScreenGQuad___dupe2, DrawScreenGQuad___dupe2);
+SAME_AS_BOOT(DrawTextShadow, DrawTextShadow);
+SHARED(func_004F8350, func_004C6B30);
+SHARED(func_004F8360, func_004C6B40);
+SAME_AS_BOOT(func_004F85D8, func_00459750);
+SAME_AS_BOOT(FastDrawStripInit, FastDrawStripInit);
+SHARED(func_004F8918, func_004C70F8);
+SHARED(func_004F8958, func_004C7138);
+SHARED(func_004F8968, func_004C7148);
+SHARED(func_004F8A08, func_004C71E8);
+SAME_AS_BOOT(func_004F8BF0, Transition_DrawSky);
+SHARED(func_004F8C50, func_004C7430);
+SHARED(func_004F8CA8, func_004C7488);
+SAME_AS_BOOT(Screen_FadeOut, Screen_FadeOut);

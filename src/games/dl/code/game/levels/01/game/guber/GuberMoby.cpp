@@ -1,0 +1,56 @@
+// Level image 01, .text piece game/guber/GuberMoby at 0x006b3e48 (0x24a0 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(CreateSpawned, CreateSpawned);
+SAME_AS_BOOT(SpawnInit, SpawnInit);
+SHARED(DestroyNetMoby__9GuberMobyP12MobyInstance, DestroyNetMoby__9GuberMobyP12MobyInstance);
+SAME_AS_BOOT(InitInstance___dupe4, InitInstance___dupe4);
+SAME_AS_BOOT(GetMasterHandler, GetMasterHandler);
+SHARED(Initialize__9GuberMoby, Initialize__9GuberMoby);
+SAME_AS_BOOT(func_006B4200, func_00438C80);
+SAME_AS_BOOT(Update___dupe108, Update___dupe108);
+SAME_AS_BOOT(GetBestMaster, GetBestMaster);
+SAME_AS_BOOT(HandleEvent___dupe3, HandleEvent___dupe3);
+SHARED(PlayerDropped__9GuberMobyii, PlayerDropped__9GuberMobyii);
+SAME_AS_BOOT(HandleClassEvent, HandleClassEvent);
+SAME_AS_BOOT(isNewMessage, isNewMessage);
+SAME_AS_BOOT(OnBecomeMasterEvent, OnBecomeMasterEvent);
+SAME_AS_BOOT(OnNoMasterEvent, OnNoMasterEvent);
+SAME_AS_BOOT(OnTransferMasterEvent, OnTransferMasterEvent);
+SAME_AS_BOOT(MakeNewMasterEvent, MakeNewMasterEvent);
+SAME_AS_BOOT(MakeNewTransferMasterEvent, MakeNewTransferMasterEvent);
+SAME_AS_BOOT(MakeNewNoMasterEvent, MakeNewNoMasterEvent);
+SHARED(func_006B4FC0, CreateEvent__9GuberMobyP12MobyInstanceiii);
+SAME_AS_BOOT(func_006B5020, func_0044D930);
+SHARED(func_006B5028, FindEvent__9GuberMobyP12MobyInstanceib);
+SAME_AS_BOOT(GetMoby___dupe3, GetMoby___dupe3);
+SAME_AS_BOOT(FriendlyToTeam___dupe3, FriendlyToTeam___dupe3);
+SAME_AS_BOOT(func_006B50A8, GetTeam___dupe4);
+SAME_AS_BOOT(func_006B50B0, InitForCheats);
+SAME_AS_BOOT(func_006B50B8, InitForCheats);
+SHARED(func_006B50C0, InitInstance__15GuberMobyMaster);
+SHARED(func_006B5120, Update__15GuberMobyMaster);
+SHARED(func_006B51C8, GB_InitShots__Fv);
+SHARED(func_006B5258, GB_RegisterShotType__FiPFP5tShotG4vec4P12MobyInstance_v);
+SHARED(func_006B5270, GB_GetNewShot__Fv);
+SHARED(func_006B52D0, GB_FreeShot__FP5tShot);
+SHARED(func_006B5358, GB_ShotTriggered__FP4HeroicP12MobyInstanceP4vec4b);
+SHARED(func_006B5450, GB_CreateNewShot__FUiUiibcUiiP4vec4T3);
+SHARED(func_006B57F8, func_0061DD28);
+SHARED(func_006B5808, GB_SpawnShotMoby__FR4vec4P5tShotP12MobyInstance);
+SHARED(func_006B5850, GB_UpdateShots__Fv);
+SHARED(func_006B59C8, SetBits__FPUciRiUc);
+SHARED(func_006B5AF8, GetBits__FPUcRiUc);
+SHARED(func_006B5C00, GetCompressedPadDataBlock__9PadStreamPUc);
+SHARED(func_006B5CB0, func_0061E1E0);
+SHARED(UpdatePadInputStream__9PadStreamP3PADPUciP9PadStream, UpdatePadInputStream__9PadStreamP3PADPUciP9PadStream);
+SHARED(func_006B5FD8, DecompressPadDataBlock__9PadStreamUcPUc);
+SHARED(func_006B62D8, func_00_006F78F0);

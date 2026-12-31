@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/move at 0x005153d0 (0x9d88 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -14,16 +16,16 @@ SAME_AS_BOOT(MB_Stand_2, MB_Stand_2);
 SAME_AS_BOOT(func_00516AC0, func_00480F90);
 SAME_AS_BOOT(MB_Action_2, MB_Action_2);
 SAME_AS_BOOT(MB_StopAction_2, MB_StopAction_2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/move", MB_Reaction_2__FP12MobyInstancei);
+SHARED(MB_Reaction_2__FP12MobyInstancei, MB_Reaction_2__FP12MobyInstancei);
 SAME_AS_BOOT(MB_StopReaction_2, MB_StopReaction_2);
 SAME_AS_BOOT(MB_ProcessDamage_2___dupe2, MB_ProcessDamage_2___dupe2);
 SAME_AS_BOOT(MB_ProcessDamage_2, MB_ProcessDamage_2);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/move", func_005184F8);
+SHARED(func_005184F8, func_005184F8);
 SAME_AS_BOOT(MB_UpdateReaction_2, MB_UpdateReaction_2);
 SAME_AS_BOOT(func_005196E0, func_00448340);
 SAME_AS_BOOT(func_005196F0, MB_GetMoveAction);
-SAME_AS_BOOT(MB_GetMoveReaction, MB_GetMoveAction);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/move", func_00519740);
+SAME_AS_BOOT(MB_GetMoveReaction, MB_GetMoveReaction);
+SHARED(func_00519740, func_00519740);
 SAME_AS_BOOT(MVE_GetBoundArea, MVE_GetBoundArea);
 SAME_AS_BOOT(MVE_DrawImpactEffect, MVE_DrawImpactEffect);
 SAME_AS_BOOT(func_00519D08, func_00483648);

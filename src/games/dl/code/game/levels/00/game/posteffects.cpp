@@ -1,0 +1,90 @@
+// Level image 00, .text piece game/posteffects at 0x00688660 (0xa620 bytes).
+// Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
+// "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
+#include "common.h"
+#include "game_section.h"
+#include "level_source.h"
+
+SAME_AS_BOOT(PostEffects_LocalAlloc, PostEffects_LocalAlloc);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddStrips, PostEffects_RegisterEngine_AddStrips);
+SAME_AS_BOOT(PostEffects_AddStrips, PostEffects_AddStrips);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddStrips___dupe2, PostEffects_RegisterEngine_AddStrips___dupe2);
+SHARED(func_00688B08, func_005AC200);
+SHARED(func_00688FE8, func_005AC6E0);
+SAME_AS_BOOT(func_006891B0, func_0047EBB0);
+SAME_AS_BOOT(PostEffects_RegisterEngine_Clear, PostEffects_RegisterEngine_Clear);
+SAME_AS_BOOT(func_00689340, func_0048D028);
+SAME_AS_BOOT(PostEffects_AddFilterCopy, PostEffects_AddFilterCopy);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddFilterCopy, PostEffects_RegisterEngine_AddFilterCopy);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddFilterCopy___dupe2, PostEffects_RegisterEngine_AddFilterCopy___dupe2);
+SAME_AS_BOOT(PostEffects_Blur, PostEffects_Blur);
+SAME_AS_BOOT(PostEffects_RegisterEngine_Blur, PostEffects_RegisterEngine_Blur);
+SAME_AS_BOOT(PostEffects_BlurOnce, PostEffects_BlurOnce);
+SAME_AS_BOOT(func_0068A2A0, func_00438C80);
+SAME_AS_BOOT(PostEffects_Blur256, PostEffects_Blur256);
+SAME_AS_BOOT(func_0068A2D0, func_004576C0);
+SAME_AS_BOOT(PostEffects_BlurOnce256, PostEffects_Blur256);
+SAME_AS_BOOT(PostEffects_RegisterEngine_Blur256, PostEffects_RegisterEngine_Blur256);
+SAME_AS_BOOT(PostEffects_RegisterEngine_Blur128, PostEffects_RegisterEngine_Blur128);
+SAME_AS_BOOT(PostEffects_RegisterEngine_Blur64, PostEffects_RegisterEngine_Blur64);
+SAME_AS_BOOT(func_0068A398, func_00438C80);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddBloomAccum, PostEffects_RegisterEngine_AddBloomAccum);
+SAME_AS_BOOT(func_0068A700, func_00438C80);
+SHARED(func_0068A708, func_005ADE00);
+SHARED(func_0068A9B8, func_005AE0B0);
+SAME_AS_BOOT(func_0068AC50, func_0044A408);
+SHARED(func_0068AC58, func_005AE350);
+SHARED(func_0068AF08, func_005AE600);
+SHARED(func_0068B628, func_005AED20);
+SHARED(func_0068B9B0, func_005AF0A8);
+SHARED(func_0068BD20, func_005AF418);
+SHARED(func_0068BEE0, func_005AF5D8);
+SAME_AS_BOOT(func_0068C278, PostEffects_SandStorm_Init_AlphaMappingPalette);
+SAME_AS_BOOT(func_0068C370, PostEffects_DofCreateA_new);
+SAME_AS_BOOT(func_0068C640, PostEffects_SandStorm_Init_CreateB);
+SHARED(func_0068C840, func_005AFF38);
+SAME_AS_BOOT(PostEffects_SandStorm_Init_Apply, PostEffects_SandStorm_Init_Apply);
+SAME_AS_BOOT(PostEffects_SandStorm_Init_Globals__Fv, PostEffects_SandStorm_Init_Globals);
+SHARED(PostEffects_SandStorm_UpdateCameraMoveNRot__FG4vec4R4mtx3, PostEffects_SandStorm_UpdateCameraMoveNRot__FG4vec4R4mtx3);
+SHARED(PostEffects_SandStorm_UpdateWind__Fv, PostEffects_SandStorm_UpdateWind__Fv);
+SHARED(PostEffects_SandStorm_UpdateTextureScroll__Fv, PostEffects_SandStorm_UpdateTextureScroll__Fv);
+SHARED(PostEffects_SandStorm_Init_Apply2__Fv, PostEffects_SandStorm_Init_Apply2__Fv);
+SAME_AS_BOOT(PostEffects_SandStorm_Init, PostEffects_SandStorm_Init);
+SHARED(PostEffects_SandStorm_CalcViewFrustumPlanes__Fv, PostEffects_SandStorm_CalcViewFrustumPlanes__Fv);
+SHARED(PostEffects_SandStorm_PunchOutZForDoorways__Fv, PostEffects_SandStorm_PunchOutZForDoorways__Fv);
+SHARED(PostEffects_SandStorm_Create__Fv, PostEffects_SandStorm_Create__Fv);
+SAME_AS_BOOT(PE_GetEnvironmentType, PE_GetEnvironmentType);
+SAME_AS_BOOT(PE_UpdateEnvEffectsForCameraWarp, PE_UpdateEnvEffectsForCameraWarp);
+SAME_AS_BOOT(PostEffects_Init, mode_creditsInit);
+SAME_AS_BOOT(PostEffects_AddPutToScreen_imm, PostEffects_AddPutToScreen_imm);
+SAME_AS_BOOT(PostEffects_CreateFrameBufferAlphaFromDepth_imm, PostEffects_CreateFrameBufferAlphaFromDepth_imm);
+SAME_AS_BOOT(PostEffects_LoadPalToGs_imm, PostEffects_LoadPalToGs_imm);
+SAME_AS_BOOT(PostEffects_SetDofRamp, PostEffects_SetDofRamp);
+SAME_AS_BOOT(PostEffects_AddRemapAlpha, PostEffects_AddRemapAlpha);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddRemapAlpha, PostEffects_RegisterEngine_AddRemapAlpha);
+SAME_AS_BOOT(PostEffects_AddRemapAlpha_imm, PostEffects_AddRemapAlpha_imm);
+SAME_AS_BOOT(func_00690A68, func_0043D930);
+SAME_AS_BOOT(PostEffects_RegisterEngine_AddMulByAlpha, PostEffects_RegisterEngine_AddMulByAlpha);
+SAME_AS_BOOT(PostEffects_Init_new, PostEffects_Init_new);
+SAME_AS_BOOT(PostEffects_FrameInit_new, PostEffects_FrameInit_new);
+SAME_AS_BOOT(PostEffects_CommonInit_new, PostEffects_CommonInit_new);
+SAME_AS_BOOT(PostEffects_BloomInit_new, PostEffects_BloomInit_new);
+SAME_AS_BOOT(PostEffects_RegisterEngine_BloomInitCreateA_new, PostEffects_RegisterEngine_BloomInitCreateA_new);
+SAME_AS_BOOT(PostEffects_BloomCreateB_new, PostEffects_BloomCreateB_new);
+INCLUDE_ASM("build/levels/00/asm/nonmatchings/game/posteffects", PostEffects_RegisterEngine_BloomInitCreateC_new);
+INCLUDE_ASM("build/levels/00/asm/nonmatchings/game/posteffects", func_0069187C);
+SAME_AS_BOOT(PostEffects_RegisterEngine_BloomInitApply_new, PostEffects_RegisterEngine_BloomInitApply_new);
+SAME_AS_BOOT(PostEffects_BloomCreate_new, PostEffects_BloomCreate_new);
+SAME_AS_BOOT(PostEffects_BloomApply_new, PostEffects_BloomApply_new);
+SAME_AS_BOOT(PostEffects_DofInit_new, PostEffects_DofInit_new);
+SAME_AS_BOOT(PostEffects_DofCreateA_new, PostEffects_DofCreateA_new);
+SAME_AS_BOOT(PostEffects_DofInitCreateB_new, PostEffects_DofInitCreateB_new);
+SAME_AS_BOOT(PostEffects_DofCreate_new, PostEffects_DofCreate_new);
+SAME_AS_BOOT(PostEffects_FbCopyInit, PostEffects_FbCopyInit);
+SAME_AS_BOOT(PostEffects_GetFbTex, PostEffects_GetFbTex);
+SAME_AS_BOOT(PostEffects_RegisterEngineInit, PostEffects_RegisterEngineInit);
+SAME_AS_BOOT(PostEffects_RegisterEngineCleanup, PostEffects_RegisterEngineCleanup);

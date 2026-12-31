@@ -1,8 +1,10 @@
 // Level image mp, .text piece game/vuchain at 0x0059b320 (0x10a8 bytes).
 // Written by tools/level_sources.py init; edit freely. See DOCS/levels/README.md,
 // "Level sources". SAME_AS_BOOT(name, boot_name) marks a function that is the boot
-// function boot_name byte for byte: decompile it in boot's source. The build links
-// boot's compiled function, or the split's assembly. INCLUDE_ASM lines are this image's own.
+// function boot_name byte for byte: decompile it in boot's source. SHARED(name,
+// shared_name) marks one that other level images have too: decompile it once, in
+// code/game/levels/shared/. The build links the compiled function, or the split's
+// assembly. INCLUDE_ASM lines are this image's own.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -27,11 +29,11 @@ SAME_AS_BOOT(VU1_gsRegsEffects, AA_BlurPass);
 SAME_AS_BOOT(func_0059BB78, func_0047F540);
 SAME_AS_BOOT(VU1_resetDrawContexts, VU1_resetDrawContexts);
 SAME_AS_BOOT(StashGSMem, StashGSMem);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/vuchain", RestoreGSMem__FPvii);
+SHARED(RestoreGSMem__FPvii, RestoreGSMem__FPvii);
 SAME_AS_BOOT(UploadGSMemLinear, UploadGSMemLinear);
 SAME_AS_BOOT(DMAC_VIF1_Enable, DMAC_VIF1_Enable);
 SAME_AS_BOOT(DMAC_VIF1_Disable, DMAC_VIF1_Disable);
 SAME_AS_BOOT(DMAC_VIF1_Handler, DMAC_VIF1_Handler);
 SAME_AS_BOOT(DMAC_BEIS_Handler, DMAC_BEIS_Handler);
 SAME_AS_BOOT(Vif1ChainCmd, Vif1ChainCmd);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/vuchain", func_0059C308);
+SHARED(func_0059C308, func_0059C308);
