@@ -357,7 +357,70 @@ GAME_SECTION(M3303_AddMyBoltExp) void M3303_AddMyBoltExp(moby *pMoby, vec4 &pos,
 }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_UpdateMyBoltExp);
+extern "C" float FastCos(float);
+extern "C" float FastSin(float);
+
+static inline s128 boltControlPoint(s128 point, float x, float y, float z)
+{
+	s128 v = wordsJoinXyZw(floatsJoinXy(x, y), floatsJoinZ0(z));
+	VU0_OP("vmove.xyz %0,%1" : "+j"(point) : "j"(v));
+	return point;
+}
+
+static inline s128 boltInterpolate(s128 start, s128 end, s128 t)
+{
+	int acc;
+	VU0_OP("vaddax.xyz ACC,%1,vf0x" : "=l"(acc) : "j"(start));
+	VU0_OP("vmsubax.xyz ACC,%2,%3x" : "=l"(acc) : "0"(acc), "j"(start), "j"(t));
+	VU0_OP("vmaddx.xyz %0,%2,%3x" : "+j"(start) : "l"(acc), "j"(end), "j"(t));
+	return start;
+}
+
+extern "C" GAME_SECTION(M3303_UpdateMyBoltExp) void M3303_UpdateMyBoltExp(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	boltExp3303_t *arcs = M3303_BoltExp;
+	for (int i = 0; i < 12; ++i) {
+		boltExp3303_t *b = &arcs[i];
+		if (b->pParent != pMoby)
+			continue;
+		s128 prev = b->p1.v;
+		b->p1 = pVar->pHero->cg;
+		s128 span = vecSub3Free(b->targPos.v, prev);
+		b->targPos.v = vecAdd3Free(b->p1.v, span);
+		if (b->interpTimer) {
+			b->cycle_x = FastAddRots(b->cycle_x, b->rate_x * 100.0f);
+			b->cycle_y = FastAddRots(b->cycle_y, b->rate_y * 100.0f);
+			b->cycle_z = FastAddRots(b->cycle_z, b->rate_z * 100.0f);
+			b->cycle_x2 = FastAddRots(b->cycle_x2, b->rate_x2 * 100.0f);
+			b->cycle_y2 = FastAddRots(b->cycle_y2, b->rate_y2 * 100.0f);
+			b->cycle_z2 = FastAddRots(b->cycle_z2, b->rate_z2 * 100.0f);
+		} else {
+			b->cycle_x = FastAddRots(b->cycle_x, b->rate_x * 50.0f);
+			b->cycle_y = FastAddRots(b->cycle_y, b->rate_y * 50.0f);
+			b->cycle_z = FastAddRots(b->cycle_z, b->rate_z * 50.0f);
+			b->cycle_x2 = FastAddRots(b->cycle_x2, b->rate_x2 * 50.0f);
+			b->cycle_y2 = FastAddRots(b->cycle_y2, b->rate_y2 * 50.0f);
+			b->cycle_z2 = FastAddRots(b->cycle_z2, b->rate_z2 * 50.0f);
+		}
+		float x = FastCos(b->cycle_x) * b->wl_x;
+		float y = FastSin(b->cycle_y) * b->wl_y;
+		float z = -FastSin(b->cycle_z) * b->wl_z;
+		b->c1.v = boltControlPoint(b->c1.v, x, y, z);
+		x = FastCos(b->cycle_x2) * b->wl_x2;
+		y = FastSin(b->cycle_y2) * b->wl_y2;
+		z = -FastSin(b->cycle_z2) * b->wl_z2;
+		b->c2.v = boltControlPoint(b->c2.v, x, y, z);
+		float a = 1.0f - (float)b->interpTimer / (float)b->maxInterpTimer;
+		b->p2.v = boltInterpolate(b->p1.v, b->targPos.v, wordsFromFloat(a));
+		if (FastDecTimer(b->interpTimer)) {
+			if (!b->struck)
+				b->struck = 1;
+			if (FastDecTimer(b->timer))
+				b->pParent = 0;
+		}
+	}
+}
 
 extern "C" {
 void M3303_DrawBoltExp(moby *, boltExp3303_t *);

@@ -311,4 +311,22 @@ static inline s128 wordsZeroPair()
 	MMI_OP("li %1," #hiBits "\n\tli %2," #loBits "\n\tpextlw %0,%1,%2" \
 		: "=r"(pair), "=&r"(hi), "=&r"(lo))
 
+/* Like floatsJoinXy, with the x input first for the offset calculation. */
+static inline u64 floatsJoinXFirst(float x, float y)
+{
+	u64 xy;
+	int xi, yi;
+	MMI_OP("pextlw %2,%4,%3" : "=r"(xi), "=r"(yi), "=r"(xy) : "r"(x), "r"(y));
+	return xy;
+}
+
+/* Pack (0.1f, 0.0f) into the upper half of the offset vector. */
+static inline u64 wordsTenthZ()
+{
+	u64 zw;
+	int z;
+	MMI_OP("li %1, 0x3dcccccd\n\tpextlw %0,$0,%1" : "=r"(zw), "=r"(z));
+	return zw;
+}
+
 #endif /* GAME_VU0_H */

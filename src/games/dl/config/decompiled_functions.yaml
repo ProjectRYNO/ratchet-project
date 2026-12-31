@@ -1728,6 +1728,9 @@ functions:
   M9747_SpawnRocket: 0x004315b0
   M8263_Stage2_B_FX: 0x004249c8
   M8263_DrawParticles: 0x004252c0
+  M8263_Stage2_A_FX: 0x00424790
+  M3303_UpdateMyBoltExp: 0x00428fa8
+  M3709_LayEgg: 0x0042f520
   M8076_DamageSphere: 0x004326e0
   SpawnMoby_9923: 0x004321d8
   SpawnMoby6249: 0x00436ad8

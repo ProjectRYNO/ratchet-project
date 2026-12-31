@@ -115,7 +115,43 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_SpawnFeatherEffect);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_LayEgg);
+void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
+float MB_randRange2(float min, float max) __asm__("MB_randRange2");
+moby *SpawnMoby_7257(vec4 &pos, vec4 &vel, int i, int upgrade, int bRocketRPG) __asm__("SpawnMoby_7257");
+
+static inline void eggX(vec4 &vel, float value)
+{
+	s128 x = wordsFromFloat(value);
+	VU0_OP("vaddx.x %0, vf0, %1x" : "+j"(vel.v) : "j"(x));
+}
+
+static inline void eggY(vec4 &vel, float value)
+{
+	vel.v = vecSetYFree(vel.v, wordsFromFloat(value));
+}
+
+static inline void eggZ(vec4 &vel, float value)
+{
+	vel.v = vecSetZFree(vel.v, wordsFromFloat(value));
+}
+
+extern "C" GAME_SECTION(M3709_LayEgg)
+void M3709_LayEgg(moby *pMoby)
+{
+	vec4 pos, vel;
+	WPN_GetUp(pMoby->pos, pos, 0);
+	pos.v = vecScale3Free(pos.v, wordsConstX(0x3f400000));
+	pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
+
+	/* The first VU instruction updates the stack vector in place. Only xyz are
+	 * assigned before the spawn. Retail leaves the previous W bits intact. */
+	eggX(vel, MB_randRange2(0.02f, 0.1f));
+	eggY(vel, MB_randRange2(0.02f, 0.1f));
+	eggZ(vel, MB_randRange2(0.02f, 0.1f));
+	moby *egg = SpawnMoby_7257(pos, vel, 0, 0, 0);
+	if (egg)
+		egg->pParent = pMoby->pParent;
+}
 
 moby *SpawnMoby_5025(vec4 pos, float exploScale, int bCameraShake, int numMoonRock, int numSliver, int numMoltenRock,
 	int numCloud, short numLines, short numPlumes, int bDistort, int bShell, int bScreenFlash1, int bScreenFlash2,

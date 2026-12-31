@@ -511,6 +511,7 @@ $(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/g
 $(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/game/update/moby9532.o $(OBJ_DIR)/game/update/moby4265.o $(OBJ_DIR)/game/update/moby6249.o: code/game/update/collDamIn.h
 $(OBJ_DIR)/game/update/moby4249.o $(OBJ_DIR)/game/update/moby8244.o $(OBJ_DIR)/game/update/moby9456.o: code/game/update/stickVars.h
 $(OBJ_DIR)/game/update/moby4231.o $(OBJ_DIR)/game/update/moby4234.o $(OBJ_DIR)/game/update/moby4261.o $(OBJ_DIR)/game/update/moby8454.o: code/game/update/shotVector.h
+$(OBJ_DIR)/game/update/moby8263.o $(OBJ_DIR)/game/update/moby6298.o $(OBJ_DIR)/game/update/moby7257.o: code/game/update/fxuEuler.h
 $(OBJ_DIR)/game/update/moby4265.o $(OBJ_DIR)/game/update/moby8263.o: code/game/update/vectorRadius.h
 $(GAME_SN_OBJS): code/include/game_vu0.h code/game/mathfunc_inline.h
 $(GAME_SN_C_OBJS): code/include/game_vu0.h code/game/vector.h code/game/mobyutil.h code/game/draw.h

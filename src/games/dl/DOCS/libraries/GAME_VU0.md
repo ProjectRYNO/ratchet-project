@@ -248,6 +248,9 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M9747_SpawnRocket | update/moby9747 | VU0 | Normalize the rocket launch direction. |
 | M8263_Stage2_B_FX | update/moby8263 | VU0 | Set up particle positions and velocities. |
 | M8263_DrawParticles | update/moby8263 | VU0 | Transform effect particles for drawing. |
+| M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
+| M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |
+| M3709_LayEgg | update/moby3709 | VU0/MMI | Offset the spawn along the up vector and update velocity xyz in place. |
 | Sticky_SetClosestPrim | update/moby8244Closest | VU0/MMI | Compare squared distances to point volumes and segment midpoints. |
 | Sticky_UpdatePos_NearestPrim | update/moby8244 | VU0/MMI | Approach the chosen point or midpoint and reject jumps over ten units. |
 | M3303_DrawSparkles | update/moby3303 | VU0 | Translate each owned particle by the hero position before drawing both layers. |

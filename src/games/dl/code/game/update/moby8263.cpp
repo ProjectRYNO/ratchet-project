@@ -6,6 +6,7 @@
 #include "guber/RemoteHero.h"
 #include "game_section.h"
 #include "update/vectorRadius.h"
+#include "update/fxuEuler.h"
 #include "../mathfunc_inline.h"
 #include "../guber/Hero.h"
 #include "../mobyutil.h"
@@ -260,7 +261,45 @@ GAME_SECTION(M8263_Stage2_A_RegFX) void M8263_Stage2_A_RegFX(moby *pMoby)
 	M8263_DrawScreenFlash(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8263", M8263_Stage2_A_FX);
+float MB_randRange2(float, float);
+int MB_randRangeInt(int, int);
+float FastArcTan(float, float);
+extern vec4 sprayCamera[] __asm__("Camera");
+PartInstance *SpawnPart_097(vec4 &, vec4 &, int, int, int, int, int, float, float, float, int);
+
+GAME_SECTION(M8263_Stage2_A_FX) void M8263_Stage2_A_FX(moby *pMoby)
+{
+	update8263_t *pVar = (update8263_t *)pMoby->pVar;
+	float sc[2];
+	vec4 fragVel, pos;
+
+	RegisterDrawFunction(pRegistered_MobyDraws, M8263_Stage2_A_RegFX, pMoby);
+	for (int i = 49; i >= 0; --i) {
+		float x = MB_randRange2(0.0f, 0.15f);
+		float y = MB_randRange2(0.0f, 0.15f);
+		u64 xy = floatsJoinXFirst(x, y);
+		u64 zw = wordsTenthZ();
+		pos.v = vecAdd3Free(pVar->impactPos.v, WORDS_JOIN_XY_ZW(xy, zw));
+		s128 cam = sprayCamera[0].v;
+		s128 hero = pVar->pUser->pos.v;
+		float angToCam = FastArcTan(vecLowFloat(hero) - vecLowFloat(cam),
+			vecYFloat(hero) - vecYFloat(cam));
+		float ang = FastAddRots(angToCam, MB_randRange2(0.0f, -6.2831855f));
+		s128 pair = fxuSinCos(ang);
+		sc[0] = vecLowFloat(pair);
+		sc[1] = vecLowFloat(wordsYzxFree(pair));
+		s128 velXY = floatsJoinXy(sc[1] * (1.0f / 6.0f), sc[0] * (1.0f / 6.0f));
+		s128 vel = wordsJoinLowFree(wordsZeroPair(), velXY);
+		s128 dst = vecLoadFree(fragVel.v);
+		VU0_OP("vmove.xyz %0,%1" : "+j"(dst) : "j"(vel));
+		fragVel.v = dst;
+		int life = MB_randRangeInt(20, 40);
+		int spin = MB_randRangeInt(-2, -4);
+		PartInstance *pPart = SpawnPart_097(pos, fragVel, life, 0x606060, spin, 64, 0, 126000.0078125f, 231000.0f, 0.0f, 0);
+		if (pPart)
+			pPart->tex = PartClassTexs[23][0];
+	}
+}
 
 extern GAMECAMERA GameCamera[4];
 extern vec4 ZeroVec;
