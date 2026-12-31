@@ -28,8 +28,12 @@ For Deadlocked, look the function up in
 for the logic and the inline-asm idioms, then translate them to our names, types and
 headers. Rows in `OPENRAC_FUNCTION_MAP_REJECTED.tsv` are not proven to be the same
 function. See `src/games/dl/DOCS/symbols/OPENRAC.md` (DECISIONS.md D30). Integrate under
-D29: 100% for a simple function, at least 98% for a harder one, with the same logic and
-slot either way.
+D29: 100% for a short or easy function, at least 98% for a troublesome one (harder,
+bigger, or taking a long time), with the same logic and slot either way. A function left
+at 98% or more but not 100% gets a comment directly above it, so it can be taken to
+100% later:
+`/* Not byte-exact yet: N instruction words differ from retail (cause, if known). */`
+Remove the comment when the function becomes exact.
 
 Read decompiled output together with instructions. Check delay slots, signed and
 unsigned loads/comparisons, narrowing, 64-bit arguments/results, register-passed
@@ -126,7 +130,8 @@ Debris works as in boot (DECISIONS.md D21). A `func_` entry that nothing
 references and that has no `jr`, `j` or branch is replaced by
 `JUNK_ASM(func_XXXXXXXX, "...")` with its retail instructions, in place of its
 INCLUDE_ASM line. The wrappers keep such entries as INCLUDE_ASM until someone
-reaches them. The 98% rule applies as in boot. A `SAME_AS_BOOT(name, boot_name);` line is boot
+reaches them. The 98% rule applies as in boot, including the "Not byte-exact yet"
+comment above a function that is not exact. A `SAME_AS_BOOT(name, boot_name);` line is boot
 code: recover `boot_name` in its boot source file under `code/game/` instead, and
 leave the line as it is. The level link uses boot's compiled function, under the
 same 98% rule, and the split's assembly when it cannot. A level image

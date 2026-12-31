@@ -103,8 +103,20 @@ and do not call them byte-exact. This does not permit guessed behavior or layout
 In Deadlocked game code, a function counts as finished when it keeps retail's logic
 flow and fits its original slot, and its match is at least 98% for a harder or bigger
 function, or 100% for a simple one (decided 2026-12-25, user; DECISIONS.md D29 defines
-the percentage and "simple"). Keep the "Not byte-exact yet" marker on any function that
-is not exact, and keep reporting it as nonmatching in strict comparisons.
+the percentage and "simple"). Every agent works this way (restated 2026-12-31, user):
+
+- A short or easy function: get it to 100%.
+- A troublesome function, one that takes a long time because it is harder, bigger or
+  otherwise difficult: work it to at least 98%.
+- A function at 98% or more but not 100%: leave a comment directly above it saying so,
+  so it can be found and taken to 100% later. Use the existing marker, with the cause
+  when you know it:
+  `/* Not byte-exact yet: 3 instruction words differ from retail (register allocation/scheduling only). */`
+  This applies in boot, level and shared sources. Remove the marker when the function
+  becomes exact.
+
+Keep reporting a non-exact function as nonmatching in strict comparisons. The
+verification tools and the 98% bar itself are unchanged.
 
 ## Reliable completion
 
