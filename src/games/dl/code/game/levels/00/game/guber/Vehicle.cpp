@@ -54,9 +54,9 @@ SAME_AS_BOOT(GB_VehicleShouldBeTargetedByTeam, GB_VehicleShouldBeTargetedByTeam)
 SAME_AS_BOOT(GB_GetCOOPRespawnHoverBike, GB_GetCOOPRespawnHoverBike);
 SHARED(GB_VehicleAttachFlag__FP11VehicleBaseP12MobyInstance, GB_VehicleAttachFlag__FP11VehicleBaseP12MobyInstance);
 SAME_AS_BOOT(GB_VehicleHasPlayerLockedIn, GB_VehicleHasPlayerLockedIn);
-SAME_AS_BOOT(FriendlyToTeam___dupe2, FriendlyToTeam___dupe3);
-SAME_AS_BOOT(func_006F5598, GetMoby___dupe3);
-SAME_AS_BOOT(func_006F55A0, GetMoby___dupe3);
+SAME_AS_BOOT(FriendlyToTeam___dupe2, FriendlyToTeam___dupe2);
+SAME_AS_BOOT(func_006F5598, GetTeam___dupe3);
+SAME_AS_BOOT(func_006F55A0, GetMoby___dupe2);
 SAME_AS_BOOT(func_006F55A8, mode_creditsInit);
 SAME_AS_BOOT(func_006F55C8, mode_creditsInit);
 SHARED(func_006F55E8, InitInstance__4Team);

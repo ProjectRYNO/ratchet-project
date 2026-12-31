@@ -38,7 +38,7 @@ SHARED(func_003AE818, func_003AE818);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003a9538", func_003AEAE8);
 SHARED(func_003AEAF8, func_003AEAF8);
 SHARED(func_003AEB88, func_003AEB88);
-SAME_AS_BOOT(func_003AEBC0, GetCanvasId);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003a9538", func_003AEBC0);
 SAME_AS_BOOT(UpdateMoby_3137__FP12MobyInstance, UpdateMoby_3137);
 SAME_AS_BOOT(func_003AF098, M3137_SpawnDeathSmoke);
 SAME_AS_BOOT(func_003AF670, M3137_SpawnDeathSoot);

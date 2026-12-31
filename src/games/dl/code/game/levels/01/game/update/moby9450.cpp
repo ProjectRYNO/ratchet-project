@@ -20,4 +20,4 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9450", func_0046B5
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9450", func_0046B6C8);
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9450", func_0046B7D8);
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9450", func_0046C198);
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9450", UpdateMoby_9454__FP12MobyInstance);
+SHARED(UpdateMoby_9454__FP12MobyInstance, UpdateMoby_9454__FP12MobyInstance);

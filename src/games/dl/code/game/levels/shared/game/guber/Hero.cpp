@@ -4,8 +4,8 @@
 // boot); their level sources list it as SHARED(name, shared_name). Decompile it here,
 // once: every image links the compiled function. INCLUDE_ASM points at the split of the
 // first image that has it (mp, then 00, 01, ...); a trailing comment names the .s file
-// when the shared name was qualified. Write C with GAME_SECTION(shared_name), that exact
-// name, and check it with that image's level-check, then every image that lists it.
+// when the shared name was qualified. Write C with GAME_SECTION and the shared name, exact
+// to the letter, and check it with that image's level-check, then every image that lists it.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -68,6 +68,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", PostCollision__4
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", CollBottomBumpMotion__4Hero);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", func_005EE558);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", func_005EE888);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", CheckStateTypeHistory__4Hero14HERO_TYPE_ENUMi);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", IsGadgetButtonDown__4Heroi);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", UpdateBackpackAnim__4Hero);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Hero", UpdateAnim__4Hero);

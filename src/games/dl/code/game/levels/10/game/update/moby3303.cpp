@@ -10,10 +10,10 @@
 #include "level_source.h"
 
 SAME_AS_BOOT(UpdateMoby_3303, UpdateMoby_3303);
-INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", func_003F7B40);
+SHARED(func_003F7B40, func_01_003E0AB0);
 SAME_AS_BOOT(M3303_InitDust, M3303_InitDust);
 SAME_AS_BOOT(M3303_DrawDust, M3303_DrawDust);
-INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", M3303_EffectValidForHP__Fv);
+SHARED(M3303_EffectValidForHP__Fv, M3303_EffectValidForHP__Fv_01);
 SAME_AS_BOOT(M3303_AddSparkleEmitter, M3303_AddSparkleEmitter);
 SAME_AS_BOOT(M3303_UpdateSparkleEmitters, M3303_UpdateSparkleEmitters);
 SAME_AS_BOOT(M3303_AddSparkle, M3303_AddSparkle);
@@ -26,8 +26,8 @@ SAME_AS_BOOT(M3303_DrawMyBoltExp, M3303_DrawMyBoltExp);
 SAME_AS_BOOT(M3303_DrawBoltExp, M3303_DrawBoltExp);
 SAME_AS_BOOT(M3303_CapBolt, M3303_CapBolt);
 SAME_AS_BOOT(M3303_DrawBolt, M3303_DrawBolt);
-INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", func_003F9608);
+SHARED(func_003F9608, func_01_003E2578);
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", func_003F9668);
-INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", func_003F9958);
+SHARED(func_003F9958, func_01_003E28C8);
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby3303", func_003F99B8);
 SAME_AS_BOOT(UpdateMoby_3709__FP12MobyInstance, FUN_0042bd60);

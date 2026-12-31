@@ -18,7 +18,7 @@ SHARED(func_004065B8, func_004065B8);
 SAME_AS_BOOT(func_004066A8, InitForCheats);
 SHARED(func_004066B0, func_004066B0);
 SHARED(func_00406800, func_00406800);
-SAME_AS_BOOT(func_00407840, func_0054C248);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby6249", func_00407840);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby6249", func_00407848);
 SHARED(func_00407B58, func_00407B58);
 SHARED(func_00407E20, func_00407E20);

@@ -84,7 +84,7 @@ SHARED(func_00520068, func_01_0056D620);
 SHARED(func_005200E0, func_01_0056D698);
 SHARED(func_00520110, func_01_0056D6C8);
 SHARED(func_00520140, func_01_0056D6F8);
-SAME_AS_BOOT(func_00520188, GetMoby___dupe3);
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/globals", func_00520188);
 SHARED(func_00520190, func_01_0056D748);
 SHARED(func_00520220, func_01_0056D7D8);
 SHARED(func_00520298, func_01_0056D850);

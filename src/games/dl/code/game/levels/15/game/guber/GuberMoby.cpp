@@ -33,7 +33,7 @@ SAME_AS_BOOT(func_00683190, func_0044D930);
 SHARED(func_00683198, FindEvent__9GuberMobyP12MobyInstanceib);
 SAME_AS_BOOT(GetMoby___dupe3, GetMoby___dupe3);
 SAME_AS_BOOT(FriendlyToTeam___dupe3, FriendlyToTeam___dupe3);
-SAME_AS_BOOT(func_00683218, GetMoby___dupe3);
+SAME_AS_BOOT(func_00683218, GetTeam___dupe4);
 SAME_AS_BOOT(func_00683220, InitForCheats);
 SAME_AS_BOOT(func_00683228, InitForCheats);
 SHARED(func_00683230, InitInstance__15GuberMobyMaster);

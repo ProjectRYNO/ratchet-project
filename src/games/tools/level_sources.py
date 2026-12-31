@@ -127,7 +127,7 @@ def write_asm(image, build, overlay, assembler):
 		folder = Path(asm_folder(image, build, piece))
 		folder.mkdir(parents=True, exist_ok=True)
 		funcs = functions(f"{build}/asm/{piece}.s")
-		same = twins(retail.raw, bodies, funcs, retail.text_addr)
+		same = twins(retail.raw, bodies, funcs, retail.text_addr, boot)
 		same_lines += [f"{piece} {name} {same[name]}\n" for name, _, _ in funcs if name in same]
 		text = (SOURCES / image / f"{piece}.cpp").read_text()
 		marked = dict(MARK.findall(text))
@@ -246,31 +246,166 @@ def unchanged(image, assets):
 	return same, boot, img
 
 
+# An operand that can hold an address: a symbol (%hi, %lo, %gp_rel), an offset from $gp, or
+# the halves splat writes for a 32-bit value it cannot name, (0xX >> 16) and (0xX & 0xFFFF).
+ADDRESS_OPERAND = re.compile(r"%(?:hi|lo|gp_rel)\(|\(\$(?:gp|28)\)|\(0x[0-9A-Fa-f]+ (?:>> 16|\& 0xFFFF)\)")
+BYTE_WORD = re.compile(r"^\s*\.byte\s+0x[0-9A-Fa-f]+(?:\s*,\s*0x[0-9A-Fa-f]+){3}\s*$")
+
+
+def address_words(lines):
+	"""Per word of a split function: whether the word can hold an address.
+
+	Those are the words with a symbol operand, a $gp offset, or a j/jal target, and the
+	offsets from a register that holds an address: one set by lui, and what addiu, ori,
+	addu, daddu or or make from it (splat leaves the %lo of a distant lui as a number).
+	Every other word (offsets from a loaded pointer or an argument, constants, branches)
+	must be the same in two copies of one function. The masked comparison
+	(level_names.mask) cannot tell them apart. Registers are followed along branches: a
+	word counts when a register may hold an address on any path to it.
+	"""
+	# (word, operand text) per word, None for a .byte word; label -> index of the next word.
+	code, labels = [], {}
+	for line in lines:
+		m = COMMENT.match(line)
+		if m:
+			code.append((int.from_bytes(bytes.fromhex(m[3]), "little"), line[m.end():]))
+		elif BYTE_WORD.match(line):
+			code.append(None)
+		else:
+			label = re.match(r"\s*(\.L\w+):", line)
+			if label:
+				labels[label[1]] = len(code)
+	# Successors: the next word, a branch's target (reached after its delay slot).
+	succ = [{i + 1} if i + 1 < len(code) else set() for i in range(len(code))]
+	for i, entry in enumerate(code[:-1]):
+		if entry is None:
+			continue
+		word, operands = entry
+		op, funct = word >> 26, word & 0x3f
+		target = next((labels[t] for t in re.findall(r"\.L\w+", operands) if t in labels), None)
+		if target is not None:
+			succ[i + 1].add(target)
+		if (op == 0 and funct == 0x08) or op == 2 or (op == 4 and (word >> 16) & 0x3ff == 0):
+			# jr, j and b continue only at the target (or nowhere), after the delay slot.
+			succ[i + 1].discard(i + 2)
+	ins = [None] * len(code)
+	out = [False] * len(code)
+	# Code reached only through a jump table (no label) gets every register that may hold
+	# an address on the way to it: the table is dispatched from code walked already.
+	for start in range(len(code)):
+		if ins[start] is not None:
+			continue
+		ins[start] = frozenset().union(*(s for s in ins[:start] if s is not None))
+		work = [start]
+		while work:
+			step(work, code, succ, ins, out)
+	return out
+
+
+def step(work, code, succ, ins, out):
+	"""One word of address_words' walk: apply it to the registers that may hold an
+	address, mark it, and pass the result on to its successors."""
+	i = work.pop()
+	held = set(ins[i])
+	entry = code[i]
+	address = False
+	if entry is not None:
+		word, operands = entry
+		op, rs, rt, rd = word >> 26, (word >> 21) & 31, (word >> 16) & 31, (word >> 11) & 31
+		# lui is the high half of an address or of a constant; the mask hides it too.
+		address = op in (2, 3, 0x0f) or bool(ADDRESS_OPERAND.search(operands))
+		if op == 0x0f:
+			held.add(rt)
+		elif op in (0x08, 0x09, 0x0d, 0x18, 0x19):
+			# addi, addiu, ori, daddi, daddiu: an address plus an offset is an address.
+			address = address or rs in held
+			(held.add if rs in held else held.discard)(rt)
+		elif op in MEMORY_OPS:
+			address = address or rs in held
+			if op in GPR_LOADS:
+				held.discard(rt)
+		elif op == 0 and word & 0x3f in (0x21, 0x2d, 0x25):
+			# addu, daddu, or: an address plus an index is an address.
+			(held.add if rs in held or rt in held else held.discard)(rd)
+		elif op == 0 and word & 0x3f == 0x09:
+			held -= CALLER_SAVED
+		elif op == 0:
+			held.discard(rd)
+		elif op == 3:
+			held -= CALLER_SAVED
+		elif op in (0x0a, 0x0b, 0x0c, 0x0e, 0x1a, 0x1b):
+			held.discard(rt)
+	out[i] = out[i] or address
+	for j in succ[i]:
+		if j < 0 or j >= len(code):
+			continue
+		merged = frozenset(held) | (ins[j] or frozenset())
+		if ins[j] is None or merged != ins[j]:
+			ins[j] = merged
+			work.append(j)
+
+
+# Loads and stores whose low 16 bits are an offset from a base register.
+GPR_LOADS = {0x20, 0x21, 0x23, 0x24, 0x25, 0x27, 0x37, 0x1e, 0x1a, 0x1b, 0x26, 0x22}
+MEMORY_OPS = GPR_LOADS | {0x28, 0x29, 0x2b, 0x2a, 0x2e, 0x3f, 0x1f, 0x2c, 0x2d, 0x31, 0x39, 0x35, 0x3d, 0x36, 0x3e}
+# Registers a call may change: at, v0-v1, a0-a3, t0-t9, ra.
+CALLER_SAVED = set(range(1, 16)) | {24, 25, 31}
+
+
+def same_code(raw_a, lo_a, address_a, raw_b, lo_b, address_b, addresses):
+	"""Whether two functions with the same masked words also agree on every word that
+	cannot hold an address (addresses is address_words of the first)."""
+	i, j = (address_a - lo_a) // 4, (address_b - lo_b) // 4
+	return all(is_address or raw_a[i + k] == raw_b[j + k] for k, is_address in enumerate(addresses)
+		if i + k < len(raw_a) and j + k < len(raw_b))
+
+
+def split_function(path, name, cache={}):
+	"""The lines of one function in a split .s file (glabel to endlabel)."""
+	if path not in cache:
+		cache[path] = Path(path).read_text().splitlines()
+	lines = cache[path]
+	start = next((i for i, l in enumerate(lines) if re.match(rf"\s*glabel\s+{re.escape(name)}\s*$", l)), None)
+	if start is None:
+		return []
+	end = next((i for i in range(start, len(lines)) if re.match(rf"\s*endlabel\s+{re.escape(name)}\s*$", lines[i])), len(lines))
+	return lines[start:end]
+
+
 def boot_bodies(boot):
-	"""Masked words of every split boot function -> its name (tools/include_asm_inventory.py's test)."""
+	"""Masked words of every split boot function -> [(name, .s path, address)] (the masked
+	test is tools/include_asm_inventory.py's; twins() then checks the other words)."""
 	import include_asm_inventory as inventory
 	bodies = {}
 	end = boot.text_addr + 4 * len(boot.raw)
 	for sub in ("matchings", "nonmatchings"):
-		for _, found in inventory.read_split(DL / "code" / "asm" / sub / "game").items():
+		for path, found in inventory.read_split(DL / "code" / "asm" / sub / "game").items():
 			for name, address, size in found:
 				if boot.text_addr <= address < end:
 					words = inventory.words_of(boot.raw, boot.text_addr, address, size)
 					if words:
-						bodies.setdefault(words, name)
+						bodies.setdefault(words, []).append((name, path, address))
 	return bodies
 
 
-def twins(image_words, bodies, funcs, text_addr):
-	"""Function name -> the boot function with the same masked words, for one piece."""
+def twins(image_words, bodies, funcs, text_addr, boot):
+	"""Function name -> the boot function with the same code, for one piece.
+
+	Masked words find the candidates. Words that cannot hold an address must then be
+	equal too: a level's own version of a boot function often differs only in a struct
+	offset, which the mask hides.
+	"""
 	import include_asm_inventory as inventory
 	out = {}
 	for name, vram, body in funcs:
 		m = next((SIZE.match(l) for l in body if SIZE.match(l)), None)
 		if m:
 			words = inventory.words_of(image_words, text_addr, vram, int(m[1], 16))
-			if words in bodies:
-				out[name] = bodies[words]
+			for bname, path, address in bodies.get(words, ()):
+				addresses = address_words(split_function(path, bname))[:len(words)]
+				if addresses and same_code(boot.raw, boot.text_addr, address, image_words, text_addr, vram, addresses):
+					out[name] = bname
+					break
 	return out
 
 
@@ -314,9 +449,10 @@ def plan(assets):
 	if missing:
 		raise SystemExit(f"no split for {', '.join(missing)}: run make level-split LEVEL=<image> for each first")
 	bodies = None
-	images, seen = {}, {}
+	images, seen, raws = {}, {}, {}
 	for image in order:
 		same_pieces, boot, img = unchanged(image, assets)
+		raws[image] = img
 		if bodies is None:
 			bodies = boot_bodies(boot)
 		pieces = text_pieces(image)
@@ -324,7 +460,7 @@ def plan(assets):
 		images[image] = []
 		for piece in (p for p in pieces if p not in same_pieces):
 			funcs = functions(build / "asm" / f"{piece}.s")
-			same = twins(img.raw, bodies, funcs, img.text_addr)
+			same = twins(img.raw, bodies, funcs, img.text_addr, boot)
 			images[image].append((piece, funcs, same))
 			for name, vram, body in funcs:
 				m = next((SIZE.match(l) for l in body if SIZE.match(l)), None)
@@ -332,6 +468,8 @@ def plan(assets):
 				if name not in same and words:
 					seen.setdefault(words, []).append((image, piece, name))
 	vram = {(image, name): v for image, entries in images.items() for _, funcs, _ in entries for name, v, _ in funcs}
+	addresses = {(image, name): address_words(body) for image, entries in images.items()
+		for _, funcs, _ in entries for name, _, body in funcs}
 	groups = []
 	for words, copies in seen.items():
 		counts = {}
@@ -341,10 +479,20 @@ def plan(assets):
 		copies = [c for c in copies if counts[c[0]] == 1]
 		if len({c[0] for c in copies}) < 2:
 			continue
-		owner = min(copies, key=lambda c: order.index(c[0]))
-		members = [c for c in copies if c is owner or compatible(owner, c)]
-		if len(members) >= 2:
-			groups.append((owner, members))
+		# Copies whose other words differ too (a struct offset, a constant) are different
+		# functions: each class of equal copies is its own group, owned by its first image.
+		classes = []
+		for c in sorted(copies, key=lambda c: order.index(c[0])):
+			for members in classes:
+				owner = members[0]
+				if compatible(owner, c) and same_code(raws[owner[0]].raw, raws[owner[0]].text_addr,
+						vram[(owner[0], owner[2])], raws[c[0]].raw, raws[c[0]].text_addr,
+						vram[(c[0], c[2])], addresses[(owner[0], owner[2])][:len(words)]):
+					members.append(c)
+					break
+			else:
+				classes.append([c])
+		groups += [(members[0], members) for members in classes if len(members) >= 2]
 	# In owner order, so the first owner of a name keeps it.
 	groups.sort(key=lambda g: (order.index(g[0][0]), vram[(g[0][0], g[0][2])]))
 	shared, files, names = {}, {}, {}
@@ -455,8 +603,8 @@ SHARED_HEADER = [
 	"// boot); their level sources list it as SHARED(name, shared_name). Decompile it here,",
 	"// once: every image links the compiled function. INCLUDE_ASM points at the split of the",
 	"// first image that has it (mp, then 00, 01, ...); a trailing comment names the .s file",
-	"// when the shared name was qualified. Write C with GAME_SECTION(shared_name), that exact",
-	"// name, and check it with that image's level-check, then every image that lists it.",
+	"// when the shared name was qualified. Write C with GAME_SECTION and the shared name, exact",
+	"// to the letter, and check it with that image's level-check, then every image that lists it.",
 ]
 MARK = re.compile(r"^SAME_AS_BOOT\((\w+), (\w+)\);", re.M)
 SHARE = re.compile(r"^SHARED\((\w+), (\w+)\);", re.M)

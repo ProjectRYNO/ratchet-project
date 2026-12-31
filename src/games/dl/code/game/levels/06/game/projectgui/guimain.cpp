@@ -25,7 +25,7 @@ SAME_AS_BOOT(GuiMain_GetBaseFrame, GuiMain_GetBaseFrame);
 SHARED(GuiMain_GetModeBits__Fi, GuiMain_GetModeBits__Fi);
 SAME_AS_BOOT(GuiMain_GetCanvasOffsets, GuiMain_GetCanvasOffsets);
 SAME_AS_BOOT(GuiMain_GetSlotWeapon, GB_GetHeroFromPlayerIndex);
-SAME_AS_BOOT(func_00580C68, func_00510DD8);
+SAME_AS_BOOT(func_00580C68, func_004978D8);
 SAME_AS_BOOT(GuiMain_SetModeBits, GuiMain_SetModeBits);
 SAME_AS_BOOT(GuiMain_ClearModeBits, GuiMain_ClearModeBits);
 SAME_AS_BOOT(GuiMain_SetNextState, GuiMain_SetNextState);

@@ -14,4 +14,4 @@ SHARED(func_0046A428, func_01_0046AE78);
 SHARED(func_0046A460, func_01_0046AEB0);
 SHARED(func_0046A500, func_01_0046AF50);
 SHARED(func_0046A540, func_01_0046AF90);
-INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby9450", UpdateMoby_9454__FP12MobyInstance);
+SHARED(UpdateMoby_9454__FP12MobyInstance, UpdateMoby_9454__FP12MobyInstance);

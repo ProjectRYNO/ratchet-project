@@ -19,7 +19,7 @@ SAME_AS_BOOT(Credit_AddSequence, Credit_AddSequence);
 SHARED(func_004F86E0, func_004BEA80);
 SHARED(func_004F8BD0, func_004BEF70);
 SHARED(func_004F8C18, func_004BEFB8);
-SHARED(func_004F8C40, func_004BEFE0);
+INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/credits", func_004F8C40);
 SHARED(func_004F8F88, func_004BF328);
 SHARED(func_004F9220, func_004BF5C0);
 SHARED(func_004F9400, func_004BF7A0);

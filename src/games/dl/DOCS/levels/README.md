@@ -225,23 +225,23 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/camera", Camera_UpdateFov);
 
 | Image | Own (INCLUDE_ASM) | SHARED | SAME_AS_BOOT |
 | --- | ---: | ---: | ---: |
-| `mp` | 685 | 1,859 | 2,601 |
-| `00` | 1,540 | 724 | 2,634 |
-| `01` | 895 | 2,669 | 2,634 |
-| `02` | 674 | 2,251 | 2,462 |
-| `04` | 641 | 2,251 | 2,457 |
-| `05` | 810 | 2,418 | 2,504 |
-| `06` | 836 | 2,103 | 2,467 |
-| `07` | 464 | 2,305 | 2,436 |
-| `08` | 660 | 2,337 | 2,466 |
-| `10` | 665 | 2,372 | 2,493 |
-| `11` | 661 | 2,217 | 2,455 |
-| `13` | 573 | 2,540 | 2,486 |
-| `14` | 591 | 2,425 | 2,477 |
-| `15` | 771 | 2,308 | 2,504 |
+| `mp` | 715 | 1,864 | 2,566 |
+| `00` | 1,614 | 723 | 2,561 |
+| `01` | 749 | 2,871 | 2,578 |
+| `02` | 345 | 2,624 | 2,418 |
+| `04` | 323 | 2,612 | 2,414 |
+| `05` | 611 | 2,669 | 2,452 |
+| `06` | 652 | 2,330 | 2,424 |
+| `07` | 261 | 2,545 | 2,399 |
+| `08` | 314 | 2,727 | 2,422 |
+| `10` | 325 | 2,763 | 2,442 |
+| `11` | 275 | 2,649 | 2,409 |
+| `13` | 354 | 2,808 | 2,437 |
+| `14` | 325 | 2,742 | 2,426 |
+| `15` | 428 | 2,700 | 2,455 |
 
-The 132 shared sources hold 3,187 functions. In all, 10,466 image-only functions
-and 3,187 shared ones are left to decompile in level code.
+The 134 shared sources hold 3,908 functions. In all, 7,291 image-only functions
+and 3,908 shared ones are left to decompile in level code.
 
 - **Building.** Each source is compiled exactly like a boot game object
   (`GAME_SN_RECIPE` in the Makefile: SN GCC 2.95.3 with `GAME_COMPILE_FLAGS`,
@@ -267,9 +267,16 @@ and 3,187 shared ones are left to decompile in level code.
   it uses must be named (in `names.txt` or boot's symbols). A function with a jump
   table must be byte-exact for its table to be placed.
 - **Same as boot.** `SAME_AS_BOOT(name, boot_name);` (`code/include/level_source.h`;
-  it expands to nothing) marks a function whose masked words equal boot's
-  `boot_name`. The test is the same as `tools/include_asm_inventory.py`'s. Do not
-  write C for it here; decompile it once, in boot's source. `level-split` lists
+  it expands to nothing) marks a function that is boot's `boot_name` word for
+  word. Masked words (as in `tools/include_asm_inventory.py`) find the candidates.
+  Then `tools/level_sources.py` requires every word that cannot hold an address
+  to be equal. A word may hold an address when it has a symbol operand
+  (`%hi`/`%lo`/`%gp_rel`, splat's `(0xX >> 16)` / `(0xX & 0xFFFF)`) or a `$gp`
+  base, is a `lui`, `j` or `jal`, or uses a base register that an earlier `lui`
+  reached (a branch-aware register trace: addiu, ori, addu, daddu and or carry an
+  address on; loads and calls end it). So a structure offset that differs, such
+  as `lw $v0, 0x70($a0)` against `0x224($a0)`, makes the function the image's
+  own. Do not write C for it here; decompile it once, in boot's source. `level-split` lists
   these functions in `build/levels/<image>/same.txt`, and `level_link.py` fills
   each one in:
   - When boot has the function in C and it fits the slot, the link uses boot's
@@ -287,8 +294,9 @@ and 3,187 shared ones are left to decompile in level code.
     gives the reason for each such function: INCLUDE_ASM in boot, below the D29
     bar, or non-exact with a jump table or with a reference that has no value.
 
-  In `mp`, 1,610 come from boot's code (26 of them non-exact) and 991 from assembly
-  (729 INCLUDE_ASM in boot, 247 boot C below the D29 bar). A function decompiled in boot
+  In `mp`, 1,675 come from boot's code (26 of them non-exact) and 891 from assembly
+  (717 INCLUDE_ASM in boot, 159 boot C below the D29 bar, 15 for a jump table, slot
+  or reference). A function decompiled in boot
   becomes C in every image that has it, at the next build. The INCLUDE_ASM
   functions are the image's own work: they differ from boot, or boot has no copy.
 - **Assembly.** `make level-split` writes
@@ -317,14 +325,17 @@ retained data.
 ## Shared level code
 
 `code/game/levels/shared/<piece>.cpp` holds the functions that two or more level
-images have and boot does not: 3,187 in 132 files, most of them the gameplay code
+images have and boot does not: 3,908 in 134 files, most of them the gameplay code
 of `01`-`15`. Each is decompiled once, here, and every image links it.
 
 - **Which functions.** `tools/level_sources.py init` compares every image's
-  functions by masked words, as for SAME_AS_BOOT. A function is shared when two or
+  functions with the SAME_AS_BOOT test: masked words find candidates, and every
+  word that cannot hold an address must be equal. A function is shared when two or
   more images have the same words once each. Copies in pieces named for different
   boot files, or with two different real names, are not taken as one: masked words
-  hide what a reference points at. Code repeated within one image stays that
+  hide what a reference points at. When the copies of one masked group differ in a
+  word that cannot hold an address, each set of equal copies is its own shared
+  function, owned by its first image. Code repeated within one image stays that
   image's own.
 - **Where.** The first image that has the function owns it, in the order `mp`,
   `00`, `01`, ..., `15`. Its shared file is the owner's piece, and its name is the

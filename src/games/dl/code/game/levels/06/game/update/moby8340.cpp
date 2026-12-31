@@ -92,7 +92,7 @@ INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421C
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421E50);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421EC0);
 SAME_AS_BOOT(func_00421F70, InitForCheats);
-SAME_AS_BOOT(func_00421F78, GetEventQue);
+INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421F78);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421F88);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00421FB0);
 SAME_AS_BOOT(func_00421FC0, InitForCheats);
@@ -120,7 +120,7 @@ INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00423E
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00424098);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00424178);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00424308);
-SAME_AS_BOOT(func_00424418, GetEventQue);
+INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby8340", func_00424418);
 SAME_AS_BOOT(func_00424428, GetCurrentFrameRate);
 SAME_AS_BOOT(func_00424430, InitForCheats);
 SAME_AS_BOOT(func_00424438, InitForCheats);

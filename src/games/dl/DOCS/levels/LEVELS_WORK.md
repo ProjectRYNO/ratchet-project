@@ -23,7 +23,7 @@ is fine without a claim.
 
 | Agent | Image | Pieces (level sources) | Notes |
 | --- | --- | --- | --- |
-| Claude | `mp` | Every `mp` piece except `game/guber/*`: the 646 INCLUDE_ASM lines in `code/game/levels/mp/` (December 31) | New types go in `code/game/levels/include/` (named for the owning module) until boot game root and `game/update` are done; then they merge into the `code/game/` headers. `code/game/` headers are read only. Guber pieces wait for Codex. The shared sources come next. |
+| Claude | `mp` | Every `mp` piece except `game/guber/*`: the 675 INCLUDE_ASM lines in `code/game/levels/mp/` (December 31; 646 before the strict check) | New types go in `code/game/levels/include/` (named for the owning module) until boot game root and `game/update` are done; then they merge into the `code/game/` headers. `code/game/` headers are read only. Guber pieces wait for Codex. The shared sources come next. |
 
 ## Status
 
@@ -189,11 +189,12 @@ same masked words as the boot file.
    - Add `game/update/moby9747` to `00`'s `reuse.txt` and check it. It was refused
      because `BFG_TargetList` had no name; that name is now in boot's symbols.
 6. **All images and shared code (December 31).** All 14 images build their
-   non-boot pieces from level sources (1,727 wrappers). 3,187 functions that two or
-   more images have are in 132 shared sources, decompiled once (README, "Decompiling a shared
-   function"). Left to decompile in level code: 10,466 image-only INCLUDE_ASM
-   functions and the 3,187 shared ones. Per-image counts are in the README, "Level
-   sources". Every image passes `level-check`.
+   non-boot pieces from level sources (1,727 wrappers). 3,908 functions that two or
+   more images have are in 134 shared sources, decompiled once (README, "Decompiling a shared
+   function"). Left to decompile in level code: 7,291 image-only INCLUDE_ASM
+   functions and the 3,908 shared ones (after the strict check; see the log).
+   Per-image counts are in the README, "Level sources". Every image passes
+   `level-check`.
 
 ## Log
 
@@ -243,3 +244,14 @@ same masked words as the boot file.
   `func_00570A5C`. All 14 images pass `level-check` with 0 notices and 0 out of
   date; `00` links 1,721 functions from boot's code. A test function in a shared
   source was linked from it in `mp` and `01`, then removed.
+- December 31: strict SAME_AS_BOOT and SHARED test (`level_sources.py`), after
+  Codex found seven false `SAME_AS_BOOT` lines in `mp` (`M8299_IsAttached` +0x224
+  against boot's +0x70, `M4249_FX_InitLightning`, and five `M8263_*` functions).
+  Masked words hid structure offsets. Now every word that cannot hold an address
+  must be equal (README, "Same as boot"). The shared grouping uses the same test
+  and splits a masked group into sets of equal copies, so copies the old grouping
+  left as image code are now shared. 600 wrappers updated and 2 shared sources
+  added: 7,291 image-only and 3,908 shared functions are left (were 10,466 and
+  3,187). `mp`: 2,566 `SAME_AS_BOOT` (1,675 from boot's code, 26 non-exact), 1,864
+  `SHARED`, 715 INCLUDE_ASM. All 14 images pass `level-check` with 0 differing
+  bytes outside the allowed slots, the retail entry point and 0 out of date.

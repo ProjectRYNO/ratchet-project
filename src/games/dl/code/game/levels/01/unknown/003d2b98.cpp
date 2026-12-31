@@ -42,7 +42,7 @@ SHARED(func_003D7098, func_01_003D7098);
 SHARED(func_003D7250, func_01_003D7250);
 SHARED(func_003D73F0, func_01_003D73F0);
 SHARED(func_003D7570, func_01_003D7570);
-SAME_AS_BOOT(func_003D7848, GetEventQue);
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/unknown/003d2b98", func_003D7848);
 SHARED(func_003D7858, func_01_003D7858);
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/unknown/003d2b98", func_003D7880);
 SAME_AS_BOOT(func_003D7890, InitForCheats);

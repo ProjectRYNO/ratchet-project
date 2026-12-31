@@ -32,7 +32,7 @@ SAME_AS_BOOT(GetMobyJointLocs, GetMobyJointLocs);
 SAME_AS_BOOT(func_004F8470, func_0044DD98);
 SAME_AS_BOOT(DmaMobyTextures, DmaMobyTextures);
 SAME_AS_BOOT(PatchMobyGifs, PatchMobyGifs);
-SHARED(UpdateMobyShadowVecs__Fv, UpdateMobyShadowVecs__Fv);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", UpdateMobyShadowVecs__Fv);
 SAME_AS_BOOT(ProcessMobyShadows, ProcessMobyShadows);
 SAME_AS_BOOT(ProcessMobyTeamTexs, ProcessMobyTeamTexs);
 SAME_AS_BOOT(ProcessMobyAnimData, ProcessMobyAnimData);

@@ -10,9 +10,9 @@
 #include "level_source.h"
 
 SAME_AS_BOOT(SetIgeData, SetIgeData);
-SAME_AS_BOOT(GetIgeData, GetCanvasId);
-SAME_AS_BOOT(SetIgeDataLayer, SetIgeData);
-SAME_AS_BOOT(GetIgeDataLayer, GetCanvasId);
+SAME_AS_BOOT(GetIgeData, GetIgeData);
+SAME_AS_BOOT(SetIgeDataLayer, SetIgeDataLayer);
+SAME_AS_BOOT(GetIgeDataLayer, GetIgeDataLayer);
 SAME_AS_BOOT(IsObjectIdInUse, IsObjectIdInUse);
 SAME_AS_BOOT(Canvas, Canvas);
 SAME_AS_BOOT(GetCanvasData, GetCanvasData);
@@ -22,8 +22,8 @@ INCLUDE_ASM("build/levels/00/asm/nonmatchings/game/ige/core/Canvas", func_006978
 SAME_AS_BOOT(func_00697820, func_004FFB80);
 SAME_AS_BOOT(ResetTimeLineMemory, ResetTimeLineMemory);
 SAME_AS_BOOT(ResetStatesAndTheirMemory, ResetStatesAndTheirMemory);
-SAME_AS_BOOT(GetCurrentThread, GetCanvasId);
-SAME_AS_BOOT(func_00697918, func_0045C590);
+SAME_AS_BOOT(GetCurrentThread, GetCurrentThread);
+SAME_AS_BOOT(func_00697918, func_004FFC78);
 SAME_AS_BOOT(SetLayer, SetLayer);
 SAME_AS_BOOT(func_006979F8, func_0044A408);
 SAME_AS_BOOT(ClearLayer, ClearLayer);
@@ -39,7 +39,7 @@ SAME_AS_BOOT(func_00698240, func_0044A408);
 SAME_AS_BOOT(AddObject, AddObject);
 SAME_AS_BOOT(GetEventQue, GetEventQue);
 SAME_AS_BOOT(GetObject, GetObject);
-SAME_AS_BOOT(GetTimeline, GetObject);
+SAME_AS_BOOT(GetTimeline, GetTimeline);
 SAME_AS_BOOT(DestroyCB, DestroyCB);
 SAME_AS_BOOT(GetGarbageCollector, GetGarbageCollector);
 SAME_AS_BOOT(Init___dupe35, Init___dupe35);

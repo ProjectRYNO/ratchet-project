@@ -24,7 +24,7 @@ SHARED(func_005184F8, func_005184F8);
 SAME_AS_BOOT(MB_UpdateReaction_2, MB_UpdateReaction_2);
 SAME_AS_BOOT(func_005196E0, func_00448340);
 SAME_AS_BOOT(func_005196F0, MB_GetMoveAction);
-SAME_AS_BOOT(MB_GetMoveReaction, MB_GetMoveAction);
+SAME_AS_BOOT(MB_GetMoveReaction, MB_GetMoveReaction);
 SHARED(func_00519740, func_00519740);
 SAME_AS_BOOT(MVE_GetBoundArea, MVE_GetBoundArea);
 SAME_AS_BOOT(MVE_DrawImpactEffect, MVE_DrawImpactEffect);

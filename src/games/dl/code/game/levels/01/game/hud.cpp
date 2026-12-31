@@ -64,4 +64,4 @@ SHARED(func_00573C00, func_01_00573C00);
 SHARED(func_00573C58, func_01_00573C58);
 SHARED(func_00573CD0, func_004E57B0);
 SHARED(func_00573D00, func_01_00573D00);
-SHARED(func_00573DA0, func_01_00573DA0);
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/hud", func_00573DA0);

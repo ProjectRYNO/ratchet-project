@@ -63,9 +63,9 @@ SHARED(GB_AutoGrabPlayers__FP12MobyInstancebT1, GB_AutoGrabPlayers__FP12MobyInst
 SHARED(GB_VehicleAttachFlag__FP11VehicleBaseP12MobyInstance, GB_VehicleAttachFlag__FP11VehicleBaseP12MobyInstance);
 SAME_AS_BOOT(GB_VehicleHasPlayerLockedIn, GB_VehicleHasPlayerLockedIn);
 SHARED(func_0065C0C0, __11VehicleBase);
-SAME_AS_BOOT(FriendlyToTeam___dupe2, FriendlyToTeam___dupe3);
-SAME_AS_BOOT(func_0065C120, GetMoby___dupe3);
-SAME_AS_BOOT(func_0065C128, GetMoby___dupe3);
+SAME_AS_BOOT(FriendlyToTeam___dupe2, FriendlyToTeam___dupe2);
+SAME_AS_BOOT(func_0065C120, GetTeam___dupe3);
+SAME_AS_BOOT(func_0065C128, GetMoby___dupe2);
 SHARED(func_0065C130, __8tDR_Vars);
 SAME_AS_BOOT(func_0065C188, mode_creditsInit);
 SAME_AS_BOOT(func_0065C1A8, mode_creditsInit);

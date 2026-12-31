@@ -20,5 +20,5 @@ SAME_AS_BOOT(Render___dupe5, Render___dupe5);
 SAME_AS_BOOT(func_006A6CD8, FUN_0050e7e0);
 SAME_AS_BOOT(func_006A6EE0, Update___dupe106);
 SAME_AS_BOOT(IsATypeOf6, IsATypeOf6);
-SAME_AS_BOOT(func_006A6F40, _iBehavior);
+SAME_AS_BOOT(func_006A6F40, _KeyFramerBehavior2f);
 SAME_AS_BOOT(func_006A6F70, func_0050EA78);

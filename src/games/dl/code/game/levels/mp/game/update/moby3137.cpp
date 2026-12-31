@@ -85,7 +85,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD5
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD5A8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD870);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD898);
-SAME_AS_BOOT(func_003BD8D0, GetCanvasId);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8D0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8E0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD950);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDAE0);

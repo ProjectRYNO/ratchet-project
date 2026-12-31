@@ -13,7 +13,7 @@ SAME_AS_BOOT(PrepForEffectsRendering, PrepForEffectsRendering);
 SAME_AS_BOOT(CleanUpAfterEffectsRendering, CleanUpAfterEffectsRendering);
 SAME_AS_BOOT(IsTrackingRegisters, IsTrackingRegisters);
 SAME_AS_BOOT(func_005023B0, func_0044D1B0);
-SAME_AS_BOOT(ResetRegisterZBuf, ResetRegisterTex1);
+SAME_AS_BOOT(ResetRegisterZBuf, ResetRegisterZBuf);
 SAME_AS_BOOT(ResetRegisterTex1, ResetRegisterTex1);
 SAME_AS_BOOT(SetBlendMode, SetBlendMode);
 SAME_AS_BOOT(SetTexture, SetTexture);

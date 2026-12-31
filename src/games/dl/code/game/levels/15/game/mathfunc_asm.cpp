@@ -16,7 +16,7 @@ SAME_AS_BOOT(SinCos, SinCos);
 SAME_AS_BOOT(SetRotX, SetRotX);
 SAME_AS_BOOT(SetRotX___dupe2, SetRotX___dupe2);
 SHARED(func_006202D8, func_005B9BF8);
-SAME_AS_BOOT(SetRotZ, SetRotX___dupe2);
+SAME_AS_BOOT(SetRotZ, SetRotZ);
 SAME_AS_BOOT(QuatSlerp, QuatSlerp);
 SAME_AS_BOOT(QuatLerp, QuatLerp);
 SAME_AS_BOOT(FastPointInSphere, FastPointInSphere);

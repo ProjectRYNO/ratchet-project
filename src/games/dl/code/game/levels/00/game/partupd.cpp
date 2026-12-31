@@ -53,7 +53,7 @@ SHARED(func_0060E2C0, func_0052F260);
 SHARED(func_0060E440, func_0052F3E0);
 SHARED(func_0060E620, func_0052F5C0);
 SAME_AS_BOOT(SpawnPart_034, SpawnPart_034);
-SHARED(UpdatePart_034__FP12PartInstance, UpdatePart_034__FP12PartInstance);
+INCLUDE_ASM("build/levels/00/asm/nonmatchings/game/partupd", UpdatePart_034__FP12PartInstance);
 SAME_AS_BOOT(SpawnPart_035, SpawnPart_035);
 SHARED(func_0060EC50, func_0052FBF0);
 SHARED(func_0060EEB0, func_0052FE50);

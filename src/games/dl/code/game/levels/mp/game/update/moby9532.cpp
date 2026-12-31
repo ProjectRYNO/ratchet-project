@@ -89,7 +89,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004485
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448810);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004489F0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448A40);
-SHARED(func_00448B00, func_00448B00);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448B00);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448B18);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448B38);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448B80);

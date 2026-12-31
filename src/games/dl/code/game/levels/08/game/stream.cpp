@@ -14,7 +14,7 @@ SAME_AS_BOOT(func_00569DC0, func_0044D930);
 SHARED(StopAllByType__15StreamInterface13STREAM_Type_eUiiPFPv_vPv, StopAllByType__15StreamInterface13STREAM_Type_eUiiPFPv_vPv);
 SAME_AS_BOOT(StopAll___dupe2, StopAll___dupe2);
 SAME_AS_BOOT(PauseAll, PauseAll);
-SAME_AS_BOOT(UnPauseAll, PauseAll);
+SAME_AS_BOOT(UnPauseAll, UnPauseAll);
 SAME_AS_BOOT(Play___dupe2, Play___dupe2);
 SAME_AS_BOOT(Queue, Queue);
 SAME_AS_BOOT(GetState, GetState);

@@ -20,7 +20,7 @@ SAME_AS_BOOT(GetUID, GetUID);
 SAME_AS_BOOT(GetObject___dupe3, GetObject___dupe3);
 SAME_AS_BOOT(SetMobyObjectPtrToMe, SetMobyObjectPtrToMe);
 SAME_AS_BOOT(NewUniqueId, NewUniqueId);
-SAME_AS_BOOT(func_0060F730, GetMoby___dupe3);
+INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/guber/Guber", func_0060F730);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/guber/Guber", func_0060F738);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/guber/Guber", func_0060F850);
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/guber/Guber", func_0060F968);

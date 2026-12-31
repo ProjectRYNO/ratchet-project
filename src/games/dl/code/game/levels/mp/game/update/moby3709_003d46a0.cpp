@@ -9,8 +9,8 @@
 #include "game_section.h"
 #include "level_source.h"
 
-SAME_AS_BOOT(M3709_MakeHeroControlled, SetIgeData);
-SAME_AS_BOOT(func_003D46B0, GetCurrentFps);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", M3709_MakeHeroControlled);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", func_003D46B0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", func_003D46C0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", func_003D4738);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", func_003D4790);
@@ -135,7 +135,7 @@ SHARED(func_003E3378, func_003E3378);
 SHARED(func_003E3470, func_003E3470);
 SAME_AS_BOOT(func_003E3518, GetCurrentFrameRate);
 SAME_AS_BOOT(func_003E3520, GetCurrentFrameRate);
-SAME_AS_BOOT(func_003E3528, M8299_IsAttached);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3709_003d46a0", func_003E3528);
 SHARED(func_003E3538, func_003E3538);
 SAME_AS_BOOT(func_003E3600, InitForCheats);
 SAME_AS_BOOT(func_003E3608, InitForCheats);

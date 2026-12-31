@@ -33,7 +33,7 @@ SHARED(MF_GivePreMissionRewards__Fv, MF_GivePreMissionRewards__Fv);
 SHARED(MF_GivePostMissionRewards__Fv, MF_GivePostMissionRewards__Fv);
 SAME_AS_BOOT(MF_AllocatePointReward, MF_AllocatePointReward);
 SAME_AS_BOOT(MF_AllocateMissionBoltReward, MF_AllocateMissionBoltReward);
-SAME_AS_BOOT(func_00531218, MB_GetBogeyVars);
+INCLUDE_ASM("build/levels/11/asm/nonmatchings/game/missionfunc", func_00531218);
 SHARED(MF_CheckObjective__FP12MobyInstance, MF_CheckObjective__FP12MobyInstance);
 SHARED(MF_CheckObjectiveSuccess__FP12MobyInstance, MF_CheckObjectiveSuccess__FP12MobyInstance);
 SHARED(MF_CheckObjectiveFailure__FP12MobyInstance, MF_CheckObjectiveFailure__FP12MobyInstance);

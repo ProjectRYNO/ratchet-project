@@ -4,8 +4,8 @@
 // boot); their level sources list it as SHARED(name, shared_name). Decompile it here,
 // once: every image links the compiled function. INCLUDE_ASM points at the split of the
 // first image that has it (mp, then 00, 01, ...); a trailing comment names the .s file
-// when the shared name was qualified. Write C with GAME_SECTION(shared_name), that exact
-// name, and check it with that image's level-check, then every image that lists it.
+// when the shared name was qualified. Write C with GAME_SECTION and the shared name, exact
+// to the letter, and check it with that image's level-check, then every image that lists it.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -43,6 +43,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/bmain", LevelTScene_VoxShuttl
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/bmain", func_01_0052B4D8); // func_0052B4D8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/bmain", UpdateSceneMonitors_01); // UpdateSceneMonitors.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/bmain", func_02_004E3248); // func_004E3248.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/bmain", func_02_004E37D0); // func_004E37D0.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/bmain", func_02_004E3940); // func_004E3940.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/bmain", func_02_004E6370); // func_004E6370.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/bmain", func_04_004E66F8); // func_004E66F8.s

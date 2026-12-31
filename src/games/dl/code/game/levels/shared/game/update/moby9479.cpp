@@ -4,8 +4,8 @@
 // boot); their level sources list it as SHARED(name, shared_name). Decompile it here,
 // once: every image links the compiled function. INCLUDE_ASM points at the split of the
 // first image that has it (mp, then 00, 01, ...); a trailing comment names the .s file
-// when the shared name was qualified. Write C with GAME_SECTION(shared_name), that exact
-// name, and check it with that image's level-check, then every image that lists it.
+// when the shared name was qualified. Write C with GAME_SECTION and the shared name, exact
+// to the letter, and check it with that image's level-check, then every image that lists it.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -210,7 +210,6 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00475F
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00475FD8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00476038);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00476068);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00476098);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_004760C8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_00476170);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9479", func_004762E0);
@@ -452,6 +451,10 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00482F80); // func_00482F80.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00483578); // func_00483578.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00483A90); // func_00483A90.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00483B80); // func_00483B80.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00483D28); // func_00483D28.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00484570); // func_00484570.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004847A0); // func_004847A0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00484D38); // func_00484D38.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00485140); // func_00485140.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00485A98); // func_00485A98.s
@@ -474,6 +477,7 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004893F8); // func_004893F8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00489448); // func_00489448.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004895D8); // func_004895D8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00489B18); // func_00489B18.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00489B98); // func_00489B98.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00489C28); // func_00489C28.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_0048A3B8); // func_0048A3B8.s
@@ -522,8 +526,6 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_0048FFF0); // func_0048FFF0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00490038); // func_00490038.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00490168); // func_00490168.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00490398); // func_00490398.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004903A8); // func_004903A8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004903B8); // func_004903B8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00490458); // func_00490458.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004904C8); // func_004904C8.s
@@ -544,6 +546,7 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00492260); // func_00492260.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00492428); // func_00492428.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004927B8); // func_004927B8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004928C8); // func_004928C8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00492948); // func_00492948.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00492C98); // func_00492C98.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00492CC8); // func_00492CC8.s
@@ -640,7 +643,6 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A4B08); // func_004A4B08.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A4C48); // func_004A4C48.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A4DF0); // func_004A4DF0.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A51A0); // func_004A51A0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A56E8); // func_004A56E8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A5950); // func_004A5950.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004A5B20); // func_004A5B20.s
@@ -727,6 +729,13 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B0208); // func_004B0208.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B0238); // func_004B0238.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B0360); // func_004B0360.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B04B8); // func_004B04B8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B04F8); // func_004B04F8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B0F78); // func_004B0F78.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B11C8); // func_004B11C8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B1358); // func_004B1358.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B1370); // func_004B1370.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B13B0); // func_004B13B0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B1480); // func_004B1480.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B2458); // func_004B2458.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B2738); // func_004B2738.s
@@ -789,7 +798,6 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B8CF8); // func_004B8CF8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B8D90); // func_004B8D90.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B8E10); // func_004B8E10.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B8EC8); // func_004B8EC8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B8FD8); // func_004B8FD8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B9048); // func_004B9048.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004B90D8); // func_004B90D8.s
@@ -885,15 +893,71 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004C9CB8); // func_004C9CB8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CA240); // func_004CA240.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CA730); // func_004CA730.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF5D0); // func_004CF5D0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF5E0); // func_004CF5E0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF658); // func_004CF658.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF6B0); // func_004CF6B0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF730); // func_004CF730.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF7A8); // func_004CF7A8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CF868); // func_004CF868.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFB98); // func_004CFB98.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFBF0); // func_004CFBF0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFCE0); // func_004CFCE0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFD60); // func_004CFD60.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFDA0); // func_004CFDA0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFEC8); // func_004CFEC8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004CFFF8); // func_004CFFF8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D0788); // func_004D0788.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D07A0); // func_004D07A0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D0880); // func_004D0880.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D0978); // func_004D0978.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D0A28); // func_004D0A28.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D0BF8); // func_004D0BF8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2B18); // func_004D2B18.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2B58); // func_004D2B58.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2B68); // func_004D2B68.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2B78); // func_004D2B78.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2D00); // func_004D2D00.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2E60); // func_004D2E60.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D2FD8); // func_004D2FD8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D3140); // func_004D3140.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D3178); // func_004D3178.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D3250); // func_004D3250.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D33B0); // func_004D33B0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D3CD8); // func_004D3CD8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D4B90); // func_004D4B90.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D5088); // func_004D5088.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D5170); // func_004D5170.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D53B8); // func_004D53B8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D5698); // func_004D5698.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D5968); // func_004D5968.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D59B8); // func_004D59B8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D5A28); // func_004D5A28.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D6530); // func_004D6530.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D6850); // func_004D6850.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D6A58); // func_004D6A58.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D6BA0); // func_004D6BA0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D6DD8); // func_004D6DD8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D7008); // func_004D7008.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D7150); // func_004D7150.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D71B0); // func_004D71B0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D7298); // func_004D7298.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D7688); // func_004D7688.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D7F58); // func_004D7F58.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8250); // func_004D8250.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D82C0); // func_004D82C0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D88A0); // func_004D88A0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D89B0); // func_004D89B0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8AF0); // func_004D8AF0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8C60); // func_004D8C60.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8D18); // func_004D8D18.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8D68); // func_004D8D68.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8DB8); // func_004D8DB8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8DD8); // func_004D8DD8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8DE8); // func_004D8DE8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8E10); // func_004D8E10.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8F68); // func_004D8F68.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D8FA8); // func_004D8FA8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D90B0); // func_004D90B0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D9120); // func_004D9120.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D91E0); // func_004D91E0.s
@@ -904,19 +968,31 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D9858); // func_004D9858.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D98B0); // func_004D98B0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D9A80); // func_004D9A80.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004D9BD0); // func_004D9BD0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DA0E0); // func_004DA0E0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DA300); // func_004DA300.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DA638); // func_004DA638.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DA958); // func_004DA958.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DA9C8); // func_004DA9C8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DAA50); // func_004DAA50.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DAAE0); // func_004DAAE0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DAB58); // func_004DAB58.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DABD0); // func_004DABD0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DB628); // func_004DB628.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DBBC0); // func_004DBBC0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DBC38); // func_004DBC38.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DBD38); // func_004DBD38.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DBF40); // func_004DBF40.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DC3B8); // func_004DC3B8.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DC3D0); // func_004DC3D0.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DC548); // func_004DC548.s
+INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DC560); // func_004DC560.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DC6B8); // func_004DC6B8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DCDA0); // func_004DCDA0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DCDE0); // func_004DCDE0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DD4D8); // func_004DD4D8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DD910); // func_004DD910.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DD978); // func_004DD978.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DDAA8); // func_004DDAA8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DDAB8); // func_004DDAB8.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DDAF0); // func_004DDAF0.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DDB28); // func_004DDB28.s
@@ -925,7 +1001,6 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DF090); // func_004DF090.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DF178); // func_004DF178.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004DF2A0); // func_004DF2A0.s
-INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004E3818); // func_004E3818.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004E3F38); // func_004E3F38.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004E3F60); // func_004E3F60.s
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_004E4308); // func_004E4308.s
@@ -983,12 +1058,29 @@ INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_005
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/game/update/moby9479", func_01_00517EC8); // func_00517EC8.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0047B850); // func_0047B850.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_00489D18); // func_00489D18.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048B780); // func_0048B780.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048BB38); // func_0048BB38.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048BC08); // func_0048BC08.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048BEA8); // func_0048BEA8.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048BF08); // func_0048BF08.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0048BFC0); // func_0048BFC0.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_00493FB8); // func_00493FB8.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_00494EA8); // func_00494EA8.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0049D228); // func_0049D228.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_0049D260); // func_0049D260.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BB1F8); // func_004BB1F8.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BBE58); // func_004BBE58.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC180); // func_004BC180.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC238); // func_004BC238.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC348); // func_004BC348.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC498); // func_004BC498.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC668); // func_004BC668.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC740); // func_004BC740.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC7E0); // func_004BC7E0.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BC8D8); // func_004BC8D8.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BCA30); // func_004BCA30.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BCBE0); // func_004BCBE0.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BCF50); // func_004BCF50.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BD2B8); // func_004BD2B8.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004BD338); // func_004BD338.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004C00F0); // func_004C00F0.s
@@ -1000,6 +1092,7 @@ INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004C3908); // func_004C3908.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004C3930); // func_004C3930.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004C3EC8); // func_004C3EC8.s
+INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CBF38); // func_004CBF38.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CBFB8); // func_004CBFB8.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CC170); // func_004CC170.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CC300); // func_004CC300.s
@@ -1017,11 +1110,18 @@ INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CF6A0); // func_004CF6A0.s
 INCLUDE_ASM("build/levels/02/asm/nonmatchings/game/update/moby9479", func_02_004CF710); // func_004CF710.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_0047BFE8); // func_0047BFE8.s
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_0047E8A0); // func_0047E8A0.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_0047E8C0); // func_0047E8C0.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_00487030); // func_00487030.s
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_004926C0); // func_004926C0.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_0049E910); // func_0049E910.s
 INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_0049F3D0); // func_0049F3D0.s
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_004AC1F8); // func_004AC1F8.s
+INCLUDE_ASM("build/levels/04/asm/nonmatchings/game/update/moby9479", func_04_004AC230); // func_004AC230.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004BDFE0); // func_004BDFE0.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DC508); // func_004DC508.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DC920); // func_004DC920.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DCA00); // func_004DCA00.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DD368); // func_004DD368.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DD440); // func_004DD440.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DD778); // func_004DD778.s
@@ -1041,8 +1141,10 @@ INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DF628); // func_004DF628.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DF6A0); // func_004DF6A0.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DF9A0); // func_004DF9A0.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DFC28); // func_004DFC28.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DFC38); // func_004DFC38.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DFD60); // func_004DFD60.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DFF88); // func_004DFF88.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004DFFC8); // func_004DFFC8.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004E0018); // func_004E0018.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004E0030); // func_004E0030.s
@@ -1053,6 +1155,21 @@ INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004EEE30); // func_004EEE30.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004EEEC8); // func_004EEEC8.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004EEFE0); // func_004EEFE0.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004EF4D8); // func_004EF4D8.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0250); // func_004F0250.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0478); // func_004F0478.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F08B8); // func_004F08B8.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0CA8); // func_004F0CA8.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0CE0); // func_004F0CE0.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0D80); // func_004F0D80.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0E20); // func_004F0E20.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0EC8); // func_004F0EC8.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F0F68); // func_004F0F68.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F1000); // func_004F1000.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F10E8); // func_004F10E8.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F1190); // func_004F1190.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F1220); // func_004F1220.s
+INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F1B18); // func_004F1B18.s
 INCLUDE_ASM("build/levels/05/asm/nonmatchings/game/update/moby9479", func_05_004F4600); // func_004F4600.s
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_0049AFE8); // func_0049AFE8.s
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_0049B380); // func_0049B380.s
@@ -1084,14 +1201,22 @@ INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_004
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_004C8388); // func_004C8388.s
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_004C83E8); // func_004C83E8.s
 INCLUDE_ASM("build/levels/06/asm/nonmatchings/game/update/moby9479", func_06_004C8430); // func_004C8430.s
-INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_00498798); // func_00498798.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_00490AB8); // func_00490AB8.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_004956D8); // func_004956D8.s
 INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_00499B30); // func_00499B30.s
 INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_00499C30); // func_00499C30.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_004B1C98); // func_004B1C98.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_004B24B8); // func_004B24B8.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_004B2950); // func_004B2950.s
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9479", func_07_004B7028); // func_004B7028.s
 INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_004885F8); // func_004885F8.s
+INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_00492E88); // func_00492E88.s
+INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_004A6020); // func_004A6020.s
 INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_004A9B50); // func_004A9B50.s
 INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_004D2108); // func_004D2108.s
 INCLUDE_ASM("build/levels/08/asm/nonmatchings/game/update/moby9479", func_08_004D2358); // func_004D2358.s
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby9479", func_10_00485B30); // func_00485B30.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby9479", func_10_004C0BD8); // func_004C0BD8.s
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby9479", func_10_004DAF38); // func_004DAF38.s
 INCLUDE_ASM("build/levels/13/asm/nonmatchings/game/update/moby9479", func_13_004C07F8); // func_004C07F8.s
 INCLUDE_ASM("build/levels/13/asm/nonmatchings/game/update/moby9479", func_13_004C6E80); // func_004C6E80.s

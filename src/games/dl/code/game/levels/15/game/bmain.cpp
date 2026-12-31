@@ -57,7 +57,7 @@ INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_005004C8);
 INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_005004E0);
 INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_005004F8);
 INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_00500770);
-INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_00500F28);
+SHARED(func_00500F28, func_02_004E37D0);
 SHARED(func_00501098, func_02_004E3940);
 INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_00501440);
 INCLUDE_ASM("build/levels/15/asm/nonmatchings/game/bmain", func_00501770);

@@ -28,4 +28,4 @@ SAME_AS_BOOT(MobyProc, MobyProc);
 SAME_AS_BOOT(func_005E5E08, InitForCheats);
 SAME_AS_BOOT(SetMobyLightCuboid, SetMobyLightCuboid);
 SHARED(func_005E5F40, func_00500548);
-SAME_AS_BOOT(func_005E6050, func_0045C590);
+SAME_AS_BOOT(func_005E6050, func_00472510);

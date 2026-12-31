@@ -34,7 +34,7 @@ SHARED(FindEvent__9GuberMobyP12MobyInstanceib, FindEvent__9GuberMobyP12MobyInsta
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/GuberMoby", IsMaster__5Guber);
 SAME_AS_BOOT(GetMoby___dupe3, GetMoby___dupe3);
 SAME_AS_BOOT(FriendlyToTeam___dupe3, FriendlyToTeam___dupe3);
-SAME_AS_BOOT(GetTeam__9GuberMoby, GetMoby___dupe3);
+SAME_AS_BOOT(GetTeam__9GuberMoby, GetTeam___dupe4);
 SAME_AS_BOOT(Update__10TeamMaster, InitForCheats);
 SAME_AS_BOOT(InitInstance__10TeamMaster, InitForCheats);
 SHARED(InitInstance__15GuberMobyMaster, InitInstance__15GuberMobyMaster);

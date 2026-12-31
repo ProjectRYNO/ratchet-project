@@ -20,6 +20,6 @@ SHARED(func_006A8758, CreateMultiHero__9LocalHeroi);
 SAME_AS_BOOT(func_006A9390, InitForCheats);
 SAME_AS_BOOT(func_006A9398, func_0044A408);
 SHARED(func_006A93A0, __4Hero);
-SAME_AS_BOOT(func_006A9630, IsTrackingRegisters);
+SHARED(func_006A9630, getSlot__9LocalHero);
 INCLUDE_ASM("build/levels/01/asm/nonmatchings/unknown/006a81d8", func_006A9638);
 SHARED(func_006A9640, Initialize__10GuberEvent);

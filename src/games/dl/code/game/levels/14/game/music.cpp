@@ -33,5 +33,5 @@ SAME_AS_BOOT(music_StartCB, music_StartCB);
 SAME_AS_BOOT(music_StartBodyCB, music_StartBodyCB);
 SAME_AS_BOOT(music_StartHeadCB, music_StartHeadCB);
 SAME_AS_BOOT(music_FreshenCB, music_FreshenCB);
-SAME_AS_BOOT(music_QueueLengthCB, music_LoadBankCB);
+SAME_AS_BOOT(music_QueueLengthCB, music_QueueLengthCB);
 SAME_AS_BOOT(music_TimeRemainingCB, music_TimeRemainingCB);

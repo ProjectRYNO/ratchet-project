@@ -49,7 +49,7 @@ SHARED(func_0043A5C0, func_003FA808);
 SHARED(func_0043A600, func_003FA848);
 SHARED(func_0043A708, func_003FA950);
 SHARED(func_0043A758, func_003FA9A0);
-SHARED(func_0043A9A0, func_003FABE8);
+INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9923", func_0043A9A0);
 SHARED(UpdateMoby_4246__FP12MobyInstance, UpdateMoby_4246__FP12MobyInstance);
 INCLUDE_ASM("build/levels/07/asm/nonmatchings/game/update/moby9923", func_0043B568);
 SAME_AS_BOOT(func_0043B588, InitForCheats);

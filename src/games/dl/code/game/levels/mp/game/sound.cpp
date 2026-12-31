@@ -48,7 +48,7 @@ SAME_AS_BOOT(sound_StopAllSounds, sound_StopAllSounds);
 SAME_AS_BOOT(sound_BasicCB, music_LoadBankCB);
 SAME_AS_BOOT(sound_PlayCB, sound_PlayCB);
 SAME_AS_BOOT(sound_FreshenCB, sound_FreshenCB);
-SAME_AS_BOOT(func_0058FF68, func_0045C578);
+SAME_AS_BOOT(func_0058FF68, func_004E24E0);
 SAME_AS_BOOT(lineEmitterSetAttrib, lineEmitterSetAttrib);
 SHARED(lineEmitterUpdate__FP11lineEmitter, lineEmitterUpdate__FP11lineEmitter);
 SAME_AS_BOOT(sound_initLineEmitters, sound_initLineEmitters);

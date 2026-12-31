@@ -20,7 +20,7 @@ SAME_AS_BOOT(GetUID, GetUID);
 SAME_AS_BOOT(GetObject___dupe3, GetObject___dupe3);
 SAME_AS_BOOT(SetMobyObjectPtrToMe, SetMobyObjectPtrToMe);
 SAME_AS_BOOT(NewUniqueId, NewUniqueId);
-SAME_AS_BOOT(GetMpObjectFromMoby__FP12MobyInstance, GetMoby___dupe3);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Guber", GetMpObjectFromMoby__FP12MobyInstance);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Guber", INIT_MPOBJECT_MEMORY__H1Z7Vehicle_i_v);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Guber", INIT_MPOBJECT_MEMORY__H1Z4Base_i_v);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/guber/Guber", INIT_MPOBJECT_MEMORY__H1Z4Team_i_v);

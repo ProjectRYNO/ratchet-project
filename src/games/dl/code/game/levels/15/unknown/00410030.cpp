@@ -111,7 +111,7 @@ SHARED(func_00426C50, func_003E3378);
 SHARED(func_00426D48, func_003E3470);
 SAME_AS_BOOT(func_00426DF0, GetCurrentFrameRate);
 SAME_AS_BOOT(func_00426DF8, GetCurrentFrameRate);
-SAME_AS_BOOT(func_00426E00, M8299_IsAttached);
+INCLUDE_ASM("build/levels/15/asm/nonmatchings/unknown/00410030", func_00426E00);
 SHARED(func_00426E10, func_003E3538);
 SAME_AS_BOOT(func_00426ED8, InitForCheats);
 SAME_AS_BOOT(func_00426EE0, InitForCheats);

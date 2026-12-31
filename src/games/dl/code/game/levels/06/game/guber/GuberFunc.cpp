@@ -32,7 +32,7 @@ SHARED(func_0060E648, GB_Shutdown__Fv);
 SHARED(func_0060E6A0, func_05_0063C670);
 SAME_AS_BOOT(func_0060E738, GB_GetDistSquaredToClosestPlayer3D);
 SHARED(func_0060E7C0, func_005CDCB8);
-SAME_AS_BOOT(GB_GetHeroMobyController, GetObject___dupe3);
+SAME_AS_BOOT(GB_GetHeroMobyController, GB_GetHeroMobyController);
 SAME_AS_BOOT(GB_AssignLocalPlayerToWeapon__FP12MobyInstancePP4Hero, GB_AssignLocalPlayerToWeapon);
 SHARED(GB_HandleSplitScreenVisibility__Fv, GB_HandleSplitScreenVisibility__Fv);
 SAME_AS_BOOT(GB_IsCoopLevel__Fv, GB_IsCoopLevel);

@@ -4,8 +4,8 @@
 // boot); their level sources list it as SHARED(name, shared_name). Decompile it here,
 // once: every image links the compiled function. INCLUDE_ASM points at the split of the
 // first image that has it (mp, then 00, 01, ...); a trailing comment names the .s file
-// when the shared name was qualified. Write C with GAME_SECTION(shared_name), that exact
-// name, and check it with that image's level-check, then every image that lists it.
+// when the shared name was qualified. Write C with GAME_SECTION and the shared name, exact
+// to the letter, and check it with that image's level-check, then every image that lists it.
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
@@ -77,6 +77,7 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043C7
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043CA40);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043CA80);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043CF68);
+INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D0F8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D120);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D178);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D1A8);
@@ -85,6 +86,25 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D3
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D6C0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", func_0043D708);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8244", UpdateMoby_9396__FP12MobyInstance);
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", Sticky_FX);
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E07D8); // func_003E07D8.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E0A60); // func_003E0A60.s
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E0C90); // func_003E0C90.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E0D00); // func_003E0D00.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E0DB0); // func_003E0DB0.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E0E88); // func_003E0E88.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E17D0); // func_003E17D0.s
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2020); // func_003E2020.s
 INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2060); // func_003E2060.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E20D0); // func_003E20D0.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2100); // func_003E2100.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2130); // func_003E2130.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E21A0); // func_003E21A0.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2210); // func_003E2210.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2420); // func_003E2420.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E25E0); // func_003E25E0.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E26A8); // func_003E26A8.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2818); // func_003E2818.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2938); // func_003E2938.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E2988); // func_003E2988.s
+INCLUDE_ASM("build/levels/10/asm/nonmatchings/game/update/moby8244", func_10_003E29A8); // func_003E29A8.s
