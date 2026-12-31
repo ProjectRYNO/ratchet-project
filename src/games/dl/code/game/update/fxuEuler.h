@@ -4,13 +4,18 @@
 #include "../mobyutil.h"
 #include "../mathfunc_inline.h"
 
+/* Keep the vf15 dependency shared across consecutive sine/cosine calls. */
+#define FXU_SIN_COS(lanes, angle, vf15) __extension__ ({ \
+	FLOAT_BITS_REG(lanes, angle); \
+	VU0_OP("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes) : "vf15"); \
+	VU0_OP("vcallms %3\n\tqmfc2.i %0, $vf15" : "=r"(lanes), "=h"(vf15) : "h"(vf15), "i"(VU0_SIN_COS) : "vf15", "lo"); \
+})
+
 static inline s128 fxuSinCos(float angle)
 {
 	int vf15;
 	s128 lanes;
-	FLOAT_BITS_REG(lanes, angle);
-	VU0_OP("qmtc2.ni %1, $vf15" : "=h"(vf15) : "r"(lanes) : "vf15");
-	VU0_OP("vcallms %3\n\tqmfc2.i %0, $vf15" : "=r"(lanes), "=h"(vf15) : "h"(vf15), "i"(VU0_SIN_COS) : "vf15", "lo");
+	FXU_SIN_COS(lanes, angle, vf15);
 	return lanes;
 }
 
