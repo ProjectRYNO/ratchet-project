@@ -1733,6 +1733,7 @@ functions:
   M3303_UpdateMyBoltExp: 0x00428fa8
   M3709_LayEgg: 0x0042f520
   M4249_ImpactFX: 0x00415b88
+  FUN_0041a4a0: 0x0041a4a0
   M8076_DamageSphere: 0x004326e0
   SpawnMoby_9923: 0x004321d8
   SpawnMoby6249: 0x00436ad8

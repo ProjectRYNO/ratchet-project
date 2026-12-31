@@ -2,6 +2,7 @@
 #include "update/sphereDamage.h"
 #include "common.h"
 #include "globals.h"
+#include "sound.h"
 #include "game_section.h"
 #include "game_vu0.h"
 #include "../mathfunc_inline.h"
@@ -283,7 +284,112 @@ JUNK_ASM(func_0041A498,
 	"\taddiu $29, $29, 0x60\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_0041a4a0);
+Hero *GB_GetHeroFromPlayerIndex(int);
+vec4 MB_RandomizeVector(float);
+SoundData *sound_GetChannelFromHandle(s16);
+s16 sound_MobyPlay(u32, u32, moby *);
+struct TrackVars;
+TrackVars *MB_getTrackVars(moby *);
+void WPN_MP_GetUp(Hero *, vec4 &, vec4 &);
+extern COLLOUTPUT CollOutput;
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *);
+extern vec4 CollOutputNormal;
+s128 VecReflect3(s128, s128);
+
+static inline s128 mineLengthSquared(s128 r, s128 one)
+{
+	s128 prod = vecSquareFree(r);
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(prod));
+	s128 sum;
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	return sum;
+}
+
+static inline s128 mineResize(const s128 &input, float length)
+{
+	s128 saved[2];
+	s128 one = vecOneFree();
+	s128 v = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale = vecFromBitsFree(bitsLength);
+	s128 r = v;
+	s128 sum = mineLengthSquared(r, one);
+	int q;
+	VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(r);
+	}
+	return r;
+}
+
+static inline s128 mineSpread(const s128 &input, float length)
+{
+	s128 saved[2];
+	s128 one = vecOneFree();
+	register s128 v __asm__("vf4") = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale;
+	register s128 r __asm__("vf2") = v;
+	s128 sum = mineLengthSquared(r, one);
+	int q;
+	/* One source line keeps the SN assembler division padding at one nop. */
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(input);
+	}
+	return r;
+}
+
+GAME_SECTION(FUN_0041a4a0) void FUN_0041a4a0(vec4 &pos, moby *pMoby, vec4 &vel)
+{
+	Hero *pHero = 0;
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	vec4 aim, spread;
+	if ((u16)pVar->pUserIdx < 10)
+		pHero = GB_GetHeroFromPlayerIndex(pVar->pUserIdx);
+	if (!pHero)
+		return;
+	spread = MB_RandomizeVector(1.0f);
+	pMoby->state = 1;
+	int playing = 0;
+	SoundData *ch = sound_GetChannelFromHandle(3);
+	if (ch && pMoby == ch->pMoby)
+		playing = ch->status != 0;
+	if (!playing)
+		pVar->soundChannel = sound_MobyPlay(3, 4, pMoby);
+	spread.v = mineSpread(spread.v, MB_randRange(0.00016666666f, 0.0016666668f));
+	pVar->vel.v = vecAdd3Free(spread.v, vel.v);
+	if (pHero->ground.pMoby && MB_getTrackVars(pHero->ground.pMoby)) {
+		s128 push = pHero->move.actual.v;
+		pVar->vel.v = vecAdd3Free(pVar->vel.v, push);
+	}
+	pVar->timer = 220;
+	pMoby->pos = pos;
+	pVar->reticuleFlags = pHero && pHero->ground.magnetic ? -1 : 1;
+	WPN_MP_GetUp(pHero, pMoby->pos, pVar->reticuleNormal);
+	pVar->reticuleNormal.v = mineResize(pVar->reticuleNormal.v, 0.003277778f);
+	vec4 *pAim = &aim;
+	aim = pHero->pMoby->pos;
+	VU0_OP("vmove.z %0,%1" : "+j"(pAim->v) : "j"(pos.v));
+	if (!pVar->step && CollLine_Fix(pAim, &pos, 0x82, pHero->pMoby, 0)) {
+		pMoby->pos = CollOutput.ip;
+		s128 away = mineResize(CollOutput.normal.v, 0.0026944445f);
+		pMoby->pos.v = vecAdd3Free(pMoby->pos.v, away);
+		pVar->vel.v = VecReflect3(pVar->vel.v, CollOutputNormal.v);
+		pVar->vel.v = vecScale3Free(pVar->vel.v, wordsConstX(0x3f19999a));
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", Spawn_Moby4249_mine);
 
@@ -307,8 +413,6 @@ JUNK_ASM(func_0041ACE8,
 	"\tnop\n");
 
 int M4249_LEVEL_COLL_FLAGS GAME_GP_DATA = 2;
-extern COLLOUTPUT CollOutput;
-int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *);
 
 GAME_SECTION(M4249_GetGround) int M4249_GetGround(moby *pMoby, vec4 &ret, vec4 &pos)
 {
