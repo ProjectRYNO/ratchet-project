@@ -23,7 +23,7 @@ is fine without a claim.
 
 | Agent | Image | Pieces (level sources) | Notes |
 | --- | --- | --- | --- |
-| | | | |
+| Claude | `mp` | Every `mp` piece except `game/guber/*`: the 646 INCLUDE_ASM lines in `code/game/levels/mp/` (December 31) | New types go in `code/game/levels/include/` (named for the owning module) until boot game root and `game/update` are done; then they merge into the `code/game/` headers. `code/game/` headers are read only. Guber pieces wait for Codex. The shared sources come next. |
 
 ## Status
 
