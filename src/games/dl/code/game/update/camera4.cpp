@@ -1,3 +1,12 @@
 #include "common.h"
+#include "game_section.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera4", Cam4_IsLookCamDisabled);
+int lookCamDisabledBase __asm__("D_21E570") GAME_GP_DATA = 0;
+
+extern "C" {
+GAME_SECTION(Cam4_IsLookCamDisabled)
+int Cam4_IsLookCamDisabled(int cameraIndex)
+{
+	return *(int *)((unsigned int)&lookCamDisabledBase + (unsigned int)cameraIndex * sizeof(int));
+}
+}

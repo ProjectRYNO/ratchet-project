@@ -1586,6 +1586,174 @@ functions:
   GetFrustumDef: 0x00448A20
   HandleCameraUnderWaterOverlay: 0x0043CF28
   FX_DrawCamFacingPoly: 0x00452e98
+  Cam4_IsLookCamDisabled: 0x00420988
+  M4244_UpdateShotTargeting: 0x00415090
+  M4244_SetSoftAim: 0x004151f0
+  M4244_GetSoftAim: 0x004151f8
+  M8299_Attach: 0x004259b0
+  M8299_Unattach: 0x004259c8
+  M8299_IsAttached: 0x004259e0
+  M9747_GetHero: 0x004312a8
+  M9747_SetRocketTargets: 0x00431568
+  M3709_MakeHeroControlled: 0x0042ed20
+  Sticky_GetStickPoint: 0x00421670
+  Stuck_FX: 0x00421ab8
+  Sticky_Init: 0x00421ad8
+  M8244_UpdatePosition: 0x00422a08
+  GetWorldHeightAtHeroGndOfs: 0x00420078
+  GetHeroGroundPos: 0x0041fdb8
+  Cam0_GetHeroPos: 0x0041fd80
+  GetIdealPitchTarget: 0x00420800
+  M6244_UpdateShotTargeting: 0x00427088
+  M6244_SetSoftAim: 0x00427268
+  M6244_GetSoftAim: 0x00427270
+  M8439_GrindRailAttach: 0x00420e20
+  M8439_GrindRailDetach: 0x00420e68
+  M8439_IsAttached: 0x00420e88
+  M8263_UpdateLightningRing: 0x00424578
+  M8263_DrawLightningRing: 0x004245d0
+  M8263_Stage1_A_RegFX: 0x00424708
+  M8263_Stage2_A_RegFX: 0x00424770
+  M8263_DrawScreenFlash: 0x00425570
+  M4246_UpdateShotTargeting: 0x00415228
+  M4246_SetSoftAim: 0x00415780
+  M4246_GetSoftAim: 0x00415788
+  M3303_CapBolt: 0x004295b8
+  M9738_SetShieldColl: 0x00436bc0
+  FUN_004332b0: 0x004332b0
+  M4265_DoneGrowing: 0x00433318
+  M4265_AddGadgetXP: 0x004331b0
+  M4265_CreatePointLight: 0x00433690
+  M4265_ApplyImpact: 0x004338f8
+  M4265_BsphereCheck: 0x00433768
+  M4265_AddScrollSpeed: 0x00433638
+  M4265_SetupStripColor: 0x004352f8
+  M4265_AddHoloShield: 0x00436970
+  M4265_HoloShieldCacheFull: 0x004369b0
+  M4265_RemoveHoloShield: 0x004369f0
+  M4249_IgnoreMoby: 0x00415e88
+  M4249_FindMineMoby: 0x0041ac68
+  M4249_KillRelativeZVel: 0x0041af20
+  M4249_AddRelativeZ: 0x0041adf0
+  mpFlockRotateAngTowardAng: 0x00415790
+  M4249_Death: 0x00415ec8
+  M4249_FX_InitStrand: 0x00416ec8
+  M4249_FX_InitLightning: 0x00416f60
+  M4249_PostFX_Draw: 0x00416f88
+  SpawnMoby_775rot: 0x00414d50
+  SpawnMoby_775: 0x00414ec8
+  SpawnMoby_9475: 0x00429e38
+  M8340_FX_FireParts: 0x0041c960
+  M8340_FX_InitStrand: 0x0041d560
+  M8340_FX_InitLightning: 0x0041d5f0
+  M8340_DrawGroundArcs: 0x0041d7f0
+  M8340_DrawBeams: 0x0041d860
+  M9923_ClearPendingRocket: 0x00432178
+  _M9923_GetExhaustPos: 0x00432668
+  M6908_SpawnMoby: 0x00430c10
+  M6908_Icon_Update: 0x00430d08
+  M6908_Icon_Hide: 0x00430df0
+  Create_WidgetRectangle_: 0x00430e80
+  M3709_SheepDeath: 0x0042f638
+  M3709_DuckDeath: 0x0042f7a8
+  M3709_HeroDie: 0x0042ed30
+  M8263_DrawShrinkingRings: 0x004255c0
+  UpdateMoby_8263: 0x00424fe8
+  M8263_DrawGroundRing: 0x004242d8
+  M8263_ExplodeTargetFX: 0x00424ec8
+  M8263_ProcessTargets: 0x00424f40
+  M3303_InitDust: 0x00428380
+  M3303_AddSparkle: 0x004289c0
+  M8263_InitLightningRing: 0x00424490
+  M8263_Stage3_A_RegFX: 0x00424c78
+  M8263_LoadExplodeTarget: 0x00424dd0
+  GetFreeRocketMobyIndex: 0x00427278
+  M4265_AdjustPosVsGround: 0x00433530
+  Sticky_StickingState: 0x00421cc8
+  Sticky_StickingState___dupe2: 0x00421e00
+  M3137_SpawnDeathSmoke: 0x0042a6f0
+  M3137_SpawnDeathSoot: 0x0042acc8
+  M3137_SpawnDeathAsh: 0x0042b2d8
+  M3137_SpawnDeathIce: 0x0042b4f0
+  UpdateMoby_3137: 0x0042a228
+  Sticky_StuckState: 0x00422130
+  M8340_DetonateLoadedMine: 0x0041e280
+  MB_RegisterOrganicDeathEffect: 0x0042b7d8
+  M8340_UpdateShotTargeting: 0x0041f908
+  M3303_UpdateSparkles: 0x00428ad8
+  UpdateMoby_8244: 0x00422320
+  UpdateMoby_357: 0x004144e0
+  M3303_DrawFX: 0x00428d00
+  Sticky_FX: 0x00421800
+  M3303_AddMyBoltExp: 0x00428e38
+  M3303_DrawMyBoltExp: 0x004292a0
+  M3303_DrawDust: 0x00428448
+  M3303_AddSparkleEmitter: 0x00428608
+  M3303_DrawBoltExp: 0x00429408
+  M4249_GetGround: 0x0041acf0
+  M8340_FX_ResetAirStrand: 0x0041d120
+  M7326_SmokeCluster: 0x004234f8
+  M7326_SpawnSmoke: 0x00423218
+  M7326_ConcreteEffectByPos: 0x004239c8
+  M7326_CollisionRockEffect: 0x004236d0
+  UpdateMoby_7326: 0x00423c48
+  M9747_PickTargets: 0x004319a8
+  M9747_UpdatePointLights: 0x00431730
+  M4265_SpawnShotParts: 0x004337b0
+  M4265_SpawnElecPart: 0x00433dd0
+  FUN_004339c0: 0x004339c0
+  M4249_SetStateDetonate: 0x00416d80
+  M4249_IsMobyAnEnemy: 0x00415808
+  M8340_FX_UpdateGunStrand: 0x0041cd18
+  M8340_FX_SpawnElecParts: 0x0041c7e8
+  M8340_PostFX_Draw: 0x0041da98
+  FUN_0041d388: 0x0041d388
+  M8340_DrawGroundArc: 0x0041d6a8
+  M8340_DrawShell: 0x0041d948
+  M8340_FX_MineBasic: 0x0041df88
+  M8340_FX_SpawnSparks: 0x0041c9a8
+  M8340_FX_UpdateTangent: 0x0041cb98
+  M8340_FX_UpdateGroundStrand: 0x0041ce70
+  M8263_DrawPinchDistortion: 0x00424600
+  M8263_SetupLightningRingVerts: 0x00424378
+  M8244_AttachPointToJoint: 0x00421690
+  Sticky_SetClosestPrim: 0x00420ef8
+  Sticky_UpdatePos_NearestPrim: 0x00421b00
+  M3303_DrawSparkles: 0x00428c18
+  M4265_DrawFlyingBall: 0x004363d0
+  M4265_GrowShield: 0x004333c0
+  Cam_GetCurrHeroElv: 0x0041fef8
+  FUN_0042eb18: 0x0042eb18
+  SpawnMoby_8374: 0x0041fb10
+  M9747_SpawnRocket: 0x004315b0
+  M8263_Stage2_B_FX: 0x004249c8
+  M8263_DrawParticles: 0x004252c0
+  M8076_DamageSphere: 0x004326e0
+  SpawnMoby_9923: 0x004321d8
+  SpawnMoby6249: 0x00436ad8
+  M6249_UpdateDamage: 0x00436a38
+  M9532_DamageSphere: 0x0042ffe8
+  M5025_DamageSphere: 0x0041c6e8
+  SpawnMoby_8076: 0x004329d8
+  M8454_UpdateShotTargeting: 0x00433098
+  M3137_DeltMobyRGBA: 0x0042b700
+  SpawnMoby_9454: 0x00429be8
+  SpawnMoby_9456: 0x00429d18
+  M4231_UpdateShotTargeting: 0x00427420
+  M4234_UpdateShotTargeting: 0x00420d00
+  M4261_UpdateShotTargeting: 0x00427558
+  M7326_SetColorsByType: 0x004230f8
+  Spawn_Moby1007: 0x00414f48
+  Spawn_Moby122: 0x00414308
+  Spawn_Moby6736: 0x00422a98
+  SpawnMoby_639: 0x004149f0
+  SpawnMoby_6295s: 0x0042bab8
+  SpawnMoby_6295: 0x0042b960
+  SpawnMoby_9479s: 0x00430920
+  SpawnMoby_7257: 0x00430ff8
+  M6298_SpawnMobyWithoutParent: 0x00432ec0
+  SpawnMoby_428: 0x00431ef8
+  Spawn_Moby112: 0x00414128
   WPN_DrawReticule: 0x004e8dd0
   WPN_MP_CalcProjectileVelocity: 0x004e9498
   WPN_UpgradeModeUpdate: 0x004eb388
@@ -5280,6 +5448,449 @@ functions:
   _getpic: 0x001418E8
 
 objects:
+  game/update/camera4:
+    text_start: 0x00420988
+    text_end: 0x0042099c
+    slots:
+      - {object: game/update/camera4, section: .game_Cam4_IsLookCamDisabled, start: 0x00420988, end: 0x0042099c}
+  game/update/moby4244:
+    text_start: 0x00415090
+    text_end: 0x00415200
+    slots:
+      - {object: game/update/moby4244, section: .game_M4244_UpdateShotTargeting, start: 0x00415090, end: 0x004151e8}
+      - {object: game/update/moby4244, section: .game_func_004151E8, start: 0x004151e8, end: 0x004151f0}
+      - {object: game/update/moby4244, section: .game_M4244_SetSoftAim, start: 0x004151f0, end: 0x004151f8}
+      - {object: game/update/moby4244, section: .game_M4244_GetSoftAim, start: 0x004151f8, end: 0x00415200}
+  game/update/moby8299:
+    text_start: 0x004259b0
+    text_end: 0x004259f0
+    slots:
+      - {object: game/update/moby8299, section: .game_M8299_Attach, start: 0x004259b0, end: 0x004259c8}
+      - {object: game/update/moby8299, section: .game_M8299_Unattach, start: 0x004259c8, end: 0x004259e0}
+      - {object: game/update/moby8299, section: .game_M8299_IsAttached, start: 0x004259e0, end: 0x004259f0}
+  game/update/moby9747:
+    text_start: 0x004312a8
+    text_end: 0x00431ef8
+    slots:
+      - {object: game/update/moby9747, section: .game_M9747_GetHero, start: 0x004312a8, end: 0x004312b8}
+      - {object: game/update/moby9747, section: .game_func_004312B8, start: 0x004312b8, end: 0x004312d0}
+      - {object: game/update/moby9747, section: .game_M9747_SetupTargetPaths, start: 0x004312d0, end: 0x00431568}
+      - {object: game/update/moby9747, section: .game_M9747_SetRocketTargets, start: 0x00431568, end: 0x004315b0}
+      - {object: game/update/moby9747, section: .game_M9747_SpawnRocket, start: 0x004315b0, end: 0x00431730}
+      - {object: game/update/moby9747, section: .game_M9747_UpdatePointLights, start: 0x00431730, end: 0x004319a8}
+      - {object: game/update/moby9747, section: .game_M9747_PickTargets, start: 0x004319a8, end: 0x00431a50}
+      - {object: game/update/moby9747, section: .game_FUN_00431a50, start: 0x00431a50, end: 0x00431ef8}
+  game/update/moby3709:
+    text_start: 0x0042e3b0
+    text_end: 0x0042ffe4
+    slots:
+      - {object: game/update/moby3709, section: .game_SpawnMoby_3709, start: 0x0042e3b0, end: 0x0042eb18}
+      - {object: game/update/moby3709, section: .game_FUN_0042eb18, start: 0x0042eb18, end: 0x0042ed20}
+      - {object: game/update/moby3709, section: .game_M3709_MakeHeroControlled, start: 0x0042ed20, end: 0x0042ed30}
+      - {object: game/update/moby3709, section: .game_M3709_HeroDie, start: 0x0042ed30, end: 0x0042edd8}
+      - {object: game/update/moby3709, section: .game_M3709_SpawnPoofEffect, start: 0x0042edd8, end: 0x0042f0c0}
+      - {object: game/update/moby3709, section: .game_M3709_SpawnFeatherEffect, start: 0x0042f0c0, end: 0x0042f520}
+      - {object: game/update/moby3709, section: .game_M3709_LayEgg, start: 0x0042f520, end: 0x0042f638}
+      - {object: game/update/moby3709, section: .game_M3709_SheepDeath, start: 0x0042f638, end: 0x0042f7a8}
+      - {object: game/update/moby3709, section: .game_M3709_DuckDeath, start: 0x0042f7a8, end: 0x0042f918}
+      - {object: game/update/moby3709, section: .game_M3709_PigDeath, start: 0x0042f918, end: 0x0042fc88}
+      - {object: game/update/moby3709, section: .game_M3709_PigFlames, start: 0x0042fc88, end: 0x0042ffe4}
+  game/update/moby8244:
+    text_start: 0x00420ef8
+    text_end: 0x00422a98
+    slots:
+      - {object: game/update/moby8244, section: .game_Sticky_SetClosestPrim, start: 0x00420ef8, end: 0x004210e0}
+      - {object: game/update/moby8244, section: .game_Sticky_PointRelativeToShadowVolumeJoint, start: 0x004210e0, end: 0x00421670}
+      - {object: game/update/moby8244, section: .game_Sticky_GetStickPoint, start: 0x00421670, end: 0x00421690}
+      - {object: game/update/moby8244, section: .game_M8244_AttachPointToJoint, start: 0x00421690, end: 0x00421800}
+      - {object: game/update/moby8244, section: .game_Sticky_FX, start: 0x00421800, end: 0x00421ab8}
+      - {object: game/update/moby8244, section: .game_Stuck_FX, start: 0x00421ab8, end: 0x00421ad8}
+      - {object: game/update/moby8244, section: .game_Sticky_Init, start: 0x00421ad8, end: 0x00421b00}
+      - {object: game/update/moby8244, section: .game_Sticky_UpdatePos_NearestPrim, start: 0x00421b00, end: 0x00421cc8}
+      - {object: game/update/moby8244, section: .game_Sticky_StickingState, start: 0x00421cc8, end: 0x00421e00}
+      - {object: game/update/moby8244, section: .game_Sticky_StickingState___dupe2, start: 0x00421e00, end: 0x00422130}
+      - {object: game/update/moby8244, section: .game_Sticky_StuckState, start: 0x00422130, end: 0x00422320}
+      - {object: game/update/moby8244, section: .game_UpdateMoby_8244, start: 0x00422320, end: 0x00422a00}
+      - {object: game/update/moby8244, section: .game_func_00422A00, start: 0x00422a00, end: 0x00422a08}
+      - {object: game/update/moby8244, section: .game_M8244_UpdatePosition, start: 0x00422a08, end: 0x00422a98}
+  game/update/camera0:
+    text_start: 0x0041fd80
+    text_end: 0x00420988
+    slots:
+      - {object: game/update/camera0, section: .game_Cam0_GetHeroPos, start: 0x0041fd80, end: 0x0041fda8}
+      - {object: game/update/camera0, section: .game_func_0041FDA8, start: 0x0041fda8, end: 0x0041fdb8}
+      - {object: game/update/camera0, section: .game_GetHeroGroundPos, start: 0x0041fdb8, end: 0x0041fef0}
+      - {object: game/update/camera0, section: .game_func_0041FEF0, start: 0x0041fef0, end: 0x0041fef8}
+      - {object: game/update/camera0, section: .game_Cam_GetCurrHeroElv, start: 0x0041fef8, end: 0x00420070}
+      - {object: game/update/camera0, section: .game_func_00420070, start: 0x00420070, end: 0x00420078}
+      - {object: game/update/camera0, section: .game_GetWorldHeightAtHeroGndOfs, start: 0x00420078, end: 0x00420130}
+      - {object: game/update/camera0, section: .game_HandleSpecialTargetUpVec, start: 0x00420130, end: 0x004207f8}
+      - {object: game/update/camera0, section: .game_func_004207F8, start: 0x004207f8, end: 0x00420800}
+      - {object: game/update/camera0, section: .game_GetIdealPitchTarget, start: 0x00420800, end: 0x004208b0}
+      - {object: game/update/camera0, section: .game_func_004208B0, start: 0x004208b0, end: 0x00420988}
+  game/update/moby6244:
+    text_start: 0x00427088
+    text_end: 0x00427278
+    slots:
+      - {object: game/update/moby6244, section: .game_M6244_UpdateShotTargeting, start: 0x00427088, end: 0x00427260}
+      - {object: game/update/moby6244, section: .game_func_00427260, start: 0x00427260, end: 0x00427268}
+      - {object: game/update/moby6244, section: .game_M6244_SetSoftAim, start: 0x00427268, end: 0x00427270}
+      - {object: game/update/moby6244, section: .game_M6244_GetSoftAim, start: 0x00427270, end: 0x00427278}
+  game/update/moby8439:
+    text_start: 0x00420e20
+    text_end: 0x00420eb4
+    slots:
+      - {object: game/update/moby8439, section: .game_M8439_GrindRailAttach, start: 0x00420e20, end: 0x00420e68}
+      - {object: game/update/moby8439, section: .game_M8439_GrindRailDetach, start: 0x00420e68, end: 0x00420e88}
+      - {object: game/update/moby8439, section: .game_M8439_IsAttached, start: 0x00420e88, end: 0x00420eb4}
+  game/update/moby8263:
+    text_start: 0x00424040
+    text_end: 0x004259a8
+    slots:
+      - {object: game/update/moby8263, section: .game_SpawnMoby_8263, start: 0x00424040, end: 0x004242d8}
+      - {object: game/update/moby8263, section: .game_M8263_DrawGroundRing, start: 0x004242d8, end: 0x00424378}
+      - {object: game/update/moby8263, section: .game_M8263_SetupLightningRingVerts, start: 0x00424378, end: 0x00424490}
+      - {object: game/update/moby8263, section: .game_M8263_InitLightningRing, start: 0x00424490, end: 0x00424578}
+      - {object: game/update/moby8263, section: .game_M8263_UpdateLightningRing, start: 0x00424578, end: 0x004245d0}
+      - {object: game/update/moby8263, section: .game_M8263_DrawLightningRing, start: 0x004245d0, end: 0x00424600}
+      - {object: game/update/moby8263, section: .game_M8263_DrawPinchDistortion, start: 0x00424600, end: 0x00424708}
+      - {object: game/update/moby8263, section: .game_M8263_Stage1_A_RegFX, start: 0x00424708, end: 0x00424770}
+      - {object: game/update/moby8263, section: .game_M8263_Stage2_A_RegFX, start: 0x00424770, end: 0x00424790}
+      - {object: game/update/moby8263, section: .game_M8263_Stage2_A_FX, start: 0x00424790, end: 0x004249c8}
+      - {object: game/update/moby8263, section: .game_M8263_Stage2_B_FX, start: 0x004249c8, end: 0x00424c78}
+      - {object: game/update/moby8263, section: .game_M8263_Stage3_A_RegFX, start: 0x00424c78, end: 0x00424dd0}
+      - {object: game/update/moby8263, section: .game_M8263_LoadExplodeTarget, start: 0x00424dd0, end: 0x00424ec8}
+      - {object: game/update/moby8263, section: .game_M8263_ExplodeTargetFX, start: 0x00424ec8, end: 0x00424f40}
+      - {object: game/update/moby8263, section: .game_M8263_ProcessTargets, start: 0x00424f40, end: 0x00424fe8}
+      - {object: game/update/moby8263, section: .game_UpdateMoby_8263, start: 0x00424fe8, end: 0x004252c0}
+      - {object: game/update/moby8263, section: .game_M8263_DrawParticles, start: 0x004252c0, end: 0x00425570}
+      - {object: game/update/moby8263, section: .game_M8263_DrawScreenFlash, start: 0x00425570, end: 0x004255c0}
+      - {object: game/update/moby8263, section: .game_M8263_DrawShrinkingRings, start: 0x004255c0, end: 0x004259a8}
+  game/update/moby4246:
+    text_start: 0x00415228
+    text_end: 0x00415790
+    slots:
+      - {object: game/update/moby4246, section: .game_M4246_UpdateShotTargeting, start: 0x00415228, end: 0x00415738}
+      - {object: game/update/moby4246, section: .game_func_00415738, start: 0x00415738, end: 0x00415780}
+      - {object: game/update/moby4246, section: .game_M4246_SetSoftAim, start: 0x00415780, end: 0x00415788}
+      - {object: game/update/moby4246, section: .game_M4246_GetSoftAim, start: 0x00415788, end: 0x00415790}
+  game/update/moby3303:
+    text_start: 0x00427670
+    text_end: 0x00429be8
+    slots:
+      - {object: game/update/moby3303, section: .game_UpdateMoby_3303, start: 0x00427670, end: 0x00428380}
+      - {object: game/update/moby3303, section: .game_M3303_InitDust, start: 0x00428380, end: 0x00428448}
+      - {object: game/update/moby3303, section: .game_M3303_DrawDust, start: 0x00428448, end: 0x00428600}
+      - {object: game/update/moby3303, section: .game_func_00428600, start: 0x00428600, end: 0x00428608}
+      - {object: game/update/moby3303, section: .game_M3303_AddSparkleEmitter, start: 0x00428608, end: 0x00428770}
+      - {object: game/update/moby3303, section: .game_M3303_UpdateSparkleEmitters, start: 0x00428770, end: 0x004289c0}
+      - {object: game/update/moby3303, section: .game_M3303_AddSparkle, start: 0x004289c0, end: 0x00428ad8}
+      - {object: game/update/moby3303, section: .game_M3303_UpdateSparkles, start: 0x00428ad8, end: 0x00428c18}
+      - {object: game/update/moby3303, section: .game_M3303_DrawSparkles, start: 0x00428c18, end: 0x00428d00}
+      - {object: game/update/moby3303, section: .game_M3303_DrawFX, start: 0x00428d00, end: 0x00428e38}
+      - {object: game/update/moby3303, section: .game_M3303_AddMyBoltExp, start: 0x00428e38, end: 0x00428fa8}
+      - {object: game/update/moby3303, section: .game_M3303_UpdateMyBoltExp, start: 0x00428fa8, end: 0x004292a0}
+      - {object: game/update/moby3303, section: .game_M3303_DrawMyBoltExp, start: 0x004292a0, end: 0x00429408}
+      - {object: game/update/moby3303, section: .game_M3303_DrawBoltExp, start: 0x00429408, end: 0x004295b8}
+      - {object: game/update/moby3303, section: .game_M3303_CapBolt, start: 0x004295b8, end: 0x004295e0}
+      - {object: game/update/moby3303, section: .game_M3303_DrawBolt, start: 0x004295e0, end: 0x00429be8}
+  game/update/moby9738:
+    text_start: 0x00436bc0
+    text_end: 0x00436c18
+    slots:
+      - {object: game/update/moby9738, section: .game_M9738_SetShieldColl, start: 0x00436bc0, end: 0x00436c10}
+      - {object: game/update/moby9738, section: .game_func_00436C10, start: 0x00436c10, end: 0x00436c18}
+  game/update/moby4265:
+    text_start: 0x004331b0
+    text_end: 0x00436a34
+    slots:
+      - {object: game/update/moby4265, section: .game_M4265_AddGadgetXP, start: 0x004331b0, end: 0x004332b0}
+      - {object: game/update/moby4265, section: .game_FUN_004332b0, start: 0x004332b0, end: 0x00433318}
+      - {object: game/update/moby4265, section: .game_M4265_DoneGrowing, start: 0x00433318, end: 0x004333c0}
+      - {object: game/update/moby4265, section: .game_M4265_GrowShield, start: 0x004333c0, end: 0x00433530}
+      - {object: game/update/moby4265, section: .game_M4265_AdjustPosVsGround, start: 0x00433530, end: 0x00433638}
+      - {object: game/update/moby4265, section: .game_M4265_AddScrollSpeed, start: 0x00433638, end: 0x00433690}
+      - {object: game/update/moby4265, section: .game_M4265_CreatePointLight, start: 0x00433690, end: 0x00433768}
+      - {object: game/update/moby4265, section: .game_M4265_BsphereCheck, start: 0x00433768, end: 0x004337b0}
+      - {object: game/update/moby4265, section: .game_M4265_SpawnShotParts, start: 0x004337b0, end: 0x004338f8}
+      - {object: game/update/moby4265, section: .game_M4265_ApplyImpact, start: 0x004338f8, end: 0x004339c0}
+      - {object: game/update/moby4265, section: .game_FUN_004339c0, start: 0x004339c0, end: 0x00433dd0}
+      - {object: game/update/moby4265, section: .game_M4265_SpawnElecPart, start: 0x00433dd0, end: 0x00433f30}
+      - {object: game/update/moby4265, section: .game_FUN_00433f30, start: 0x00433f30, end: 0x004352f8}
+      - {object: game/update/moby4265, section: .game_M4265_SetupStripColor, start: 0x004352f8, end: 0x00435360}
+      - {object: game/update/moby4265, section: .game_M4265_SetupStripSTs, start: 0x00435360, end: 0x00435460}
+      - {object: game/update/moby4265, section: .game_M4265_GetStripVerts, start: 0x00435460, end: 0x00435558}
+      - {object: game/update/moby4265, section: .game_M4265_SetupStripVerts, start: 0x00435558, end: 0x00435718}
+      - {object: game/update/moby4265, section: .game_M4265_SetupQuadVerts, start: 0x00435718, end: 0x004358e8}
+      - {object: game/update/moby4265, section: .game_M4265_PostFX_Layer01, start: 0x004358e8, end: 0x00435db0}
+      - {object: game/update/moby4265, section: .game_M4265_PostFX_HitLayer01, start: 0x00435db0, end: 0x004363d0}
+      - {object: game/update/moby4265, section: .game_M4265_DrawFlyingBall, start: 0x004363d0, end: 0x00436590}
+      - {object: game/update/moby4265, section: .game_M4265_DrawParticleTrail, start: 0x00436590, end: 0x00436970}
+      - {object: game/update/moby4265, section: .game_M4265_AddHoloShield, start: 0x00436970, end: 0x004369b0}
+      - {object: game/update/moby4265, section: .game_M4265_HoloShieldCacheFull, start: 0x004369b0, end: 0x004369f0}
+      - {object: game/update/moby4265, section: .game_M4265_RemoveHoloShield, start: 0x004369f0, end: 0x00436a34}
+  game/update/moby4249:
+    text_start: 0x00415790
+    text_end: 0x0041b4f8
+    slots:
+      - {object: game/update/moby4249, section: .game_mpFlockRotateAngTowardAng, start: 0x00415790, end: 0x00415800}
+      - {object: game/update/moby4249, section: .game_func_00415800, start: 0x00415800, end: 0x00415808}
+      - {object: game/update/moby4249, section: .game_M4249_IsMobyAnEnemy, start: 0x00415808, end: 0x00415b88}
+      - {object: game/update/moby4249, section: .game_M4249_ImpactFX, start: 0x00415b88, end: 0x00415e88}
+      - {object: game/update/moby4249, section: .game_M4249_IgnoreMoby, start: 0x00415e88, end: 0x00415ec8}
+      - {object: game/update/moby4249, section: .game_M4249_Death, start: 0x00415ec8, end: 0x00415f40}
+      - {object: game/update/moby4249, section: .game_FUN_00415f40, start: 0x00415f40, end: 0x00416d80}
+      - {object: game/update/moby4249, section: .game_M4249_SetStateDetonate, start: 0x00416d80, end: 0x00416ec0}
+      - {object: game/update/moby4249, section: .game_func_00416EC0, start: 0x00416ec0, end: 0x00416ec8}
+      - {object: game/update/moby4249, section: .game_M4249_FX_InitStrand, start: 0x00416ec8, end: 0x00416f58}
+      - {object: game/update/moby4249, section: .game_func_00416F58, start: 0x00416f58, end: 0x00416f60}
+      - {object: game/update/moby4249, section: .game_M4249_FX_InitLightning, start: 0x00416f60, end: 0x00416f88}
+      - {object: game/update/moby4249, section: .game_M4249_PostFX_Draw, start: 0x00416f88, end: 0x00417038}
+      - {object: game/update/moby4249, section: .game_FUN_00417038, start: 0x00417038, end: 0x0041a498}
+      - {object: game/update/moby4249, section: .game_func_0041A498, start: 0x0041a498, end: 0x0041a4a0}
+      - {object: game/update/moby4249, section: .game_FUN_0041a4a0, start: 0x0041a4a0, end: 0x0041a7a8}
+      - {object: game/update/moby4249, section: .game_Spawn_Moby4249_mine, start: 0x0041a7a8, end: 0x0041ac68}
+      - {object: game/update/moby4249, section: .game_M4249_FindMineMoby, start: 0x0041ac68, end: 0x0041ace8}
+      - {object: game/update/moby4249, section: .game_func_0041ACE8, start: 0x0041ace8, end: 0x0041acf0}
+      - {object: game/update/moby4249, section: .game_M4249_GetGround, start: 0x0041acf0, end: 0x0041adf0}
+      - {object: game/update/moby4249, section: .game_M4249_AddRelativeZ, start: 0x0041adf0, end: 0x0041ae88}
+      - {object: game/update/moby4249, section: .game_M4249_RelativeZ, start: 0x0041ae88, end: 0x0041af20}
+      - {object: game/update/moby4249, section: .game_M4249_KillRelativeZVel, start: 0x0041af20, end: 0x0041afc0}
+      - {object: game/update/moby4249, section: .game_M4249_WaterExplode, start: 0x0041afc0, end: 0x0041b4f8}
+  game/update/moby775:
+    text_start: 0x00414bc8
+    text_end: 0x00414f48
+    slots:
+      - {object: game/update/moby775, section: .game_SpawnMoby_775_V2, start: 0x00414bc8, end: 0x00414d50}
+      - {object: game/update/moby775, section: .game_SpawnMoby_775rot, start: 0x00414d50, end: 0x00414ec8}
+      - {object: game/update/moby775, section: .game_SpawnMoby_775, start: 0x00414ec8, end: 0x00414f48}
+  game/update/moby9475:
+    text_start: 0x00429e38
+    text_end: 0x00429ed0
+    slots:
+      - {object: game/update/moby9475, section: .game_SpawnMoby_9475, start: 0x00429e38, end: 0x00429ed0}
+  game/update/moby8340:
+    text_start: 0x0041c7e8
+    text_end: 0x0041fb10
+    slots:
+      - {object: game/update/moby8340, section: .game_M8340_FX_SpawnElecParts, start: 0x0041c7e8, end: 0x0041c960}
+      - {object: game/update/moby8340, section: .game_M8340_FX_FireParts, start: 0x0041c960, end: 0x0041c9a8}
+      - {object: game/update/moby8340, section: .game_M8340_FX_SpawnSparks, start: 0x0041c9a8, end: 0x0041cb98}
+      - {object: game/update/moby8340, section: .game_M8340_FX_UpdateTangent, start: 0x0041cb98, end: 0x0041cd18}
+      - {object: game/update/moby8340, section: .game_M8340_FX_UpdateGunStrand, start: 0x0041cd18, end: 0x0041ce70}
+      - {object: game/update/moby8340, section: .game_M8340_FX_UpdateGroundStrand, start: 0x0041ce70, end: 0x0041d120}
+      - {object: game/update/moby8340, section: .game_M8340_FX_ResetAirStrand, start: 0x0041d120, end: 0x0041d270}
+      - {object: game/update/moby8340, section: .game_M8340_FX_UpdateAirStrand, start: 0x0041d270, end: 0x0041d388}
+      - {object: game/update/moby8340, section: .game_FUN_0041d388, start: 0x0041d388, end: 0x0041d560}
+      - {object: game/update/moby8340, section: .game_M8340_FX_InitStrand, start: 0x0041d560, end: 0x0041d5f0}
+      - {object: game/update/moby8340, section: .game_M8340_FX_InitLightning, start: 0x0041d5f0, end: 0x0041d6a8}
+      - {object: game/update/moby8340, section: .game_M8340_DrawGroundArc, start: 0x0041d6a8, end: 0x0041d7f0}
+      - {object: game/update/moby8340, section: .game_M8340_DrawGroundArcs, start: 0x0041d7f0, end: 0x0041d860}
+      - {object: game/update/moby8340, section: .game_M8340_DrawBeams, start: 0x0041d860, end: 0x0041d948}
+      - {object: game/update/moby8340, section: .game_M8340_DrawShell, start: 0x0041d948, end: 0x0041da98}
+      - {object: game/update/moby8340, section: .game_M8340_PostFX_Draw, start: 0x0041da98, end: 0x0041dc08}
+      - {object: game/update/moby8340, section: .game_M8340_FX_UpdateFiringLightning, start: 0x0041dc08, end: 0x0041df88}
+      - {object: game/update/moby8340, section: .game_M8340_FX_MineBasic, start: 0x0041df88, end: 0x0041e280}
+      - {object: game/update/moby8340, section: .game_M8340_DetonateLoadedMine, start: 0x0041e280, end: 0x0041e3b0}
+      - {object: game/update/moby8340, section: .game_FUN_0041e3b0, start: 0x0041e3b0, end: 0x0041ea18}
+      - {object: game/update/moby8340, section: .game_M8340_CalcTrajectory, start: 0x0041ea18, end: 0x0041eda0}
+      - {object: game/update/moby8340, section: .game_FUN_0041eda0, start: 0x0041eda0, end: 0x0041f908}
+      - {object: game/update/moby8340, section: .game_M8340_UpdateShotTargeting, start: 0x0041f908, end: 0x0041fb10}
+  game/update/moby9923:
+    text_start: 0x00432178
+    text_end: 0x004327c4
+    slots:
+      - {object: game/update/moby9923, section: .game_M9923_ClearPendingRocket, start: 0x00432178, end: 0x004321d8}
+      - {object: game/update/moby9923, section: .game_SpawnMoby_9923, start: 0x004321d8, end: 0x00432650}
+      - {object: game/update/moby9923, section: .game_func_00432650, start: 0x00432650, end: 0x00432668}
+      - {object: game/update/moby9923, section: .game__M9923_GetExhaustPos, start: 0x00432668, end: 0x004326c0}
+      - {object: game/update/moby9923, section: .game_func_004326C0, start: 0x004326c0, end: 0x004326e0}
+      - {object: game/update/moby9923, section: .game_M8076_DamageSphere, start: 0x004326e0, end: 0x004327c4}
+  game/update/moby6908:
+    text_start: 0x00430c10
+    text_end: 0x00430ff8
+    slots:
+      - {object: game/update/moby6908, section: .game_M6908_SpawnMoby, start: 0x00430c10, end: 0x00430cf0}
+      - {object: game/update/moby6908, section: .game_func_00430CF0, start: 0x00430cf0, end: 0x00430d08}
+      - {object: game/update/moby6908, section: .game_M6908_Icon_Update, start: 0x00430d08, end: 0x00430de8}
+      - {object: game/update/moby6908, section: .game_func_00430DE8, start: 0x00430de8, end: 0x00430df0}
+      - {object: game/update/moby6908, section: .game_M6908_Icon_Hide, start: 0x00430df0, end: 0x00430e80}
+      - {object: game/update/moby6908, section: .game_Create_WidgetRectangle_, start: 0x00430e80, end: 0x00430ff8}
+  game/update/moby6249:
+    text_start: 0x00436a38
+    text_end: 0x00436b9c
+    slots:
+      - {object: game/update/moby6249, section: .game_M6249_UpdateDamage, start: 0x00436a38, end: 0x00436ad8}
+      - {object: game/update/moby6249, section: .game_SpawnMoby6249, start: 0x00436ad8, end: 0x00436b9c}
+  game/update/moby9532:
+    text_start: 0x0042ffe8
+    text_end: 0x00430920
+    slots:
+      - {object: game/update/moby9532, section: .game_M9532_DamageSphere, start: 0x0042ffe8, end: 0x004300d0}
+      - {object: game/update/moby9532, section: .game_M9532_Init, start: 0x004300d0, end: 0x00430300}
+      - {object: game/update/moby9532, section: .game_func_00430300, start: 0x00430300, end: 0x00430308}
+      - {object: game/update/moby9532, section: .game_SpawnMoby_9532, start: 0x00430308, end: 0x00430888}
+      - {object: game/update/moby9532, section: .game_func_00430888, start: 0x00430888, end: 0x00430920}
+  game/update/moby5025:
+    text_start: 0x0041b500
+    text_end: 0x0041c7d4
+    slots:
+      - {object: game/update/moby5025, section: .game_SpawnMoby_5025, start: 0x0041b500, end: 0x0041bb00}
+      - {object: game/update/moby5025, section: .game_func_0041BB00, start: 0x0041bb00, end: 0x0041bb08}
+      - {object: game/update/moby5025, section: .game_M5025_Explode, start: 0x0041bb08, end: 0x0041c6e8}
+      - {object: game/update/moby5025, section: .game_M5025_DamageSphere, start: 0x0041c6e8, end: 0x0041c7d4}
+  game/update/moby8076:
+    text_start: 0x004327c8
+    text_end: 0x00432eac
+    slots:
+      - {object: game/update/moby8076, section: .game_M8076_Init, start: 0x004327c8, end: 0x004329d0}
+      - {object: game/update/moby8076, section: .game_func_004329D0, start: 0x004329d0, end: 0x004329d8}
+      - {object: game/update/moby8076, section: .game_SpawnMoby_8076, start: 0x004329d8, end: 0x00432eac}
+  game/update/moby8454:
+    text_start: 0x00433098
+    text_end: 0x00433148
+    slots:
+      - {object: game/update/moby8454, section: .game_M8454_UpdateShotTargeting, start: 0x00433098, end: 0x00433148}
+  game/update/moby3137:
+    text_start: 0x0042a228
+    text_end: 0x0042b958
+    slots:
+      - {object: game/update/moby3137, section: .game_UpdateMoby_3137, start: 0x0042a228, end: 0x0042a6f0}
+      - {object: game/update/moby3137, section: .game_M3137_SpawnDeathSmoke, start: 0x0042a6f0, end: 0x0042acc8}
+      - {object: game/update/moby3137, section: .game_M3137_SpawnDeathSoot, start: 0x0042acc8, end: 0x0042b2d8}
+      - {object: game/update/moby3137, section: .game_M3137_SpawnDeathAsh, start: 0x0042b2d8, end: 0x0042b4f0}
+      - {object: game/update/moby3137, section: .game_M3137_SpawnDeathIce, start: 0x0042b4f0, end: 0x0042b700}
+      - {object: game/update/moby3137, section: .game_M3137_DeltMobyRGBA, start: 0x0042b700, end: 0x0042b7d0}
+      - {object: game/update/moby3137, section: .game_func_0042B7D0, start: 0x0042b7d0, end: 0x0042b7d8}
+      - {object: game/update/moby3137, section: .game_MB_RegisterOrganicDeathEffect, start: 0x0042b7d8, end: 0x0042b958}
+  game/update/moby9454:
+    text_start: 0x00429be8
+    text_end: 0x00429cf4
+    slots:
+      - {object: game/update/moby9454, section: .game_SpawnMoby_9454, start: 0x00429be8, end: 0x00429cf4}
+  game/update/moby9456:
+    text_start: 0x00429d18
+    text_end: 0x00429e24
+    slots:
+      - {object: game/update/moby9456, section: .game_SpawnMoby_9456, start: 0x00429d18, end: 0x00429e24}
+  game/update/moby4231:
+    text_start: 0x00427420
+    text_end: 0x00427534
+    slots:
+      - {object: game/update/moby4231, section: .game_M4231_UpdateShotTargeting, start: 0x00427420, end: 0x00427534}
+  game/update/moby4234:
+    text_start: 0x00420d00
+    text_end: 0x00420e18
+    slots:
+      - {object: game/update/moby4234, section: .game_M4234_UpdateShotTargeting, start: 0x00420d00, end: 0x00420e18}
+  game/update/moby4261:
+    text_start: 0x00427558
+    text_end: 0x0042766c
+    slots:
+      - {object: game/update/moby4261, section: .game_M4261_UpdateShotTargeting, start: 0x00427558, end: 0x0042766c}
+  game/update/camera5:
+    text_start: 0x004209c0
+    text_end: 0x00420d00
+    slots:
+      - {object: game/update/camera5, section: .game_Camera_DeactivateMobyDrivenCam, start: 0x004209c0, end: 0x00420ce0}
+      - {object: game/update/camera5, section: .game_func_00420CE0, start: 0x00420ce0, end: 0x00420d00}
+  game/update/moby167:
+    text_start: 0x004259f0
+    text_end: 0x00427078
+    slots:
+      - {object: game/update/moby167, section: .game__167_DrawMesh, start: 0x004259f0, end: 0x004263b0}
+      - {object: game/update/moby167, section: .game__167_CreatePartFx, start: 0x004263b0, end: 0x00426a28}
+      - {object: game/update/moby167, section: .game_func_00426A28, start: 0x00426a28, end: 0x00426a30}
+      - {object: game/update/moby167, section: .game_UpdateMoby_167, start: 0x00426a30, end: 0x00427078}
+  game/update/moby357:
+    text_start: 0x004144e0
+    text_end: 0x004149ec
+    slots:
+      - {object: game/update/moby357, section: .game_UpdateMoby_357, start: 0x004144e0, end: 0x00414620}
+      - {object: game/update/moby357, section: .game_func_00414620, start: 0x00414620, end: 0x00414628}
+      - {object: game/update/moby357, section: .game_M357_UpdateTracking, start: 0x00414628, end: 0x004149ec}
+  game/update/moby4236:
+    text_start: 0x00427278
+    text_end: 0x00427420
+    slots:
+      - {object: game/update/moby4236, section: .game_GetFreeRocketMobyIndex, start: 0x00427278, end: 0x004273a8}
+      - {object: game/update/moby4236, section: .game_func_004273A8, start: 0x004273a8, end: 0x00427420}
+  game/update/moby8374:
+    text_start: 0x0041fb10
+    text_end: 0x0041fd80
+    slots:
+      - {object: game/update/moby8374, section: .game_SpawnMoby_8374, start: 0x0041fb10, end: 0x0041fd60}
+      - {object: game/update/moby8374, section: .game_func_0041FD60, start: 0x0041fd60, end: 0x0041fd80}
+  game/update/moby9450:
+    text_start: 0x00429ed0
+    text_end: 0x0042a228
+    slots:
+      - {object: game/update/moby9450, section: .game_M9450_SpawnMoby, start: 0x00429ed0, end: 0x0042a210}
+      - {object: game/update/moby9450, section: .game_func_0042A210, start: 0x0042a210, end: 0x0042a228}
+  game/update/moby9479:
+    text_start: 0x00430920
+    text_end: 0x00430c10
+    slots:
+      - {object: game/update/moby9479, section: .game_SpawnMoby_9479s, start: 0x00430920, end: 0x00430bb0}
+      - {object: game/update/moby9479, section: .game_func_00430BB0, start: 0x00430bb0, end: 0x00430c10}
+  game/update/moby7326:
+    text_start: 0x00422cb0
+    text_end: 0x00424040
+    slots:
+      - {object: game/update/moby7326, section: .game_M7326_Init, start: 0x00422cb0, end: 0x004230f8}
+      - {object: game/update/moby7326, section: .game_M7326_SetColorsByType, start: 0x004230f8, end: 0x00423218}
+      - {object: game/update/moby7326, section: .game_M7326_SpawnSmoke, start: 0x00423218, end: 0x004234f8}
+      - {object: game/update/moby7326, section: .game_M7326_SmokeCluster, start: 0x004234f8, end: 0x004236d0}
+      - {object: game/update/moby7326, section: .game_M7326_CollisionRockEffect, start: 0x004236d0, end: 0x004239c8}
+      - {object: game/update/moby7326, section: .game_M7326_ConcreteEffectByPos, start: 0x004239c8, end: 0x00423c48}
+      - {object: game/update/moby7326, section: .game_UpdateMoby_7326, start: 0x00423c48, end: 0x00424040}
+  game/update/moby1007:
+    text_start: 0x00414f48
+    text_end: 0x0041507c
+    slots:
+      - {object: game/update/moby1007, section: .game_Spawn_Moby1007, start: 0x00414f48, end: 0x0041507c}
+  game/update/moby122:
+    text_start: 0x00414308
+    text_end: 0x004144e0
+    slots:
+      - {object: game/update/moby122, section: .game_Spawn_Moby122, start: 0x00414308, end: 0x004144e0}
+  game/update/moby6736:
+    text_start: 0x00422a98
+    text_end: 0x00422ca0
+    slots:
+      - {object: game/update/moby6736, section: .game_Spawn_Moby6736, start: 0x00422a98, end: 0x00422ca0}
+  game/update/moby639:
+    text_start: 0x004149f0
+    text_end: 0x00414bbc
+    slots:
+      - {object: game/update/moby639, section: .game_SpawnMoby_639, start: 0x004149f0, end: 0x00414bbc}
+  game/update/moby6295:
+    text_start: 0x0042b960
+    text_end: 0x0042e3b0
+    slots:
+      - {object: game/update/moby6295, section: .game_SpawnMoby_6295, start: 0x0042b960, end: 0x0042bab8}
+      - {object: game/update/moby6295, section: .game_SpawnMoby_6295s, start: 0x0042bab8, end: 0x0042bd60}
+      - {object: game/update/moby6295, section: .game_FUN_0042bd60, start: 0x0042bd60, end: 0x0042e3b0}
+  game/update/moby7257:
+    text_start: 0x00430ff8
+    text_end: 0x00431294
+    slots:
+      - {object: game/update/moby7257, section: .game_SpawnMoby_7257, start: 0x00430ff8, end: 0x00431294}
+  game/update/moby6298:
+    text_start: 0x00432ec0
+    text_end: 0x0043307c
+    slots:
+      - {object: game/update/moby6298, section: .game_M6298_SpawnMobyWithoutParent, start: 0x00432ec0, end: 0x0043307c}
+  game/update/moby428:
+    text_start: 0x00431ef8
+    text_end: 0x00432178
+    slots:
+      - {object: game/update/moby428, section: .game_SpawnMoby_428, start: 0x00431ef8, end: 0x00432178}
+  game/update/moby112:
+    text_start: 0x00414128
+    text_end: 0x00414300
+    slots:
+      - {object: game/update/moby112, section: .game_Spawn_Moby112, start: 0x00414128, end: 0x00414300}
   game/effects:
     text_start: 0x00452e98
     text_end: 0x004534a0
@@ -13202,6 +13813,14 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/update/camera0, function: GetIdealPitchTarget, section: .game_GetIdealPitchTarget.rodata, start: 0x003cfbb0, end: 0x003cfbcc}
+      - {object: game/update/moby8244, function: UpdateMoby_8244, section: .game_UpdateMoby_8244.rodata, start: 0x003cfc10, end: 0x003cfc24}
+      - {object: game/update/moby7326, function: M7326_SetColorsByType, section: .game_M7326_SetColorsByType.rodata, start: 0x003cfc30, end: 0x003cfc44}
+      - {object: game/update/moby7326, function: UpdateMoby_7326, section: .game_UpdateMoby_7326.rodata, start: 0x003cfc50, end: 0x003cfc64}
+      - {object: game/update/moby8263, function: UpdateMoby_8263, section: .game_UpdateMoby_8263.rodata, start: 0x003cfc70, end: 0x003cfc84}
+      - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata, start: 0x003cfd90, end: 0x003cfdb0}
+      - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata.1, start: 0x003cfdb0, end: 0x003cfdd0}
+      - {object: game/update/moby6249, function: M6249_UpdateDamage, section: .game_M6249_UpdateDamage.rodata, start: 0x003cff10, end: 0x003cff28}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata, start: 0x003D0490, end: 0x003D04BC}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata.1, start: 0x003D04C0, end: 0x003D04EC}
       - {object: game/move, function: MB_HandleDeath, section: .game_MB_HandleDeath.rodata, start: 0x003D0F20, end: 0x003D0F3C}

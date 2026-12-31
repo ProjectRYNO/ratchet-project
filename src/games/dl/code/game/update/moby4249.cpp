@@ -1,49 +1,390 @@
 #include "common.h"
+#include "globals.h"
+#include "game_section.h"
+#include "game_vu0.h"
+#include "../mathfunc_inline.h"
+#include "../mobyutil.h"
+#include "../mobyfunc.h"
+#include "../FXSpawn.h"
+#include "../fastfunc.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", mpFlockRotateAngTowardAng);
+#include "update/mineVars.h"
+#include "move.h"
+#include "guber/Hero.h"
+#include "guber/Guber.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", func_00415800);
+struct mineArcStyle;
+extern mineArcStyle M4249_MineGunGroundArcStyle __asm__("D_3CD4C0");
+int coreColors[2] __asm__("M4249_iGunCoreColor") GAME_GP_DATA = { (int)0x80805040, 0x40007eff };
+int glowColors[2] __asm__("M4249_iGunGlowColor") GAME_GP_DATA = { 0x40803020, 0x20000080 };
+extern moby *MobyInstances __asm__("MobyInstances");
+extern u8 pathData[] __asm__("Paths");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_IsMobyAnEnemy);
+extern "C" {
+int GetActivePostFXMod(GadgetBox *, int);
+MoveVars_V2 *MB_GetMoveVars_2(moby *);
+void MB_setState(moby *, int, int);
+void CubicLine_Init(void *, FXU_CubicPoint *, int, void *, int);
+void CubicLine_Draw(void *, FXU_CubicPoint *, int, void *, float);
+int FastDecTimer___dupe4(u8 *);
+void DetachManipulator(moby *, Manipulator *);
+void DeleteMoby(moby *);
+void M4249_AddRelativeZ(moby *pMoby, vec4 &vec, float dz);
+
+float FastSubRots(float, float) __asm__("FastSubRots");
+float FastAddRots(float, float) __asm__("FastAddRots");
+
+extern "C" GAME_SECTION(mpFlockRotateAngTowardAng)
+float mpFlockRotateAngTowardAng(float ang, float ideal, float rotSpeed)
+{
+	float diff = FastSubRots(ideal, ang);
+	float step = diff > 0.0f ? rotSpeed : -rotSpeed;
+	float limit = __builtin_fabsf(diff);
+	step = step <? limit;
+	step = step >? -limit;
+	return FastAddRots(ang, step);
+}
+
+JUNK_ASM(func_00415800,
+	"\taddiu $29, $29, 0x60\n"
+	"\tnop\n");
+
+extern int g_gameType;
+extern int g_gameRules;
+TargetVars *MB_getTargetVars(moby *);
+bool GB_IsMobyAHero(moby *);
+int MB_isCrate(moby *);
+void *MobyGetInterface(int, int, int) __asm__("MobyGetInterface___dupe2");
+typedef int (*mineTeamTest_t)(Guber *, int);
+typedef int (*mineTeamQuery_t)(Guber *);
+
+/* Retail tests up to eight parent links, as in GuberFunc.cpp. */
+#define MINE_ROOT(p) ((p)->pParent ? \
+	((p)->pParent->pParent ? \
+	((p)->pParent->pParent->pParent ? \
+	((p)->pParent->pParent->pParent->pParent ? \
+	((p)->pParent->pParent->pParent->pParent->pParent ? \
+	((p)->pParent->pParent->pParent->pParent->pParent->pParent ? \
+	((p)->pParent->pParent->pParent->pParent->pParent->pParent->pParent ? \
+	((p)->pParent->pParent->pParent->pParent->pParent->pParent->pParent->pParent ? \
+	(p)->pParent->pParent->pParent->pParent->pParent->pParent->pParent->pParent \
+	: (p)->pParent->pParent->pParent->pParent->pParent->pParent->pParent) \
+	: (p)->pParent->pParent->pParent->pParent->pParent->pParent) \
+	: (p)->pParent->pParent->pParent->pParent->pParent) \
+	: (p)->pParent->pParent->pParent->pParent) \
+	: (p)->pParent->pParent->pParent) \
+	: (p)->pParent->pParent) \
+	: (p)->pParent) \
+	: (p))
+
+GAME_SECTION(M4249_IsMobyAnEnemy)
+int M4249_IsMobyAnEnemy(int team, moby *p, Guber *obj)
+{
+	if (!p)
+		return 0;
+	if (g_gameType == 0) {
+		TargetVars *target = MB_getTargetVars(p);
+		if (target && (target->bogeyType & 0x78))
+			return 1;
+		if (g_gameType == 0 && g_gameRules == 1 && GB_IsMobyAHero(p))
+			return 0;
+		if (p->oClass == 0x2722)
+			return 1;
+		if (p->oClass == 0x2736 && p->pParent && p->pParent->state != 0xfe && p->pParent->state != 0xfd)
+			return 1;
+		if (p->oClass == 0x2738 && p->pParent && p->pParent->state != 0xfe && p->pParent->state != 0xfd)
+			return 1;
+		if (p->oClass == 0x2737 &&
+			MINE_ROOT(p) && MINE_ROOT(p)->state != 0xfe && MINE_ROOT(p)->state != 0xfd)
+			return 1;
+		if (MobyGetInterface(p->oClass, 6, 0xd0))
+			return 0;
+	}
+	if (p->oClass == 0x2077)
+		return 0;
+	if (!obj)
+		obj = GetObject(p);
+	if (!obj) {
+		if (g_gameType == 1) {
+			if (team == 0 && (p->triggers & 8))
+				return 1;
+			if (team != 1)
+				return 0;
+			if (!(p->triggers & 0x10))
+				goto ignore;
+			return 1;
+		}
+		if (p && p->pClass && p->pClass->type == 5)
+			return 1;
+		return 0;
+	}
+	if (((mineTeamTest_t *)obj->__vtable)[7](obj, team))
+		return 0;
+	if (MB_isCrate(p)) {
+ignore:
+		return 0;
+	}
+	if (MobyGetInterface(p->oClass, 6, 0xd0) && ((mineTeamQuery_t *)obj->__vtable)[8](obj) == 10)
+		return 0;
+	return 1;
+}
+#undef MINE_ROOT
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_ImpactFX);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_IgnoreMoby);
+GAME_SECTION(M4249_IgnoreMoby) bool M4249_IgnoreMoby(moby *pTarget)
+{
+	return !pTarget || pTarget->state == 0xfe || pTarget->state == 0xfd ||
+		pTarget->oClass == 9867 || pTarget->oClass == 4249;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_Death);
+GAME_SECTION(M4249_Death) void M4249_Death(moby *pMoby)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	for (int i = 0; i < 2; i++) {
+		if (pVar->blobManip[i].state)
+			DetachManipulator(pMoby, &pVar->blobManip[i]);
+	}
+	DeleteMoby(pMoby);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_00415f40);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_SetStateDetonate);
+GAME_SECTION(M4249_SetStateDetonate)
+void M4249_SetStateDetonate(moby *pMoby, Hero *pPlayer, moby *pTarget)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	if (pTarget && pMoby->state != 0x80 && GetActivePostFXMod(pPlayer->pGadgetBox, 6) == 2) {
+		MoveVars_V2 *mv = MB_GetMoveVars_2(pTarget);
+		if (!mv && pTarget->pParent) {
+			mv = MB_GetMoveVars_2(pTarget->pParent);
+			if (mv)
+				pTarget = pTarget->pParent;
+		}
+		if (mv && (mv->flags & 0x8000))
+			mv = 0;
+		if (mv || pTarget->pClass->type == 13) {
+			if (!mv) {
+				pVar->stickVars.pTarget = pTarget;
+				pVar->stickVars.pTarget2 = 0;
+			} else if (mv->pAttach == pTarget) {
+				pVar->stickVars.pTarget = pTarget->pParent;
+				pVar->stickVars.pTarget2 = pTarget;
+			} else {
+				pVar->stickVars.pTarget = pTarget;
+				pVar->stickVars.pTarget2 = mv->pAttach;
+			}
+			MB_setState(pMoby, 32, -1);
+		} else {
+			pMoby->subState = 1;
+		}
+	}
+	if (!pTarget || !M4249_IgnoreMoby(pTarget))
+		pMoby->subState = 1;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", func_00416EC0);
+JUNK_ASM(func_00416EC0,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_FX_InitStrand);
+GAME_SECTION(M4249_FX_InitStrand) void M4249_FX_InitStrand(FXU_CubicPoint *endPoints, int *coreColor, int *glowColor)
+{
+	CubicLine_Init((char *)&FXSpawn + 8, endPoints, 2, &M4249_MineGunGroundArcStyle, 1);
+	for (int iPoint = 0; iPoint < 2; iPoint++) {
+		endPoints[iPoint].bFadeEnd = 0;
+		endPoints[iPoint].iNumSkipPoints = 0;
+		endPoints[iPoint].iCoreRGBA = coreColor[iPoint];
+		endPoints[iPoint].iGlowRGBA = glowColor[iPoint];
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", func_00416F58);
+JUNK_ASM(func_00416F58,
+	"\taddiu $29, $29, 0x60\n"
+	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_FX_InitLightning);
+GAME_SECTION(M4249_FX_InitLightning) void M4249_FX_InitLightning(moby *pMoby)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	M4249_FX_InitStrand(pVar->mineArcEndPoints, coreColors, glowColors);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_PostFX_Draw);
+GAME_SECTION(M4249_PostFX_Draw) void M4249_PostFX_Draw(moby *pMoby)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	if (!FastDecTimer___dupe4(&pVar->mineArcTimer) && pVar->pMineArcMoby &&
+		pVar->pMineArcMoby->oClass == pMoby->oClass &&
+		pVar->pMineArcMoby->state != 0xfe && pVar->pMineArcMoby->state != 0xfd) {
+		pVar->mineArcEndPoints[0].pos = pMoby->pos;
+		pVar->mineArcEndPoints[1].pos = pVar->pMineArcMoby->pos;
+		CubicLine_Draw((char *)&FXSpawn + 8, pVar->mineArcEndPoints, 2, &M4249_MineGunGroundArcStyle, 1.0f);
+	} else {
+		pVar->pMineArcMoby = 0;
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_00417038);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", func_0041A498);
+JUNK_ASM(func_0041A498,
+	"\taddiu $29, $29, 0x60\n"
+	"\tnop\n");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_0041a4a0);
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", Spawn_Moby4249_mine);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_FindMineMoby);
+GAME_SECTION(M4249_FindMineMoby) moby *M4249_FindMineMoby(int mineOwner, int mineId)
+{
+	mineList_t *mines = (mineList_t *)(pathData + 0x3f8);
+	for (int i = 1; i <= mines[mineOwner].indices[0]; i++) {
+		u32 entry = i * sizeof(short);
+		u32 row = mineOwner * sizeof(mineList_t);
+		u32 offset = entry + row;
+		moby *testMineMoby = &MobyInstances[*(short *)(offset + (u32)mines)];
+		update4249_t *pVar = (update4249_t *)testMineMoby->pVar;
+		if (pVar && pVar->mineId == mineId)
+			return testMineMoby;
+	}
+	return 0;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", func_0041ACE8);
+JUNK_ASM(func_0041ACE8,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_GetGround);
+int M4249_LEVEL_COLL_FLAGS GAME_GP_DATA = 2;
+extern COLLOUTPUT CollOutput;
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_AddRelativeZ);
+GAME_SECTION(M4249_GetGround) int M4249_GetGround(moby *pMoby, vec4 &ret, vec4 &pos)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	typedef struct groundWork {
+		/* 0x00 */ vec4 lengthSq;
+		/* 0x10 */ vec4 zero;
+		/* 0x20 */ vec4 normal;
+	} groundWork_t;
+	groundWork_t work;
+	vec4 high, low;
+	s128 one = vecOneFree();
+	vec4 *dir = &work.normal;
+	register s128 v __asm__("vf1");
+	VU0_OP("lqc2 %0, %1" : "=j"(v) : "m"(pVar->reticuleNormal.v));
+	s128 sq = vecSquareFree(v);
+	accSum2(sq);
+	s128 len = accAddZ(one, sq);
+	vecStore(work.normal.v, v);
+	int nonzero = vecBits(len);
+	vecStore(work.lengthSq.v, len);
+	qInvSqrt(len);
+	if (nonzero) {
+		qWait();
+		s128 temp = vecLoad(dir->v);
+		dir->v = qScale3(temp);
+	} else {
+		s128 zero = vecZero3();
+		work.normal.v = zero;
+		vecStore(work.zero.v, zero);
+	}
+	register s128 normal __asm__("vf3");
+	VU0_ASM("lqc2 %0,%1" : "=j"(normal) : "m"(work.normal.v));
+	register int neg __asm__("$3") = 0xc1f00000;
+	register s128 down __asm__("vf1");
+	VU0_ASM("qmtc2.ni %1,%0" : "=j"(down) : "r"(neg));
+	int posScale = 0x40000000;
+	s128 base = vecLoad(pos.v);
+	register moby *target __asm__("$7") = pMoby;
+	s128 normCopy = vecCopyFree(normal);
+	register int flags __asm__("$6") = M4249_LEVEL_COLL_FLAGS;
+	s128 off = vecScale3(normCopy, down);
+	vec4 *top = &high;
+	s128 scale = vecFromBits(posScale);
+	vec4 *bottom = &low;
+	s128 up = vecScale3(normal, scale);
+	register void *ignore __asm__("$8") = 0;
+	low.v = vecAdd3Free(vecCopy(base), off);
+	high.v = vecAdd3Free(base, up);
+	if (CollLine_Fix(top, bottom, flags, target, ignore)) {
+		ret = CollOutput.ip;
+		return 1;
+	}
+	ret = pos;
+	return 0;
+}
+
+GAME_SECTION(M4249_AddRelativeZ) void M4249_AddRelativeZ(moby *pMoby, vec4 &vec, float dz)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	if (pVar->reticuleFlags != -1) {
+		register int bits __asm__("$3");
+		FLOAT_BITS_ORDERED(bits, dz);
+		s128 z = vecFromBitsV0Free(bits);
+		s128 p = vec.v;
+		VU0_OP("vaddx.z %0, %0, %1x" : "+j"(p) : "j"(z));
+		vec.v = p;
+	} else {
+		vec4 source = pVar->reticuleNormal;
+		int b;
+		FLOAT_BITS_REG(b, dz);
+		s128 one = vecOne();
+		s128 scale = vecFromBits(b);
+		register s128 delta __asm__("vf4");
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(delta) : "j"(source.v));
+		s128 sq = vecSquareNewFree(delta);
+		accSum2(sq);
+		s128 len = accAddZ(one, sq);
+		qRsqrt(scale, len);
+		int nonzero = vecBits(len);
+		/* Retail set-length scratch occupies two quadwords. Only the first is written. */
+		s128 lenSq[2];
+		lenSq[0] = len;
+		if (nonzero) {
+			qWait();
+			delta = qScale3(vecCopyFree(source.v));
+		} else {
+			delta = vecZero3();
+		}
+		vec.v = vecAdd3Free(vec.v, delta);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_RelativeZ);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_KillRelativeZVel);
+GAME_SECTION(M4249_KillRelativeZVel) void M4249_KillRelativeZVel(moby *pMoby)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	struct {
+		/* 0x00 */ vec4 lengthSq;
+		/* 0x10 */ vec4 zero;
+		/* 0x20 */ vec4 normal;
+	} work;
+	s128 one = vecOneFree();
+	s128 unit = vecCopyFree(one);
+	vec4 *dir = &work.normal;
+	register s128 v __asm__("vf1");
+	VU0_OP("lqc2 %0, %1" : "=j"(v) : "m"(pVar->reticuleNormal.v));
+	s128 sq = vecSquareFree(v);
+	accSum2(sq);
+	s128 len = accAddZ(one, sq);
+	vecStore(work.normal.v, v);
+	int nonzero = vecBits(len);
+	vecStore(work.lengthSq.v, len);
+	qInvSqrt(len);
+	if (nonzero) {
+		qWait();
+		s128 temp;
+		VU0_ASM("lqc2 %0, 0(%1)" : "=j"(temp) : "r"(dir), "m"(dir->v));
+		dir->v = qScale3(temp);
+	} else {
+		s128 zero = vecZero3();
+		work.normal.v = zero;
+		vecStore(work.zero.v, zero);
+	}
+	s128 prod = vecProductFree(pVar->vel.v, work.normal.v);
+	s128 dot = vecSum3SelfFree(prod, unit);
+	float dz = vecXFloatVu(dot);
+	VU0_OP("sqc2 %1, %0" : "=m"(work.lengthSq.v) : "j"(dot));
+	M4249_AddRelativeZ(pMoby, pVar->vel, -dz);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_WaterExplode);
+}

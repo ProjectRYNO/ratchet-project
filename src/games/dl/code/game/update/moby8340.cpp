@@ -1,42 +1,600 @@
 #include "common.h"
+#include "globals.h"
+#include "partfunc.h"
+#include "game_section.h"
+#include "../mobyutil.h"
+#include "../mathfunc_inline.h"
+#include "../fastfunc.h"
+#include "../FXSpawn.h"
+#include "../guber/GadgetBox.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_SpawnElecParts);
+#include "../guber/Hero.h"
+#include "guber/LocalHero.h"
+#include "update/mineVars.h"
+#include "update/reticuleVars.h"
+#include "guber/HeroInitBodyState.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_FireParts);
+typedef struct update8340 {
+	/* 0x00 */ moby *loadedMine;
+	/* 0x04 */ short nextThrowTimer;
+	/* 0x06 */ short nextLoadTimer;
+	/* 0x08 */ int mineId;
+	/* 0x0c */ Hero *pUser;
+	/* 0x10 */ float fLoadDist;
+	/* 0x14 */ float fMineRad;
+	/* 0x18 */ float fShellPulse;
+	/* 0x1c */ char groundArcLifeTimer1;
+	/* 0x1d */ char groundArcLifeTimer2;
+	/* 0x1e */ char groundArcWaitTimer1;
+	/* 0x1f */ char groundArcWaitTimer2;
+	/* 0x20 */ moby *pReticule;
+	/* 0x24 */ int actuatorIdx;
+	/* 0x28 */ int detonateFromRemote;
+	/* 0x2c */ u8 cFireTriggered;
+	/* 0x2d */ u8 level10;
+	/* 0x2e */ u8 trajCollided;
+	/* 0x2f */ u8 cpad;
+	/* 0x30 */ int soundChannel;
+	/* 0x34 */ int pad[3];
+	/* 0x40 */ vec4 vMineLoadPos;
+	/* 0x50 */ vec4 gunArc[3];
+	/* 0x80 */ vec4 airArcA[2];
+	/* 0xa0 */ vec4 airArcB[2];
+	/* 0xc0 */ GadgetEvent delayedEvent;
+	/* 0x110 */ FXU_CubicPoint gun_endPoints[3][2];
+	/* 0x290 */ FXU_CubicPoint groundArcA_endPoints[2];
+	/* 0x310 */ FXU_CubicPoint groundArcB_endPoints[2];
+	/* 0x390 */ FXU_CubicPoint airArcA_endPoints[2];
+	/* 0x410 */ FXU_CubicPoint airArcB_endPoints[2];
+} update8340_t;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_SpawnSparks);
+struct mineGunStyle;
+extern mineGunStyle M8340_MineGunStyle __asm__("M8340_MineGunStyle");
+extern mineGunStyle M8340_MineGunAirArcStyle __asm__("M8340_MineGunAirArcStyle");
+int M8340_iGunCoreColor[2] GAME_GP_DATA = { (int)0x80805040, 0x40007eff };
+int M8340_iGunGlowColor[2] __asm__("D_21E490") GAME_GP_DATA = { 0x40803020, 0x20000080 };
+int M8340_iGroundCoreColor[2] __asm__("D_21E498") GAME_GP_DATA = { (int)0x80007eff, 0x40805040 };
+int M8340_iGroundGlowColor[2] GAME_GP_DATA = { 0x40000080, 0x20803020 };
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateTangent);
+extern "C" {
+void M8340_DrawGroundArc(moby *, FXU_CubicPoint *, char &, char &);
+void CubicLine_Init(void *, FXU_CubicPoint *, int, void *, int);
+void CubicLine_Draw(void *, FXU_CubicPoint *, int, void *, float);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateGunStrand);
+int MB_randRangeInt(int, int);
+PartInstance *SpawnPart_127(vec4 &, vec4 &, int, int, int, int, float, float, float, int);
+void MB_randSphere(vec4 &, float, float);
+int MB_rand(int);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateGroundStrand);
+GAME_SECTION(M8340_FX_SpawnElecParts)
+void M8340_FX_SpawnElecParts(moby *pMoby, vec4 barrel, int count, float radius, float scaleA, float scaleB)
+{
+	if (pMoby->alpha < 64)
+		return;
+	vec4 pos, vel;
+	vecStoreZero(vel.v);
+	for (int i = 0; i < count; ++i) {
+		MB_randSphere(pos, 0.0f, radius);
+		pos.v = vecAdd3Free(pos.v, barrel.v);
+		int color = ((u32)MB_randRangeInt(127, 255) << 24) | 0x804020;
+		int timer = MB_randRangeInt(4, 6);
+		PartInstance *part = SpawnPart_127(pos, vel, timer, MB_randRangeInt(-2, 2),
+			color, color, scaleA * 210000.0f, scaleB * 210000.0f, 0.0f, 0);
+		if (part) {
+			part->gs_alpha = 72;
+			part->tex = PartClassTexs[104][MB_rand(4)];
+		}
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_ResetAirStrand);
+GAME_SECTION(M8340_FX_FireParts) void M8340_FX_FireParts(moby *pMoby, vec4 vBarrelPos)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	M8340_FX_SpawnElecParts(pMoby, pVar->vMineLoadPos, 1, 1.2f, 0.3f, 0.5f);
+}
+
+struct LinePart;
+LinePart *SpawnPart_029(vec4 &, vec4 &, u8, float, float, int, char);
+float MB_randRange(float, float);
+
+GAME_SECTION(M8340_FX_SpawnSparks)
+void M8340_FX_SpawnSparks(moby *pMoby, vec4 pos, vec4 dir)
+{
+	int count = MB_randRangeInt(5, 10);
+	vec4 speed, sparkPos, sparkVel;
+	float amount = MB_randRange(10.0f, 15.0f) * (1.0f / 60.0f);
+
+	speed.v = vecAddZFree(vecScale3Free(dir.v, wordsFromFloat(amount)), WORDS_CONST_X(0x3d99999a));
+
+	for (int i = 0; i < count; ++i) {
+		float x = MB_randRange(-7.0f, 7.0f) * (1.0f / 60.0f);
+		float y = MB_randRange(-7.0f, 7.0f) * (1.0f / 60.0f);
+		float z = MB_randRange(-7.0f, 7.0f) * (1.0f / 60.0f);
+		s128 xy, zw;
+		// As in floatsJoinXy, reserve the two input registers, loading x first.
+		int xBits, yBits;
+		MMI_OP("pextlw %2, %4, %3" : "=r"(xBits), "=r"(yBits), "=r"(xy) : "r"(x), "r"(y));
+		MMI_OP("pextlw %0, $0, %1" : "=r"(zw) : "r"(z));
+		s128 variance = wordsJoinXyZw(xy, zw);
+		s128 prod;
+		VU0_OP("vmul.xyzw %0, %1, %2" : "=j"(prod) : "j"(variance), "j"(dir.v));
+		s32 acc;
+		VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(prod));
+		VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(prod) : "j"(vecOneFree()), "l"(acc));
+		s128 saved[1];
+		saved[0] = prod;
+		// Reflect offsets pointing along the barrel direction.
+		if (vecXFloatVu(saved[0]) > 0.0f)
+			variance = vecNeg3Free(variance);
+		sparkVel.v = vecAdd3Free(speed.v, variance);
+		vec4 origin = pos;
+		MB_randSphere(sparkPos, 0.0f, 0.1f);
+		sparkPos.v = vecAdd3Free(sparkPos.v, origin.v);
+		SpawnPart_029(sparkPos, sparkVel, MB_randRangeInt(30, 60), 0.005f, 0.0f, 0x804065ff, 1);
+	}
+}
+
+vec4 MB_SlerpVectors(vec4, vec4, float, bool);
+
+static inline s128 strandLengthSq(s128 v, s128 one)
+{
+	s128 sq = vecProductFree(v, v);
+	s32 acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+	s128 len;
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(len) : "j"(one), "j"(sq), "l"(acc));
+	return len;
+}
+
+static inline void strandNormalize(s128 &v, s128 one, s128 *saved)
+{
+	// A zero-length vector stays zero instead of being scaled by Q.
+	s128 len = strandLengthSq(v, one);
+	int q;
+	saved[0] = len;
+	VU0_OP("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(len));
+	if (vecBitsFree(len)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = v;
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(r), "+h"(q));
+		v = r;
+	} else {
+		v = saved[1] = vecZero3Free();
+	}
+}
+
+GAME_SECTION(M8340_FX_UpdateTangent)
+void M8340_FX_UpdateTangent(FXU_CubicPoint *endPoints, int index, vec4 node, vec4 inner, float length, float emphasis)
+{
+	s128 saved[2];
+	vec4 delta, toward;
+	delta.v = vecSub3Free(node.v, inner.v);
+
+	strandNormalize(delta.v, vecOneFree(), saved);
+	s128 sq = strandLengthSq(delta.v, vecOneFree());
+	saved[0] = sq;
+	if (vecXFloatVu(sq) < 0.1f)
+		return;
+
+	endPoints[index].vTangent.v = vecScale3Free(delta.v, wordsFromFloat(length));
+	toward.v = vecSub3Free(endPoints[index ^ 1].pos.v, endPoints[index].pos.v);
+	strandNormalize(toward.v, vecOneFree(), saved);
+	s128 v = MB_SlerpVectors(endPoints[index].vTangent, toward, emphasis, false).v;
+	endPoints[index].vTangent.v = v;
+	endPoints[index].vTangent.v = vecScale3Free(v, vecFromBitsFree((s64)*(int *)&length));
+}
+
+PartInstance *SpawnPart_053(vec4 &, int, float, float, int, int, int, vec4, float, int);
+void GetMobyJointWorld(moby *, int, vec4 &);
+
+GAME_SECTION(M8340_FX_UpdateGunStrand)
+void M8340_FX_UpdateGunStrand(moby *pMoby, FXU_CubicPoint *endPoints, vec4 start, vec4 barrel, vec4 end, vec4 mine)
+{
+	endPoints[0].pos = start;
+	endPoints[1].pos = end;
+	s128 zero;
+	MMI_OP("por %0, $0, $0" : "=r"(zero));
+	vec4 vel;
+	vel.v = zero;
+	SpawnPart_053(start, 2, 0.4f, 0.4f, M8340_iGunCoreColor[0], 0, MB_rand(5), vel, 0.0f, 0);
+	SpawnPart_053(end, 2, 0.4f, 0.4f, M8340_iGunCoreColor[0], 0, MB_rand(5), vel, 0.0f, 0);
+	vec4 inner;
+	GetMobyJointWorld(pMoby, 0, inner);
+	M8340_FX_UpdateTangent(endPoints, 0, start, barrel, 1.4f, 0.0f);
+	M8340_FX_UpdateTangent(endPoints, 1, end, mine, 1.4f, -0.25f);
+}
+
+extern COLLOUTPUT CollOutput;
+int FastDecTimer___dupe4(char &);
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *);
+
+GAME_SECTION(M8340_FX_UpdateGroundStrand)
+void M8340_FX_UpdateGroundStrand(moby *pMoby, FXU_CubicPoint *endPoints, vec4 vStartPos, char &lifeTimer, char &waitTimer)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	s128 saved[2];
+	vec4 vCollStart, vCollEnd, vGroundNormal, joint, x, y, offset;
+	s128 endValue;
+
+	endPoints[0].pos = vStartPos;
+	if (!FastDecTimer___dupe4(waitTimer) || *(u8 *)&lifeTimer)
+		return;
+	Hero *pHero = pVar->pUser;
+	lifeTimer = MB_randRangeInt(10, 20);
+	if (pVar->loadedMine)
+		GetMobyJointWorld(pVar->loadedMine, MB_randRangeInt(0, 2), vStartPos);
+
+	// Move from the joint along the two horizontal axes before tracing vertically.
+	mtx4 *m = &pHero->mtx;
+	x = m->m_v0;
+	float dx = MB_randRange(-0.4f, 3.0f);
+	offset.v = vecAdd3Free(vStartPos.v, vecScale3Free(x.v, wordsFromFloat(dx)));
+	y = m->m_v1;
+	float dy = MB_randRange(-1.5f, 1.5f);
+	s128 point = vecAdd3Free(offset.v, vecScale3Free(y.v, wordsFromFloat(dy)));
+	vCollStart.v = point;
+	vCollEnd.v = vecAdd3Free(point, vecScale3Free(m->m_v2.v, WORDS_CONST_X(0xc0a00000)));
+	vCollStart.v = vecAdd3Free(point, vecScale3Free(m->m_v2.v, WORDS_CONST_X(0x40a00000)));
+	if (CollLine_Fix(&vCollStart, &vCollEnd, 2, (moby *)pVar->pUser, 0)) {
+		// Trace from the origin to the ground hit and normalize the contact normal.
+		vec4 *hit = &CollOutput.ip;
+		vCollStart = vStartPos;
+		vCollEnd = *hit;
+		CollLine_Fix(&vCollStart, &vCollEnd, 2, (moby *)pVar->pUser, 0);
+		vGroundNormal = CollOutput.normal;
+		endValue = hit->v;
+		strandNormalize(vGroundNormal.v, vecOneFree(), saved);
+	} else {
+		vGroundNormal = m->m_v2;
+		endValue = vCollEnd.v;
+	}
+	vec4 vEndPos;
+	vEndPos.v = endValue;
+	endPoints[1].pos = vEndPos;
+	if (pVar->loadedMine)
+		joint = pVar->loadedMine->pos;
+	else
+		GetMobyJointWorld(pMoby, 1, joint);
+	M8340_FX_UpdateTangent(endPoints, 0, vStartPos, joint, 1.3f, -1.0f);
+	vec4 normalPos;
+	normalPos.v = vecAdd3Free(vEndPos.v, vGroundNormal.v);
+	M8340_FX_UpdateTangent(endPoints, 1, normalPos, vEndPos, 1.25f, -0.25f);
+}
+
+
+GAME_SECTION(M8340_FX_ResetAirStrand) void M8340_FX_ResetAirStrand(vec4 *airArc, FXU_CubicPoint *endPoints)
+{
+	vec4 saved[2], vRotAxis, q, axis;
+	MB_randSphere(vRotAxis, 1.0f, 1.0f);
+	MB_randSphere(airArc[0], 0.7f, 0.7f);
+	float theta = MB_randRange(1.25f, 2.0f);
+
+	// Normalize the rotation axis, retaining zero for a degenerate sample.
+	s128 v = vRotAxis.v;
+	register s128 one __asm__("vf2") = vecOne();
+	register s128 sq __asm__("vf3") = vecSquare(v);
+	s128 src = airArc[0].v;
+	int acc;
+	VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+	register float angle __asm__("$f1") = theta;
+	VU0_ASM("vmaddz.x %0,%0,%1z" : "+j"(one) : "j"(sq), "l"(acc));
+	vec4 *rv = &airArc[1];
+	vec4 *dst = &q;
+	vec4 *p = &axis;
+	vecStore(p->v, v);
+	int bits = vecBits(one);
+	saved[0].v = one;
+	VU0_ASM("vrsqrt Q,vf0w,%0x" : : "j"(one));
+	if (bits) {
+		qWait();
+		p->v = qScale3(p->v);
+	} else {
+		saved[1].v = vecZero3Free();
+		axis.v = saved[1].v;
+	}
+
+	// Build the half-angle quaternion with negative cosine in W.
+	register float coeff __asm__("$f0") = 0.5f;
+	s128 zero;
+	VU0_ASM("vsub.xyzw %0,vf0,vf0" : "=j"(zero));
+	s128 rot = vecLoad(axis.v);
+	const int sqrt2 = 0x3fb504f3;
+	int half;
+	FLOAT_BITS_REG(half, angle * coeff);
+	s128 scale = vecFromBitsFree(sqrt2);
+	s128 arg = vecFromBits(half);
+	register int low __asm__("$4") = fastZero();
+	s64 hi = (s64)low << 32;
+	s128 pair = vecSinCos(arg);
+	register s128 clear __asm__("$2");
+	MMI_ASM("pcpyld %0, %1, $0" : "=r"(clear) : "r"(hi));
+	s128 sc = vecFromBitsFree(pair);
+	rot = vecScale3Free(rot, sc);
+	VU0_OP("vsuby.w %0,%1,%2y" : "+j"(rot) : "j"(zero), "j"(sc));
+	dst->v = rot;
+
+	// Rotate the initial direction into the second arc point.
+	s128 quat = vecLoadFree(q.v);
+	VU0_OP("vmulx.xyzw %0,%0,%1x" : "+j"(quat) : "j"(scale));
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(quat), "j"(src));
+	VU0_OP("vmsubaw.xyz ACC,%1,%2w" : "+l"(acc) : "j"(src), "j"(quat));
+	register s128 mid __asm__("vf2");
+	VU0_OP("vopmsub.xyz %0,%1,%2" : "=j"(mid) : "j"(src), "j"(quat), "l"(acc));
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(quat), "j"(mid));
+	VU0_OP("vmaddaw.xyz ACC,%1,vf0w" : "+l"(acc) : "j"(src));
+	VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(src) : "j"(mid), "j"(quat), "l"(acc));
+	rv->v = src;
+
+	// Restart interpolation at zero.
+	register s128 w __asm__("vf2");
+	w = vecFromBitsFree(clear);
+	s128 a = airArc[0].v;
+	VU0_OP("vmove.w %0,%1" : "+j"(a) : "j"(w));
+	airArc[0].v = a;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateAirStrand);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041d388);
+extern void *pRegistered_PostDraws;
+void RegisterDrawFunction(void *&, void (*)(moby *), moby *);
+void M8340_PostFX_Draw(moby *);
+void M8340_FX_UpdateGroundStrand(moby *, FXU_CubicPoint *, vec4, char &, char &);
+void M8340_FX_UpdateAirStrand(moby *, vec4, vec4 *, float, FXU_CubicPoint *);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_InitStrand);
+void M8340_FX_UpdateReadyLightning(moby *) __asm__("FUN_0041d388");
+GAME_SECTION(FUN_0041d388)
+void M8340_FX_UpdateReadyLightning(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	if (!pVar->loadedMine || pVar->loadedMine->oClass != 4249)
+		return;
+	if (pMoby->alpha >= 64) {
+		vec4 barrel, start, end;
+		GetMobyJointWorld(pMoby, 0, barrel);
+		GetMobyJointWorld(pMoby, 2, start);
+		GetMobyJointWorld(pVar->loadedMine, 0, end);
+		M8340_FX_UpdateGunStrand(pMoby, pVar->gun_endPoints[0], start, barrel, end, pVar->loadedMine->pos);
+		GetMobyJointWorld(pMoby, 3, start);
+		GetMobyJointWorld(pVar->loadedMine, 1, end);
+		M8340_FX_UpdateGunStrand(pMoby, pVar->gun_endPoints[1], start, barrel, end, pVar->loadedMine->pos);
+		GetMobyJointWorld(pMoby, 4, start);
+		GetMobyJointWorld(pVar->loadedMine, 2, end);
+		M8340_FX_UpdateGunStrand(pMoby, pVar->gun_endPoints[2], start, barrel, end, pVar->loadedMine->pos);
+		M8340_FX_UpdateGroundStrand(pMoby, pVar->groundArcA_endPoints, pVar->loadedMine->pos,
+			pVar->groundArcLifeTimer1, pVar->groundArcWaitTimer1);
+		M8340_FX_UpdateGroundStrand(pMoby, pVar->groundArcB_endPoints, pVar->loadedMine->pos,
+			pVar->groundArcLifeTimer2, pVar->groundArcWaitTimer2);
+		M8340_FX_UpdateAirStrand(pMoby, pVar->loadedMine->pos, pVar->airArcA, 0.03f, pVar->airArcA_endPoints);
+		M8340_FX_UpdateAirStrand(pMoby, pVar->loadedMine->pos, pVar->airArcB, 0.07f, pVar->airArcB_endPoints);
+	}
+	RegisterDrawFunction(pRegistered_PostDraws, M8340_PostFX_Draw, pMoby);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_InitLightning);
+GAME_SECTION(M8340_FX_InitStrand) void M8340_FX_InitStrand(FXU_CubicPoint *endPoints, int *coreColor, int *glowColor)
+{
+	CubicLine_Init((char *)&FXSpawn + 8, endPoints, 2, &M8340_MineGunStyle, 1);
+	for (int iPoint = 0; iPoint < 2; iPoint++) {
+		endPoints[iPoint].bFadeEnd = 0;
+		endPoints[iPoint].iNumSkipPoints = 0;
+		endPoints[iPoint].iCoreRGBA = coreColor[iPoint];
+		endPoints[iPoint].iGlowRGBA = glowColor[iPoint];
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_DrawGroundArc);
+GAME_SECTION(M8340_FX_InitLightning) void M8340_FX_InitLightning(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	M8340_FX_InitStrand(pVar->gun_endPoints[0], M8340_iGunCoreColor, M8340_iGunGlowColor);
+	M8340_FX_InitStrand(pVar->gun_endPoints[1], M8340_iGunCoreColor, M8340_iGunGlowColor);
+	M8340_FX_InitStrand(pVar->gun_endPoints[2], M8340_iGunCoreColor, M8340_iGunGlowColor);
+	M8340_FX_InitStrand(pVar->groundArcA_endPoints, M8340_iGroundCoreColor, M8340_iGroundGlowColor);
+	M8340_FX_InitStrand(pVar->groundArcB_endPoints, M8340_iGroundCoreColor, M8340_iGroundGlowColor);
+	M8340_FX_InitStrand(pVar->airArcA_endPoints, M8340_iGroundCoreColor, M8340_iGroundGlowColor);
+	M8340_FX_InitStrand(pVar->airArcB_endPoints, M8340_iGroundCoreColor, M8340_iGroundGlowColor);
+	register s128 bits __asm__("$3") = WORDS_CONST_X(0x3f800000);
+	register s64 hi __asm__("$2") = (s64)bits << 32;
+	register s128 arcA __asm__("vf2") = vecLoad(pVar->airArcA[0].v);
+	register s128 one __asm__("$3");
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(one) : "r"(hi));
+	register s128 arcB __asm__("vf1") = vecLoad(pVar->airArcB[0].v);
+	s128 w = vecFromBitsFree(one);
+	arcA = vecCopyWFree(arcA, w);
+	arcB = vecCopyWFree(arcB, w);
+	pVar->airArcA[0].v = arcA;
+	pVar->airArcB[0].v = arcB;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_DrawGroundArcs);
+extern mineGunStyle M8340_MineGunGroundArcStyle __asm__("D_3CD700");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_DrawBeams);
+GAME_SECTION(M8340_DrawGroundArc)
+void M8340_DrawGroundArc(moby *pMoby, FXU_CubicPoint *endPoints, char &lifeTimer, char &waitTimer)
+{
+	int enabled = !FastDecTimer___dupe4(lifeTimer);
+	s128 end = endPoints[1].pos.v;
+	s128 one = vecOneFree();
+	s128 diff = vecSub3Free(endPoints[0].pos.v, end);
+	s128 sum = vecSum3Free(one, vecMul4Free(diff, diff));
+	s128 distance[1];
+	distance[0] = sum;
+	int near = vecXFloatVu(distance[0]) < 7.0f;
+	u8 &wait = (u8 &)waitTimer;
+	if (enabled && !wait && near) {
+		CubicLine_Draw((char *)&FXSpawn + 8, endPoints, 2, &M8340_MineGunGroundArcStyle, 1.0f);
+		s128 zero;
+		/* Read the hardware zero register to keep the velocity clear after the draw. */
+		register s128 zeroReg __asm__("$0");
+		MMI_OP("por %0, %1, %1" : "=r"(zero) : "r"(zeroReg));
+		vec4 vel;
+		vel.v = zero;
+		SpawnPart_053(endPoints[1].pos, 2, 0.15f, 0.15f, 0x7fff4040, 0, MB_rand(5), vel, 0.0f, 0);
+	} else if ((!enabled && !wait) || (enabled && !near))
+		waitTimer = MB_randRangeInt(3, 13);
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_DrawShell);
+GAME_SECTION(M8340_DrawGroundArcs) void M8340_DrawGroundArcs(moby *pMoby)
+{
+	if (pMoby && pMoby->state != 0xfe && pMoby->state != 0xfd) {
+		update8340_t *pVar = (update8340_t *)pMoby->pVar;
+		M8340_DrawGroundArc(pMoby, pVar->groundArcA_endPoints, pVar->groundArcLifeTimer1, pVar->groundArcWaitTimer1);
+		M8340_DrawGroundArc(pMoby, pVar->groundArcB_endPoints, pVar->groundArcLifeTimer2, pVar->groundArcWaitTimer2);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_PostFX_Draw);
+GAME_SECTION(M8340_DrawBeams) void M8340_DrawBeams(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	CubicLine_Draw((char *)&FXSpawn + 8, pVar->gun_endPoints[0], 2, &M8340_MineGunStyle, 1.0f);
+	CubicLine_Draw((char *)&FXSpawn + 8, pVar->gun_endPoints[1], 2, &M8340_MineGunStyle, 1.0f);
+	CubicLine_Draw((char *)&FXSpawn + 8, pVar->gun_endPoints[2], 2, &M8340_MineGunStyle, 1.0f);
+	M8340_DrawGroundArcs(pMoby);
+	CubicLine_Draw((char *)&FXSpawn + 8, pVar->airArcA_endPoints, 2, &M8340_MineGunAirArcStyle, 1.0f);
+	CubicLine_Draw((char *)&FXSpawn + 8, pVar->airArcB_endPoints, 2, &M8340_MineGunAirArcStyle, 1.0f);
+}
+
+float FastWrapRot(float);
+float FastSin(float);
+void DrawShellEdgeFaded(void *, mtx4 &, int, float, int, int, int, float, float);
+
+GAME_SECTION(M8340_DrawShell)
+void M8340_DrawShell(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	mtx4 mineMtx4;
+	pVar->fShellPulse += 0.08f;
+	float fPulseSin = FastSin(FastWrapRot(pVar->fShellPulse));
+	float fShellScalar = 0.65f;
+	float fColorFluc = 20.0f;
+	fShellScalar = fPulseSin * 0.055f + fShellScalar;
+	s128 size = wordsFromFloat(fShellScalar);
+	mineMtx4.m_v0.v = vecScale3Free(pVar->loadedMine->rMtx.m_v0.v, size);
+	mineMtx4.m_v1.v = vecScale3Free(pVar->loadedMine->rMtx.m_v1.v, size);
+	mineMtx4.m_v2.v = vecScale3Free(pVar->loadedMine->rMtx.m_v2.v, size);
+	mineMtx4.m_v3 = pVar->loadedMine->pos;
+	fColorFluc = 40.0f - fPulseSin * fColorFluc;
+	u32 iShellColor = ((u32)(0x7f - (int)fColorFluc) << 24) | 0x804080;
+	fColorFluc = 80.0f - fPulseSin * 40.0f;
+	iShellColor = (0x80 - (int)fColorFluc) | (iShellColor & 0xffffff00);
+	DrawShellEdgeFaded((char *)&FXSpawn + 8, mineMtx4, 0x25, 1.0f, iShellColor, 10, 0, 0.75f, -2.0f);
+}
+
+extern int gCurrentCameraIndex;
+LocalHero *GB_GetLocalHeroFromHero(Hero *);
+void WPN_DrawReticule(vec4 &, vec4 &, float, int *, int, LocalHero *);
+
+GAME_SECTION(M8340_PostFX_Draw)
+void M8340_PostFX_Draw(moby *pMoby)
+{
+	if (!pMoby || pMoby->state == 0xfe || pMoby->state == 0xfd)
+		return;
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	Hero *player = pVar->pUser;
+	if (pMoby->alpha >= 64)
+		M8340_DrawBeams(pMoby);
+	moby *mine = pVar->loadedMine;
+	if (!mine || mine->state == 0xfe || mine->state == 0xfd || mine->oClass != 4249)
+		return;
+	if (pMoby->alpha >= 64)
+		M8340_DrawShell(pMoby);
+	if (!player || !player->isLocal || ((int (**)(Hero *))player->__vtable)[19](player) != gCurrentCameraIndex)
+		return;
+	if (pMoby->state == 4 && pVar->pUser->state != HERO_STATE_DOUBLE_JUMP && pVar->pReticule && player->isLocal && pVar->trajCollided) {
+		update9475_t *ret = (update9475_t *)pVar->pReticule->pVar;
+		WPN_DrawReticule(ret->vReticulePos, ret->vReticuleNorm, 1.0f, 0, 1, GB_GetLocalHeroFromHero(player));
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateFiringLightning);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_MineBasic);
+static inline float mineParticleScale(float radius)
+{
+	register float size __asm__("$f12") = 210000.0f;
+	return radius * size;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_DetonateLoadedMine);
+
+GAME_SECTION(M8340_FX_MineBasic)
+void M8340_FX_MineBasic(moby *pMoby, bool bDrawBarrelParts, bool bDrawSparks)
+{
+	vec4 vInnerBarrel, vPartPos, vPartVel;
+	GetMobyJointWorld(pMoby, 0, vInnerBarrel);
+	register s128 zero __asm__("$0");
+	vPartVel.v = zero;
+	for (int i = 2; i < 5; ++i) {
+		if (bDrawSparks) {
+			GetMobyJointWorld(pMoby, i, vPartPos);
+			SpawnPart_053(vPartPos, 2, 0.4f, 0.4f, M8340_iGunCoreColor[0], 0, MB_rand(5), vPartVel, 0.0f, 0);
+
+			// Normalize the joint offset, keeping a zero direction at the barrel center.
+			s128 from = vInnerBarrel.v;
+			vec4 direction;
+			direction.v = vecSub3Free(vPartPos.v, from);
+			s128 *v = &direction.v;
+			s128 saved[2];
+			s128 sq = vecSquareFree(*v);
+			int acc;
+			VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+			s128 sum = sq;
+			VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(sum) : "j"(vecOneFree()), "l"(acc));
+			int bits = vecBitsFree(sum);
+			saved[0] = sum;
+			VU0_OP("vrsqrt Q,vf0w,%0x" : : "j"(sum));
+			if (bits) {
+				qWait();
+				*v = qScale3(*v);
+			} else {
+				saved[1] = vecZero3Free();
+				direction.v = saved[1];
+			}
+			M8340_FX_SpawnSparks(pMoby, vPartPos, direction);
+		}
+	}
+	if (bDrawBarrelParts) {
+		mtx3 *axes = &pMoby->rMtx;
+		for (int i = 0; i < 1; ++i) {
+			MB_randSphere(vPartPos, 0.0f, 0.25f);
+			vPartPos.v = vecAdd3Free(vPartPos.v, vInnerBarrel.v);
+			MB_randSphere(vPartVel, 0.0f, 0.25f);
+			s128 step = vecAdd3Free(vPartVel.v, axes->m_v1.v);
+			float speed = MB_randRange(2.4f, 15.0f);
+			register float dt __asm__("$f1") = 0.016666668f;
+			float scale = speed * dt;
+			vPartVel.v = vecScale3Free(vecScale3Free(step, WORDS_CONST_X(0xbf800000)), wordsFromFloat(scale));
+			// SN GCC evaluates these random arguments in retail call order.
+			PartInstance *part = SpawnPart_127(vPartPos, vPartVel, MB_randRangeInt(13, 23), MB_randRangeInt(-2, 2),
+				MB_rand(3) ? M8340_iGunCoreColor[0] : 0x7f002fff, M8340_iGunCoreColor[MB_rand(2)],
+				mineParticleScale(MB_randRange(0.15f, 0.25f)), 0.1f, 15.0f, 0);
+			if (part)
+				part->tex = PartClassTexs[53][0];
+		}
+	}
+}
+
+void GadgetAmmoSub(GadgetBox *, s32, s32);
+s32 NumModActive(GadgetBox *, s32, s32);
+void M4249_Detonate(moby *, Hero *, char) __asm__("FUN_00415f40");
+void MB_setState(moby *, int, int);
+
+GAME_SECTION(M8340_DetonateLoadedMine) void M8340_DetonateLoadedMine(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	if (pVar->pUser) {
+		moby *loadedMine = pVar->loadedMine;
+		GadgetAmmoSub(pVar->pUser->pGadgetBox, 6, 1);
+		M4249_Detonate(loadedMine, pVar->pUser, 1);
+
+		update8340_t *state = (update8340_t *)pMoby->pVar;
+		float fShotsPerSec = GadgetBox::GetGadgetDef(6, 0).shotsPerSec1;
+		int iNumSpeedMods = NumModActive(state->pUser->pGadgetBox, 6, MOD_BSC_SPEED);
+		if (iNumSpeedMods)
+			fShotsPerSec *= 1.0f - iNumSpeedMods * 0.05f;
+		fShotsPerSec *= 2.0f;
+		state->nextThrowTimer = (short)(fShotsPerSec * 60.0f);
+		state->nextLoadTimer = (short)(state->nextThrowTimer * 0.85f);
+		state->pUser->timers.gadgetRefire = fShotsPerSec;
+		pVar->loadedMine = 0;
+		MB_setState(pMoby, 6, -1);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041e3b0);
 
@@ -44,4 +602,65 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041eda0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_UpdateShotTargeting);
+extern moby *MobyInstances __asm__("MobyInstances");
+extern u8 pathData[] __asm__("Paths");
+
+extern "C" s32 GetActivePostFXMod(GadgetBox *, s32);
+
+GAME_SECTION(M8340_UpdateShotTargeting) void M8340_UpdateShotTargeting(MobyInstance *pMoby, tNW_GadgetEventMessage *pEvent)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	Hero *pPlayer = pVar->pUser;
+	if (!pPlayer || !pPlayer->isLocal)
+		return;
+
+	LocalHero *local = (LocalHero *)pPlayer;
+	int seqFrame = local->curPadMsgFrame;
+	int seqNum = local->curPadMsgSequenceNum;
+	if (seqFrame == 3)
+		seqNum += 2;
+	else
+		seqNum++;
+	seqFrame = (seqFrame + 1) % 4;
+	seqNum %= 256;
+
+	if (pEvent->gadgetEventType != 8)
+		return;
+	pEvent->targetUID = ((u32)local->lastMineId << 16) | (seqNum << 8) | seqFrame;
+	local->lastMineId++;
+	local->lastMineId %= 8192;
+	pEvent->extraData += 10 * GetActivePostFXMod(pVar->pUser->pGadgetBox, 6);
+
+	mineList_t *mines = (mineList_t *)(pathData + 0x3f8);
+	int totalCount = 0;
+	moby *oldest = 0;
+	int oldestTime = 0;
+	int owner = pPlayer->mpIndex;
+	int i = 1;
+	if (mines[owner].indices[0] >= 1) {
+		do {
+			u32 row = owner * sizeof(mineList_t);
+			u32 offset = i * sizeof(short) + row;
+			moby *pOther = &MobyInstances[*(short *)(offset + (u32)mines)];
+			if (pOther && pOther->state != 0xfe && pOther->state != 0xfd) {
+				update4249_t *mine = (update4249_t *)pOther->pVar;
+				if (mine && mine->pUserIdx == pPlayer->mpIndex) {
+					if (!oldest || mine->spawnTime < oldestTime) {
+						oldest = pOther;
+						oldestTime = mine->spawnTime;
+					}
+					totalCount++;
+				}
+			}
+			owner = pPlayer->mpIndex;
+			i++;
+		} while (i <= mines[owner].indices[0]);
+	}
+	if (totalCount >= 8) {
+		update4249_t *pOldestVar = (update4249_t *)oldest->pVar;
+		pEvent->firingLoc.x = pOldestVar->mineId;
+	} else {
+		pEvent->firingLoc.x = -1.0f;
+	}
+}
+}

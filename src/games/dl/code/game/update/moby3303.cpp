@@ -1,33 +1,457 @@
 #include "common.h"
+#include "game_section.h"
+#include "mathfunc_inline.h"
+#include "vector.h"
+
+#include "mobyutil.h"
+#include "guber/Hero.h"
+#include "mathutil.h"
+
+typedef struct update3303 {
+	/* 0x00 */ int partReferences_0;
+	/* 0x04 */ int timer;
+	/* 0x08 */ moby *pShineA;
+	/* 0x0c */ moby *pShineB;
+	/* 0x10 */ int pointLight;
+	/* 0x14 */ float surgeRadius;
+	/* 0x18 */ int miniMode;
+	/* 0x1c */ Hero *pHero;
+} update3303_t;
+
+typedef struct risingSparkleParticle {
+	/* 0x00 */ vec4 pos;
+	/* 0x10 */ vec4 vel;
+	/* 0x20 */ float in_size;
+	/* 0x24 */ float out_size;
+	/* 0x28 */ float rotSpeed;
+	/* 0x2c */ float rot;
+	/* 0x30 */ int startAlpha;
+	/* 0x34 */ int alpha;
+	/* 0x38 */ int color;
+	/* 0x3c */ int life;
+	/* 0x40 */ int maxLife;
+	/* 0x44 */ moby *pParent;
+	/* 0x48 */ int pad[2];
+} risingSparkleParticle_t;
+
+extern MathUtilities MU __asm__("D_222010");
+extern vec4 M3303_DustPos[25];
+extern risingSparkleParticle_t M3303_Sparkles[64];
+float MB_randRange(float, float) __asm__("MB_randRange");
+float MB_randRange2(float, float) __asm__("MB_randRange2");
+float MB_randRot() __asm__("MB_randRot");
+int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", UpdateMoby_3303);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_InitDust);
+extern "C" GAME_SECTION(M3303_InitDust) void M3303_InitDust(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	for (int i = 0; i < 25; ++i) {
+		float rad = MB_randRange(0.01f, 7.0f);
+		float ang = MB_randRot();
+		float elv = MB_randRange(0.0f, 3.1415927f);
+		M3303_DustPos[i].v = MU.GetVectorSphere(rad, ang, elv);
+		M3303_DustPos[i].v = vecAdd3Free(M3303_DustPos[i].v, pVar->pHero->cg.v);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawDust);
+#include "partfunc.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", func_00428600);
+float M3303_DUSTSCALE_A GAME_GP_DATA = 0.1375f;
+float M3303_DUSTSCALE_B GAME_GP_DATA = 0.0275f;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_AddSparkleEmitter);
+extern "C" void WPN_GetUp(vec4 &, vec4 &, Hero *);
+extern "C" PartInstance *SpawnPart_053(vec4 &, int, float, float, int, int, int, vec4, float, int);
+
+static inline s128 dustResize(s128 grav, float len)
+{
+	vec4 saved[2];
+	register s128 one __asm__("vf5") = vecOneFree();
+	s128 scale = vecFromBits(floatBits(len));
+	s128 work = vecCopyFree(grav);
+	register s128 sq __asm__("vf1");
+	s32 acc;
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(work));
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0, %1, %0z" : "+j"(sq) : "j"(one), "l"(acc));
+
+	int q;
+	VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sq));
+	saved[0].v = sq;
+	int bits;
+	VU0_OP("qmfc2.ni %0, %1" : "=r"(bits) : "j"(sq));
+	if (bits) {
+		qWait();
+		work = vecCopy(grav);
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(work), "=h"(q) : "1"(q));
+	} else {
+		work = vecZero3Free();
+	}
+	return work;
+}
+
+extern "C" GAME_SECTION(M3303_DrawDust) void M3303_DrawDust(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	register s128 zero __asm__("$0");
+	vec4 vel, grav;
+	vel.v = zero;
+	int color1 = 0x7f2020;
+	int color2 = 0xff4040;
+	vec4 *pos = M3303_DustPos;
+	for (int i = 0; i < 25; ++i, ++pos) {
+		int alpha = MB_randRangeInt(0, 0x6f) << 24;
+		PartInstance *pPart = SpawnPart_053(*pos, 12, M3303_DUSTSCALE_A * 0.5f, M3303_DUSTSCALE_A,
+			color1 | alpha, 0, 1, vel, 0.0f, 0);
+		if (pPart)
+			pPart->draw_dist = 0x74;
+		pPart = SpawnPart_053(*pos, 12, M3303_DUSTSCALE_B * 0.5f, M3303_DUSTSCALE_B,
+			color2 | alpha, 1, 1, vel, 0.0f, 0);
+		if (pPart)
+			pPart->draw_dist = 0x74;
+		WPN_GetUp(((moby *)pVar->pHero->pMoby)->pos, grav, 0);
+		s128 velocity = dustResize(grav.v, -0.0027777778f);
+		s128 start = pos->v;
+		grav.v = velocity;
+		pos->v = vecAdd3Free(start, velocity);
+	}
+}
+
+JUNK_ASM(func_00428600, "\tsltiu $2, $2, 1\n\tnop\n");
+
+typedef struct risingSparkleEmitter {
+	/* 0x00 */ vec4 pos;
+	/* 0x10 */ float theta;
+	/* 0x14 */ float thetaSpeed;
+	/* 0x18 */ int life;
+	/* 0x1c */ moby *pParent;
+	/* 0x20 */ float perpDist;
+	/* 0x24 */ int pad[3];
+} risingSparkleEmitter_t;
+
+extern risingSparkleEmitter_t M3303_SparkleEmitters[12];
+
+extern "C" GAME_SECTION(M3303_AddSparkleEmitter) void M3303_AddSparkleEmitter(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	risingSparkleEmitter_t *slots = M3303_SparkleEmitters;
+	int i = 0;
+	do {
+		register int stride __asm__("$2") = sizeof(risingSparkleEmitter_t);
+		risingSparkleEmitter_t *p = (risingSparkleEmitter_t *)((u8 *)slots + i * stride);
+		register moby *owner __asm__("$3") = p->pParent;
+		if (!owner) {
+			p->pParent = pMoby;
+			p->theta = MB_randRot();
+			float speed = MB_randRange2(1200.0f, 1400.0f);
+			register float radians __asm__("$f1") = 0.017453292f;
+			register float dt __asm__("$f2") = 0.016666668f;
+			p->thetaSpeed = speed * radians * dt;
+			register int life __asm__("$2") = 37;
+			p->life = life;
+			p->perpDist = MB_randRange(0.3f, 0.4f);
+			vec4 grav;
+			WPN_GetUp(pVar->pHero->pMoby->pos, grav, 0);
+			s128 pos = pVar->pHero->pMoby->pos.v;
+			s128 end = vecAdd3Free(pos, grav.v);
+			s128 cross = pos;
+			int acc;
+			VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(end), "j"(pos));
+			VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(cross) : "j"(pos), "j"(end), "l"(acc));
+			s128 one = vecOneFree();
+			s128 saved[2];
+			s128 length = vecFromBitsFree(floatBits(p->perpDist));
+			s128 r = vecCopyFree(cross);
+			s128 sq = vecSum3SelfFree(vecSquareFree(r), one);
+			int q;
+			VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(length), "j"(sq));
+			saved[0] = sq;
+			if (vecBitsFree(sq)) {
+				VU0_ASM("vwaitq" : : "h"(q));
+				VU0_OP("vmulq.xyz %0, %0, Q" : "=j"(r) : "0"(cross));
+			} else {
+				VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(r));
+			}
+			p->pos.v = r;
+			break;
+		}
+	} while (++i < 12);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_UpdateSparkleEmitters);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_AddSparkle);
+extern "C" GAME_SECTION(M3303_AddSparkle) void M3303_AddSparkle(moby *pMoby, vec4 &pos, int startAlpha)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	risingSparkleParticle_t *p = M3303_Sparkles;
+	do {
+		if (!p->pParent) {
+			register s128 zero __asm__("$0");
+			p->startAlpha = startAlpha;
+			p->pParent = pMoby;
+			p->pos = pos;
+			p->color = 0x800000;
+			p->vel.v = zero;
+			p->in_size = MB_randRange(0.1f, 0.3f);
+			p->out_size = MB_randRange(0.4f, 0.5f);
+			p->maxLife = p->life = MB_randRangeInt(25, 40);
+			p->rot = MB_randRot();
+			p->rotSpeed = MB_randRange2(180.0f, 360.0f) * 0.017453292f * 0.016666668f;
+			++pVar->partReferences_0;
+			break;
+		}
+	} while ((int)++p < (int)(M3303_Sparkles + 64));
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_UpdateSparkles);
+extern "C" float FastAddRots(float, float);
+extern "C" int FastDecTimer(int &);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawSparkles);
+extern "C" GAME_SECTION(M3303_UpdateSparkles) void M3303_UpdateSparkles(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	vec4 up;
+	for (int i = 0; i < 64; ++i) {
+		register int stride __asm__("$2") = sizeof(risingSparkleParticle_t);
+		int offset = i * stride;
+		risingSparkleParticle_t *p = (risingSparkleParticle_t *)((char *)M3303_Sparkles + offset);
+		register moby *parent __asm__("$3") = p->pParent;
+		if (parent == pMoby) {
+			float t = (float)p->life / (float)p->maxLife;
+			p->alpha = p->startAlpha * t;
+			p->rot = FastAddRots(p->rot, p->rotSpeed);
+			p->pos.v = vecAdd3Free(p->pos.v, p->vel.v);
+			WPN_GetUp(((moby *)pVar->pHero->pMoby)->pos, up, 0);
+			register float gravity __asm__("$2") = -0.0009f;
+			register s128 force __asm__("vf1");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(force) : "r"(gravity));
+			s128 axis = vecLoadFree(up.v);
+			axis = vecScale3Free(axis, force);
+			up.v = axis;
+			register s128 speed __asm__("vf1") = p->vel.v;
+			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(speed) : "j"(axis));
+			p->vel.v = speed;
+			if (FastDecTimer(p->life)) {
+				if (p->alpha > 0) {
+					--p->alpha;
+				} else {
+					p->pParent = 0;
+					--pVar->partReferences_0;
+				}
+			}
+		}
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawFX);
+extern "C" void QuadDrawBillboard(vec4, float, int, int, float, int, int, float);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_AddMyBoltExp);
+extern "C" GAME_SECTION(M3303_DrawSparkles) void M3303_DrawSparkles(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	vec4 pos;
+	for (int i = 0; i < 64; ++i) {
+		risingSparkleParticle_t *p = &M3303_Sparkles[i];
+		if (p->pParent == pMoby) {
+			pos.v = vecAdd3Free(p->pos.v, pVar->pHero->pMoby->pos.v);
+			QuadDrawBillboard(pos, p->in_size, 0x7f7f7f, p->alpha, p->rot, 0x31, 2, 0.001f);
+			QuadDrawBillboard(pos, p->out_size, p->color, p->alpha >> 1, p->rot, 0x31, 2, 0.001f);
+		}
+	}
+}
+
+#include "gameglobals.h"
+
+extern "C" {
+extern fsAABuff aaBuff;
+float Bias0(float);
+float Bias1(float);
+void DrawRectOverlay(int, int, int, int, unsigned long);
+void M3303_DrawMyBoltExp(moby *);
+void M3303_DrawSparkles(moby *);
+
+GAME_SECTION(M3303_DrawFX)
+void M3303_DrawFX(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	// The EE zero register widens the packed color for DrawRectOverlay.
+	register long zero __asm__("$0");
+	if (!pVar->miniMode) {
+		if (pMoby->state == 2) {
+			int alpha = ((u32)(int)(Bias0(1.0f - pVar->timer / 60.0f) * 128.0f) << 24);
+			register int white __asm__("$3") = 0xffffff;
+			int color = alpha | white;
+			DrawRectOverlay(0, aaBuff.drawH, 0, aaBuff.drawW, color + zero);
+			M3303_DrawMyBoltExp(pMoby);
+		} else if (pVar->timer > 105) {
+			float rmd = (pVar->timer - 105) / 15.0f;
+			int alpha = ((u32)(int)(Bias1(rmd) * 128.0f) << 24);
+			register int white __asm__("$3") = 0xffffff;
+			int color = alpha | white;
+			DrawRectOverlay(0, aaBuff.drawH, 0, aaBuff.drawW, color + zero);
+		}
+	}
+	M3303_DrawSparkles(pMoby);
+}
+}
+
+typedef struct boltExp3303 { // 0xb0
+	/* 0x00 */ vec4 c1;
+	/* 0x10 */ vec4 c2;
+	/* 0x20 */ vec4 p1;
+	/* 0x30 */ vec4 p2;
+	/* 0x40 */ vec4 targPos;
+	/* 0x50 */ float cycle_x;
+	/* 0x54 */ float cycle_y;
+	/* 0x58 */ float cycle_z;
+	/* 0x5c */ float rate_x;
+	/* 0x60 */ float rate_y;
+	/* 0x64 */ float rate_z;
+	/* 0x68 */ float wl_x;
+	/* 0x6c */ float wl_y;
+	/* 0x70 */ float wl_z;
+	/* 0x74 */ float cycle_x2;
+	/* 0x78 */ float cycle_y2;
+	/* 0x7c */ float cycle_z2;
+	/* 0x80 */ float rate_x2;
+	/* 0x84 */ float rate_y2;
+	/* 0x88 */ float rate_z2;
+	/* 0x8c */ float wl_x2;
+	/* 0x90 */ float wl_y2;
+	/* 0x94 */ float wl_z2;
+	/* 0x98 */ int timer;
+	/* 0x9c */ moby *pParent;
+	/* 0xa0 */ int interpTimer;
+	/* 0xa4 */ int maxInterpTimer;
+	/* 0xa8 */ int struck;
+	/* 0xac */ int pad[1];
+} boltExp3303_t;
+
+extern "C" {
+extern boltExp3303_t M3303_BoltExp[12];
+
+GAME_SECTION(M3303_AddMyBoltExp) void M3303_AddMyBoltExp(moby *pMoby, vec4 &pos, int interpTimer)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	boltExp3303_t *b = M3303_BoltExp;
+	do {
+		if (b->pParent)
+			continue;
+		b->pParent = pMoby;
+		b->p1 = pVar->pHero->cg;
+		b->targPos = pos;
+		b->cycle_x = MB_randRange(-3.1415927f, 3.1415927f);
+		b->cycle_y = MB_randRange(-3.1415927f, 3.1415927f);
+		b->cycle_z = MB_randRange(-3.1415927f, 3.1415927f);
+		b->cycle_x2 = MB_randRange(-3.1415927f, 3.1415927f);
+		b->cycle_y2 = MB_randRange(-3.1415927f, 3.1415927f);
+		b->cycle_z2 = MB_randRange(-3.1415927f, 3.1415927f);
+		b->rate_z2 = b->rate_y2 = b->rate_x2 = b->rate_z = b->rate_y = b->rate_x = 0.0001f;
+		b->wl_z2 = b->wl_y2 = b->wl_x2 = b->wl_z = b->wl_y = b->wl_x = 0.25f;
+		b->timer = 20;
+		vecStoreZero(b->c1.v);
+		vecStoreZero(b->c2.v);
+		b->maxInterpTimer = b->interpTimer = interpTimer;
+		b->struck = 0;
+		break;
+	} while ((int)++b < (int)(M3303_BoltExp + 12));
+}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_UpdateMyBoltExp);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawMyBoltExp);
+extern "C" {
+void M3303_DrawBoltExp(moby *, boltExp3303_t *);
+void FX_DrawCamFacingPoly(vec4 &, int, int, int, float, float, float);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawBoltExp);
+GAME_SECTION(M3303_DrawMyBoltExp) void M3303_DrawMyBoltExp(moby *pMoby)
+{
+	for (int i = 0; i < 12; ++i) {
+		boltExp3303_t *b = &M3303_BoltExp[i];
+		if (b->pParent != pMoby)
+			continue;
+		M3303_DrawBoltExp(pMoby, b);
+		if (b->interpTimer)
+			continue;
+		FX_DrawCamFacingPoly(b->p2, 0x31, 0x3f7f0000, 1, MB_randRange(0.125f, 0.25f) * 5.0f, 1.25f, 0.0f);
+		FX_DrawCamFacingPoly(b->p2, 0x31, 0x5f7f7f7f, 1, MB_randRange(0.0625f, 0.125f) * 5.0f, 1.24f, 0.0f);
+		FX_DrawCamFacingPoly(b->p2, 0x0b, 0x103f0000, 1, MB_randRange(0.15f, 0.35f) * 5.0f, 1.23f, 0.0f);
+	}
+}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_CapBolt);
+/* A single SN debug line keeps these three VU operations adjacent. */
+#define BOLT_TWIZ_SCALE(scale, bitsF, copy, twiz, sq) \
+	VU0_ASM("qmtc2.ni %1,%0" : "=j"(scale) : "r"(bitsF)); \
+	VU0_ASM("vmove.xyzw %0,%1" : "=j"(copy) : "j"(twiz)); \
+	VU0_ASM("vrsqrt Q,%0x,%1x" : : "j"(scale), "j"(sq))
+
+extern "C" {
+s128 MB_CubicInterpVec(s128, s128, s128, s128, float);
+s128 MB_RandomizeVector(float);
+void M3303_DrawBolt(moby *, int, vec4 *, int);
+
+GAME_SECTION(M3303_DrawBoltExp) void M3303_DrawBoltExp(moby *pMoby, boltExp3303_t *pBolt)
+{
+	vec4 boltline[13];
+	// SN emits this loop for the original empty default constructors.
+	for (int j = 12; j != -1; --j) {}
+	vec4 saved[2]; // Two-slot normalization scratch, as in dustResize.
+	register float unit __asm__("$f21") = 1.0f;
+	s128 one = vecOneFree();
+
+	for (int k = 0; k < 12; ++k) {
+		float numerator = k;
+		float alpha = 11.0f;
+		s128 p1 = pBolt->p1.v;
+		register s128 p2 __asm__("$5") = pBolt->p2.v;
+		alpha = numerator / alpha;
+		s128 start = vecFromBits(p1);
+		register s128 end __asm__("vf5");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(end) : "r"(p2));
+		s128 c1 = vecLoad(pBolt->c1.v);
+		s128 c2 = vecLoad(pBolt->c2.v);
+		c1 = vecAdd3(c1, start);
+		c2 = vecAdd3(c2, end);
+		boltline[k].v = MB_CubicInterpVec(p1, p2, c1, c2, alpha);
+
+		s128 twiz = vecFromBitsFree(MB_RandomizeVector(unit));
+		s128 sq;
+		VU0_ASM("vmul.xyzw %0,%1,%1" : "=j"(sq) : "j"(twiz));
+		int bitsF;
+		FLOAT_BITS_ORDERED(bitsF, 0.075f);
+		int acc;
+		VU0_ASM("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+		register s128 coef __asm__("vf5") = one;
+		VU0_ASM("vmaddz.x %0,%1,%0z" : "+j"(sq) : "j"(coef), "l"(acc));
+		s128 copy;
+		s128 scale;
+		BOLT_TWIZ_SCALE(scale, bitsF, copy, twiz, sq);
+		int bits = vecBits(sq);
+		saved[0].v = sq;
+		if (bits) {
+			qWait();
+			scale = qScale3(vecCopy(copy));
+		} else {
+			scale = vecClear3Free(vecCopy(twiz));
+		}
+		boltline[k].v = vecAdd3Free(boltline[k].v, scale);
+	}
+	if (pBolt->timer >= 10)
+		M3303_DrawBolt(pMoby, MB_randRangeInt(64, 128), boltline, 13);
+	else
+		M3303_DrawBolt(pMoby, MB_randRangeInt(0, 64), boltline, 13);
+}
+}
+#undef BOLT_TWIZ_SCALE
+
+extern "C" GAME_SECTION(M3303_CapBolt) void M3303_CapBolt(vec4 *linedata, int linelength)
+{
+	register vec4 *end __asm__("$5") = (vec4 *)(linelength * sizeof(vec4) + (u32)linedata);
+	register s128 last __asm__("vf2") = vecLoad(end[-2].v);
+	register s128 prev __asm__("vf3") = vecLoad(end[-3].v);
+	register s128 delta __asm__("vf1") = vecCopy(last);
+	delta = vecSub3(delta, prev);
+	end[-1].v = vecAdd3(last, delta);
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawBolt);

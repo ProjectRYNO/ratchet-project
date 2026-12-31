@@ -1,23 +1,277 @@
 #include "common.h"
+#include "game_section.h"
+#include "game_vu0.h"
+#include "mathfunc_inline.h"
+#include "camera.h"
+#include "guber/RemoteHero.h"
+#include "globals.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", Cam0_GetHeroPos);
+extern GAMECAMERA GameCamera[4] __asm__("GameCamera");
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+int CollLine_Fix(vec4 *start, vec4 *end, int flags, moby *pIgnore, void *pOut) __asm__("CollLine_Fix");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", func_0041FDA8);
+void Cam0_GetHeroPos(UpdateCam *pCam, vec4 &pos) __asm__("Cam0_GetHeroPos");
+int GetHeroGroundPos(GAMECAMERA *gameCam, vec4 &pos, int useGroundDist) __asm__("GetHeroGroundPos");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", GetHeroGroundPos);
+GAME_SECTION(Cam0_GetHeroPos) void Cam0_GetHeroPos(UpdateCam *pCam, vec4 &pos)
+{
+	pos = GameCamera[pCam->gameCamIdx].camHeroData.pos;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", func_0041FEF0);
+JUNK_ASM(func_0041FDA8,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", Cam_GetCurrHeroElv);
+GAME_SECTION(GetHeroGroundPos) int GetHeroGroundPos(GAMECAMERA *gameCam, vec4 &pos, int useGroundDist)
+{
+	register int useDist __asm__("$18") = useGroundDist;
+	vec4 hpos, p1, p2;
+	CameraHeroData *camHeroData = &gameCam->camHeroData;
+	CameraStatics *pCs = &gameCam->camStatics;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", func_00420070);
+	if (!camHeroData->groundOffAny) {
+		Cam0_GetHeroPos(gameCam->pCurrentUpdCam, pos);
+	} else {
+		Cam0_GetHeroPos(gameCam->pCurrentUpdCam, hpos);
+		float dist = camHeroData->groundDist;
+		if (dist >= 30.0f || !useDist) {
+			s128 up = pCs->heroUpActual.v;
+			p1.v = vecAdd3Free(hpos.v, vecScale3Free(up, wordsConstX(0x3e4ccccd)));
+			p2.v = vecAdd3Free(hpos.v, vecScale3Free(up, wordsConstX(0xc1f00000)));
+			if (CollLine_Fix(&p1, &p2, 0x1002, camHeroData->pMoby, 0)) {
+				pos = CollOutput.ip;
+				return 0;
+			}
+			pos = hpos;
+			return -1;
+		}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", GetWorldHeightAtHeroGndOfs);
+		float drop = -dist;
+		register CameraStatics *baseCs __asm__("$19") = pCs;
+		register s128 up __asm__("vf2");
+		register s128 base __asm__("vf1");
+		register int bits __asm__("$3");
+
+		VU0_ASM("lqc2 %0, 0x30(%1)" : "=j"(up) : "r"(baseCs), "m"(pCs->heroUpActual.v));
+		VU0_ASM("lqc2 %0, %1" : "=j"(base) : "m"(hpos.v));
+		FLOAT_BITS_ORDERED(bits, drop);
+		s128 scale = vecFromBitsV0Free(bits);
+		pos.v = vecAdd3Free(base, vecScale3(up, scale));
+	}
+	return 1;
+}
+
+JUNK_ASM(func_0041FEF0,
+	"\taddiu $29, $29, 0x50\n"
+	"\tnop\n");
+
+float FastArcSin(float) __asm__("FastArcSin");
+
+/* Keep the VU accumulator dependency across the projection and length calculations. */
+#define CAM_PRODUCT_SUM(a, b, acc) __extension__({ \
+	s128 prod, sum; \
+	VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(prod) : "j"(a), "j"(b)); \
+	s128 one = vecOneFree(); \
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod)); \
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc)); \
+	sum; \
+})
+
+static inline float camDotValue(s128 sum)
+{
+	s128 saved[1];
+	saved[0] = sum;
+	return vecXFloatVu(saved[0]);
+}
+
+static inline float camVectorLength(s128 sum)
+{
+	s128 saved[2];
+	saved[0] = sum;
+	int q;
+	VU0_OP("vsqrt Q,%1x" : "=h"(q) : "j"(saved[0]));
+	VU0_ASM("vwaitq" : : "h"(q));
+	s128 root;
+	VU0_OP("vaddq.x %0,vf0,Q" : "=j"(root) : "h"(q));
+	saved[1] = root;
+	return vecXFloatVu(root);
+}
+
+extern "C" GAME_SECTION(Cam_GetCurrHeroElv) float Cam_GetCurrHeroElv(UpdateCam *pCam, float ofsZ)
+{
+	vec4 hpos;
+	CameraStatics *pCs = &GameCamera[pCam->gameCamIdx].camStatics;
+	int acc;
+	Cam0_GetHeroPos(pCam, hpos);
+	register s128 aim __asm__("vf3") = vecAdd3Free(vecScale3Free(pCs->heroUp.v, wordsFromFloat(ofsZ)), hpos.v);
+	VU0_OP("vsub.xyz %0,%0,%1" : "+j"(aim) : "j"(pCam->pos.v));
+	float d = camDotValue(CAM_PRODUCT_SUM(aim, pCam->mtx.m_v1.v, acc));
+	s128 lateral = vecScale3Free(pCam->mtx.m_v1.v, wordsFromFloat(d));
+	VU0_OP("vsub.xyz %0,%0,%1" : "+j"(aim) : "j"(lateral));
+	s128 dir = aim;
+	d = camDotValue(CAM_PRODUCT_SUM(dir, pCam->mtx.m_v0.v, acc));
+	float len = camVectorLength(CAM_PRODUCT_SUM(dir, dir, acc));
+	if (len == 0.0f)
+		return 0.0f;
+	float elv = 1.5707964f - FastArcSin(d / len);
+	if (camDotValue(CAM_PRODUCT_SUM(dir, pCam->mtx.m_v2.v, acc)) < 0.0f)
+		elv = -elv;
+	return elv;
+}
+
+#undef CAM_PRODUCT_SUM
+
+JUNK_ASM(func_00420070,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
+
+void GetWorldHeightAtHeroGndOfs(GAMECAMERA *gameCam, vec4 &res, float gndOfs, int useGround) __asm__("GetWorldHeightAtHeroGndOfs");
+
+GAME_SECTION(GetWorldHeightAtHeroGndOfs) void GetWorldHeightAtHeroGndOfs(GAMECAMERA *gameCam, vec4 &res, float gndOfs, int useGround)
+{
+	struct {
+		/* 0x00 */ vec4 dot;
+		/* 0x10 */ vec4 gnd;
+		/* 0x20 */ vec4 offset;
+	} work;
+	CameraStatics *pCs = &gameCam->camStatics;
+	register int bits __asm__("$3");
+	FLOAT_BITS_REG(bits, gndOfs);
+	s128 scale = vecFromBitsV0Free(bits);
+	s128 up = pCs->heroUp.v;
+	vecStoreGprFree(work.offset.v, up);
+	s128 input = vecFromBitsFree(up);
+	work.offset.v = vecScale3Free(input, scale);
+
+	if (useGround)
+		GetHeroGroundPos(gameCam, work.gnd, 1);
+	else
+		Cam0_GetHeroPos(gameCam->pCurrentUpdCam, work.gnd);
+
+	s128 point = work.offset.v;
+	register s128 one __asm__("vf1");
+	VU0_ASM("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+	s128 base = vecLoadFree(work.gnd.v);
+	register s128 axis __asm__("vf3");
+	VU0_OP("lqc2 %0, %1" : "=j"(axis) : "m"(pCs->heroUpActual.v));
+	point = vecAdd3Free(point, base);
+	vecStore(work.offset.v, point);
+	s128 prod = vecProductFree(axis, point);
+	s128 acc = accSum2Free(prod);
+	s128 total = accAddZFree(one, prod, acc);
+	float height = vecXFloatVu(total);
+	VU0_OP("sqc2 %1, %0" : "=m"(work.dot.v) : "j"(total));
+	FLOAT_BITS_REG(bits, height);
+	res.v = vecScale3Free(axis, vecFromBitsV0Free(bits));
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", HandleSpecialTargetUpVec);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", func_004207F8);
+JUNK_ASM(func_004207F8,
+	"\taddiu $29, $29, 0x50\n"
+	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", GetIdealPitchTarget);
+int GetIdealPitchTarget(UpdateCam *pCam, vec4 &targOfs, vec4 &ideal, int state) __asm__("GetIdealPitchTarget");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", func_004208B0);
+GAME_SECTION(GetIdealPitchTarget) int GetIdealPitchTarget(UpdateCam *pCam, vec4 &targOfs, vec4 &ideal, int state)
+{
+	vec4 hpos;
+	int ret = 1;
+	vec4 *pTarg = (vec4 *)((u8 *)pCam->control + 0x60);
+
+	switch (state) {
+	case 6:
+	case 7:
+		{
+			s128 target = pTarg->v;
+			s128 offset = targOfs.v;
+			ideal.v = vecAdd3Free(offset, target);
+		}
+		ret = 0;
+		break;
+	case 3:
+	case 4:
+	case 5:
+		{
+			s128 target = pTarg->v;
+			s128 offset = targOfs.v;
+			ideal.v = vecAdd3Free(offset, target);
+		}
+		ret = 0;
+		break;
+	case 1:
+		Cam0_GetHeroPos(pCam, hpos);
+		{
+			s128 target = hpos.v;
+			s128 offset = targOfs.v;
+			ideal.v = vecAdd3Free(offset, target);
+		}
+		break;
+	default:
+		{
+			s128 target = pTarg->v;
+			s128 offset = targOfs.v;
+			ideal.v = vecAdd3Free(offset, target);
+		}
+		break;
+	}
+	return ret;
+}
+
+JUNK_ASM(func_004208B0,
+	"\taddiu $29, $29, 0x130\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x90\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x130\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x1a0\n"
+	"\tnop\n"
+	"\taddiu $2, $0, 0x1\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x120\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x100\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");

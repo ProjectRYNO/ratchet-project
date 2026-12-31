@@ -1,32 +1,471 @@
 #include "common.h"
+#include "game_section.h"
+#include "update/vectorRadius.h"
+#include "mathfunc_inline.h"
+#include "guber/Hero.h"
+#include "mobyutil.h"
+#include "lights.h"
+#include "update/collDamIn.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_AddGadgetXP);
+extern moby *WPN_HoloShields[][4] __asm__("WPN_HoloShields");
+extern int g_gameType __asm__("g_gameType");
+extern int *D_221274 __asm__("D_221274");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", FUN_004332b0);
+int MB_FastBsphereCheck(vec4 bSphere, float draw_dist, float *closestDistSqr) __asm__("MB_FastBsphereCheck");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_DoneGrowing);
+typedef struct update4265 {
+	/* 0x00 */ vec4 vel;
+	/* 0x10 */ float rot;
+	/* 0x14 */ s16 timeOut;
+	/* 0x16 */ u8 mpIndex;
+	/* 0x17 */ char iGadgetLevel;
+	/* 0x18 */ float sideGrow;
+	/* 0x1c */ float upGrow;
+	/* 0x20 */ s16 soundChannel;
+	/* 0x22 */ char magneGrav;
+	/* 0x23 */ s8 cBlinkCounter;
+	/* 0x24 */ int pointLight;
+	/* 0x28 */ int hitCounter;
+	/* 0x2c */ s16 level99;
+	/* 0x2e */ s16 pad;
+	/* 0x30 */ s16 hitTimer;
+	/* 0x32 */ char cSettledDown;
+	/* 0x33 */ char team;
+	/* 0x34 */ float fHitRot[2];
+	/* 0x3c */ float fRotSpeed;
+	/* 0x40 */ moby *pTarget;
+	/* 0x44 */ float ringScroll1;
+	/* 0x48 */ float ringScroll2;
+	/* 0x4c */ float ringScroll3;
+	/* 0x50 */ vec4 vTargetPos;
+	/* 0x60 */ vec4 firedFromGrav;
+	/* 0x70 */ float baseScroll;
+	/* 0x74 */ float shieldScroll;
+	/* 0x78 */ float scanScroll;
+	/* 0x7c */ float extraScroll;
+} update4265_t;
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_GrowShield);
+Hero *GB_GetLocalHeroFromSlot(int slot) __asm__("GB_GetLocalHeroFromSlot");
+Hero *GB_GetHeroFromPlayerIndex(int playerIndex) __asm__("GB_GetHeroFromPlayerIndex");
+float MB_randRange(float, float) __asm__("MB_randRange");
+s32 NumModActive(GadgetBox *, s32, s32) __asm__("NumModActive");
+bool AddGadgetXP(GadgetBox *, s32, s32) __asm__("AddGadgetXP");
+void UpgradeGadget(GadgetBox *, s32, moby *, char *, s32, bool) __asm__("UpgradeGadget");
+extern int g_gameRules __asm__("g_gameRules");
+extern PointLight PointLights[] __asm__("PointLights");
+int CreatePointLight(vec4 &pos, float radius, float backlight, float r, float g, float b) __asm__("CreatePointLight");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_AdjustPosVsGround);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_AddScrollSpeed);
+void M4265_AddGadgetXP(moby *pMoby, int iXP) __asm__("M4265_AddGadgetXP");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_CreatePointLight);
+GAME_SECTION(M4265_AddGadgetXP) void M4265_AddGadgetXP(moby *pMoby, int iXP)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	float xp = iXP;
+	Hero *pHero = GB_GetLocalHeroFromSlot(0);
+	if (pHero)
+		xp += NumModActive(pHero->pGadgetBox, 8, 6) * 0.5f * xp;
+	xp += MB_randRange(0.0f, 1.0f);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_BsphereCheck);
+	pHero = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+	if (g_gameType != 1 && AddGadgetXP(pHero->pGadgetBox, 8, (int)xp)) {
+		moby *pGun = pHero->gadgets[0].pMoby;
+		int player = ((int (**)(Hero *))pHero->__vtable)[19](pHero);
+		UpgradeGadget(pHero->pGadgetBox, 8, pGun, (char *)&pHero->noWeaponSwitching, player, true);
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SpawnShotParts);
+int M4265_GetHoloshieldDuration(int iGadgetLevel) __asm__("FUN_004332b0");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_ApplyImpact);
+GAME_SECTION(FUN_004332b0) int M4265_GetHoloshieldDuration(int iGadgetLevel)
+{
+	register float duration __asm__("$f2") = 10.0f;
+	if (iGadgetLevel < 10)
+		duration += iGadgetLevel * 2;
+	else {
+		register float delta __asm__("$f0") = (float)(iGadgetLevel - 9);
+		duration = delta * 0.3f + 28.0f;
+	}
+	return (int)duration;
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", FUN_004339c0);
+bool M4265_DoneGrowing(update4265_t *pVar) __asm__("M4265_DoneGrowing");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SpawnElecPart);
+GAME_SECTION(M4265_DoneGrowing) bool M4265_DoneGrowing(update4265_t *pVar)
+{
+	if (g_gameType == 1)
+		return pVar->sideGrow >= 2.2f && pVar->upGrow >= 1.2f;
+	return pVar->sideGrow >= 3.5f && pVar->upGrow >= 1.6f;
+}
+
+static inline s128 shieldResize(s128 v, float len)
+{
+	s128 one = vecOneFree();
+	s128 saved[2];
+	s128 scale = vecFromBitsFree(floatBits(len));
+	s128 result = v;
+	s128 sq;
+	VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(result));
+	s128 sum;
+	int acc;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(sq), "l"(acc));
+	int q;
+	VU0_OP("vrsqrt Q,%1x,%2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		result = qScale3Free(v);
+	} else {
+		result = vecClear3Free(result);
+	}
+	return result;
+}
+
+extern "C" GAME_SECTION(M4265_GrowShield) void M4265_GrowShield(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	float height = g_gameType == 1 ? 1.2f : 1.6f;
+	float width = g_gameType == 1 ? 2.2f : 3.5f;
+	if (pVar->upGrow < height)
+		pVar->upGrow += 0.1f;
+	else
+		pVar->upGrow = height;
+	if (pVar->sideGrow < width) {
+		if (pVar->upGrow == height)
+			pVar->sideGrow += 0.25f;
+	} else
+		pVar->sideGrow = width;
+	vec4 *m = &pMoby->rMtx.m_v0;
+	m[1].v = shieldResize(m[1].v, pVar->sideGrow);
+	vec4 *n = &pMoby->rMtx.m_v0;
+	n[2].v = shieldResize(n[2].v, pVar->upGrow);
+}
+
+#include "globals.h"
+
+extern COLLOUTPUT CollOutput __asm__("CollOutput");
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *) __asm__("CollLine_Fix");
+s128 Lerp___dupe3(s128, s128, float) __asm__("Lerp___dupe3");
+
+extern "C" GAME_SECTION(M4265_AdjustPosVsGround) bool M4265_AdjustPosVsGround(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	/* The inline normalization spills its squared length and zero case. */
+	s128 dot[1], zero[1];
+	vec4 up, vCollStart, vCollEnd;
+	vec4 *unit = &up;
+	register s128 one __asm__("vf2") = vecOneFree();
+	register s128 axis __asm__("vf1") = vecLoadFree(pMoby->rMtx.m_v2.v);
+	register s128 sq __asm__("vf3") = vecSquareFree(axis);
+	s128 acc = accSum2Free(sq);
+	VU0_OP("vmaddz.x %0,%0,%1z" : "+j"(one) : "j"(sq), "j"(acc));
+	vecStore(up.v, axis);
+	int bits = vecBitsFree(one);
+	dot[0] = one;
+	qInvSqrt(one);
+	if (bits) {
+		qWait();
+		unit->v = qScale3(vecLoad(unit->v));
+	} else {
+		axis = vecClear3Free(axis);
+		zero[0] = axis;
+		up.v = axis;
+	}
+
+	/* Retail scales the normalized shield axis by upGrow and two unit factors. */
+	int val;
+	__builtin_memcpy(&val, &pVar->upGrow, sizeof(val));
+	s128 height = vecFromBitsFree(val);
+	vec4 *start = &vCollStart;
+	s128 offset = vecScale3Free(vecLoadFree(up.v), height);
+	s128 unitBits = WORDS_CONST_X(0x3f800000);
+	s128 pos = vecLoad(pMoby->pos.v);
+	vec4 *end = &vCollEnd;
+	s128 scale = vecFromBits(unitBits);
+	register int flags __asm__("$6") = 2;
+	offset = vecScale3(offset, scale);
+	register moby *ignore __asm__("$7") = 0;
+	offset = vecScale3(offset, scale);
+	vecStore(vCollStart.v, pos);
+	vCollEnd.v = vecSub3Free(pos, offset);
+	if (CollLine_Fix(start, end, flags, ignore, 0)) {
+		pMoby->pos.v = Lerp___dupe3(pMoby->pos.v, vecAdd3Free(vecLoadFree(CollOutput.ip.v), offset), 0.4f);
+		return true;
+	}
+	return false;
+}
+
+void M4265_AddScrollSpeed(float &curScroll, float fSpeed) __asm__("M4265_AddScrollSpeed");
+
+GAME_SECTION(M4265_AddScrollSpeed) void M4265_AddScrollSpeed(float &curScroll, float fSpeed)
+{
+	curScroll += fSpeed;
+	if (curScroll >= 1.0f)
+		curScroll -= 1.0f;
+	else if (curScroll <= -1.0f)
+		curScroll += 1.0f;
+}
+
+void M4265_CreatePointLight(moby *pMoby) __asm__("M4265_CreatePointLight");
+
+GAME_SECTION(M4265_CreatePointLight) void M4265_CreatePointLight(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	if (!g_gameType && !g_gameRules && pVar->pointLight == -1) {
+		pVar->pointLight = CreatePointLight(pMoby->pos, 5.0f, 0.0f, 0.125f, 0.25f, 0.5f);
+	} else {
+		PointLight *pLight = &PointLights[pVar->pointLight];
+		if (pLight) {
+			s128 pos = vecLoad(pMoby->pos.v);
+			s128 radius = vectorRadius(0x40a0);
+			s128 rg, ba;
+			register int red __asm__("$2");
+			int green, alpha, blue;
+
+			/* Pack the same RGB values and zero backlight for the existing light. */
+			MMI_ASM("lui %0, 0x3e80\n\tlui %1, 0x3e00\n\tpextlw %2, %0, %1"
+				: "=r"(green), "=r"(red), "=r"(rg));
+			s128 w = vecFromBits(radius);
+			MMI_ASM("addiu %0, $0, 0\n\tlui %1, 0x3f00\n\tpextlw %2, %0, %1"
+				: "=r"(alpha), "=r"(blue), "=r"(ba));
+			vecStore(pLight->pos.v, pos);
+			pLight->color.v = wordsJoinLow(ba, rg);
+			VU0_OP("vmove.w %0, %1" : "+j"(pos) : "j"(w));
+			pLight->pos.v = pos;
+		}
+	}
+}
+
+bool M4265_BsphereCheck(moby *pMoby) __asm__("M4265_BsphereCheck");
+
+GAME_SECTION(M4265_BsphereCheck) bool M4265_BsphereCheck(moby *pMoby)
+{
+	vec4 sphere;
+	s128 radius = vectorRadius(0x40c0);
+	s128 pos = pMoby->pos.v;
+	VU0_OP("vmove.w %0, %1" : "+j"(pos) : "j"(radius));
+	sphere.v = pos;
+	if (MB_FastBsphereCheck(sphere, 96.0f, 0) >= 0)
+		return true;
+	return false;
+}
+
+#include "partfunc.h"
+extern "C" {
+void MB_randSphere(vec4 &, float, float);
+int MB_rand(int);
+int MB_randRangeInt(int, int);
+PartInstance *SpawnPart_127(vec4 &, vec4 &, int, int, int, int, float, float, float, int);
+GAME_SECTION(M4265_SpawnShotParts)
+void M4265_SpawnShotParts(moby *pMoby, float fRad)
+{
+	vec4 pos, vel;
+	vecStoreZero(vel.v);
+	for (int i = 0; i < 2; ++i) {
+		MB_randSphere(pos, 0.05f, fRad);
+		pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
+		int color = MB_rand(2) ? 0x7f407fff : 0x7f80dfff;
+		int timer = MB_randRangeInt(10, 20);
+		PartInstance *part = SpawnPart_127(pos, vel, timer, MB_randRangeInt(-2, 2),
+			color, color & 0xffffff, 31500.002f, 31500.002f, 7.0f, 0);
+		if (part)
+			part->tex = PartClassTexs[53][0];
+	}
+}
+}
+
+void M4265_ApplyImpact(moby *pMoby, moby *pTarget, collDamIn_t *pDamIn, int numImpactMods) __asm__("M4265_ApplyImpact");
+
+GAME_SECTION(M4265_ApplyImpact) void M4265_ApplyImpact(moby *pMoby, moby *pTarget, collDamIn_t *pDamIn, int numImpactMods)
+{
+	if (!g_gameType) {
+		struct {
+			/* 0x00 */ vec4 lengthSq;
+			/* 0x10 */ vec4 zero;
+			/* 0x20 */ vec4 delta;
+		} work;
+		s128 src = pMoby->pos.v;
+		s128 one = vecOne();
+		s128 v = vecSub3Free(pTarget->pos.v, src);
+		s128 sq = vecSquareFree(v);
+		vec4 *dir = &work.delta;
+		vecStore(dir->v, v);
+		accSum2(sq);
+		s128 len = accAddZ(one, sq);
+		int nonzero = vecBits(len);
+		vecStore(work.lengthSq.v, len);
+		qInvSqrt(len);
+		if (nonzero) {
+			qWait();
+			s128 temp;
+			VU0_ASM("lqc2 %0, 0(%1)" : "=j"(temp) : "r"(dir), "m"(dir->v));
+			dir->v = qScale3(temp);
+		} else {
+			s128 zero = vecZero3();
+			work.delta.v = zero;
+			vecStore(work.zero.v, zero);
+		}
+
+		register int strength __asm__("$4") = pDamIn->damageStrength;
+		register int bits __asm__("$4");
+		FLOAT_BITS_REG(bits, (float)strength);
+		register s128 scaled __asm__("vf1") = work.delta.v;
+		s128 scale = vecFromBitsV0Free(bits);
+		VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(scaled) : "j"(scale));
+		pDamIn->momentum.v = vecScale3Free(scaled, wordsConstX(0x3d888889));
+	}
+	if (numImpactMods > 0)
+		pDamIn->damageFlags |= 0x20;
+}
+
+#include "network/nwObjects.h"
+#include "guber/Gadget.h"
+#include "guber/Guber.h"
+#include "guber/HeroInitBodyState.h"
+
+/* Prototype CML_OUT, 0x30 bytes on EE. */
+typedef struct shieldHit {
+	/* 0x00 */ vec4 ip;
+	/* 0x10 */ vec4 normal;
+	/* 0x20 */ moby *pMoby;
+	/* 0x24 */ float t;
+	/* 0x28 */ int pad[2];
+} shieldHit_t;
+
+extern "C" {
+float GetGadgetDamage(GadgetBox *, int, int, int);
+int GetActivePostFXMod(GadgetBox *, int);
+GadgetDef &GetGadgetDef(int, int);
+extern shieldHit_t shieldHits[] __asm__("D_0023AB10");
+int CollMobysLine_Fix(vec4 *, vec4 *, int, moby *, int, shieldHit_t *);
+void CollDamageMobyDirect(moby *, collDamIn_t &);
+extern int kGidObjectTypeShift;
+extern int kGidObjectTypeMask;
+}
+
+void M4265_CheckCollisions(moby *) __asm__("FUN_004339c0");
+GAME_SECTION(FUN_004339c0)
+void M4265_CheckCollisions(moby *self)
+{
+	register moby *pMoby __asm__("$21") = self;
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	float factor = 1.0f;
+	Hero *hero = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+	register long valid __asm__("$4") = 0;
+	if (hero && hero->state != HERO_STATE_DROPPED && hero->pNetPlayer) {
+		register s32 ready __asm__("$2") = hero->pNetPlayer->pNetPlayerData != 0;
+		valid = ready;
+	}
+	register s32 flag __asm__("$2") = (u8)valid;
+	if (flag)
+		factor = hero->damageMultipler;
+
+	collDamIn_t dam;
+	dam.damageFlags = 0x801;
+	dam.pMoby = pMoby;
+	if (g_gameType == 1) {
+		if ((u8)pVar->iGadgetLevel == 0)
+			dam.damageHp = factor * 25.0f;
+		else
+			dam.damageHp = factor * 40.0f;
+	} else {
+		dam.damageHp = GetGadgetDamage(hero->pGadgetBox, 8, 0, 1);
+	}
+	dam.damageClass = 9;
+	dam.flags = 0;
+	if (g_gameType == 1)
+		dam.damageStrength = 0;
+	else
+		dam.damageStrength = GetGadgetDef(8, 0).knockback;
+	dam.damageIndex = pMoby->oClass;
+	if (GetActivePostFXMod(hero->pGadgetBox, 8) == 3)
+		dam.damageFlags |= 0x800000;
+	if (GetActivePostFXMod(hero->pGadgetBox, 8) == 7)
+		dam.damageFlags |= 0x80;
+	if (GetActivePostFXMod(hero->pGadgetBox, 8) == 8)
+		dam.damageFlags |= 0x40;
+	if (GetActivePostFXMod(hero->pGadgetBox, 8) == 6)
+		dam.damageFlags |= 0x100;
+	if (GetActivePostFXMod(hero->pGadgetBox, 8) == 5)
+		dam.damageFlags |= 0x400;
+
+	int j = 0;
+	int impact = NumModActive(hero->pGadgetBox, 8, 4);
+	dam.damageStrength += impact;
+	vec4 start, end;
+	mtx3 &basis = pMoby->rMtx;
+
+	/* Trace the center line, then the lower and upper edges in opposite directions. */
+	for (; j < 3; ++j) {
+		register s128 pos __asm__("vf3");
+		switch (j) {
+		case 0: {
+			pos = pMoby->pos.v;
+			s128 side = vecLoad(basis.m_v1.v);
+			start.v = vecAdd3Free(vecCopy(pos), side);
+			end.v = vecSub3Free(pos, vecLoad(basis.m_v1.v));
+			break;
+		}
+		case 1:
+		default: {
+			pos = pMoby->pos.v;
+			register float bits __asm__("$2") = 0.5f;
+			s128 side = vecLoad(basis.m_v1.v);
+			s128 up = vecLoad(basis.m_v2.v);
+			s128 half = vecFromBits(bits);
+			end.v = vecSub3Free(vecAdd3Free(vecCopyFree(pos), side), vecScale3Free(up, half));
+			side = vecLoad(basis.m_v1.v);
+			up = vecLoad(basis.m_v2.v);
+			start.v = vecSub3Free(vecSub3Free(pos, side), vecScale3Free(up, half));
+			break;
+		}
+		case 2: {
+			pos = pMoby->pos.v;
+			register float bits __asm__("$3") = 0.5f;
+			s128 side = vecLoad(basis.m_v1.v);
+			s128 up = vecLoad(basis.m_v2.v);
+			s128 half = vecFromBits(bits);
+			start.v = vecAdd3Free(vecAdd3Free(vecCopyFree(pos), side), vecScale3Free(up, half));
+			side = vecLoad(basis.m_v1.v);
+			up = vecLoad(basis.m_v2.v);
+			end.v = vecAdd3Free(vecSub3Free(pos, side), vecScale3Free(up, half));
+			break;
+		}
+		}
+
+		Hero *owner = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+		int team = owner ? owner->mpTeam : (u8)pVar->team;
+		shieldHit_t *hits = shieldHits + 5;
+		int count = CollMobysLine_Fix(&start, &end, 1, pMoby, 0, hits);
+		for (int i = 0; i < count; ++i) {
+			moby *target = hits[i].pMoby;
+			if (g_gameType == 1) {
+				Guber *object = GetObject(target);
+				if (object && !((object->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) && ((Hero *)object)->mpTeam == team)
+					continue;
+			}
+			M4265_ApplyImpact(pMoby, target, &dam, impact);
+			CollDamageMobyDirect(target, dam);
+		}
+	}
+}
+
+/* M4265_SpawnElecPart is compiled separately in moby4265Elec.cpp. */
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", FUN_00433f30);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupStripColor);
+void M4265_SetupStripColor(moby *pMoby, int iColor) __asm__("M4265_SetupStripColor");
+
+GAME_SECTION(M4265_SetupStripColor) void M4265_SetupStripColor(moby *pMoby, int iColor)
+{
+	int edge = iColor & 0xffffff;
+	for (int i = 0; i < 7; i++) {
+		for (int j = 0; j < 2; j++) {
+			D_221274[2 * i + j] = (i == 0 || i == 6) ? edge : iColor;
+		}
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupStripSTs);
 
@@ -40,12 +479,57 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_PostFX_HitLayer01);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_DrawFlyingBall);
+float FastAddRots(float, float) __asm__("FastAddRots");
+float MB_randRot() __asm__("MB_randRot");
+void FX_DrawCamFacingPoly(vec4 &, int, int, int, float, float, float) __asm__("FX_DrawCamFacingPoly");
+
+extern "C" GAME_SECTION(M4265_DrawFlyingBall) void M4265_DrawFlyingBall(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	float rot = FastAddRots(pVar->rot, 0.017453292f);
+	pVar->rot = rot;
+	FX_DrawCamFacingPoly(pMoby->pos, 0x39, 0x40505050, 1, 0.5f, 0.08f, FastAddRots(rot * 2.5f, 0.0f));
+	FX_DrawCamFacingPoly(pMoby->pos, 0x2a, 0x207f2040, 1, 0.5f, 0.08f, FastAddRots(-pVar->rot * 1.5f, 0.0f));
+	FX_DrawCamFacingPoly(pMoby->pos, 0x2c, 0x207f2040, 1, 0.5f, 0.08f, FastAddRots(pVar->rot, 0.0f));
+	FX_DrawCamFacingPoly(pMoby->pos, 0x31, 0x20ff7f00, 1, 0.36f, 0.08f, pVar->rot * 0.5f);
+	FX_DrawCamFacingPoly(pMoby->pos, 0x31, 0x0020ff7f, 1, 0.36f, 0.08f, pVar->rot * -0.5f);
+	FX_DrawCamFacingPoly(pMoby->pos, 0x2f, 0x507f7f7f, 1, 0.11f, 0.08f, MB_randRot());
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_DrawParticleTrail);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_AddHoloShield);
+void M4265_AddHoloShield(moby *pMoby, int playerIndex) __asm__("M4265_AddHoloShield");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_HoloShieldCacheFull);
+GAME_SECTION(M4265_AddHoloShield) void M4265_AddHoloShield(moby *pMoby, int playerIndex)
+{
+	for (int i = 0; i < 4; i++) {
+		if (!WPN_HoloShields[playerIndex][i]) {
+			WPN_HoloShields[playerIndex][i] = pMoby;
+			return;
+		}
+	}
+}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_RemoveHoloShield);
+int M4265_HoloShieldCacheFull(int playerIndex) __asm__("M4265_HoloShieldCacheFull");
+
+GAME_SECTION(M4265_HoloShieldCacheFull) int M4265_HoloShieldCacheFull(int playerIndex)
+{
+	for (int i = 0; i < 4; i++) {
+		if (!WPN_HoloShields[playerIndex][i])
+			return 0;
+	}
+	return 1;
+}
+
+int M4265_RemoveHoloShield(moby *pMoby, int playerIndex) __asm__("M4265_RemoveHoloShield");
+
+GAME_SECTION(M4265_RemoveHoloShield) int M4265_RemoveHoloShield(moby *pMoby, int playerIndex)
+{
+	for (int i = 0; i < 4; i++) {
+		if (WPN_HoloShields[playerIndex][i] == pMoby) {
+			WPN_HoloShields[playerIndex][i] = 0;
+			return 1;
+		}
+	}
+	return 0;
+}

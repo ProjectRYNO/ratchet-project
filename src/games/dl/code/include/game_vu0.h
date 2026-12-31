@@ -146,6 +146,9 @@ static inline s128 wordsConstX(int word)
 
 #define WORDS_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 
+/* Load a float literal into the low GPR word for a VU transfer. */
+#define WORDS_CONST_FLOAT_X(value) __extension__({ s128 x_; __asm__("li.s %0, %1" : "=r"(x_) : "F"((float)(value))); x_; })
+
 #define FLOATS_LOAD_PAIR(lo, hi) __extension__({ s128 pair_; int hi_, lo_; __asm__("lw %1, %4\n\tlw %2, %3\n\tpextlw %0, %1, %2" : "=r"(pair_), "=&r"(hi_), "=&r"(lo_) : "m"(lo), "m#X"(hi)); pair_; })
 
 /* A float's bits in the low word of a GPR. FLOATS_LOAD_PAIR(lo, hi) above loads two floats and packs them (lo low) with lw, lw, pextlw. */

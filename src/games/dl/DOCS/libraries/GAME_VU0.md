@@ -233,6 +233,87 @@ which encodes the same as the literal. They were identified from the reversed mi
 
 | Function | Module | Kind | Notes |
 |---|---|---|---|
+| GetHeroGroundPos | update/camera0 | VU0 | Two lqc2 reads for the hero's up vector and position. Shared vector helpers scale the ground offset. |
+| GetWorldHeightAtHeroGndOfs | update/camera0 | VU0 | Scale the hero up vector and project the ground point. |
+| GetIdealPitchTarget | update/camera0 | VU0 | Shared vector add for the selected camera target. |
+| M6298_SpawnMobyWithoutParent | update/moby6298 | VU0, MMI | Clear the rotation and construct its matrix using the shared fxuEuler.h helpers. |
+| SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
+| SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
+| M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
+| M4265_GrowShield | update/moby4265 | VU0 | Resize shield axes to the current width and height with zero-length handling. |
+| Cam_GetCurrHeroElv | update/camera0 | VU0/MMI | Project the direction to the hero into the camera elevation plane and determine its signed angle. |
+| FUN_0042eb18 | update/moby3709 | VU0/MMI | Offset the upper and lower sphere sweep endpoints for the morphed hero. |
+| Spawn_Moby112 | update/moby112 | MMI | Pack three random rotation components and a zero fourth lane. |
+| SpawnMoby_8374 | update/moby8374 | VU0 | Compute spawn direction and position. |
+| M9747_SpawnRocket | update/moby9747 | VU0 | Normalize the rocket launch direction. |
+| M8263_Stage2_B_FX | update/moby8263 | VU0 | Set up particle positions and velocities. |
+| M8263_DrawParticles | update/moby8263 | VU0 | Transform effect particles for drawing. |
+| Sticky_SetClosestPrim | update/moby8244Closest | VU0/MMI | Compare squared distances to point volumes and segment midpoints. |
+| Sticky_UpdatePos_NearestPrim | update/moby8244 | VU0/MMI | Approach the chosen point or midpoint and reject jumps over ten units. |
+| M3303_DrawSparkles | update/moby3303 | VU0 | Translate each owned particle by the hero position before drawing both layers. |
+| M8244_AttachPointToJoint | update/moby8244 | VU0/MMI | Transform an attachment point with the cached joint matrix. |
+| M8263_SetupLightningRingVerts | update/moby8263 | VU0/MMI | Rotate each point on the ring into the moby basis and translate by the impact position. |
+| M8263_DrawPinchDistortion | update/moby8263 | VU0/MMI | Scale and offset the matrix axes for the distortion disc. |
+| M8340_DrawShell | update/moby8340 | VU0/MMI | Scale the three mine basis vectors with the pulse angle. |
+| M8340_FX_MineBasic | update/moby8340 | VU0/MMI | Normalize barrel spark directions and scale the random particle velocity. |
+| M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
+| M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
+| M8340_FX_UpdateGroundStrand | update/moby8340 | VU0/MMI | Trace across the hero's vertical axis and normalize the ground contact. |
+| M8340_DrawGroundArc | update/moby8340 | VU0 + MMI | Compare squared endpoint distance against 7 and clear the tip particle velocity using the hardware zero register. |
+| M8340_FX_UpdateGunStrand | update/moby8340 | MMI | Clear the velocity shared by the two endpoint particles. |
+| M8340_FX_SpawnElecParts | update/moby8340 | VU0, MMI | Offset the random spawn position from the barrel and clear particle velocity. |
+| M4265_SpawnElecPart | update/moby4265Elec | VU0, MMI | Add a random strip vertex to each particle offset and clear its velocity. |
+| M4265_SpawnShotParts | update/moby4265 | VU0, MMI | Add the shot position to each random offset and clear particle velocity. |
+| M9747_UpdatePointLights | update/moby9747 | VU0, MMI | Offset the light from the muzzle and pack the fading RGB channels while preserving the backlight. |
+| M7326_CollisionRockEffect | update/moby7326 | VU0, MMI | Adjust the fragment velocity using the vertical component or ground normal. |
+| UpdateMoby_7326 | update/moby7326 | VU0, MMI | Build the ground orientation from the surface normal and tangent, then clear the translation. |
+| M7326_ConcreteEffectByPos | update/moby7326 | VU0, MMI | Set the upward velocity or add a scaled ground normal to the concrete fragments. |
+| M7326_SpawnSmoke | update/moby7326 | VU0, MMI | Normalize the smoke direction to its per-frame speed and add lateral velocity. |
+| M7326_SmokeCluster | update/moby7326 | VU0, MMI | Assemble random offsets or add a scaled normal to sphere jitter, then translate to world space. |
+| SpawnMoby_7257 | update/moby7257 | VU0, MMI | Compute sine and cosine, assemble the rotation rows and scale the spin vector. |
+| Sticky_FX | update/moby8244 | VU0 | Translate the particle position and scale its upward velocity. |
+| M8340_FX_ResetAirStrand | update/moby8340 | VU0, MMI | Rotate the initial arc direction around a random axis and clear the interpolation fraction. |
+| M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
+| M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
+| M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |
+| M3303_DrawDust | update/moby3303 | VU0 | Normalize the gravity vector and move each dust position. |
+| M3303_AddSparkleEmitter | update/moby3303 | VU0 | Scale the cross product to the emitter's perpendicular distance. |
+| M3303_InitDust | update/moby3303 | VU0 | Offset dust positions from the hero's center. |
+| M3303_AddSparkle | update/moby3303 | MMI | Use the zero register for the particle velocity. |
+| M4231_UpdateShotTargeting | update/moby4231 | MMI | Copy the firing direction through shotVector.h. |
+| M4234_UpdateShotTargeting | update/moby4234 | MMI | Copy projected velocity and reticule position. |
+| M4261_UpdateShotTargeting | update/moby4261 | MMI | Copy target and joint position. |
+| M8263_Stage3_A_RegFX | update/moby8263 | VU0 | Compute the ground ring origin from the local Z axis. |
+| M8263_LoadExplodeTarget | update/moby8263 | VU0 | Compute squared distance to each collision candidate. |
+| UpdateMoby_8263 | update/moby8263 | VU0/MMI | Use the shared vectorRadius helper to set the bounding sphere radius. |
+| M3303_CapBolt | update/moby3303 | VU0 | Extend the last line segment by its previous displacement. |
+| M4246_UpdateShotTargeting | update/moby4246 | VU0/MMI | Compute origin, facing and spread with vector operations and pack random components with pextlw. |
+| M4249_AddRelativeZ | update/moby4249 | VU0 | Add along world Z or rescale the reticule normal. The two-quadword scratch follows the resize helper layout documented in OpenRAC vu0.h. |
+| M4249_KillRelativeZVel | update/moby4249 | VU0 | Normalize the reticule normal, project velocity and cancel that component. |
+| Spawn_Moby1007 | update/moby1007 | MMI | Extract position coordinates and pack the fallback position with WORDS_CONST_PAIR and wordsJoinXyZw. |
+| M3303_UpdateSparkles | update/moby3303 | VU0 | Advance the sparkle and apply gravity along the local up vector. |
+| UpdateMoby_3137 | update/moby3137 | VU0 | Insert radius 5 into the position W lane for the visibility test. |
+| M3137_SpawnDeathSmoke, M3137_SpawnDeathSoot | update/moby3137 | MMI, VU0 | Sample the volumes or primitive points. The fallback executes VU0_SIN_COS and stores both results, preserving the retail RNG calls. |
+| M3137_SpawnDeathAsh, M3137_SpawnDeathIce | update/moby3137 | MMI, VU0 | Read shadow volume radii, interpolate along the volume and offset each particle. |
+| SpawnMoby_6295s | update/moby6295 | VU0 | Aim each shot at the next target or a random heading and add upward speed and parent velocity. |
+| UpdateMoby_8244 | update/moby8244 | VU0, MMI | Normalize the rotation axis, build the quaternion matrix and test the trajectory against collision geometry. |
+| Sticky_StickingState___dupe2 | update/moby8244 | VU0 | Normalize the movement direction, extend the collision probe and check squared distance to the hit. |
+| M4265_AdjustPosVsGround | update/moby4265 | VU0 | Sum squared axis components in ACC, normalize and project the ground probe along the shield axis. |
+| M4265_ApplyImpact | update/moby4265 | VU0 | Normalize the impact direction and scale by damage strength. |
+| M8340_FX_InitLightning | update/moby8340 | VU0/MMI | Set W on both endpoints using a packed 1.0f. |
+| SpawnMoby_9923 | update/moby9923 | VU0 | Build the rocket basis, normalize its direction and test the firing line. |
+| _M9923_GetExhaustPos | update/moby9923 | VU0 | Rotate the exhaust offset and translate it into world space. |
+| M4265_CreatePointLight | update/moby4265 | VU0/MMI | Pack RG and BA with pextlw and adjacent D25 constants, then set the sphere radius in W. |
+| M4265_BsphereCheck | update/moby4265 | VU0/MMI | Construct the radius in the W lane and copy it into the sphere. |
+| M4244_UpdateShotTargeting | update/moby4244 | VU0 | Shared vector helpers for shot targeting. |
+| M5025_DamageSphere | update/moby5025 | VU0/MMI | Normalize momentum and pack the retail W constant with sphereDamage.h. |
+| M8076_DamageSphere | update/moby8076Damage | VU0/MMI | Shared sphere damage implementation. Separate SN compilation preserves the moby9923 object boundary. |
+| M9532_DamageSphere | update/moby9532 | VU0/MMI | Same prototype layout and damage calculations as M8076_DamageSphere. |
+| SpawnMoby_8076 | update/moby8076 | VU0 | Scale the particle directions with a reciprocal square root. |
+| M8263_ExplodeTargetFX | update/moby8263 | VU0 | Convert the target sphere coordinates for the lightning effect. |
+| M8454_UpdateShotTargeting | update/moby8454 | MMI | Extract the position components for both event vectors with the shared vector helpers. |
+| M6244_UpdateShotTargeting | update/moby6244 | VU0 | Inline normalization keeps the aim copy and stack address calculation in retail order. |
+| Sticky_Init | update/moby8244 | MMI | Bind the zero value to $0 for the quadword clear. |
 | MB_randVector | bootutil | VU0/MMI | Compute sine and cosine for both angles with VU0_SIN_COS, then pack the scaled XYZ components and a zero fourth lane. |
 | Level_PostTransitionFX | bmainTransitionFX | VU0 | Transform the exhaust positions and velocities with the C front end and vf0 through vf8. |
 | CS_MovePivot | chunkPivot | VU0 | Rotate pivot offsets using ACC and update the chunk transform with vf0 through vf6. |

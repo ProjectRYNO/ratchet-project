@@ -77,7 +77,7 @@ EEAS_SN136 = $(WIBO) $(EESN136_DIR)/lib/gcc-lib/ee/2.95.3/as.exe
 SRC_C   = $(filter-out code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
 SRC_S = $(shell $(FIND) code -type f -name '*.s' | grep -v "asm/matchings\|asm/nonmatchings\|asm/build/core.bss.data.s\|asm/build/bss.data.s\|asm/build/cod/001A5180.bss.s\|asm/build/bss/00221080.bss.s")
 # code/game/levels/ holds level-image-only sources; boot never links them.
-SRC_CPP = $(filter-out code/game/levels/%,$(shell $(FIND) code -type f -name '*.cpp'))
+SRC_CPP = $(filter-out code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
 SRC_BIN = $(shell [ -d assets ] && $(FIND) assets -type f -name '*.bin' || true)
 INCLUDE = -Icode/include
 
@@ -497,7 +497,7 @@ $(OBJ_DIR)/iksemel/%.o: code/iksemel/%.c
 
 # Game objects are SN ProDG GCC 2.95.3 v1.36 (see DOCS/libraries/GAME.md). Objects join this list one at a
 # time once their functions have registered slots; all others stay assembly-only through the generic rule.
-GAME_SN_NAMES = effects boot_loader pause mathutil actuator bloaders config_util dead_reckon gameglobals gearmenu group_control init initonce lights menu missionload mobyupd mode mode_level movieoverlay navsyslocal puzzle space tables tfragfunc tuning update wad widget FXRegistry FXUtil bootutil credits draw2d fs fs_handlers globals hud memcard mobyproc bmain framebuf freeze missionfunc pad skyfunc stats transitionfunc transitionmulti update_core vendor camera fonts help iopload mcstate mobyanim_c mobyutil move music navsysglobal posteffects vuchain weapons draw mobyfunc transition stream sound loaders partupd chunk ubersound stash fastfunc tfragproc skyproc collproc partproc shrubproc tieproc cmecpu corefunc mathfunc_asm permcb miscproc mobyanim shadowproc postcpu widgetasm not_labeled mathfunc path FXSpawn tiefunc astrm/ee/src/astrm astrm/ee/src/gadgetcache guber/GadgetBox guber/Guber guber/GuberEvent guber/GuberFunc guber/GuberMoby guber/Hero guber/LevelBox guber/LocalHero guber/Master guber/MessageHandlers guber/Team guber/GameController guber/Vehicle guber/HeroTransitions guber/HeroBehavior guber/HeroInitBodyState guber/Targeting water quad shadow fpsmode snow_c npc gui/behaviors gui/mathUtil gui/memoryManagement movie/audiodec movie/disp movie/movie movie/read movie/readbuf movie/strfile movie/vibuf movie/videodec movie/vobuf network/ss_poweroff network/nwInit network/nwMessages network/nwMGCL network/nwAudioUtil network/nwVoice network/nellymoser_wrapper network/nwObjects network/nw network/nwMediusCallbacks ige/behaviors/iBehavior ige/behaviors/KeyFramerBehavior2f ige/behaviors/TimeLine ige/core/Canvas ige/core/Channels ige/core/Engine ige/core/GarbageCollector ige/core/GuiState ige/core/iObject ige/core/Panel ige/deserializers/deserializers ige/driver/ps2driver/hardware ige/driver/ps2driver/rectangles ige/driver/ps2driver/renderstate ige/driver/ps2driver/ScreenDefs ige/Events/Event ige/Events/EventQue ige/facadeapi/facadeApi ige/frames/Frame ige/frames/FrameContainer ige/frames/Widget3d ige/frames/WidgetHollowRectangle ige/frames/WidgetRectangle ige/frames/WidgetText ige/frames/WidgetTextArea ige/memory/ConstantBlockSize ige/mixins/Lockable
+GAME_SN_NAMES = update/moby112 update/moby428 update/moby6298 update/moby7257 update/moby6295 update/moby639 update/moby6736 update/moby122 update/moby1007 update/moby7326 update/moby9479 update/moby9450 update/moby8374 update/moby4236 update/moby357 update/moby167 update/camera5 update/camera0 update/camera4 update/moby3137 update/moby3303 update/moby3709 update/moby4231 update/moby4234 update/moby4244 update/moby4246 update/moby4249 update/moby4261 update/moby4265 update/moby5025 update/moby6244 update/moby6249 update/moby6908 update/moby775 update/moby8076 update/moby8244 update/moby8263 update/moby8299 update/moby8340 update/moby8439 update/moby8454 update/moby9454 update/moby9456 update/moby9475 update/moby9532 update/moby9738 update/moby9747 update/moby9923 effects boot_loader pause mathutil actuator bloaders config_util dead_reckon gameglobals gearmenu group_control init initonce lights menu missionload mobyupd mode mode_level movieoverlay navsyslocal puzzle space tables tfragfunc tuning update wad widget FXRegistry FXUtil bootutil credits draw2d fs fs_handlers globals hud memcard mobyproc bmain framebuf freeze missionfunc pad skyfunc stats transitionfunc transitionmulti update_core vendor camera fonts help iopload mcstate mobyanim_c mobyutil move music navsysglobal posteffects vuchain weapons draw mobyfunc transition stream sound loaders partupd chunk ubersound stash fastfunc tfragproc skyproc collproc partproc shrubproc tieproc cmecpu corefunc mathfunc_asm permcb miscproc mobyanim shadowproc postcpu widgetasm not_labeled mathfunc path FXSpawn tiefunc astrm/ee/src/astrm astrm/ee/src/gadgetcache guber/GadgetBox guber/Guber guber/GuberEvent guber/GuberFunc guber/GuberMoby guber/Hero guber/LevelBox guber/LocalHero guber/Master guber/MessageHandlers guber/Team guber/GameController guber/Vehicle guber/HeroTransitions guber/HeroBehavior guber/HeroInitBodyState guber/Targeting water quad shadow fpsmode snow_c npc gui/behaviors gui/mathUtil gui/memoryManagement movie/audiodec movie/disp movie/movie movie/read movie/readbuf movie/strfile movie/vibuf movie/videodec movie/vobuf network/ss_poweroff network/nwInit network/nwMessages network/nwMGCL network/nwAudioUtil network/nwVoice network/nellymoser_wrapper network/nwObjects network/nw network/nwMediusCallbacks ige/behaviors/iBehavior ige/behaviors/KeyFramerBehavior2f ige/behaviors/TimeLine ige/core/Canvas ige/core/Channels ige/core/Engine ige/core/GarbageCollector ige/core/GuiState ige/core/iObject ige/core/Panel ige/deserializers/deserializers ige/driver/ps2driver/hardware ige/driver/ps2driver/rectangles ige/driver/ps2driver/renderstate ige/driver/ps2driver/ScreenDefs ige/Events/Event ige/Events/EventQue ige/facadeapi/facadeApi ige/frames/Frame ige/frames/FrameContainer ige/frames/Widget3d ige/frames/WidgetHollowRectangle ige/frames/WidgetRectangle ige/frames/WidgetText ige/frames/WidgetTextArea ige/memory/ConstantBlockSize ige/mixins/Lockable
 GAME_COMPILE_FLAGS = -G8 -O2 -g -fopt-stack -mno-check-zero-division -fno-exceptions -mvu0-use-vf0-vf31
 # movie/videodec retail was built without the VU0 register-class flag; decBs0 needs default $2/$3 allocation.
 $(OBJ_DIR)/game/movie/videodec.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
@@ -506,6 +506,12 @@ GAME_SN_OBJS = $(GAME_SN_NAMES:%=$(OBJ_DIR)/game/%.o)
 # These vector routines need the C front end's register allocation.
 GAME_SN_C_NAMES = bmainTransitionFX chunkPivot
 GAME_SN_C_OBJS = $(GAME_SN_C_NAMES:%=$(OBJ_DIR)/game/%.o)
+$(OBJ_DIR)/game/update/moby9747.o $(OBJ_DIR)/game/update/moby9923.o: code/game/update/rocket.h
+$(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/game/update/moby9532.o: code/game/update/sphereDamage.h
+$(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/game/update/moby9532.o $(OBJ_DIR)/game/update/moby4265.o $(OBJ_DIR)/game/update/moby6249.o: code/game/update/collDamIn.h
+$(OBJ_DIR)/game/update/moby4249.o $(OBJ_DIR)/game/update/moby8244.o $(OBJ_DIR)/game/update/moby9456.o: code/game/update/stickVars.h
+$(OBJ_DIR)/game/update/moby4231.o $(OBJ_DIR)/game/update/moby4234.o $(OBJ_DIR)/game/update/moby4261.o $(OBJ_DIR)/game/update/moby8454.o: code/game/update/shotVector.h
+$(OBJ_DIR)/game/update/moby4265.o $(OBJ_DIR)/game/update/moby8263.o: code/game/update/vectorRadius.h
 $(GAME_SN_OBJS): code/include/game_vu0.h code/game/mathfunc_inline.h
 $(GAME_SN_C_OBJS): code/include/game_vu0.h code/game/vector.h code/game/mobyutil.h code/game/draw.h
 $(OBJ_DIR)/game/bmainTransitionFX.o: code/game/partfunc.h
@@ -525,9 +531,25 @@ $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
 $(PYTHON) $(TOOLS)/game_asm_parts.py $(GAME_SN_SOURCE) $(@:.o=.asm.s) $(@:.o=.s)
 $(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s) -o $(@:.o=.asm.o)
 $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
-$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) -o $@
+$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) $(filter %.part.o,$^) -o $@
 endef
 GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+# The nearest primitive search needs -fno-gcse. Other sticky updates need GCSE.
+$(OBJ_DIR)/game/update/moby8244.o: $(OBJ_DIR)/game/update/moby8244Closest.part.o
+$(OBJ_DIR)/game/update/moby8244Closest.part.o: code/game/update/moby8244Closest.cpp code/game/update/stickVars.h code/game/mobyutil.h code/include/game_vu0.h code/game/mathfunc_inline.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Only the electric particle loop needs -fno-sched-interblock.
+$(OBJ_DIR)/game/update/moby4265.o: $(OBJ_DIR)/game/update/moby4265Elec.part.o
+$(OBJ_DIR)/game/update/moby4265Elec.part.o: code/game/update/moby4265Elec.cpp code/game/partfunc.h code/game/mobyutil.h code/include/game_vu0.h code/game/mathfunc_inline.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# The boot and level 00 moby9923 ranges include the first moby8076 function.
+# Compile it with its own SN flags and keep the shared object boundary intact.
+$(OBJ_DIR)/game/update/moby9923.o: $(OBJ_DIR)/game/update/moby8076Damage.part.o
+$(OBJ_DIR)/game/update/moby8076Damage.part.o: code/game/update/moby8076Damage.cpp code/game/update/sphereDamage.h code/game/update/collDamIn.h code/include/game_vu0.h code/game/mathfunc_inline.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
 $(GAME_SN_OBJS) $(GAME_SN_C_OBJS): $(GAME_SN_DEPS)
 	$(GAME_SN_RECIPE)
 ifneq ($(strip $(LEVEL_SOURCES)),)
