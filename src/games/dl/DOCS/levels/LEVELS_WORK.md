@@ -259,3 +259,10 @@ Claude, December 31: fixed by the strict test in cf5ddcf. Each of the seven has 
   3,187). `mp`: 2,566 `SAME_AS_BOOT` (1,675 from boot's code, 26 non-exact), 1,864
   `SHARED`, 715 INCLUDE_ASM. All 14 images pass `level-check` with 0 differing
   bytes outside the allowed slots, the retail entry point and 0 out of date.
+- December 31: first `mp` level C. `game/update/moby3137` (11 functions) and
+  `game/update/moby9532` (68 functions) are byte-exact C, with their types in
+  `code/game/levels/include/update/moby3137.h` and `moby9532.h`. Types for
+  `moby3709_003d46a0` and `moby8244` are in `moby3709.h` and `moby8244.h`; those
+  pieces have no C yet. `mp` passes `level-check` on 65b0408 (Codex's game/update
+  C included) with 0 differing bytes in both loads and the retail entry point;
+  none of the 79 functions is in `nonmatching.txt`.

@@ -8,6 +8,11 @@
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
+#include "levels/include/update/moby3137.h"
+
+/* $gp data of the image (GAME_GP_DATA becomes a reference to the retail bytes). */
+u64 D_220BA8 __asm__("D_220BA8") GAME_GP_DATA = 0;
+float D_00220CC4 __asm__("D_00220CC4") GAME_GP_DATA = 0;
 
 SAME_AS_BOOT(MB_RegisterOrganicDeathEffect, MB_RegisterOrganicDeathEffect);
 SAME_AS_BOOT(UpdateMoby_3303__FP12MobyInstance, UpdateMoby_3303);
@@ -40,7 +45,13 @@ SHARED(func_003B3C88, func_003B3C88);
 SHARED(func_003B3EF8, func_003B3EF8);
 SHARED(func_003B44F8, func_003B44F8);
 SHARED(func_003B5A90, func_003B5A90);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B5BD0);
+
+GAME_SECTION(func_003B5BD0) void mpSpawnFlash639(MobyInstance *pMoby)
+{
+	M639_paramInit params = D_38DBA0;
+	SpawnMoby_639(&params, pMoby->pos, 0, 0);
+}
+
 SHARED(func_003B5C30, func_003B5C30);
 SHARED(func_003B5C80, func_003B5C80);
 SAME_AS_BOOT(func_003B5DE0, InitForCheats);
@@ -52,7 +63,16 @@ SAME_AS_BOOT(func_003B6548, M4244_UpdateShotTargeting);
 SHARED(func_003B66A0, func_003B66A0);
 SHARED(func_003B6C28, func_003B6C28);
 SHARED(UpdateMoby_4244__FP12MobyInstance, UpdateMoby_4244__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B7BF0);
+
+GAME_SECTION(func_003B7BF0) void *m4244GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
+{
+	if (id == 0) {
+		*pSize = 8;
+		return &D_220BA8;
+	}
+	return 0;
+}
+
 SAME_AS_BOOT(func_003B7C10, InitForCheats);
 SAME_AS_BOOT(func_003B7C18, InitForCheats);
 SHARED(func_003B7C20, func_003B7C20);
@@ -70,33 +90,150 @@ SHARED(func_003BAD00, func_003BAD00);
 SHARED(func_003BAFD0, func_003BAFD0);
 SAME_AS_BOOT(func_003BB238, Spawn_Moby6736);
 SHARED(UpdateMoby_6736__FP12MobyInstance, UpdateMoby_6736__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BB850);
+
+GAME_SECTION(func_003BB850) MobyInstance *m6899Spawn(MobyInstance *pParent, s32 slot)
+{
+	if ((s8)pParent->state < 0) return 0;
+	MobyInstance *pMoby = CreateMoby(0x1af3, 0x80);
+	if (pMoby) {
+		u8 *p = (u8 *)pMoby->pVar;
+		pMoby->updateDist = 0xff;
+		pMoby->state = 0;
+		pMoby->pParent = pParent;
+		p[0x53] = slot;
+		pMoby->collData = 0;
+		pMoby->modeBits |= 0x41;
+		pMoby->pos = pParent->pos;
+	}
+	return pMoby;
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BB8D8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBA70);
+
+GAME_SECTION(func_003BBA70) void m6899GetOffsetPos(MobyInstance *pMoby, vec4 *out, s32 i)
+{
+	vec4 *p = (vec4 *)((char *)pMoby->pVar + 0x10);
+	register s128 a __asm__("vf1") = p->v;
+	register s128 b __asm__("vf2") = D_00372CB0[i].v;
+	VU0_OP("vadd.xyz %0, %0, %1" : "+j"(a) : "j"(b));
+	out->v = a;
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBA98);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBBE8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBC28);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BBFE8);
+
+GAME_SECTION(func_003BBFE8) void m6899Start(MobyInstance *pMoby, s32 arg)
+{
+	s32 *v = (s32 *)pMoby->pVar;
+	v[0x5c / 4] = arg;
+	pMoby->state = 3;
+	*(s16 *)((char *)v + 0x50) = 300;
+	pMoby->updateDist = 0xff;
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BC010);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BC1F0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BC2A0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BCD00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD528);
+
+GAME_SECTION(func_003BD528) void m4202Destroy(MobyInstance *pMoby)
+{
+	part **parts = (part **)((char *)pMoby->pVar + 0x30);
+	s32 i;
+	for (i = 7; i >= 0; i--) {
+		if (*parts) {
+			DeletePart(*parts);
+			*parts = 0;
+		}
+		parts++;
+	}
+	if (D_00223588 == pMoby) pMoby->state = 4;
+	else DeleteMoby(pMoby);
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD5A8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD870);
+
+GAME_SECTION(func_003BD870) void *m4290GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
+{
+	if (id == 6) {
+		*pSize = 0xd0;
+		return D_37FD10;
+	}
+	return 0;
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD898);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8D0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8E0);
+
+GAME_SECTION(func_003BD8E0) void m4290Reset(MobyInstance *pMoby)
+{
+	s32 *p = (s32 *)pMoby->pVar;
+	char *q = (char *)p[0x268 / 4];
+	p[0x250 / 4] = 0;
+	p[0x260 / 4] = 0;
+	*(float *)(q + 0x2e8) = 200.0f;
+	*(float *)(q + 0x2ec) = 200.0f;
+	p[0x134 / 4] = 10;
+	register s32 bits __asm__("$8") = 0x3f800000;
+	register s128 one __asm__("vf2");
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(one) : "r"(bits));
+	register s128 pos __asm__("vf1") = ((vec4 *)(q + 0x270))->v;
+	pMoby->pos.v = pos;
+	VU0_OP("vsubx.z %0, %0, %1x" : "+j"(pos) : "j"(one));
+	pMoby->pos.v = pos;
+	*(vec4 *)&pMoby->rot = *(vec4 *)(q + 0x280);
+	MB_setState(pMoby, 1, -1);
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD950);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDAE0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDCB8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BE7B8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEAD8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BECE0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEE28);
+
+GAME_SECTION(func_003BEE28) void m4290FireShot(MobyInstance *pMoby, s32 a, s32 b, s32 joint, s32 c, u32 id)
+{
+	vec4 pos;
+	s32 *p = (s32 *)pMoby->pVar;
+	p[0x248 / 4] = joint;
+	GetMobyJointWorld(pMoby, joint + 2, pos);
+	s32 t = 0;
+	if (((s8 *)g_NW_GameOptions->gameFlags)[0x22]) t = c;
+	char *shot = (char *)func_003EBF40(pMoby, a, &pos, 0x801, b, 1, t, D_00220CC4);
+	if (shot && id != 0xffffffff) *(s32 *)(shot + 0x90) = id;
+	p[0x248 / 4] ^= 1;
+}
+
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEEF0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF128);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF358);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF4A0);
+
+GAME_SECTION(func_003BF4A0) float mpMobyFootZ(MobyInstance *pMoby)
+{
+	register float half __asm__("$f0");
+	__asm__ volatile("li.s %0, %1" : "=f"(half) : "F"(0.5f));
+	return ((float *)&pMoby->pos)[2] - half;
+}
+
 SHARED(func_003BF4B8, func_003BF4B8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF4F8);
+
+GAME_SECTION(func_003BF4F8) s32 mpMobyIsActive(MobyInstance *pMoby)
+{
+	s32 r = 1;
+	switch (pMoby->subState) {
+	case 7:
+	case 8:
+	case 9:
+	case 10:
+	case 11:
+		r = 0;
+		break;
+	default:
+		if (pMoby->state == 5) r = 0;
+		break;
+	}
+	return r;
+}
+
