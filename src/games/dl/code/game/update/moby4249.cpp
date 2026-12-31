@@ -1,3 +1,5 @@
+// GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf6
+#include "update/sphereDamage.h"
 #include "common.h"
 #include "globals.h"
 #include "game_section.h"
@@ -130,7 +132,60 @@ ignore:
 }
 #undef MINE_ROOT
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_ImpactFX);
+extern sphereInit_t defaultInit9532;
+moby *SpawnMoby_9532(sphereInit_t *, int, vec4 *);
+moby *Spawn_Moby122(vec4 &, vec4 &, int, int, int, int);
+float MB_randRange(float, float);
+int MB_randRangeInt(int, int);
+int MB_rand(int);
+
+GAME_SECTION(M4249_ImpactFX) void M4249_ImpactFX(moby *pMoby, vec4 dir, vec4 vUp)
+{
+	s128 up = vUp.v;
+	sphereInit_t usest;
+	vec4 fragVel;
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+
+	usest = defaultInit9532;
+	usest.scale = MB_randRange(0.4f, 1.0f);
+	if (pVar->smallExplode)
+		usest.scale /= 5.0f;
+	usest.pillarSpeed = 1.0f;
+	usest.pillarFireDensity = 1.4f;
+	usest.gravity = 6.0f;
+	usest.partTimerMin = 35;
+	usest.partTimerMax = 45;
+	usest.pillarSpawnWait = 2;
+	usest.sphereChunkScalar = 0.45f;
+	usest.normal.v = up;
+	if (pVar->smallExplode)
+		usest.sphereChunkScalar /= 5.0f;
+	usest.sphereChunkTimerMax = 40;
+	usest.sphereFireMin = 10;
+	usest.sphereChunkTimerMin = 15;
+	usest.sphereFireMax = 15;
+	usest.sphereRadius = 2.0f;
+	usest.pos = pMoby->pos;
+	SpawnMoby_9532(&usest, 5, 0);
+	int numPlumes = MB_randRangeInt(3, 7);
+	for (int i = 0; i < numPlumes; ++i) {
+		/* Retail overwrites each velocity in turn. Keep both random draws. */
+		u32 basis = (u32)&pMoby->rMtx;
+		fragVel.v = vecScale3Free(dir.v, WORDS_CONST_FLOAT_X(0.002777778f));
+		s128 axis = ((mtx3 *)basis)->m_v2.v;
+		fragVel.v = vecScale3Free(axis, wordsFromFloat(MB_randRange(3.0f, 7.0f) * (1.0f / 60.0f)));
+		s128 axis2 = ((mtx3 *)basis)->m_v1.v;
+		fragVel.v = vecScale3Free(axis2, wordsFromFloat(MB_randRange(5.0f, -5.0f) * (1.0f / 60.0f)));
+		fragVel.v = vecScale3Free(up, WORDS_CONST_FLOAT_X(5.0f / 60.0f));
+		int type = MB_rand(3) ? 0 : 2;
+		moby *chunkie = Spawn_Moby122(pMoby->pos, fragVel, MB_randRangeInt(120, 150), type, 0, 1);
+		if (chunkie) {
+			chunkie->scale *= MB_randRange(0.75f, 1.25f);
+			if (pVar->smallExplode)
+				chunkie->scale /= 5.0f;
+		}
+	}
+}
 
 GAME_SECTION(M4249_IgnoreMoby) bool M4249_IgnoreMoby(moby *pTarget)
 {

@@ -509,6 +509,8 @@ GAME_SN_C_OBJS = $(GAME_SN_C_NAMES:%=$(OBJ_DIR)/game/%.o)
 $(OBJ_DIR)/game/update/moby9747.o $(OBJ_DIR)/game/update/moby9923.o: code/game/update/rocket.h
 $(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/game/update/moby9532.o: code/game/update/sphereDamage.h
 $(OBJ_DIR)/game/update/moby5025.o $(OBJ_DIR)/game/update/moby8076.o $(OBJ_DIR)/game/update/moby9532.o $(OBJ_DIR)/game/update/moby4265.o $(OBJ_DIR)/game/update/moby6249.o: code/game/update/collDamIn.h
+$(OBJ_DIR)/game/update/moby4249.o $(OBJ_DIR)/game/update/moby8340.o: code/game/update/mineVars.h
+$(OBJ_DIR)/game/update/moby4249.o: code/game/update/sphereDamage.h code/game/update/collDamIn.h
 $(OBJ_DIR)/game/update/moby4249.o $(OBJ_DIR)/game/update/moby8244.o $(OBJ_DIR)/game/update/moby9456.o: code/game/update/stickVars.h
 $(OBJ_DIR)/game/update/moby4231.o $(OBJ_DIR)/game/update/moby4234.o $(OBJ_DIR)/game/update/moby4261.o $(OBJ_DIR)/game/update/moby8454.o: code/game/update/shotVector.h
 $(OBJ_DIR)/game/update/camera5.o $(OBJ_DIR)/game/update/moby8263.o $(OBJ_DIR)/game/update/moby6298.o $(OBJ_DIR)/game/update/moby7257.o: code/game/update/fxuEuler.h

@@ -47,8 +47,8 @@ typedef struct update4249 {
 	/* 0xbc */ int hotSpot;
 	/* 0xc0 */ short pUserIdx;
 	/* 0xc2 */ short mineId;
-	/* 0xc4 */ bool expanded;
-	/* 0xc5 */ bool smallExplode;
+	/* 0xc4 */ u8 expanded;
+	/* 0xc5 */ u8 smallExplode;
 	/* 0xc6 */ short postFXflags;
 	/* 0xc8 */ int ipad[3];
 	/* 0xd4 */ float fPrimaryDamage;

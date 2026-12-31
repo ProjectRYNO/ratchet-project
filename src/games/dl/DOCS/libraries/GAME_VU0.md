@@ -248,6 +248,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M9747_SpawnRocket | update/moby9747 | VU0 | Normalize the rocket launch direction. |
 | M8263_Stage2_B_FX | update/moby8263 | VU0 | Set up particle positions and velocities. |
 | M8263_DrawParticles | update/moby8263 | VU0 | Transform effect particles for drawing. |
+| M4249_ImpactFX | update/moby4249 | VU0/MMI | Scale the mine debris velocities along the shot direction, local axes and up vector. |
 | Camera_DeactivateMobyDrivenCam | update/camera5 | VU0/MMI | Rebuild orientation from hero angles and offset the exiting camera along its up and back axes. |
 | M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
 | M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |
