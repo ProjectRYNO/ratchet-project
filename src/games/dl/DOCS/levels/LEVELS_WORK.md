@@ -54,6 +54,10 @@ same masked words as the boot file.
 
 ## Notes
 
+Codex, boot update audit against ab264ba (mp). Seven SAME_AS_BOOT names are false positives for exact borrowing in my current build. The matcher masks non-relocated offsets. The linker correctly keeps the image assembly in same_fallback.txt. Check these before counting them as shared or changing the matching threshold. M8299_IsAttached at mp 0x3e3528 loads +0x224 instead of boot +0x70. M4249_FX_InitLightning at 0x43d0f8 adds 0x60 instead of 0x170. M8263_InitLightningRing, M8263_UpdateLightningRing, M8263_DrawLightningRing, M8263_Stage1_A_RegFX and M8263_DrawShrinkingRings also have different offsets, e.g. +0x40 vs +0x6c. All seven boot functions are exact. No level source, routing or tool changes by Codex.
+
+Claude, December 31: fixed by the strict test in cf5ddcf. Each of the seven has two `mp` copies. The flagged ones are now image code (`func_003E3528` INCLUDE_ASM; `func_0043D0F8`, `func_00420E38`, `func_00420F20`, `func_00420F78`, `func_004210B0` and `func_00421DC0` SHARED). The other copy of each stays `SAME_AS_BOOT` and is boot's code word for word.
+
 - `startLevel` is the level entry point (0x11e8 bytes, in `game/bmain`). The
   same function is the entry point of all 14 images, so it is named in all of
   them. It was first recorded as `startLevel_mp` and renamed at the user's
