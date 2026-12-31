@@ -133,7 +133,120 @@ void CubicLineSet_Draw(void *, FXU_CubicLineSet_t &, void *);
 void ZAddGSRegister(FXRegistrySystemInternal *, u32, unsigned long, int);
 void DrawRectOverlay(int, int, int, int, unsigned long);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8263", SpawnMoby_8263);
+moby *CreateMoby(int, int);
+void WPN_GetUp(vec4 &, vec4 &, Hero *);
+void DecomposeMtx4ToAng(mtx3 &, vec4f &);
+float MB_randRot();
+extern vec4 blastCameraPos[] __asm__("Camera");
+float M8263_ElecFac GAME_GP_DATA = 1.0f;
+float M8263_RingRot6 GAME_GP_DATA = 0.0f;
+float M8263_RingRot7 GAME_GP_DATA = 0.0f;
+float M8263_RingRot8 GAME_GP_DATA = 0.0f;
+float M8263_RingRot9 GAME_GP_DATA = 0.0f;
+float M8263_RingRot10 GAME_GP_DATA = 0.0f;
+extern float M8263_RingRot11;
+static inline s128 blastSum(s128 prod)
+{
+	s128 one = vecOneFree();
+	s128 sum;
+	int acc;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	return sum;
+}
+
+static inline void blastNormalize(s128 *unit)
+{
+	s128 saved[2], prod;
+	VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(prod) : "j"(*unit), "j"(*unit));
+	s128 sum = blastSum(prod);
+	saved[0] = sum;
+	int q;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r;
+		VU0_OP("lqc2 %0,0(%1)" : "=j"(r) : "r"(unit), "m"(*unit));
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 blastUnit(s128 v)
+{
+	s128 r = v;
+	blastNormalize(&r);
+	return r;
+}
+
+static inline s128 blastCross(s128 a, s128 b)
+{
+	s32 acc;
+	VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
+	VU0_OP("vopmsub.xyz %0, %2, %3" : "=j"(b) : "l"(acc), "j"(b), "j"(a), "0"(b));
+	return b;
+}
+
+static inline void blastLook(mtx3 &axes, s128 from, s128 to, s128 up)
+{
+	s128 camera = to;
+	s128 pos = from;
+	VU0_OP("vsub.xyz %0,%0,%1" : "+j"(camera) : "j"(pos));
+	s128 frontObj;
+	s128 *fp = &frontObj;
+	frontObj = camera;
+	blastNormalize(fp);
+	s128 front = frontObj;
+	s128 side = blastUnit(blastCross(up, front));
+	axes.m_v0.v = front;
+	axes.m_v1.v = side;
+	axes.m_v2.v = blastCross(front, side);
+}
+
+GAME_SECTION(SpawnMoby_8263)
+moby *SpawnMoby_8263(moby *pParent, Hero *pHero, vec4 &centerPos, vec4 &impactPos)
+{
+	moby *pMoby = CreateMoby(8263, 0x980);
+	if (pMoby) {
+		update8263_t *pVar = (update8263_t *)pMoby->pVar;
+		vec4 up;
+		vec4 *pUp = &up;
+		pMoby->pos = centerPos;
+		WPN_GetUp(pMoby->pos, *pUp, 0);
+		blastNormalize(&pUp->v);
+		blastLook(pMoby->rMtx, pMoby->pos.v, blastCameraPos[0].v, up.v);
+		DecomposeMtx4ToAng(pMoby->rMtx, pMoby->rot);
+		pMoby->updateDist = 0xff;
+		pMoby->drawDist = 0xff;
+		pMoby->state = 0;
+		pVar->centerGlowFactor = 1.5f;
+		pVar->life = 100;
+		pVar->pUser = pHero;
+		pVar->flashTimer = 20;
+		pVar->scrollTex = 0;
+		M8263_RingGrowFactor.value = 0;
+		M8263_RingGrowFactor1.value = 0;
+		pVar->shockAlpha = 60;
+		pVar->columnZScale = 1.0f;
+		pMoby->pParent = pParent;
+		pVar->impactPos = impactPos;
+		M8263_ElecFac = 1.0f;
+		pVar->pinchfactor = 0;
+		for (int i = 0; i < 8; ++i) {
+			pVar->targets[i] = 0;
+			pVar->targetDistSq[i] = 0;
+		}
+		M8263_RingRot6 = MB_randRot();
+		M8263_RingRot7 = MB_randRot();
+		M8263_RingRot8 = MB_randRot();
+		M8263_RingRot9 = MB_randRot();
+		M8263_RingRot10 = MB_randRot();
+		M8263_RingRot11 = MB_randRot();
+	}
+	return pMoby;
+}
 
 GAME_SECTION(M8263_DrawGroundRing) void M8263_DrawGroundRing(mtx3 &rMtx, vec4 spawnPos, float radius, float radThickness, int color, int texID, int texScrollMod, int blendMode)
 {
