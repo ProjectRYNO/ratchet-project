@@ -390,7 +390,7 @@ void ComposeCameraMatrix() __asm__("ComposeCameraMatrix");
 
 static inline float cameraW(s128 v) { return vecYFloat(wordsJoinHighFree(v, v)); }
 
-/* Not byte-exact yet: 223 instruction words differ from retail. */
+/* Not byte-exact yet: 223 instruction words differ (matrix scheduling, register allocation and spills). */
 GAME_SECTION(ComposeCameraMatrix)
 void ComposeCameraMatrix()
 {

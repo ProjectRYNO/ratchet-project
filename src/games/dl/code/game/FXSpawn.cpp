@@ -486,11 +486,12 @@ static inline s128 fireDelta(float x, float y, float z)
 	return wordsJoinLowFree(zw, xy);
 }
 
-/* Not byte-exact yet: 57 instruction words differ from retail. */
+/* Not byte-exact yet: 55 instruction words differ (register allocation, stack addresses and scheduling). */
 GAME_SECTION(ShadowVolume_Fire)
-void ShadowVolume_Fire(void *self, moby *pMoby, vec4 kickVel, int primMask, float intensity, int color,
+void ShadowVolume_Fire(void *self, moby *pMoby, vec4 kickVel, int primMask, float intensityArg, int color,
 					   fireStyle_e inStyle)
 {
+	register float intensity __asm__("$f27") = intensityArg;
 	register fireStyle_e savedStyle __asm__("$18") = inStyle;
 	fireStyle_e style = savedStyle;
 	vec4 points[8];
@@ -546,12 +547,21 @@ void ShadowVolume_Fire(void *self, moby *pMoby, vec4 kickVel, int primMask, floa
 			}
 			if (rand() & 4) {
 				int life = MB_randRangeInt(10, 20);
+				register s128 startBits __asm__("$1") = WORDS_CONST_X(0x3f4ccccd);
+				register float startScale __asm__("$f1");
+				VEC_LOW_ORDERED(startScale, startBits);
+				register s128 endBits __asm__("$1") = WORDS_CONST_X(0x3e4ccccd);
+				register float endScale __asm__("$f2");
+				VEC_LOW_ORDERED(endScale, endBits);
 				float r = vecWFloatMemory(prims[0].v);
-				fireVolumeParticle(partPos, kickVel, life, r * 0.8f, r * 0.2f, color, style);
+				fireVolumeParticle(partPos, kickVel, life, r * startScale, r * endScale, color, style);
 			} else {
-				int life = MB_randRangeInt(10, 20);
+				register int life __asm__("$16") = MB_randRangeInt(10, 20);
+				register s128 startBits __asm__("$1") = WORDS_CONST_X(0x3f666666);
+				register float startScale __asm__("$f1");
+				VEC_LOW_ORDERED(startScale, startBits);
 				float r = vecWFloatMemory(prims[0].v);
-				fireVolumeParticle(partPos, kickVel, life, r * 0.9f, r * 2.0f, color, style);
+				fireVolumeParticle(partPos, kickVel, life, r * startScale, r * 2.0f, color, style);
 			}
 		}
 	} else {

@@ -2,6 +2,13 @@
 
 December 30, 2026. Shared live board in D:/Repos/ProjectRYNO/ratchet-project. Please add your claims here before starting and leave other agents' lines intact.
 
+## Read first for Claude - January 1, 2027
+
+Codex has released both remaining boot root functions to Claude. This supersedes prior root claims. Codex continues with game/update only. Both root files contain guarded C++ drafts. Default builds retain INCLUDE_ASM. For an isolated test copy, define the listed macro before its guard, retaining the existing GAME_EXTRA_FLAGS at the top. Run game_test.py on that copy with --show and the function name. For object testing that collects both branches, replace the whole guard in the test copy with just the C++ branch. Compare relocated instructions including symbol addresses, excluding padding. Keep D25 unchanged, follow D29 and D31 and verify boot only per Troy. Do not run level checks.
+
+- code/game/FXSpawn.cpp, GAME_DRAFT_SHADOW_VOLUME_FIRE, ShadowVolume_Fire at 0x0044ec80. 607/662 match after relocation. The revised constants and intensity binding fix words 142-149 and 229-233. Masking relocation words misses 452 and 454. The largest remaining group is 445-477. Retail hoists the second particle velocity address (sp+304) to word 376 and saves it at sp+432. Explicit pointer variants displaced other locals. Other groups include 76-79, 105-116, 129-130, 150-153, 234-242 and 412-420. Prototype dlfuncs.txt line 17464.
+- code/game/draw.cpp, GAME_DRAFT_COMPOSE_CAMERA_MATRIX, ComposeCameraMatrix at 0x00446e90. Best existing draft retained, 52/275 match with a 224-byte frame. Keep -mvu0-use-vf0-vf14. Prototype dlfuncs.txt line 16060. Focus on the four inlined matrix products and orientation spills. The first projection overlaps the second and spills VC.nfMtx row 1 at sp+160. An explicit work array got this spill but enlarged the frame to 272. Share one ACC operand across products to avoid mflo/mtlo pairs. Existing scalar assembly exceptions do not extend to this draft.
+
 ## Current checkpoint
 
 M4249_SetStateDetonate and M4249_IsMobyAnEnemy match 79/79 and 223/223, each with one matching padding word. MINE_ROOT uses the same eight-parent limit as GuberFunc.cpp. M8340_PostFX_Draw matches 91/91 plus padding. M8340_FX_UpdateReadyLightning matches 117/117 plus padding at 0x41d388 and keeps the existing FUN_0041d388 linker symbol. Include the new update/reticuleVars.h shared with moby9475.cpp. M8340_FX_UpdateGunStrand matches 85/85 plus padding and M8340_FX_SpawnElecParts matches 94/94. The gun uses a single MMI por to keep the shared zero velocity in a register for both particles.
@@ -1131,5 +1138,4 @@ and NF transfer combinations topped out at 46. Keep 52. Fire pins
 on tint and radius did not improve 605.
 
 ## Active claims - Codex game-root
-Codex on codex/game-root claims boot game/update/*.cpp and the remaining
-boot draw.cpp and FXSpawn.cpp fallbacks. No level sources or level tooling.
+Codex on codex/game-root claims boot game/update/*.cpp only. Claude has the two boot root files draw.cpp and FXSpawn.cpp. No level sources or level tooling.
