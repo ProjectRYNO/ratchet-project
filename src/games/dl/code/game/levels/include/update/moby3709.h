@@ -18,8 +18,20 @@ struct Hero;
 
 /* pVar of moby class 0x2075. */
 typedef struct update8309 { // 0x300
-	/* 0x000 */ vec4 pad000[45];
-	/* 0x2d0 */ u8 pad2d0[13];
+	/* 0x000 */ float field_0;
+	/* 0x004 */ s32 pad004[2];
+	/* 0x00c */ MobyInstance *pLinkA;
+	/* 0x010 */ s32 pad010[4];
+	/* 0x020 */ MobyInstance *pLinkB;
+	/* 0x024 */ s32 pad024[3];
+	/* 0x030 */ vec4 pad030[40];
+	/* 0x2b0 */ s32 pad2b0[2];
+	/* 0x2b8 */ s32 field_2b8;
+	/* 0x2bc */ s32 field_2bc;
+	/* 0x2c0 */ s32 pad2c0[4];
+	/* 0x2d0 */ s32 field_2d0;
+	/* 0x2d4 */ s32 field_2d4;
+	/* 0x2d8 */ u8 pad2d8[5];
 	/* 0x2dd */ u8 field_2dd;
 	/* 0x2de */ u8 field_2de;
 	/* 0x2df */ u8 field_2df;
@@ -45,11 +57,33 @@ typedef struct update9559Owner { // 0xc
 
 /* pVar of moby classes 0x2557 and 0x1a27, which share their init and targeting code. */
 typedef struct update9559 { // 0x250
-	/* 0x000 */ vec4 pad000[1];
+	/* 0x000 */ float field_0;
+	/* 0x004 */ s32 field_4;
+	/* 0x008 */ s32 field_8;
+	/* 0x00c */ s32 field_c;
 	/* 0x010 */ s32 field_10;
-	/* 0x014 */ s32 pad014[15];
-	/* 0x050 */ float field_50;
-	/* 0x054 */ s32 field_54;
+	/* 0x014 */ s32 field_14;
+	/* 0x018 */ s32 field_18;
+	/* 0x01c */ s32 pad01c;
+	/* 0x020 */ s32 field_20;
+	/* 0x024 */ float field_24;
+	/* 0x028 */ float field_28;
+	/* 0x02c */ s32 field_2c;
+	/* 0x030 */ float field_30;
+	/* 0x034 */ s32 field_34;
+	/* 0x038 */ s32 field_38;
+	/* 0x03c */ s32 pad03c[2];
+	/* 0x044 */ s32 field_44;
+	/* 0x048 */ float field_48;
+	/* 0x04c */ s32 field_4c;
+	/* 0x050 */ union {
+		/* 0x050 */ float field_50;
+		/* 0x050 */ s32 shotTime; /* class 0x1a27 */
+	};
+	/* 0x054 */ union {
+		/* 0x054 */ s32 field_54;
+		/* 0x054 */ float spawnZ; /* written by func_003D6F20 */
+	};
 	/* 0x058 */ s32 pad058[106];
 	/* 0x200 */ update9559Owner_t owner;
 	/* 0x20c */ MobyInstance *pTarget;
@@ -102,7 +136,11 @@ typedef struct update7033 { // 0x80
 
 /* Turning joint of update6755_t, driven by func_0050B228. */
 typedef struct update6755Joint { // 0x80
-	/* 0x00 */ s32 pad00[24];
+	/* 0x00 */ s32 pad00[16];
+	/* 0x40 */ float field_40;
+	/* 0x44 */ s32 pad44;
+	/* 0x48 */ float field_48;
+	/* 0x4c */ s32 pad4c[5];
 	/* 0x60 */ float angle;
 	/* 0x64 */ float field_64;
 	/* 0x68 */ float target;
@@ -121,9 +159,18 @@ typedef struct update9838 { // 0x2a0
 	/* 0x20 */ update6755Joint_t joints[5];
 } update9838_t;
 
-/* pVar of the moby that update9838_t.pLinked points at. */
+/* pVar of the moby that update8309_t.pLinkB points at (only the field read so far). */
+typedef struct update8309LinkB { // 0x10
+	/* 0x00 */ s32 pad00[3];
+	/* 0x0c */ float field_c;
+} update8309LinkB_t;
+
+/* pVar of the moby that update9838_t.pLinked and update8309_t.pLinkA point at. */
 typedef struct update9838Link { // 0x20
-	/* 0x00 */ u8 pad00[16];
+	/* 0x00 */ float field_0;
+	/* 0x04 */ s32 field_4;
+	/* 0x08 */ s32 field_8;
+	/* 0x0c */ u8 pad0c[4];
 	/* 0x10 */ s16 id0;
 	/* 0x12 */ s16 id1;
 	/* 0x14 */ s16 field_14;
@@ -141,7 +188,7 @@ typedef struct update6755 { // 0x370
 	/* 0x1f0 */ update6755Joint_t joint1;
 	/* 0x270 */ update6755Joint_t joint2;
 	/* 0x2f0 */ update9559Owner_t owner;
-	/* 0x2fc */ s32 pad2fc;
+	/* 0x2fc */ float field_2fc;
 	/* 0x300 */ float turretYaw;
 	/* 0x304 */ float turretPitch;
 	/* 0x308 */ s32 pad308[2];
@@ -149,11 +196,14 @@ typedef struct update6755 { // 0x370
 	/* 0x314 */ s32 field_314;
 	/* 0x318 */ s32 pad318;
 	/* 0x31c */ s32 team;
-	/* 0x320 */ s32 pad320[7];
+	/* 0x320 */ s32 field_320;
+	/* 0x324 */ s32 pad324[6];
 	/* 0x33c */ s32 baseIndex;
-	/* 0x340 */ s32 pad340[2];
+	/* 0x340 */ s32 pad340;
+	/* 0x344 */ float field_344;
 	/* 0x348 */ MobyInstance *pChild;
-	/* 0x34c */ s32 pad34c[5];
+	/* 0x34c */ s32 pad34c[4];
+	/* 0x35c */ float baseYaw;
 	/* 0x360 */ s32 respawnDelay;
 	/* 0x364 */ s32 respawnTime;
 	/* 0x368 */ s32 pad368[2];
@@ -179,7 +229,7 @@ typedef struct levelTeamTable { // 0xc0
 } levelTeamTable_t;
 
 /* pVar of moby class 0x10c3. */
-typedef struct update4291 { // 0x98
+typedef struct update4291 { // 0xc0
 	/* 0x00 */ s32 pad00[7];
 	/* 0x1c */ s32 baseIndex;
 	/* 0x20 */ s32 pad20[9];
@@ -187,6 +237,7 @@ typedef struct update4291 { // 0x98
 	/* 0x48 */ s32 requestMask;
 	/* 0x4c */ s32 pad4c[9];
 	/* 0x70 */ s32 heroInside[10];
+	/* 0x98 */ s32 heroBase[10];
 } update4291_t;
 
 /* pVar of moby class 0xe49 (only the fields read so far). */
@@ -202,6 +253,40 @@ typedef struct update4232 { // 0xf4
 	/* 0xf2 */ u8 field_f2;
 	/* 0xf3 */ u8 padf3;
 } update4232_t;
+
+/* pVar read by func_003E3528, the mp counterpart of boot M8299_IsAttached (boot keeps pAttachMoby at 0x70). */
+typedef struct update8299 { // 0x228
+	/* 0x000 */ s32 pad000[137];
+	/* 0x224 */ MobyInstance *pAttachMoby;
+} update8299_t;
+
+/* Interface of moby class 0x1c2f, from MobyGetInterface(0x1c2f, 0, 8). */
+typedef struct moby7215Interface { // 0x8
+	/* 0x0 */ void *pad0;
+	/* 0x4 */ s32 (*isHome)(MobyInstance *pMoby);
+} moby7215Interface_t;
+
+/* Interface 7 of a moby class, from MobyGetInterface(oClass, 7, 0xc). */
+typedef struct levelMobyInterface7 { // 0xc
+	/* 0x0 */ void *pad0;
+	/* 0x4 */ void (*attach)(MobyInstance *pMoby);
+	/* 0x8 */ void (*detach)(MobyInstance *pMoby);
+} levelMobyInterface7_t;
+
+/* dltypes.txt CTFGameData; GameController.h only declares it. */
+struct CTFGameData { // 0x50
+	/* 0x00 */ int blueFlagMoby[2];
+	/* 0x08 */ int redFlagMoby[2];
+	/* 0x10 */ int team3FlagMoby[2];
+	/* 0x18 */ int team4FlagMoby[2];
+	/* 0x20 */ int teamFlagPositions[4];
+	/* 0x30 */ int pad[8];
+};
+
+/* Hero vtable slot 15 (the state change Hero.cpp calls through __vtable). */
+typedef s32 (*heroChangeState_t)(Hero *, s32, s32, bool, bool);
+/* Hero vtable slot 19 (Hero.cpp passes it to GUI_SetBoltMultiplier). */
+typedef s32 (*heroGetIndex_t)(Hero *);
 
 /* GuberMoby and GuberEvent entry points as the level code calls them. */
 guberEvent_t *CreateEvent(MobyInstance *, s32, s32, s32) __asm__("CreateEvent__9GuberMobyP12MobyInstanceiii");

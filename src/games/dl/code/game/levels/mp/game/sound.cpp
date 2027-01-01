@@ -9,6 +9,15 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "sound.h"
+
+extern SoundGlobals Sound __asm__("Sound");
+extern SoundDef *LevelSounds __asm__("LevelSounds");
+extern int CoreSoundCnt __asm__("CoreSoundCnt");
+extern int LevelSoundCnt __asm__("LevelSoundCnt");
+int sound_Play(SoundDef *, unsigned int, MobyInstance *, float *, int) __asm__("sound_Play");
+int sound_CreateHandle(int) __asm__("sound_CreateHandle");
+
 SAME_AS_BOOT(sound_CreateHandle, sound_CreateHandle);
 SAME_AS_BOOT(SOUND_PLAY_LOOP, SOUND_PLAY_LOOP);
 SAME_AS_BOOT(sound_CamOfs, sound_CamOfs);
@@ -33,7 +42,26 @@ SAME_AS_BOOT(sound_MobyPlay, sound_MobyPlay);
 SAME_AS_BOOT(sound_MobyPlay___dupe2, sound_MobyPlay___dupe2);
 SAME_AS_BOOT(sound_MobyPlay___dupe3, sound_MobyPlay___dupe3);
 SAME_AS_BOOT(sound_CorePlay, sound_CorePlay);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/sound", sound_LevelPlay__FUiUiP12MobyInstancei);
+GAME_SECTION(sound_LevelPlay__FUiUiP12MobyInstancei) short sound_LevelPlay(unsigned int sound, unsigned int flags, MobyInstance *pMoby, int delay)
+{
+	int channel;
+
+	if (!LevelSounds) {
+		return -1;
+	}
+	sound += CoreSoundCnt;
+	if ((int)sound >= LevelSoundCnt) {
+		return -1;
+	}
+	channel = sound_Play(LevelSounds + sound, flags, pMoby, 0, 0x400);
+	if (channel >= 0) {
+		Sound.channels[channel].pMoby = pMoby;
+		Sound.channels[channel].def_index = sound;
+		Sound.channels[channel].delay = delay;
+	}
+	return sound_CreateHandle(channel);
+}
+
 SHARED(sound_AmbientPlay__FUiUiP13SoundInstancei, sound_AmbientPlay__FUiUiP13SoundInstancei);
 SAME_AS_BOOT(sound_FootstepPlay, sound_FootstepPlay);
 SAME_AS_BOOT(sound_SetOffset, sound_SetOffset);

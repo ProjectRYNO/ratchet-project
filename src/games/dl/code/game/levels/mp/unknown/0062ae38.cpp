@@ -9,10 +9,20 @@
 #include "game_section.h"
 #include "level_source.h"
 
+struct NetTypeConnectionInfo;
+struct tDR_Vars;
+struct vec4;
+
+int DR_InitVars(tDR_Vars *drVars, vec4 *posInit, int timeInit);
+
 SHARED(GB_KickCB__FP21NetTypeConnectionInfoiiPv, GB_KickCB__FP21NetTypeConnectionInfoiiPv);
 SHARED(GB_GameStateMessageCallback__FP21NetTypeConnectionInfoiiPv, GB_GameStateMessageCallback__FP21NetTypeConnectionInfoiiPv);
 SAME_AS_BOOT(GB_NetEventMessageCallback__FP21NetTypeConnectionInfoiiPv, mode_creditsInit);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0062ae38", GB_DebugMessageCallback__FP21NetTypeConnectionInfoiiPv);
+GAME_SECTION(GB_DebugMessageCallback__FP21NetTypeConnectionInfoiiPv) int GB_DebugMessageCallback(NetTypeConnectionInfo *pConnInfo, int msgType, int length, void *pData)
+{
+	return 0x100;
+}
+
 SHARED(GB_SizeOnlyCB__H1i28_P21NetTypeConnectionInfoiiPv_i, GB_SizeOnlyCB__H1i28_P21NetTypeConnectionInfoiiPv_i);
 SAME_AS_BOOT(GB_SizeOnlyCB__H1i24_P21NetTypeConnectionInfoiiPv_i, func_0050EA78);
 SHARED(GB_SizeOnlyCB__H1i1256_P21NetTypeConnectionInfoiiPv_i, GB_SizeOnlyCB__H1i1256_P21NetTypeConnectionInfoiiPv_i);
@@ -22,7 +32,12 @@ SAME_AS_BOOT(GB_SizeOnlyCB__H1i40_P21NetTypeConnectionInfoiiPv_i, GetId___dupe3)
 SHARED(GB_SizeOnlyCB__H1i16_P21NetTypeConnectionInfoiiPv_i, GB_SizeOnlyCB__H1i16_P21NetTypeConnectionInfoiiPv_i);
 SAME_AS_BOOT(GB_SizeOnlyCB__H1i1_P21NetTypeConnectionInfoiiPv_i, GetId);
 SAME_AS_BOOT(GB_SizeOnlyCB__H1i256_P21NetTypeConnectionInfoiiPv_i, CS_BallsType_Move);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0062ae38", DR_InitVars__FP8tDR_VarsP4vec4i);
+/* The multiplayer image's copy is a stub: it only returns 0x100. */
+GAME_SECTION(DR_InitVars__FP8tDR_VarsP4vec4i) int DR_InitVars(tDR_Vars *drVars, vec4 *posInit, int timeInit)
+{
+	return 0x100;
+}
+
 SAME_AS_BOOT(DR_StopPrediction__FP8tDR_Vars, DR_InitVars);
 SHARED(func_0062B100, func_0062B100);
 SHARED(DR_UpdateLocalProxy__FP8tDR_VarsP4vec4Pi, DR_UpdateLocalProxy__FP8tDR_VarsP4vec4Pi);

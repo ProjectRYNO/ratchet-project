@@ -9,6 +9,17 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "mobyutil.h"
+
+s128 MB_FindGravity(vec4 referencePos, int up) __asm__("MB_FindGravity");
+s128 MB_AddGravity(vec4 referencePos, vec4 input, float magnitude) __asm__("func_0050D750");
+
+/* Two five-entry tables cleared together with their counts. */
+extern int D_245A80[5] __asm__("D_245A80");
+extern int D_245A98[5] __asm__("D_245A98");
+extern int D_0021E720 __asm__("D_0021E720");
+extern int D_0021E724 __asm__("D_0021E724");
+
 SAME_AS_BOOT(MB_QueueUpgradeScene, MB_QueueUpgradeScene);
 SAME_AS_BOOT(MB_CheckQueuedUpgradeScene, MB_CheckQueuedUpgradeScene);
 SAME_AS_BOOT(MB_AddHoloshieldGadgetXP, MB_AddHoloshieldGadgetXP);
@@ -23,7 +34,8 @@ SAME_AS_BOOT(MB_transAnim, MB_transAnim);
 SAME_AS_BOOT(MB_transAnim___dupe2, MB_transAnim___dupe2);
 SAME_AS_BOOT(func_00502248, func_0043D930);
 SAME_AS_BOOT(MB_setState, MB_setState);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_00502298);
+JUNK_ASM(func_00502298,
+	"\tsb $2, 0xbe($4)\n");
 SHARED(MB_setSubState__FP12MobyInstancei, MB_setSubState__FP12MobyInstancei);
 SAME_AS_BOOT(Bias0, Bias0);
 SAME_AS_BOOT(Bias1, Bias1);
@@ -108,7 +120,14 @@ SAME_AS_BOOT(func_00505D88, ReorderRGB___dupe2);
 SHARED(func_00505E10, func_00505E10);
 SHARED(func_00505EB0, func_00505EB0);
 SAME_AS_BOOT(func_00505F58, MB_GetSuckVars);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_00505F90);
+GAME_SECTION(func_00505F90) int mbGetVarsWord18(MobyInstance *pMoby)
+{
+	if (pMoby == 0 || pMoby->pVar == 0 || (pMoby->modeBits & 0x20) == 0) {
+		return 0;
+	}
+	return ((int *)pMoby->pVar)[6];
+}
+
 SAME_AS_BOOT(MB_GetMoveVars_2, MB_GetMoveVars_2);
 SAME_AS_BOOT(MB_GetNavigationVars, MB_GetNavigationVars);
 SAME_AS_BOOT(MB_getReactVars, MB_getReactVars);
@@ -145,7 +164,36 @@ SAME_AS_BOOT(MB_IsPntInSphere, MB_IsPntInSphere);
 SAME_AS_BOOT(func_00508680, MB_IsPntInPath);
 SHARED(func_005086E0, func_005086E0);
 SHARED(func_00508768, func_00508768);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_005087B0);
+// pOut = the inverse of the 3x3 matrix in pIn (rows 0x10 apart): the cofactors divided by the determinant.
+// Retail's row 0 column 1 cofactor reads m[0][1] twice (a01 * a21 - a01 * a22); kept as is.
+GAME_SECTION(func_005087B0) void mtx3Invert(float (*pOut)[4], float (*pIn)[4])
+{
+	float c00, c10, c20, inv;
+	float *pRow;
+	int i;
+
+	c00 = pIn[1][1] * pIn[2][2] - pIn[1][2] * pIn[2][1];
+	pOut[0][0] = c00;
+	pOut[0][1] = pIn[0][1] * pIn[2][1] - pIn[0][1] * pIn[2][2];
+	pOut[0][2] = pIn[0][1] * pIn[1][2] - pIn[0][2] * pIn[1][1];
+	c10 = pIn[1][2] * pIn[2][0] - pIn[1][0] * pIn[2][2];
+	pOut[1][0] = c10;
+	pOut[1][1] = pIn[0][0] * pIn[2][2] - pIn[0][2] * pIn[2][0];
+	pOut[1][2] = pIn[0][2] * pIn[1][0] - pIn[0][0] * pIn[1][2];
+	c20 = pIn[1][0] * pIn[2][1] - pIn[1][1] * pIn[2][0];
+	pOut[2][0] = c20;
+	pOut[2][1] = pIn[0][1] * pIn[2][0] - pIn[0][0] * pIn[2][1];
+	pOut[2][2] = pIn[0][0] * pIn[1][1] - pIn[0][1] * pIn[1][0];
+	inv = 1.0f / (pIn[0][0] * c00 + pIn[0][1] * c10 + pIn[0][2] * c20);
+	pRow = pOut[0];
+	for (i = 2; i >= 0; i--) {
+		pRow[0] *= inv;
+		pRow[1] *= inv;
+		pRow[2] *= inv;
+		pRow += 4;
+	}
+}
+
 SAME_AS_BOOT(MB_SlerpVectors, MB_SlerpVectors);
 SAME_AS_BOOT(func_00508970, func_00477FB8);
 SAME_AS_BOOT(MB_getTrackVars, MB_getTrackVars);
@@ -201,15 +249,26 @@ SAME_AS_BOOT(MB_relativeXYComponent, MB_relativeXYComponent);
 SAME_AS_BOOT(func_0050D568, func_00438C80);
 SAME_AS_BOOT(MB_FindGravity_CageMatch, MB_FindGravity_CageMatch);
 SAME_AS_BOOT(MB_FindGravity, MB_FindGravity);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050D728);
+GAME_SECTION(func_0050D728) s128 mbFindGravityAt(MobyInstance *pMoby, int up)
+{
+	return MB_FindGravity(pMoby->pos, up);
+}
+
 SAME_AS_BOOT(func_0050D748, func_00438C80);
 SAME_AS_BOOT(func_0050D750, MB_AddGravity);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050D808);
+GAME_SECTION(func_0050D808) s128 mbAddGravityAt(MobyInstance *pMoby, vec4 input, float magnitude)
+{
+	return MB_AddGravity(pMoby->pos, input, magnitude);
+}
+
 SHARED(func_0050D828, func_0050D828);
 SAME_AS_BOOT(MB_SphericalHeight, MB_SphericalHeight);
 SAME_AS_BOOT(MB_AlignWithGravity, MB_AlignWithGravity);
 SAME_AS_BOOT(MB_AlignWithNormal, MB_AlignWithNormal);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050DCC8);
+JUNK_ASM(func_0050DCC8,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x70\n");
 SHARED(func_0050DCD8, func_0050DCD8);
 SAME_AS_BOOT(func_0050DE18, func_0043D930);
 SAME_AS_BOOT(MB_DrawGlowFX, MB_DrawGlowFX);
@@ -217,12 +276,24 @@ SHARED(func_0050DFE0, func_0050DFE0);
 SAME_AS_BOOT(func_0050E220, func_004E2278);
 SHARED(func_0050E230, func_0050E230);
 SHARED(func_0050E2B0, func_0050E2B0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050E2E8);
+JUNK_ASM(func_0050E2E8,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x70\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x1c0\n");
 SAME_AS_BOOT(MB_BlowCorn, MB_BlowCorn);
 SAME_AS_BOOT(MB_BlowFlamingCorn, MB_BlowFlamingCorn);
 SHARED(func_0050E7E0, func_0050E7E0);
 SAME_AS_BOOT(func_0050E858, MB_SetTmode);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_0050E9D8);
+JUNK_ASM(func_0050E9D8,
+	"\tsw $0, 0x8($4)\n");
 SHARED(func_0050E9E0, func_0050E9E0);
 SHARED(func_0050EAA8, func_0050EAA8);
 SHARED(func_0050EB28, func_0050EB28);
@@ -254,8 +325,26 @@ SHARED(func_00510AE0, func_00510AE0);
 SHARED(func_00510C78, func_00510C78);
 SHARED(func_00510E38, func_00510E38);
 SHARED(func_00510E48, func_00510E48);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_00510E88);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyutil", func_00510EB8);
+GAME_SECTION(func_00510E88) void mbClearTableA(void)
+{
+	int i;
+
+	for (i = 4; i >= 0; i--) {
+		D_245A80[i] = 0;
+	}
+	D_0021E720 = 0;
+}
+
+GAME_SECTION(func_00510EB8) void mbClearTableB(void)
+{
+	int i;
+
+	for (i = 4; i >= 0; i--) {
+		D_245A98[i] = 0;
+	}
+	D_0021E724 = 0;
+}
+
 SHARED(func_00510EE8, func_00510EE8);
 SHARED(func_00510F80, func_00510F80);
 SHARED(func_00510FB0, func_00510FB0);

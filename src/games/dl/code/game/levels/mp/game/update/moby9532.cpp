@@ -58,7 +58,41 @@ GAME_SECTION(func_00443898) void *m9732GetInterface(MobyInstance *pMoby, s32 id,
 	return 0;
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004438E0);
+GAME_SECTION(func_004438E0) s32 m9732PickCuboid(MobyInstance *pMoby)
+{
+	update9732_t *pVar = (update9732_t *)pMoby->pVar;
+	s32 pick = 0;
+	if (pVar->area != -1) {
+		Area *pArea = &GameplayAreaList->areas[pVar->area];
+		if (pArea->num_cuboids < 2) return 0;
+		pick = MB_rand(pArea->num_cuboids);
+		if (pVar->usedMask & (1 << pick)) {
+			s32 found = 0;
+			s32 i;
+			for (i = pick + 1; i < pArea->num_cuboids && !found; i++) {
+				if (!(pVar->usedMask & (1 << i))) {
+					found = 1;
+					pick = i;
+				}
+			}
+			if (found) return pick;
+			for (i = 0; i < pick && !found; i++) {
+				if (!(pVar->usedMask & (1 << i))) {
+					found = 1;
+					pick = i;
+				}
+			}
+			if (found) return pick;
+			pVar->usedMask = 0;
+			s32 tries = 4;
+			while (pVar->index == pArea->cuboids[pick] && tries > 0) {
+				tries--;
+				pick = MB_rand(pArea->num_cuboids);
+			}
+		}
+	}
+	return pick;
+}
 
 GAME_SECTION(func_00443A68) s32 mpSoundDefIndex(s16 handle)
 {
@@ -83,8 +117,8 @@ GAME_SECTION(func_00443AE0) void m9732SendState(MobyInstance *pMoby)
 	if (ev) {
 		s32 index = pVar->index;
 		write(ev, (char *)&index, 4);
-		s32 next = pVar->next;
-		write(ev, (char *)&next, 4);
+		s32 usedMask = pVar->usedMask;
+		write(ev, (char *)&usedMask, 4);
 	}
 }
 
@@ -124,7 +158,70 @@ GAME_SECTION(func_00443C60) void m9732SendEvent3(MobyInstance *pMoby, s32 a, s32
 
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00443CD8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00443F20);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00444170);
+static inline void m9732Draw(MobyInstance *pMoby, update9732_t *pVar)
+{
+	RegisterDrawFunction(pRegistered_PostDraws, func_00444F20, pMoby);
+	func_005145D8(pMoby, 0x12, pVar->team == 10 ? -1 : pVar->team);
+}
+
+static inline s32 m9732FirstUpdate(MobyInstance *pMoby)
+{
+	if ((pMoby->triggers ^ 1) & 1) {
+		pMoby->triggers |= 1;
+		return 1;
+	}
+	return 0;
+}
+
+GAME_SECTION(func_00444170) void m9732Update(MobyInstance *pMoby)
+{
+	update9732_t *pVar = (update9732_t *)pMoby->pVar;
+	if (pMoby->state == 0) {
+		if (!g_NW_GameOptions->gameFlags[0x13]) {
+			D_00221960 = 0;
+			DeleteMoby(pMoby);
+			return;
+		}
+		if (!func_004443E8(pMoby, pVar)) return;
+	}
+	pVar->team = 10;
+	switch (pMoby->state) {
+	case 1:
+		return;
+	case 2:
+		if (m9732FirstUpdate(pMoby)) sound_MobyPlay(2, 0, pMoby);
+		pVar->fade += 0.008333334f;
+		if (pVar->fade >= 1.0f) {
+			pVar->fade = 1.0f;
+			MB_setState(pMoby, 4, -1);
+		}
+		m9732Draw(pMoby, pVar);
+		return;
+	case 3:
+		if (m9732FirstUpdate(pMoby)) {
+			if (g_NW_GameOptions->gameFlags[0x2c]) Help_QueueMessageOnce(0x2f6c, 0x64d, 2);
+			sound_MobyPlay(3, 0, pMoby);
+		}
+		pVar->fade -= 0.0058333334f;
+		if (pVar->fade <= 0.0f) {
+			pVar->fade = 0.0f;
+			MB_setState(pMoby, 1, -1);
+			m9732SetValueColor(pMoby);
+			if (g_NW_GameOptions->gameFlags[0x2c]) Help_QueueMessageRepeat(0x29af, 0x326, 0x258, 2);
+		} else {
+			func_00444890(pMoby);
+		}
+		if (pMoby->state == 1) return;
+		m9732Draw(pMoby, pVar);
+		return;
+	case 4:
+		func_00444890(pMoby);
+		m9732Draw(pMoby, pVar);
+		return;
+	default:
+		return;
+	}
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004443E8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004447E8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00444890);
@@ -227,9 +324,67 @@ GAME_SECTION(func_004459A8) s32 mpCallWithMobyIndex(MobyInstance *pMoby, MobyIns
 	return r;
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00445A00);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00445B18);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00445C30);
+GAME_SECTION(func_00445A00) void m9758SetTeam(MobyInstance *pMoby, s32 team)
+{
+	s32 *slot = ((update9758_t *)pMoby->pVar)->slots;
+	s32 i;
+	for (i = 15; i >= 0; slot++, i--) {
+		if (*slot == -1) continue;
+		MobyInstance *m = &MobyInstances[*slot];
+		if (!m) continue;
+		if (m->oClass == 0x261f) {
+			m9759Interface_t *pIface = (m9759Interface_t *)MobyGetInterface(0x261f, 0, 0x18);
+			if (pIface && pIface->setTeam) pIface->setTeam(m, team);
+		} else if (m->oClass == 0x2628) {
+			m9768Interface_t *pIface = (m9768Interface_t *)MobyGetInterface(0x2628, 0, 0x20);
+			if (pIface && pIface->setCount) pIface->setCount(m, team);
+		} else if (m->modeBits2 & 0x8000) {
+			m->modeBits2 = (m->modeBits2 & 0x87ff) | (team << 11);
+		}
+	}
+}
+GAME_SECTION(func_00445B18) void m9758HideChildren(MobyInstance *pMoby, s32 oClass)
+{
+	s32 *slot = ((update9758_t *)pMoby->pVar)->slots;
+	s32 i;
+	for (i = 15; i >= 0; slot++, i--) {
+		if (*slot == -1) continue;
+		MobyInstance *m = &MobyInstances[*slot];
+		if (oClass && m->oClass != oClass) continue;
+		if (m->oClass == 0x261f) {
+			m9759Interface_t *pIface = (m9759Interface_t *)MobyGetInterface(0x261f, 0, 0x18);
+			if (pIface && pIface->hideAll) pIface->hideAll(m);
+		} else if (m->oClass == 0x2628) {
+			m9768Interface_t *pIface = (m9768Interface_t *)MobyGetInterface(0x2628, 0, 0x20);
+			if (pIface && pIface->stop) pIface->stop(m);
+		} else {
+			m->collData = 0;
+			m->modeBits = (m->modeBits | 0x41) & ~0x1000;
+			sound_KillByMoby(m, 1);
+		}
+	}
+}
+GAME_SECTION(func_00445C30) void m9758ShowChildren(MobyInstance *pMoby, s32 oClass)
+{
+	s32 *slot = ((update9758_t *)pMoby->pVar)->slots;
+	s32 i;
+	for (i = 15; i >= 0; slot++, i--) {
+		if (*slot == -1) continue;
+		MobyInstance *m = &MobyInstances[*slot];
+		if (oClass && m->oClass != oClass) continue;
+		if (m->oClass == 0x261f) {
+			m9759Interface_t *pIface = (m9759Interface_t *)MobyGetInterface(0x261f, 0, 0x18);
+			if (pIface && pIface->showAll) pIface->showAll(m);
+		} else if (m->oClass == 0x2628) {
+			m9768Interface_t *pIface = (m9768Interface_t *)MobyGetInterface(0x2628, 0, 0x20);
+			if (pIface && pIface->reset) pIface->reset(m);
+		} else {
+			m->modeBits &= ~0x41;
+			m->modeBits |= m->pClass->mode_bits & 0x1000;
+			m->collData = (int *)m->pClass->collision;
+		}
+	}
+}
 
 GAME_SECTION(func_00445D50) void *m9758GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
 {
@@ -363,7 +518,32 @@ GAME_SECTION(func_00446150) void m9759SetPair(MobyInstance *pMoby, s32 a, s32 b)
 	p[0x14 / 4] = b;
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004461A0);
+static inline s32 m9759ColorKey(u8 team)
+{
+	return D_3980C8[team].key;
+}
+
+static inline s32 m9759ColorValue(u8 team)
+{
+	return D_3980C8[team].value;
+}
+
+static inline void m9759SetTeamBits(MobyInstance *pMoby, u8 team)
+{
+	pMoby->modeBits2 = (pMoby->modeBits2 & 0x87ff) | (team << 11);
+}
+
+GAME_SECTION(func_004461A0) void m9759SetTeam(MobyInstance *pMoby, s32 team)
+{
+	u8 *p = (u8 *)pMoby->pVar;
+	if (p[0x74] != team) {
+		p[0x74] = team;
+		((s32 *)p)[0x7c / 4] = 0;
+		((s32 *)p)[0x8 / 4] = m9759ColorKey(p[0x74]);
+		((s32 *)p)[0xc / 4] = m9759ColorValue(p[0x74]);
+		m9759SetTeamBits(pMoby, p[0x74]);
+	}
+}
 
 GAME_SECTION(func_00446208) void m9759HideAll(MobyInstance *pMoby)
 {
@@ -513,12 +693,53 @@ GAME_SECTION(func_00446DF0) void m9759SendEvent2(MobyInstance *pMoby, s32 a, s32
 }
 
 SAME_AS_BOOT(func_00446E68, InitForCheats);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00446E70);
+GAME_SECTION(func_00446E70) s32 m9759PickWeapon(s32 exclude)
+{
+	s32 key = 0;
+	s32 count = 9;
+	s32 i;
+	if (!g_NW_GameOptions->gameFlags[0x21]) count = 8;
+	for (i = 0; i < 16; i++) {
+		key = D_386128[MB_rand(count)];
+		if (GB_IsWeaponEnabled(m9759LookupValue(key)) && key != exclude) break;
+		key = 0;
+	}
+	if (!key) {
+		s32 j;
+		for (j = 0; j < count; j++) {
+			key = D_386128[j];
+			if (GB_IsWeaponEnabled(m9759LookupValue(key)) && key != exclude) break;
+			key = 0;
+		}
+	}
+	return key ? key : exclude;
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00446F80);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00447268);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00447718);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00447E90);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004484C8);
+GAME_SECTION(func_004484C8) void m9759AttachWeapon(MobyInstance *pMoby)
+{
+	MobyInstance **p = (MobyInstance **)pMoby->pVar;
+	MobyInstance *pHolder = p[0x18 / 4];
+	if (!pHolder) return;
+	s32 weapon = m9759LookupValue(((s32 *)p)[0x10 / 4]);
+	if (!weapon) return;
+	if (pHolder->oClass == 0x2106) {
+		if (p[0x1c / 4]) DeleteMoby(p[0x1c / 4]);
+		p[0x1c / 4] = CreateMoby(0x210b, 0);
+		if (p[0x1c / 4]) {
+			p[0x1c / 4]->lod_trans = 0;
+			p[0x1c / 4]->lod_trans2 = 10;
+			MB_SpawnInit(p[0x1c / 4], pHolder);
+			p[0x1c / 4]->lights = pHolder->lights;
+			if (pHolder->pVar) ((MobyInstance **)pHolder->pVar)[0x33c / 4] = p[0x1c / 4];
+			p[0x1c / 4]->scale = p[0x1c / 4]->pClass->gScale * 1.6500001f;
+			MB_AttachMobyToJoint(pHolder, p[0x1c / 4], 1, 0);
+		}
+	}
+	BangelizeWeapons(pHolder, weapon, 0);
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_004485D0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448810);
 
@@ -548,7 +769,11 @@ GAME_SECTION(func_00448A40) s32 m9768Spawn(Guber *pParent, vec4 *pos, s32 c, flo
 	return r;
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_00448B00);
+GAME_SECTION(func_00448B00) void m9768SetCount(MobyInstance *pMoby, s32 count)
+{
+	s32 *v = (s32 *)pMoby->pVar;
+	if (v) v[7] = count;
+}
 
 GAME_SECTION(func_00448B18) s32 m9768GetCount(MobyInstance *pMoby)
 {
@@ -726,8 +951,32 @@ GAME_SECTION(func_0044C6C0) bool m9819RemoveFromList(s32 x)
 	return r;
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044C720);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044C830);
+GAME_SECTION(func_0044C720) void m9768EnableCollisionExcept(s32 count)
+{
+	m9768Interface_t *pIface = (m9768Interface_t *)MobyGetInterface(0x2628, 0, 0x20);
+	if (!pIface || !pIface->getCount) return;
+	s32 i;
+	for (i = 0; i < 0x40; i++) {
+		MobyInstance *m = ((MobyInstance **)D_00379F60)[i];
+		if (!m) continue;
+		if ((*(u64 *)&m->updateDist & 0x104100000000) == 0x4100000000 && !m->collData) continue;
+		if (m->oClass != 0x2628) continue;
+		if (count == -1 || pIface->getCount(m) != count) pIface->enableChildCollision(m);
+	}
+}
+GAME_SECTION(func_0044C830) void m9768DisableCollisionExcept(s32 count)
+{
+	m9768Interface_t *pIface = (m9768Interface_t *)MobyGetInterface(0x2628, 0, 0x20);
+	if (!pIface || !pIface->getCount) return;
+	s32 i;
+	for (i = 0; i < 0x40; i++) {
+		MobyInstance *m = ((MobyInstance **)D_00379F60)[i];
+		if (!m) continue;
+		if ((*(u64 *)&m->updateDist & 0x104100000000) == 0x4100000000 && !m->collData) continue;
+		if (m->oClass != 0x2628) continue;
+		if (count == -1 || pIface->getCount(m) != count) pIface->disableChildCollision(m);
+	}
+}
 
 GAME_SECTION(func_0044C940) void *m9819GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
 {
@@ -801,7 +1050,50 @@ GAME_SECTION(func_0044D908) void *m10110GetInterface(MobyInstance *pMoby, s32 id
 
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044D928);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044DC18);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044DDA0);
+/* Not byte-exact yet: 2 instruction words differ from retail (register choice for the g_LocalHero high half and j at the sheep check). */
+GAME_SECTION(func_0044DDA0) void mpKillTouching(MobyInstance *pMoby)
+{
+	register s32 count __asm__("$20") = CollMobysSphere_Fix(pMoby->pos, ((float *)pMoby->pVar)[0xc / 4], 1, pMoby, 0);
+	__asm__("" : "+r"(count));
+	if (!count) return;
+	s32 i;
+	for (i = 0; i < count; i++) {
+		if (GB_IsMobyAHero(CollMobyList[i])) {
+			Guber *pObj = GetObject(CollMobyList[i]);
+			Hero *hero = 0;
+			if (pObj && ((pObj->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 0) hero = (Hero *)pObj;
+			if (hero && hero->isLocal) {
+				hero->timers.armorLevelTimer = 0;
+				DecHitPoints(hero, hero->maxHP);
+			}
+			continue;
+		}
+		if (CollMobyList[i]->oClass == 0xe7d) {
+			register s32 found __asm__("$9") = 0;
+			LocalHero *hero = g_LocalHero;
+			s32 j = 0;
+			goto test;
+		next:
+			j++;
+			hero = &g_LocalHero[j];
+		test:
+			if (j < *gNumLocalHeroes) {
+				if (hero->pSheepMoby != CollMobyList[i]) goto next;
+				hero->timers.armorLevelTimer = 0;
+				DecHitPoints(hero, hero->maxHP);
+				found = 1;
+				__asm__("" : "+r"(found));
+			}
+			if (found) continue;
+		}
+		VehicleBase *v = GB_GetVehicleFromMoby(CollMobyList[i]);
+		if (!v || v->pMoby->subState) continue;
+		if ((v->pDriver && v->pDriver->isLocal) || (v->pPassenger && v->pPassenger->isLocal) || (!v->pDriver && !v->pPassenger && g_nwInfo.SessionMaster)) {
+			v->hitPoints = 0;
+			GB_VehicleSendMessage(v, 0xffffffff, 7, -1);
+		}
+	}
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044DFC8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9532", func_0044E300);
 

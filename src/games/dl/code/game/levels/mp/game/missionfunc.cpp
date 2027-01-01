@@ -38,7 +38,26 @@ SAME_AS_BOOT(MF_ClearMidMissionData, MF_ClearMidMissionData);
 SAME_AS_BOOT(func_004F7060, GB_GetVehicleFromUID);
 SHARED(func_004F70A0, func_004F70A0);
 SHARED(func_004F7100, func_004F7100);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/missionfunc", func_004F7130);
+// D22 hand-written assembly: a return-0 stub that pops 0x50 bytes of stack it never pushed. Nothing
+// references it; it stays a function because it ends in a return (D21).
+GAME_SECTION(func_004F7130) int missionPopFrameStub(void)
+{
+	__asm__ volatile(
+		".set noreorder\n.set noat\n"
+		"\taddiu $29, $29, 0x20\n"
+		"\tnop\n"
+		"\taddiu $29, $29, 0x20\n"
+		"\tnop\n"
+		"\taddiu $29, $29, 0x10\n"
+		"\tnop\n"
+		"\tnop\n"
+		"\tnop\n"
+		"\tjr $31\n"
+		"\tdaddu $2, $0, $0\n"
+		".set at\n.set reorder\n" GAME_ASM_TAIL(func_004F7130) : : : "memory");
+	return 0;
+}
+
 SAME_AS_BOOT(func_004F7158, GetCurrentFrameRate);
 SAME_AS_BOOT(func_004F7160, GetCurrentFrameRate);
 SAME_AS_BOOT(func_004F7168, GetCurrentFrameRate);

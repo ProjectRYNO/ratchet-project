@@ -34,7 +34,29 @@ SAME_AS_BOOT(func_003B24A8, M3303_CapBolt);
 SAME_AS_BOOT(func_003B24D0, M3303_DrawBolt);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2AD8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2B38);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2E28);
+/* The three rows of an identity matrix, rotated out of vf0 = (0, 0, 0, 1). */
+static inline void m3137Identity(mtx3 *m)
+{
+	s128 z, y, x;
+	VU0_OP("vmr32.xyzw %0, $vf0" : "=j"(z));
+	VU0_OP("vmr32.xyzw %0, %1" : "=j"(y) : "j"(z));
+	VU0_OP("vmr32.xyzw %0, %1" : "=j"(x) : "j"(y));
+	m->m_v1.v = y;
+	m->m_v2.v = z;
+	m->m_v0.v = x;
+}
+
+GAME_SECTION(func_003B2E28) void m3137UpdateB(MobyInstance *pMoby)
+{
+	/* Retail reserves a 16-byte local that nothing reads or writes. */
+	vec4 unused;
+	__asm__("" : : "X"(&unused));
+	if (!pMoby->state) {
+		m3137Identity(&pMoby->rMtx);
+		pMoby->state = 1;
+	}
+	RegisterDrawFunction(pRegistered_PostDraws, m3137DrawB, pMoby);
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B2E88);
 SHARED(func_003B3178, func_003B3178);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003B3540);
@@ -164,7 +186,10 @@ GAME_SECTION(func_003BD870) void *m4290GetInterface(MobyInstance *pMoby, s32 id,
 }
 
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD898);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD8D0);
+GAME_SECTION(func_003BD8D0) void *m4290GetData(MobyInstance *pMoby)
+{
+	return ((void **)pMoby->pVar)[0x268 / 4];
+}
 
 GAME_SECTION(func_003BD8E0) void m4290Reset(MobyInstance *pMoby)
 {
@@ -186,8 +211,44 @@ GAME_SECTION(func_003BD8E0) void m4290Reset(MobyInstance *pMoby)
 	MB_setState(pMoby, 1, -1);
 }
 
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BD950);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDAE0);
+GAME_SECTION(func_003BD950) void m4290ShakeCamera(MobyInstance *pMoby)
+{
+	char *q = (char *)((void **)pMoby->pVar)[0x268 / 4];
+	Hero *hero = *(Hero **)(q + 0x2b8);
+	if (!hero || !hero->isLocal) return;
+	actuator_dbgplaywave(0x12, hero->pPad);
+	GameCamera[m4290HeroIndex(hero)].shake.strength = 0.3f;
+	GameCamera[m4290HeroIndex(hero)].shake.time = 0x18;
+	GameCamera[m4290HeroIndex(hero)].shake.div = 0;
+	GameCamera[m4290HeroIndex(hero)].shakeFwd.strength = 0.1f;
+	GameCamera[m4290HeroIndex(hero)].shakeFwd.time = 0x18;
+	GameCamera[m4290HeroIndex(hero)].shake.div = 0;
+	GameCamera[m4290HeroIndex(hero)].shakeTilt.strength = 0.01f;
+	GameCamera[m4290HeroIndex(hero)].shakeTilt.time = 0x18;
+	GameCamera[m4290HeroIndex(hero)].shake.div = 0;
+}
+GAME_SECTION(func_003BDAE0) void m4290TurnToTarget(MobyInstance *pMoby)
+{
+	char *p = (char *)pMoby->pVar;
+	char *q = *(char **)(p + 0x268);
+	if (!(*(u32 *)(q + 0x2d8) & 2)) {
+		Hero *hero = *(Hero **)(q + 0x2b8);
+		if (hero && !hero->isLocal && (hero->pNetPlayer->flags & 4)) {
+			float diff = FastDiffRots(pMoby->rot.z, *(float *)(q + 0x228));
+			float speed = 10.0f;
+			if (diff > 0.7853982f) speed = 120.0f;
+			DeltAng(pMoby->rot.z, ((RemoteHero *)hero)->receivedSyncRot.z, speed * 0.017453292f * 0.016666668f, 0);
+		} else {
+			float diff = FastDiffRots(pMoby->rot.z, *(float *)(q + 0x228));
+			float speed = 10.0f;
+			if (diff > 0.7853982f) speed = 120.0f;
+			DeltAng(pMoby->rot.z, *(float *)(q + 0x228), speed * 0.017453292f * 0.016666668f, 0);
+		}
+		if (!(*(u32 *)(q + 0x2d8) & 2)) return;
+	}
+	AccelDeltAng(pMoby->rot.x, *(float *)(q + 0x220), *(float *)(p + 0x244), 0.008f, 0.1f, 4.166667f, 0);
+	AccelDeltAng(pMoby->rot.z, *(float *)(q + 0x228), *(float *)(p + 0x240), 0.008f, 0.1f, 4.166667f, 0);
+}
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BDCB8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BE7B8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEAD8);
@@ -208,7 +269,32 @@ GAME_SECTION(func_003BEE28) void m4290FireShot(MobyInstance *pMoby, s32 a, s32 b
 
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BEEF0);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF128);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby3137", func_003BF358);
+GAME_SECTION(func_003BF358) void m4290UpdateAim(MobyInstance *pMoby)
+{
+	vec4 rot;
+	char *p = (char *)pMoby->pVar;
+	rot = *(vec4 *)&pMoby->rot;
+	*(float *)(p + 0x240) = ((float *)&rot)[2] - *(float *)(p + 0x2b0);
+	pMoby->rot.z = *(float *)(p + 0x2b0);
+	float f = *(float *)(p + 0x2d0);
+	*(float *)(p + 0x250) = f;
+	*(float *)(p + 0x1a8) = f;
+	*(float *)(p + 0x228) = f;
+	if (pMoby->state != 2) m4290UpdateTurn(pMoby);
+	if (__builtin_fabsf(*(float *)(p + 0x240)) > 0.0f || __builtin_fabsf(*(float *)(p + 0x244)) > 0.0f) {
+		if (*(s32 *)(p + 0x264) == -1 || !IsMobyPlayingSound(pMoby, *(s16 *)(p + 0x264))) {
+			*(s32 *)(p + 0x264) = -1;
+			SOUND_PLAY_LOOP(*(s32 *)(p + 0x264), pMoby, 4);
+		}
+	} else {
+		SoundData *ch = sound_GetChannelFromHandle(*(s16 *)(p + 0x264));
+		if (ch && pMoby == ch->pMoby && ch->status) {
+			sound_Kill(*(s32 *)(p + 0x264));
+			*(s32 *)(p + 0x264) = -1;
+		}
+	}
+	func_00509D90(p + 0x50, ZeroVec, &rot, (vec4 *)&pMoby->rot);
+}
 
 GAME_SECTION(func_003BF4A0) float mpMobyFootZ(MobyInstance *pMoby)
 {

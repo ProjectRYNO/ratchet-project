@@ -17,4 +17,9 @@ SHARED(func_005B6D60, func_005B6D60);
 SAME_AS_BOOT(func_005B6E48, func_00438C80);
 SHARED(func_005B6E50, func_005B6E50);
 SHARED(func_005B70F0, func_005B70F0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/tuning", func_005B74F8);
+JUNK_ASM(func_005B74F8,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x90\n");

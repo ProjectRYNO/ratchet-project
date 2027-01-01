@@ -9,6 +9,12 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "types.h"
+
+struct MobyInstance;
+
+u64 D_2211C0 __asm__("D_2211C0") GAME_GP_DATA = 0;
+
 SAME_AS_BOOT(M4265_AddGadgetXP, M4265_AddGadgetXP);
 SHARED(M4265_GetTeam__FP4Hero, M4265_GetTeam__FP4Hero);
 SAME_AS_BOOT(M4265_GetHoloshieldDuration__Fi, FUN_004332b0);
@@ -46,6 +52,14 @@ SHARED(func_00403C08, func_00403C08);
 SHARED(UpdateMoby_6244__FP12MobyInstance, UpdateMoby_6244__FP12MobyInstance);
 SHARED(func_00405498, func_00405498);
 SAME_AS_BOOT(func_00405748, M6244_UpdateShotTargeting);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby4265", func_00405920);
+GAME_SECTION(func_00405920) void *m4265GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
+{
+	if (id == 0) {
+		*pSize = 8;
+		return &D_2211C0;
+	}
+	return 0;
+}
+
 SAME_AS_BOOT(func_00405940, InitForCheats);
 SAME_AS_BOOT(func_00405948, InitForCheats);

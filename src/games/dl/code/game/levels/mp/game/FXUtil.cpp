@@ -45,7 +45,10 @@ SHARED(func_004D44F0, func_004D44F0);
 SHARED(func_004D48B8, func_004D48B8);
 SHARED(func_004D4A18, func_004D4A18);
 SHARED(func_004D4A28, func_004D4A28);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/FXUtil", func_004D4A68);
+JUNK_ASM(func_004D4A68,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x70\n");
 SHARED(func_004D4A78, func_004D4A78);
 SHARED(func_004D4E20, func_004D4E20);
 SAME_AS_BOOT(func_004D4F90, func_00465AA0);
@@ -53,7 +56,12 @@ INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/FXUtil", func_004D4FA0);
 SHARED(func_004D5370, func_004D5370);
 SAME_AS_BOOT(func_004D5418, func_0044A408);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/FXUtil", func_004D5420);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/FXUtil", func_004D55D0);
+JUNK_ASM(func_004D55D0,
+	"\taddiu $29, $29, 0xe0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0xd0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0xe0\n");
 SHARED(func_004D55E8, func_004D55E8);
 SHARED(func_004D5AC0, func_004D5AC0);
 SAME_AS_BOOT(func_004D62D0, func_00527048);

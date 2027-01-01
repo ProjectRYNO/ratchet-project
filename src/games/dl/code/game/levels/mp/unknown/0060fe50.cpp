@@ -9,6 +9,10 @@
 #include "game_section.h"
 #include "level_source.h"
 
+struct FpsCamVars;
+
+FpsCamVars *fpsCamVarsCtor(FpsCamVars *pThis) __asm__("__10FpsCamVars");
+
 SAME_AS_BOOT(func_0060FE50, func_00515710);
 SAME_AS_BOOT(func_0060FE58, InitForCheats);
 SHARED(SendGetHitMessage__9LocalHeroR4vec4bScT2, SendGetHitMessage__9LocalHeroR4vec4bScT2);
@@ -21,5 +25,10 @@ SAME_AS_BOOT(CreateBotHero__9LocalHeroi, InitForCheats);
 SAME_AS_BOOT(func_00611010, func_0044A408);
 SHARED(__4Hero, __4Hero);
 SHARED(getSlot__9LocalHero, getSlot__9LocalHero);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0060fe50", __10FpsCamVars);
+/* FpsCamVars::FpsCamVars(): the constructor has nothing to initialize. */
+GAME_SECTION(__10FpsCamVars) FpsCamVars *fpsCamVarsCtor(FpsCamVars *pThis)
+{
+	return pThis;
+}
+
 SHARED(Initialize__10GuberEvent, Initialize__10GuberEvent);

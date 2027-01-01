@@ -31,10 +31,52 @@ SAME_AS_BOOT(GetCurrentThreadPriority, GetCurrentThreadPriority);
 SAME_AS_BOOT(func_004E2868, func_0045CEB8);
 SAME_AS_BOOT(GetMobySkinBase, GetMobySkinBase);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/globals", func_004E2938);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/globals", func_004E2B50);
+JUNK_ASM(func_004E2B50,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n");
 SHARED(func_004E2B60, func_004E2B60);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/globals", func_004E2C70);
+JUNK_ASM(func_004E2C70,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x90\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x90\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $2, $0, 0x1\n");
 SHARED(func_004E2CA0, func_004E2CA0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/globals", func_004E2D00);
+JUNK_ASM(func_004E2D00,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\tdaddu $2, $0, $0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n");
 SHARED(func_004E2D38, func_004E2D38);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/globals", func_004E2E18);
+JUNK_ASM(func_004E2E18,
+	"\tlw $2, 0x0($3)\n"
+	"\tnop\n"
+	"\taddiu $2, $0, 0x1\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tnop\n"
+	"\tdaddu $2, $0, $0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n");

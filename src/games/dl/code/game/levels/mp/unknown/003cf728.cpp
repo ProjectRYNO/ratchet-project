@@ -9,11 +9,33 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "types.h"
+
+struct MobyInstance;
+
+void *FindEvent(MobyInstance *pMoby, s32 type, bool remove) __asm__("FindEvent__9GuberMobyP12MobyInstanceib");
+
 SHARED(func_003CF728, func_003CF728);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003cf728", func_003CF798);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003cf728", func_003CF7C0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003cf728", func_003CF7E8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/003cf728", func_003CF810);
+GAME_SECTION(func_003CF798) int hasEvent0(MobyInstance *pMoby)
+{
+	return FindEvent(pMoby, 0, false) != 0;
+}
+
+GAME_SECTION(func_003CF7C0) int hasEvent1(MobyInstance *pMoby)
+{
+	return FindEvent(pMoby, 1, false) != 0;
+}
+
+GAME_SECTION(func_003CF7E8) int hasEvent2(MobyInstance *pMoby)
+{
+	return FindEvent(pMoby, 2, false) != 0;
+}
+
+GAME_SECTION(func_003CF810) int hasEvent3(MobyInstance *pMoby)
+{
+	return FindEvent(pMoby, 3, false) != 0;
+}
+
 SHARED(func_003CF838, func_003CF838);
 SHARED(func_003CF860, func_003CF860);
 SHARED(func_003CF888, func_003CF888);

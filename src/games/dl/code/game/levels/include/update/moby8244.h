@@ -98,7 +98,8 @@ typedef struct update8363 { // 0x210
 	/* 0x098 */ s32 i98;
 	/* 0x09c */ u8 pad09c[0x14];
 	/* 0x0b0 */ vec4 dir;
-	/* 0x0c0 */ u8 pad0c0[0x50];
+	/* 0x0c0 */ u8 pad0c0[0x10];
+	/* 0x0d0 */ vec4 drift[4];
 	/* 0x110 */ Manipulator manips[4];
 } update8363_t;
 
@@ -111,12 +112,27 @@ typedef struct update8363Parent { // 0x68
 	/* 0x64 */ s32 i64;
 } update8363Parent_t;
 
-/* pVar of moby class 8376. */
-typedef struct update8376 { // 0x10
+/* pVar of moby class 8376 (fields read by this piece; full size not known). */
+typedef struct update8376 {
 	/* 0x00 */ u8 pad00[0xc];
 	/* 0x0c */ s16 life;
 	/* 0x0e */ u8 toggle;
 	/* 0x0f */ u8 toggleTimer;
+	/* 0x10 */ u8 pad10[0xd];
+	/* 0x1d */ u8 active;
+	/* 0x1e */ u8 pad1e;
+	/* 0x1f */ u8 hasDir;
+	/* 0x20 */ s32 i20;
+	/* 0x24 */ float f24;
+	/* 0x28 */ float f28;
+	/* 0x2c */ float rot;
+	/* 0x30 */ s32 rgba0;
+	/* 0x34 */ s32 rgba1;
+	/* 0x38 */ float f38;
+	/* 0x3c */ float f3c;
+	/* 0x40 */ u8 pad40[0x20];
+	/* 0x60 */ vec4 color;
+	/* 0x70 */ vec4 dir;
 } update8376_t;
 
 /* pVar of moby class 8418. */
@@ -134,10 +150,18 @@ typedef struct update8418 { // 0x18
 typedef struct update8419 {
 	/* 0x00 */ u8 pad00[0x40];
 	/* 0x40 */ u8 hit;
-	/* 0x41 */ u8 pad41[0x17];
+	/* 0x41 */ u8 pad41[0x7];
+	/* 0x48 */ float grow;
+	/* 0x4c */ u8 pad4c[0x4];
+	/* 0x50 */ float growDecay;
+	/* 0x54 */ float targetScale;
 	/* 0x58 */ float f58;
 	/* 0x5c */ float f5c;
-	/* 0x60 */ u8 pad60[0x20];
+	/* 0x60 */ float f60;
+	/* 0x64 */ u8 pad64[0x4];
+	/* 0x68 */ s32 i68;
+	/* 0x6c */ s32 i6c;
+	/* 0x70 */ vec4 vel;
 	/* 0x80 */ vec4 dir;
 } update8419_t;
 
@@ -147,12 +171,21 @@ typedef struct update8424 { // 0x90
 	/* 0x8c */ s32 flags;
 } update8424_t;
 
+/* pVar as func_004305A0 moves it (fields read by this piece; update8424_t.flags overlaps accel.w). */
+typedef struct update8425 {
+	/* 0x00 */ u8 pad00[0x70];
+	/* 0x70 */ vec4 vel;
+	/* 0x80 */ vec4 accel;
+	/* 0x90 */ vec4 lastPos;
+} update8425_t;
+
 /* pVar of moby class 9278. */
 typedef struct update9278 { // 0x44
 	/* 0x00 */ s32 id;
 	/* 0x04 */ MobyInstance *pChild;
 	/* 0x08 */ s16 ammo;
-	/* 0x0a */ u8 pad0a[0x6];
+	/* 0x0a */ s16 respawn;
+	/* 0x0c */ s32 delay;
 	/* 0x10 */ s32 time;
 	/* 0x14 */ u32 uid;
 	/* 0x18 */ float f18;
@@ -164,13 +197,23 @@ typedef struct update9278 { // 0x44
 } update9278_t;
 
 /* pVar of moby class 9453. */
-typedef struct update9453 { // 0x230
+typedef struct update9453 { // 0x270
 	/* 0x000 */ vec4 points[32];
 	/* 0x200 */ s32 area;
 	/* 0x204 */ u8 pad204[0x13];
 	/* 0x217 */ u8 flags;
-	/* 0x218 */ u8 pad218[0x10];
-	/* 0x228 */ u64 bits;
+	/* 0x218 */ u8 pad218[0x8];
+	/* 0x220 */ float scrollSpeed;
+	/* 0x224 */ float scrollU;
+	/* 0x228 */ union {
+		/* 0x228 */ float scrollV;
+		/* 0x228 */ u64 bits;
+	};
+	/* 0x230 */ u8 pad230[0x14];
+	/* 0x244 */ float wobble;
+	/* 0x248 */ s32 wobblePeriod;
+	/* 0x24c */ u8 pad24c[0x4];
+	/* 0x250 */ vec2 uv[4];
 } update9453_t;
 
 /* pVar of moby class 9454. */
@@ -251,6 +294,10 @@ extern Cuboid *Cuboids __asm__("Cuboids");
 extern MobyInstance *MobyInstances __asm__("MobyInstances");
 extern s32 g_gameType __asm__("g_gameType");
 extern s32 worldUpdateTime __asm__("worldUpdateTime");
+extern Hero *g_Hero[10] __asm__("g_Hero");
+/* Declared small data: retail reloads these in each loop pass. */
+extern s32 worldUpdateTimeSmall __asm__("worldUpdateTime") __attribute__((section(".sdata")));
+extern float NtscPalFrameTimeInSecondsFloat __asm__("NtscPalFrameTimeInSecondsFloat") __attribute__((section(".sdata")));
 extern void *pRegistered_MobyDraws __asm__("pRegistered_MobyDraws");
 extern void *pRegistered_PreDraws __asm__("pRegistered_PreDraws");
 extern void *pRegistered_PostDraws __asm__("pRegistered_PostDraws");

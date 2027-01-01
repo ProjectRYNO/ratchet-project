@@ -9,6 +9,14 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "mathfunc_inline.h"
+#include "game_vu0.h"
+
+#include "mobyutil.h"
+#include "mobyfunc.h"
+
+void sound_KillByMoby(MobyInstance *pMoby, int all) __asm__("sound_KillByMoby");
+
 SAME_AS_BOOT(CreateMoby, CreateMoby);
 SAME_AS_BOOT(InitMobyInstance, InitMobyInstance);
 SAME_AS_BOOT(DeleteMoby, DeleteMoby);
@@ -32,7 +40,40 @@ SAME_AS_BOOT(GetMobyJointLocs, GetMobyJointLocs);
 SAME_AS_BOOT(func_004F8470, func_0044DD98);
 SAME_AS_BOOT(DmaMobyTextures, DmaMobyTextures);
 SAME_AS_BOOT(PatchMobyGifs, PatchMobyGifs);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", UpdateMobyShadowVecs__Fv);
+struct Hero;
+Hero *GB_GetHeroFromPlayerIndex(int playerIdx) __asm__("GB_GetHeroFromPlayerIndex");
+void func_004FDC90(MobyInstance *pMoby, vec4 *pDir) __asm__("func_004FDC90");
+float FastArcTan(float, float) __asm__("FastArcTan");
+float FastSin(float) __asm__("FastSin");
+float FastCos(float) __asm__("FastCos");
+extern vec4f ShadowVec1 __asm__("D_249140");
+
+/* Points the moby shadows away from the local hero's light direction (default: straight down). */
+GAME_SECTION(UpdateMobyShadowVecs__Fv) void UpdateMobyShadowVecs(void)
+{
+	vec4 dir;
+	MobyInstance *pHeroMoby;
+	float rot;
+	int *pHero;
+
+	pHero = (int *)GB_GetHeroFromPlayerIndex(0);
+	if (pHero != 0 && (pHeroMoby = *(MobyInstance **)((u8 *)pHero + 0x2ef0)) != 0) {
+		func_004FDC90(pHeroMoby, &dir);
+	} else {
+		// (0, 0, -0.99f, 0) built in GPRs and joined with pextlw/pcpyld, kept as one asm block for retail's registers.
+		s128 c, xy;
+		int x, y, z, w;
+		MMI_ASM("li %3, 0\n\tli %4, 0\n\tpextlw %5, %3, %4\n\tli %1, 0\n\tli %2, %6\n\tpextlw %0, %1, %2\n\tpcpyld %0, %0, %5"
+			: "=&r"(c), "=&r"(w), "=&r"(z), "=&r"(y), "=&r"(x), "=&r"(xy) : "i"(0xbf7d70a4));
+		s128 d = dir.v;
+		dir.v = vecCopyXyzFree(d, c);
+	}
+	rot = FastArcTan(((vec4f *)&dir)->x, ((vec4f *)&dir)->y);
+	ShadowVec1.x = FastCos(rot) * 0.14f;
+	ShadowVec1.y = FastSin(rot) * 0.14f;
+	ShadowVec1.z = -0.99f;
+}
+
 SAME_AS_BOOT(ProcessMobyShadows, ProcessMobyShadows);
 SAME_AS_BOOT(ProcessMobyTeamTexs, ProcessMobyTeamTexs);
 SAME_AS_BOOT(ProcessMobyAnimData, ProcessMobyAnimData);
@@ -58,7 +99,19 @@ SHARED(MobySpawnPool_Grab__Fi, MobySpawnPool_Grab__Fi);
 SAME_AS_BOOT(CollSphereFail, InitForCheats);
 SAME_AS_BOOT(CountMobyGridUsage, CountMobyGridUsage);
 SAME_AS_BOOT(ValidateMobyGrids, ValidateMobyGrids);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/mobyfunc", setVisibility_Default__FP12MobyInstancei);
+GAME_SECTION(setVisibility_Default__FP12MobyInstancei) void setVisibility_Default(MobyInstance *pMoby, int visible)
+{
+	if (visible) {
+		pMoby->modeBits &= ~0x41;
+		pMoby->modeBits |= pMoby->pClass->mode_bits & 0x1000;
+		pMoby->collData = (int *)pMoby->pClass->collision;
+	} else {
+		pMoby->collData = 0;
+		pMoby->modeBits = (pMoby->modeBits | 0x41) & ~0x1000;
+		sound_KillByMoby(pMoby, 1);
+	}
+}
+
 SAME_AS_BOOT(Moby2dReset, Moby2dReset);
 SAME_AS_BOOT(Moby2dSetWindow, Moby2dSetWindow);
 SAME_AS_BOOT(Moby2dCreate, Moby2dCreate);

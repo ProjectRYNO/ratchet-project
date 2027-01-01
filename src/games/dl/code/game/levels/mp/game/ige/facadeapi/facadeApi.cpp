@@ -9,6 +9,35 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "ige/facadeapi/facadeApi.h"
+#include "ige/core/core.h"
+#include "ige/frames/frames.h"
+
+static inline Engine *Facade_GetEngine(void)
+{
+	Engine *engine = &Engine_m_instance;
+	if (engine->mp_data)
+		return engine;
+	return Engine_InitInstance();
+}
+
+static inline Canvas *Facade_GetCanvas(void)
+{
+	EngineData *data = Facade_GetEngine()->mp_data;
+	Canvas *canvas = 0;
+	if (data)
+		canvas = data->mp_Canvases[data->m_current_canvas];
+	return canvas;
+}
+
+static inline iFrame *Facade_Get_iFrame(HANDLE_ID handle)
+{
+	iObject *object = GetObject(Facade_GetCanvas(), handle);
+	if (object && object->__vtable->IsATypeOf(object, iFrame_id))
+		return (iFrame *)object;
+	return 0;
+}
+
 SAME_AS_BOOT(SetWidgetAnimationFrame, SetWidgetAnimationFrame);
 SAME_AS_BOOT(SetWidgetAnimationFrame___dupe2, SetWidgetAnimationFrame___dupe2);
 SAME_AS_BOOT(Create_FrameContainer_, Create_FrameContainer_);
@@ -39,7 +68,18 @@ SAME_AS_BOOT(SetAlignmentFlags, GetPosition);
 SAME_AS_BOOT(func_005C1608, func_0044A408);
 SAME_AS_BOOT(SetVisibility, SetVisibility);
 SAME_AS_BOOT(SetDropShadow, SetDropShadow);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005C17C0);
+// Reads the visible flag (control flag bit 0) of the frame with this handle.
+GAME_SECTION(func_005C17C0) bool GetVisibility(HANDLE_ID id, u8 &visible)
+{
+	bool result = 0;
+	iFrame *frame = Facade_Get_iFrame(id);
+	if (frame) {
+		result = 1;
+		visible = (frame->mControlFlags & 1) != 0;
+	}
+	return result;
+}
+
 SAME_AS_BOOT(GetBoundingRectangle, GetBoundingRectangle);
 SAME_AS_BOOT(func_005C1998, func_00438C80);
 SAME_AS_BOOT(SetText, SetColor);

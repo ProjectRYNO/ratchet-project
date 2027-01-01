@@ -9,6 +9,19 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "types.h"
+
+void FastMemSet(void *, int, int) __asm__("FastMemSet");
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+
+/* Three tables of 0x80-byte records loaded from the level data: count, then base. */
+extern int D_00222824 __asm__("D_00222824");
+extern u8 *D_00222820 __asm__("D_00222820");
+extern int D_00222838 __asm__("D_00222838");
+extern u8 *D_00222834 __asm__("D_00222834");
+extern int D_00222840 __asm__("D_00222840");
+extern u8 *D_0022283C __asm__("D_0022283C");
+
 SAME_AS_BOOT(IsSceneLevel, GetCurrentFrameRate);
 SHARED(ParseHeightmap__FPi, ParseHeightmap__FPi);
 SAME_AS_BOOT(func_004E6960, func_00461438);
@@ -77,9 +90,63 @@ SHARED(func_004ED8C8, func_004ED8C8);
 SHARED(func_004ED9A0, func_004ED9A0);
 SHARED(func_004EDA68, func_004EDA68);
 SHARED(func_004EDBB8, func_004EDBB8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/loaders", func_004EDC98);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/loaders", func_004EDD60);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/loaders", func_004EDE28);
+GAME_SECTION(func_004EDC98) void loadRecordTableA(u8 *pData, int *pAlloc)
+{
+	int count;
+	int i;
+
+	count = *(int *)pData;
+	D_00222824 = count;
+	D_00222820 = (u8 *)*pAlloc;
+	*pAlloc = (*pAlloc + count * 0x80 + 0x3f) & 0xffffffc0;
+	pData += 0x10;
+	if (D_00222824 != 0) {
+		FastMemSet(D_00222820, 0, D_00222824 * 0x80);
+	}
+	for (i = 0; i < D_00222824; i++) {
+		FastMemCopy(D_00222820 + i * 0x80, pData, 0x80);
+		pData += 0x80;
+	}
+}
+
+GAME_SECTION(func_004EDD60) void loadRecordTableB(u8 *pData, int *pAlloc)
+{
+	int count;
+	int i;
+
+	count = *(int *)pData;
+	D_00222838 = count;
+	D_00222834 = (u8 *)*pAlloc;
+	*pAlloc = (*pAlloc + count * 0x80 + 0x3f) & 0xffffffc0;
+	pData += 0x10;
+	if (D_00222838 != 0) {
+		FastMemSet(D_00222834, 0, D_00222838 * 0x80);
+	}
+	for (i = 0; i < D_00222838; i++) {
+		FastMemCopy(D_00222834 + i * 0x80, pData, 0x80);
+		pData += 0x80;
+	}
+}
+
+GAME_SECTION(func_004EDE28) void loadRecordTableC(u8 *pData, int *pAlloc)
+{
+	int count;
+	int i;
+
+	count = *(int *)pData;
+	D_00222840 = count;
+	D_0022283C = (u8 *)*pAlloc;
+	*pAlloc = (*pAlloc + count * 0x80 + 0x3f) & 0xffffffc0;
+	pData += 0x10;
+	if (D_00222840 != 0) {
+		FastMemSet(D_0022283C, 0, D_00222840 * 0x80);
+	}
+	for (i = 0; i < D_00222840; i++) {
+		FastMemCopy(D_0022283C + i * 0x80, pData, 0x80);
+		pData += 0x80;
+	}
+}
+
 SAME_AS_BOOT(func_004EDEF0, InitForCheats);
 SHARED(func_004EDEF8, func_004EDEF8);
 SHARED(func_004EDF60, func_004EDF60);

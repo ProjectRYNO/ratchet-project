@@ -9,6 +9,11 @@
 #include "game_section.h"
 #include "level_source.h"
 
+/* Shield charger state (prototype weapons.cpp). */
+extern float ShieldChargerHitPoints __asm__("D_0022328C");
+extern int ShieldChargerInvinc __asm__("D_00223290");
+int FastDecTimer(int &) __asm__("FastDecTimer");
+
 SAME_AS_BOOT(WPN_DrawReticule, WPN_DrawReticule);
 SAME_AS_BOOT(func_0059D580, func_00478E20);
 SAME_AS_BOOT(WPN_MP_CalcProjectileVelocity, WPN_MP_CalcProjectileVelocity);
@@ -33,10 +38,24 @@ SHARED(func_0059F3E8, func_0059F3E8);
 SHARED(func_0059F628, func_0059F628);
 SAME_AS_BOOT(WPN_KillAllSoundsForPendingScene, WPN_KillAllSoundsForPendingScene);
 SAME_AS_BOOT(func_0059F738, func_0047F540);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_DecShieldChargerInvincibilityTimer__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_IsShieldChargerActive__Fv);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", func_0059F770);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/weapons", WPN_ZeroShieldCharger__Fv);
+GAME_SECTION(WPN_DecShieldChargerInvincibilityTimer__Fv) void WPN_DecShieldChargerInvincibilityTimer(void)
+{
+	FastDecTimer(ShieldChargerInvinc);
+}
+
+GAME_SECTION(WPN_IsShieldChargerActive__Fv) float WPN_IsShieldChargerActive(void)
+{
+	return ShieldChargerHitPoints;
+}
+
+JUNK_ASM(func_0059F770,
+	"\tsw $0, 0x0($28)\n");
+GAME_SECTION(WPN_ZeroShieldCharger__Fv) void WPN_ZeroShieldCharger(void)
+{
+	ShieldChargerHitPoints = 0;
+	ShieldChargerInvinc = 0;
+}
+
 SAME_AS_BOOT(WPN_SetUpgradeGadgetMode, WPN_SetUpgradeGadgetMode);
 SAME_AS_BOOT(WPN_UpgradeModeInit, WPN_UpgradeModeInit);
 SAME_AS_BOOT(WPN_UpgradeModeUnInit, WPN_UpgradeModeUnInit);

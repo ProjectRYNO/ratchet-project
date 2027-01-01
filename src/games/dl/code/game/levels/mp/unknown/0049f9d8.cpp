@@ -9,6 +9,13 @@
 #include "game_section.h"
 #include "level_source.h"
 
+struct UpdateCam;
+
+void func_004A4000(UpdateCam *pCam) __asm__("func_004A4000");
+void func_004A47A0(UpdateCam *pCam) __asm__("func_004A47A0");
+void func_004A0D90(UpdateCam *pCam) __asm__("func_004A0D90");
+void func_004A12C8(UpdateCam *pCam) __asm__("func_004A12C8");
+
 SHARED(func_0049F9D8, func_0049F9D8);
 SHARED(func_0049FA40, func_0049FA40);
 SAME_AS_BOOT(func_0049FAB0, func_00459750);
@@ -24,7 +31,12 @@ SAME_AS_BOOT(ExitCamera_5__FP9UpdateCam, InitForCheats);
 SHARED(InitCamera_7__FP9UpdateCam, InitCamera_7__FP9UpdateCam);
 SHARED(func_004A0D90, func_004A0D90);
 SHARED(func_004A12C8, func_004A12C8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A1650);
+GAME_SECTION(func_004A1650) void cam49f9d8Update(UpdateCam *pCam)
+{
+	func_004A0D90(pCam);
+	func_004A12C8(pCam);
+}
+
 SHARED(func_004A1680, func_004A1680);
 SHARED(func_004A16C8, func_004A16C8);
 SHARED(func_004A1750, func_004A1750);
@@ -42,7 +54,12 @@ SHARED(func_004A33F0, func_004A33F0);
 SHARED(func_004A3448, func_004A3448);
 SHARED(func_004A34C8, func_004A34C8);
 SHARED(func_004A3550, func_004A3550);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", func_004A35E8);
+JUNK_ASM(func_004A35E8,
+	"\tsb $0, 0xb2($3)\n"
+	"\tnop\n"
+	"\tsb $0, 0xb4($2)\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x40\n");
 SHARED(func_004A3600, func_004A3600);
 SHARED(ActivateCamera_19__FP9UpdateCamT0, ActivateCamera_19__FP9UpdateCamT0);
 SAME_AS_BOOT(ExitCamera_19__FP9UpdateCam, InitForCheats);
@@ -52,7 +69,12 @@ SHARED(UpdateCamera_32__FP9UpdateCam, UpdateCamera_32__FP9UpdateCam);
 SHARED(ExitCamera_32__FP9UpdateCam, ExitCamera_32__FP9UpdateCam);
 SHARED(func_004A3B18, func_004A3B18);
 SHARED(InitCamera_29__FP9UpdateCam, InitCamera_29__FP9UpdateCam);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/0049f9d8", UpdateCamera_29__FP9UpdateCam);
+GAME_SECTION(UpdateCamera_29__FP9UpdateCam) void UpdateCamera_29(UpdateCam *pCam)
+{
+	func_004A4000(pCam);
+	func_004A47A0(pCam);
+}
+
 SHARED(func_004A4000, func_004A4000);
 SHARED(func_004A47A0, func_004A47A0);
 SHARED(ActivateCamera_29__FP9UpdateCamT0, ActivateCamera_29__FP9UpdateCamT0);

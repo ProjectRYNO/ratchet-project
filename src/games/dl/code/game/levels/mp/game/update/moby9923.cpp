@@ -9,8 +9,27 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "mobyutil.h"
+
+extern int D_373A60[][6] __asm__("D_373A60");
+
+#include "types.h"
+
+struct MobyInstance;
+
+u64 D_221118 __asm__("D_221118") GAME_GP_DATA = 0;
+
 SAME_AS_BOOT(M9923_ClearPendingRocket, M9923_ClearPendingRocket);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9923", func_003F2868);
+GAME_SECTION(func_003F2868) void m9923ClearSlot(MobyInstance *pMoby)
+{
+	int *pVars = (int *)pMoby->pVar;
+
+	if (pVars[0xb4 / 4] != -1) {
+		pMoby->prevState = pVars[0xb4 / 4];
+		D_373A60[pVars[0xb8 / 4]][pVars[0xb4 / 4]] = 0;
+	}
+}
+
 SHARED(func_003F28B8, func_003F28B8);
 SHARED(func_003F31F8, func_003F31F8);
 INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9923", func_003F34A0);
@@ -49,9 +68,99 @@ SHARED(func_003FA808, func_003FA808);
 SHARED(func_003FA848, func_003FA848);
 SHARED(func_003FA950, func_003FA950);
 SHARED(func_003FA9A0, func_003FA9A0);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9923", func_003FABE8);
+void MB_setState(MobyInstance *pMoby, s32 state, s32 stateType) __asm__("MB_setState");
+float FastArcTan(float, float) __asm__("FastArcTan");
+
+/* Class 9923 vars (pMoby->pVar); only the fields func_003FABE8 sets are known. */
+typedef struct m9923Vars {
+	/* 0x00 */ s16 state;
+	/* 0x02 */ s16 pad02;
+	/* 0x04 */ float speed;
+	/* 0x08 */ float angle;
+	/* 0x0c */ float angleTarget;
+	/* 0x10 */ s32 word10;
+	/* 0x14 */ s32 word14;
+	/* 0x18 */ float scaleA;
+	/* 0x1c */ float scaleB;
+	/* 0x20 */ s32 target;
+	/* 0x24 */ s32 word24;
+	/* 0x28 */ s32 lastTarget;
+	/* 0x2c */ u8 byte2c;
+	/* 0x2d */ u8 active;
+	/* 0x2e */ s16 half2e;
+	/* 0x30 */ s32 word30;
+	/* 0x34 */ u8 pad34[2];
+	/* 0x36 */ u8 byte36;
+	/* 0x37 */ u8 byte37;
+	/* 0x38 */ u8 pad38[4];
+	/* 0x3c */ u8 byte3c;
+	/* 0x3d */ u8 byte3d;
+} m9923Vars_t;
+
+/* Declared with three elements so the compiler splits its address into %hi/%lo like retail. */
+extern float D_23D4B0[3] __asm__("D_23D4B0");
+/* 16-byte tables, declared at 8 bytes (small data) so their addresses are built whole like retail (D23). */
+extern float D_2222E0[2] __asm__("D_2222E0");
+extern float D_2222F0[2] __asm__("D_2222F0");
+extern float D_222300[2] __asm__("D_222300");
+extern float D_222310[2] __asm__("D_222310");
+/* Per-player copies of the four tables above, set when the player starts this moby. */
+float D_2210B0[4] __asm__("D_2210B0") GAME_GP_DATA = {0};
+float D_2210C0[4] __asm__("D_2210C0") GAME_GP_DATA = {0};
+float D_2210D0[4] __asm__("D_2210D0") GAME_GP_DATA = {0};
+float D_2210E0[4] __asm__("D_2210E0") GAME_GP_DATA = {0};
+
+/* The hero's player index (Hero vtable slot 19; the vtable pointer is at 0x14). */
+static inline s32 m9923HeroIndex(u8 *pHero)
+{
+	return (*(s32 (**)(u8 *))(*(u8 **)(pHero + 0x14) + 0x4c))(pHero);
+}
+
+GAME_SECTION(func_003FABE8) void m9923Start(MobyInstance *pMoby, u8 *pHero)
+{
+	m9923Vars_t *pVars = (m9923Vars_t *)pMoby->pVar;
+	float angle;
+
+	MB_setState(pMoby, 2, -1);
+	pVars->state = 0;
+	pVars->speed = 0.36666667f;
+	angle = FastArcTan(1.0f, D_23D4B0[0]) * 2.0f;
+	pVars->active = 1;
+	pVars->angle = angle;
+	pVars->byte36 = 0;
+	pVars->angleTarget = angle + (0.17453292f - angle) * 0.25f;
+	if (pHero[0x266d]) {
+		s32 i = m9923HeroIndex(pHero);
+		D_2210B0[i] = D_2222F0[i];
+		D_2210C0[i] = D_222300[i];
+		D_2210D0[i] = D_222310[i];
+		D_2210E0[i] = D_2222E0[i];
+	}
+	pVars->scaleA = 1.0f;
+	pVars->scaleB = 1.0f;
+	pVars->byte37 = 0;
+	pVars->target = -1;
+	pVars->word24 = 0;
+	pVars->lastTarget = -1;
+	pVars->byte2c = 0;
+	pVars->half2e = 0;
+	pVars->word30 = 0;
+	pVars->word10 = 0;
+	pVars->word14 = 0;
+	pVars->byte3c = 0;
+	pVars->byte3d = 0;
+}
+
 SHARED(UpdateMoby_4246__FP12MobyInstance, UpdateMoby_4246__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby9923", func_003FB7B0);
+GAME_SECTION(func_003FB7B0) void *m9923GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
+{
+	if (id == 0) {
+		*pSize = 8;
+		return &D_221118;
+	}
+	return 0;
+}
+
 SAME_AS_BOOT(func_003FB7D0, InitForCheats);
 SAME_AS_BOOT(func_003FB7D8, InitForCheats);
 SHARED(func_003FB7E0, func_003FB7E0);

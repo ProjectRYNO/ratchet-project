@@ -10,4 +10,17 @@
 #include "level_source.h"
 
 SHARED(func_004E2E90, func_004E2E90);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/unknown/004e2e90", func_004E2F48);
+JUNK_ASM(func_004E2F48,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x120\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n");

@@ -9,10 +9,24 @@
 #include "game_section.h"
 #include "level_source.h"
 
+#include "types.h"
+
+struct MobyInstance;
+
+s32 D_221580 __asm__("D_221580") GAME_GP_DATA = 0;
+
 SAME_AS_BOOT(SpawnMoby_8076, SpawnMoby_8076);
 SHARED(func_0041D8D8, func_0041D8D8);
 SHARED(UpdateMoby_8076__FP12MobyInstance, UpdateMoby_8076__FP12MobyInstance);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/update/moby8076", func_0041DE18);
+GAME_SECTION(func_0041DE18) void *m8076GetInterface(MobyInstance *pMoby, s32 id, s32 *pSize)
+{
+	if (id == 0) {
+		*pSize = 4;
+		return &D_221580;
+	}
+	return 0;
+}
+
 SHARED(func_0041DE38, func_0041DE38);
 SHARED(func_0041DFC8, func_0041DFC8);
 SHARED(func_0041E1F0, func_0041E1F0);

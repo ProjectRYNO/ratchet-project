@@ -8,6 +8,17 @@
 #include "common.h"
 #include "game_section.h"
 #include "level_source.h"
+#include "types.h"
+
+struct Part;
+Part *CreatePart(int type) __asm__("CreatePart");
+Part *createPartAlt(int type) __asm__("func_00528370");
+void partInitParams(Part *pPart, int a0, int a1, int a2, float x, int a3, int a4, float y, int a5,
+	float z, int a6, int a7, int flag, int a9) __asm__("func_005377A8");
+Part *partSpawn59(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, float x, float y,
+	float z, u8 flag, int a9) __asm__("func_00537938") GAME_SAVE_GPR128;
+Part *partSpawn59Alt(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, float x, float y,
+	float z, u8 flag, int a9) __asm__("func_00537A30") GAME_SAVE_GPR128;
 
 SAME_AS_BOOT(SpawnPart_002_Main, SpawnPart_002_Main);
 SAME_AS_BOOT(SpawnPart_002, SpawnPart_002);
@@ -131,8 +142,30 @@ SHARED(func_00537490, func_00537490);
 SHARED(func_00537608, func_00537608);
 SAME_AS_BOOT(func_00537798, func_00480EB8);
 SHARED(func_005377A8, func_005377A8);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/partupd", func_00537938);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/partupd", func_00537A30);
+GAME_SAVE_GPR128_PRIMER(partupd_SaveGpr128Primer);
+
+// Creates a type 0x59 part and initialises it from the arguments. The empty asm use of z gives it
+// one more reference, so the allocator ranks it first as retail does (z in $f20, x $f21, y $f22).
+GAME_SECTION(func_00537938) Part *partSpawn59(int a0, int a1, int a2, int a3, int a4, int a5, int a6,
+	int a7, float x, float y, float z, u8 flag, int a9)
+{
+	Part *pPart = CreatePart(0x59);
+	__asm__("" : : "f"(z));
+	if (pPart)
+		partInitParams(pPart, a0, a1, a2, x, a3, a4, y, a5, z, a6, a7, flag, a9);
+	return pPart;
+}
+
+// Same as partSpawn59, but creates the part through func_00528370.
+GAME_SECTION(func_00537A30) Part *partSpawn59Alt(int a0, int a1, int a2, int a3, int a4, int a5, int a6,
+	int a7, float x, float y, float z, u8 flag, int a9)
+{
+	Part *pPart = createPartAlt(0x59);
+	__asm__("" : : "f"(z));
+	if (pPart)
+		partInitParams(pPart, a0, a1, a2, x, a3, a4, y, a5, z, a6, a7, flag, a9);
+	return pPart;
+}
 SAME_AS_BOOT(UpdatePart_089, UpdatePart_089);
 SHARED(SpawnPart_090__FR4vec4T0if, SpawnPart_090__FR4vec4T0if);
 SHARED(UpdatePart_090__FP12PartInstance, UpdatePart_090__FP12PartInstance);
@@ -189,6 +222,11 @@ SAME_AS_BOOT(SpawnPart_127, SpawnPart_127);
 SAME_AS_BOOT(UpdatePart_127, UpdatePart_127);
 SAME_AS_BOOT(func_0053DCD0, SpawnPart_128);
 SHARED(func_0053DE68, func_0053DE68);
-INCLUDE_ASM("build/levels/mp/asm/nonmatchings/game/partupd", func_0053E210);
+JUNK_ASM(func_0053E210,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0xa0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n");
 SHARED(func_0053E228, func_0053E228);
 SHARED(func_0053E308, func_0053E308);
