@@ -640,4 +640,186 @@ extern "C" GAME_SECTION(M3303_CapBolt) void M3303_CapBolt(vec4 *linedata, int li
 	end[-1].v = vecAdd3(last, delta);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_DrawBolt);
+#include "quad.h"
+#include "camera.h"
+
+extern int FXReg __asm__("FXReg");
+u64 GetEffectTex(int, int) __asm__("GetEffectTex");
+void QuadResetQuad(QuadDef *) __asm__("QuadResetQuad");
+void DrawQuad___dupe4(void *, QuadDef *, mtx4 *, int) __asm__("DrawQuad___dupe4");
+
+#define BOLT_PAIR(low, high) __extension__({ \
+	int h_, l_; s128 p_; \
+	MMI_OP("li %0,%3\n\tli %1,%4\n\tpextlw %2,%0,%1" : "=r"(h_), "=r"(l_), "=r"(p_) : "i"(high), "i"(low)); \
+	p_; })
+
+static inline void boltNormalize(s128 *unit)
+{
+	s128 saved[2], prod;
+	int q;
+	VU0_OP("vmul.xyzw %0,%1,%2" : "=j"(prod) : "j"(*unit), "j"(*unit));
+	s128 sum = sparkleSum(prod, vecOneFree());
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 boltUnit(s128 v)
+{
+	s128 r = v;
+	boltNormalize(&r);
+	return r;
+}
+
+#define BOLT_CROSS(a, b, acc) __extension__({ \
+	s128 v_ = (b); \
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(a), "j"(b)); \
+	VU0_OP("vopmsub.xyz %0,%2,%3" : "+j"(v_) : "l"(acc), "j"(b), "j"(a)); \
+	v_; })
+#define boltFrame(m, along, side, at, a) __extension__({ \
+	m[0] = along; \
+	m[1] = BOLT_CROSS(side, along, (a)); \
+	m[2] = side; \
+	m[3] = at; \
+})
+
+#define boltTurn(v, m, a) __extension__({ \
+	s128 r; \
+	VU0_OP("vmulax.xyzw ACC,%1,%2x" : "=l"((a)) : "j"(m[0]), "j"(v)); \
+	VU0_OP("vmadday.xyzw ACC,%2,%3y" : "=l"((a)) : "0"((a)), "j"(m[1]), "j"(v)); \
+	VU0_OP("vmaddaz.xyzw ACC,%2,%3z" : "=l"((a)) : "0"((a)), "j"(m[2]), "j"(v)); \
+	VU0_OP("vmaddw.xyzw %0,%2,%3w" : "=j"(r) : "l"((a)), "j"(m[3]), "j"(v)); \
+	r; \
+})
+
+#define boltPlace(corner, m, a) __extension__({ \
+	s128 saved[1]; \
+	saved[0] = boltTurn(*corner, m, (a)); \
+	*corner = saved[0]; \
+})
+
+static inline void boltCorners(s128 *pair, const s128 *edge)
+{
+	s128 v = *edge, w = v;
+	pair[0] = v;
+	VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(w) : "j"(WORDS_CONST_X(0xbf800000)));
+	pair[1] = w;
+}
+
+/* Draw each segment as a camera-facing core and a wider, scrolling glow. */
+extern "C" GAME_SECTION(M3303_DrawBolt) void M3303_DrawBolt(moby *pMoby, int alpha, vec4 *linedata, int linelength)
+{
+	QuadDef core, glow;
+	s128 m[4], low, high, zero, toEye;
+	int red = 0x80ff0000;
+	int i, n, acc;
+
+	/* The two quads each default-construct four corners. */
+	for (n = 3; n != -1; --n) {}
+	for (n = 3; n != -1; --n) {}
+	core.tex0 = GetEffectTex(0x2b, 1);
+	core.tex1 = 0xff9000000260L;
+	core.clamp = 0;
+	core.alpha = ((u64)alpha << 32) | 0x68;
+	core.rgba[1] = 0x7fffffff;
+	core.rgba[0] = 0x7fffffff;
+	glow.tex0 = GetEffectTex(0x2b, 1);
+	glow.clamp = 0;
+	glow.tex1 = 0xff9000000260L;
+	glow.alpha = ((u64)(alpha / 3) << 32) | 0x68;
+	zero = BOLT_PAIR(0, 0);
+	low = WORDS_JOIN_XY_ZW(zero, BOLT_PAIR(0x3d23d70a, 0x3f800000));
+	high = WORDS_JOIN_XY_ZW(zero, BOLT_PAIR(0x3e23d70a, 0x3f800000));
+	core.rgba[1] = red;
+	glow.rgba[0] = red;
+	M3303_CapBolt(linedata, linelength);
+	QuadResetQuad(&core);
+	QuadResetQuad(&glow);
+	core.st[0][0] = 0.0f;
+	core.st[0][1] = 0.0f;
+	core.st[1][0] = 0.0f;
+	core.st[1][1] = 1.0f;
+	core.st[2][0] = 1.0f;
+	core.st[2][1] = 0.0f;
+	core.st[3][0] = 1.0f;
+	core.st[3][1] = 1.0f;
+	glow.st[0][0] = 0.0f;
+	glow.st[0][1] = 0.0f;
+	glow.st[1][0] = 0.0f;
+	glow.st[1][1] = 1.0f;
+	glow.st[2][0] = 0.33f;
+	glow.st[2][1] = 0.0f;
+	glow.st[3][0] = 0.33f;
+	glow.st[3][1] = 1.0f;
+
+	{
+		s128 eye = Camera.pos.v, from = linedata[0].v, to = linedata[1].v, at = from;
+		s128 along = boltUnit(vecSub3Free(to, at));
+		from = vecSub3Free(eye, from);
+		toEye = from;
+		int crossAcc;
+		s128 side = boltUnit(BOLT_CROSS(along, toEye, crossAcc));
+		boltFrame(m, along, side, at, acc);
+	}
+	boltCorners(&core.xyzw[0].v, &low);
+	boltPlace(&core.xyzw[0].v, m, acc);
+	boltPlace(&core.xyzw[1].v, m, acc);
+	boltCorners(&glow.xyzw[0].v, &high);
+	boltPlace(&glow.xyzw[0].v, m, acc);
+	boltPlace(&glow.xyzw[1].v, m, acc);
+
+	for (i = 1; i < linelength - 1; ++i) {
+		float step, u, end;
+		boltCorners(&core.xyzw[2].v, &low);
+		boltCorners(&glow.xyzw[2].v, &high);
+
+		{
+			s128 eye = Camera.pos.v, from = linedata[i].v, to = linedata[i + 1].v, at = from;
+			s128 along = boltUnit(vecSub3Free(to, at));
+			from = vecSub3Free(eye, from);
+			toEye = from;
+			int crossAcc;
+			s128 side = boltUnit(BOLT_CROSS(along, toEye, crossAcc));
+			boltFrame(m, along, side, at, acc);
+		}
+		boltPlace(&core.xyzw[2].v, m, acc);
+		boltPlace(&core.xyzw[3].v, m, acc);
+		boltPlace(&glow.xyzw[2].v, m, acc);
+		step = 0.33f;
+		boltPlace(&glow.xyzw[3].v, m, acc);
+		register int color __asm__("$2") = 0x7f7f7f7f;
+		core.rgba[3] = color;
+		core.rgba[2] = color;
+		glow.rgba[3] = red;
+		glow.rgba[2] = red;
+		DrawQuad___dupe4(&FXReg, &core, 0, 0);
+		DrawQuad___dupe4(&FXReg, &glow, 0, 0);
+		u = i * step;
+		end = u + step;
+		if (u >= 1.0f) {
+			u -= 1.0f;
+			end -= 1.0f;
+		}
+		glow.st[0][0] = u;
+		glow.st[2][0] = end;
+		glow.st[1][0] = u;
+		glow.st[3][0] = end;
+		core.xyzw[0].v = core.xyzw[2].v;
+		core.xyzw[1].v = core.xyzw[3].v;
+		glow.xyzw[0].v = glow.xyzw[2].v;
+		glow.xyzw[1].v = glow.xyzw[3].v;
+	}
+}
+
+#undef boltPlace
+#undef boltTurn
+#undef boltFrame
+#undef BOLT_CROSS
+#undef BOLT_PAIR

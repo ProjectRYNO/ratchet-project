@@ -1620,6 +1620,7 @@ functions:
   M4246_UpdateShotTargeting: 0x00415228
   M4246_SetSoftAim: 0x00415780
   M4246_GetSoftAim: 0x00415788
+  M3303_DrawBolt: 0x004295e0
   M3303_CapBolt: 0x004295b8
   M9738_SetShieldColl: 0x00436bc0
   FUN_004332b0: 0x004332b0
@@ -1661,6 +1662,7 @@ functions:
   Create_WidgetRectangle_: 0x00430e80
   M3709_SheepDeath: 0x0042f638
   M3709_DuckDeath: 0x0042f7a8
+  SpawnMoby_3709: 0x0042e3b0
   M3709_SpawnPoofEffect: 0x0042edd8
   M3709_SpawnFeatherEffect: 0x0042f0c0
   M3709_PigFlames: 0x0042fc88

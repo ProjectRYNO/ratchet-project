@@ -9,9 +9,7 @@
 
 extern Hero *g_Hero[10] __asm__("g_Hero");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", SpawnMoby_3709);
-
-/* Prototype update3709 prefix through the looping sound handle. */
+/* Prototype update3709, size 0x2e0 on EE. */
 typedef struct update3709 {
 	/* 0x000 */ SubVars subVars;
 	/* 0x050 */ TargetVars tVars;
@@ -24,6 +22,10 @@ typedef struct update3709 {
 	/* 0x2b0 */ int death;
 	/* 0x2b4 */ int formerPlayerIdx;
 	/* 0x2b8 */ int iSoundLoopHandle;
+	/* 0x2bc */ int flameOn;
+	/* 0x2c0 */ moby *pTargetMoby;
+	/* 0x2c4 */ int pad[2];
+	/* 0x2d0 */ vec4 target;
 } update3709_t;
 
 extern "C" {
@@ -364,3 +366,241 @@ void M3709_PigFlames(moby *pMoby)
 	}
 }
 }
+
+#include "mobyanim_c.h"
+
+/* MoveAnimData's prototype linear_rate at 0x0c, named speed in move.cpp. */
+struct MoveAnimData {
+	/* 0x00 */ u8 elv;
+	/* 0x01 */ u8 alert;
+	/* 0x02 */ u8 unk02;
+	/* 0x03 */ u8 mot;
+	/* 0x04 */ u8 dir;
+	/* 0x05 */ u8 act;
+	/* 0x06 */ u8 react;
+	/* 0x07 */ u8 grp;
+	/* 0x08 */ u32 flags;
+	/* 0x0c */ float speed;
+	/* 0x10 */ float turnSpeed;
+	/* 0x14 */ float frameTrig;
+};
+
+extern "C" {
+int rand();
+moby *CreateMoby(int, int);
+Hero *GB_GetSingleHero();
+float FastArcTan(float, float);
+int MB_MoveSystemInit(moby *);
+int MB_SetMoveDistanceThresholds(moby *, float, float, float, float);
+int MB_SetMoveSpeedLimits(moby *, float, float, float, float, float, float, float);
+int MB_SetMoveAngularSpeeds(moby *, float, float, float);
+MoveVars_V2 *MB_GetMoveVars_2(moby *);
+void MB_SetBogeyType(moby *, int);
+void MB_SetAnimCache(moby *, MoveVarsAnimCache *, MoveVarsAnimCache *);
+int MB_GetBogeyType(moby *);
+int MB_GetMoveElevation(moby *);
+int MB_SetMoveElevation(moby *, int);
+bool GB_IsMobyAHero(moby *);
+void sound_KillByMoby(moby *, int);
+void PostUpdateMoby(void *);
+void *memset(void *, int, u32);
+
+#define M3709_CACHE(num) \
+	extern MoveVarsAnimCache S##num##Cache; \
+	int S##num##Cache_guard GAME_GP_DATA = 0
+M3709_CACHE(9874);
+M3709_CACHE(3709);
+M3709_CACHE(270);
+M3709_CACHE(7107);
+#undef M3709_CACHE
+
+static inline s128 animalLengthSquared(s128 r, s128 one)
+{
+	s128 prod = vecSquareFree(r);
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(prod));
+	s128 sum;
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	return sum;
+}
+
+static inline s128 animalResize(s128 input, float length)
+{
+	s128 saved[2];
+	s128 one = vecOneFree();
+	s128 v = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale = vecFromBitsFree(bitsLength);
+	s128 r = v;
+	s128 sum = animalLengthSquared(r, one);
+	int q;
+	VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(r);
+	}
+	return r;
+}
+
+/* The retail cache initialization clears only the first word. */
+#define M3709_INIT_CACHE(moby, cache) { \
+	if (!cache##_guard) { \
+		memset(&cache, 0, sizeof(int)); \
+		cache##_guard = 1; \
+	} \
+	MB_SetAnimCache(moby, &cache, 0); \
+}
+
+GAME_SECTION(SpawnMoby_3709)
+moby *SpawnMoby_3709(moby *pMorphed, int morphTime, int animalType)
+{
+	int oClass;
+	int animalSwitch = rand() % 4;
+	if ((u32)animalType <= 3)
+		animalSwitch = animalType;
+	switch (animalSwitch) {
+	case 0: oClass = 9874; break;
+	case 1: oClass = 3709; break;
+	case 2: oClass = 7107; break;
+	case 3: oClass = 270; break;
+	}
+	moby *pMoby = CreateMoby(oClass, sizeof(update3709_t));
+	if (pMoby) {
+		pMoby->updateDist = 0xff;
+		pMoby->drawDist = 64;
+		pMoby->drawn = 1;
+		update3709_t *pVar = (update3709_t *)pMoby->pVar;
+		pMoby->pos = pMorphed->pos;
+		pMoby->bolts = pMorphed->bolts;
+		if (MB_rand(2)) {
+			__builtin_memcpy(&pMoby->rot, &pMorphed->rot, sizeof(pMoby->rot));
+		} else {
+			Hero *hero = GB_GetSingleHero();
+			pMoby->rot.z = FastArcTan(vecXFloat(pMoby->pos.v) - vecXFloat(hero->pos.v),
+				vecYFloat(pMoby->pos.v) - vecYFloat(hero->pos.v));
+		}
+		pMoby->modeBits |= 0x20;
+		pMoby->scale = pMoby->pClass->gScale;
+		pMoby->collData = (int *)pMoby->pClass->collision;
+		pVar->formerPlayerIdx = -1;
+		pVar->iSoundLoopHandle = -1;
+		pVar->subVars.m2Vars = &pVar->mVars;
+		pVar->subVars.tVars = &pVar->tVars;
+		pVar->subVars.flashVars = &pVar->fVars;
+		MB_MoveSystemInit(pMoby);
+		MB_SetMoveDistanceThresholds(pMoby, 0.5f, 0.5f, 1.0f, 5.0f);
+		MB_SetMoveSpeedLimits(pMoby, 0.004166667f, 0.004166667f, 0.16666667f, 0.16666667f,
+			0.016666668f, 0.016666668f, 0.016666668f);
+		MB_SetMoveAngularSpeeds(pMoby, 0.0034906587f, 0.0034906587f, 0.20943953f);
+		pVar->mVars.flags |= 2;
+		pVar->mVars.groundHotspot = -1;
+		pVar->mVars.boundArea = -1;
+		pVar->flameOn = 0;
+		pVar->mVars.maxStepDown = pVar->mVars.maxStepUp = 0.25f;
+		MoveVars_V2 *move = MB_GetMoveVars_2(pMorphed);
+		if (move) {
+			pVar->mVars.bodyFacing = move->bodyFacing;
+			pVar->mVars.legFacing = move->legFacing;
+			pVar->mVars.vel = move->vel;
+		}
+		pVar->tVars.lookAtMeDist = 20;
+		pVar->tVars.lookAtMeZOfsIn8ths = 5;
+		TargetVars *target = MB_getTargetVars(pMorphed);
+		if (target) {
+			pVar->tVars.maxHitPoints = target->maxHitPoints;
+			pVar->tVars.hitPoints = (target->maxHitPoints >> 1) >? 1;
+			pVar->tVars.damageCounter = 1;
+			pVar->tVars.mobyThatHurtMeLast = target->mobyThatHurtMeLast;
+		}
+		pVar->tVars.damageTypes |= 0x400800;
+		pVar->tVars.soundType = 1;
+		pVar->tVars.targetHeight = 0.5f;
+		pVar->tVars.invincTimer = 120;
+		MB_SetBogeyType(pMoby, 64);
+		pVar->lifetime = morphTime;
+		pVar->pMorphed = pMorphed;
+		pVar->origScale = pMorphed->scale / pMorphed->pClass->gScale;
+		TargetVars *oldTarget = MB_getTargetVars(pMorphed);
+		if (oldTarget && oldTarget->mobyThatHurtMeLast) {
+			s128 delta = vecSub3Free(pMoby->pos.v, oldTarget->mobyThatHurtMeLast->pos.v);
+			s128 moved = animalResize(delta, 15.0f);
+			pVar->target.v = vecAdd3Free(pMoby->pos.v, moved);
+			MB_setState(pMoby, 2, -1);
+		} else {
+			if (pMoby->oClass == 7107)
+				M3709_LayEgg(pMoby);
+			MB_setState(pMoby, 0, -1);
+		}
+		if (oClass == 9874) {
+			M3709_INIT_CACHE(pMoby, S9874Cache);
+			if (MB_GetBogeyType(pMorphed) == 16) {
+				pMoby->scale = pMoby->pClass->gScale * 0.9f;
+			} else if (!MB_GetMoveElevation(pMorphed)) {
+				pMoby->scale = pMoby->pClass->gScale;
+				pMoby->bangles |= 1;
+				MB_SetMoveElevation(pMoby, 0);
+			} else {
+				pMoby->scale = pMoby->pClass->gScale * 1.05f;
+				pMoby->bangles |= 2;
+			}
+			MoveAnimData *data = pMoby->pClass->seqs[5]->animInfo->auxData;
+			if (data)
+				data->speed = 0.02877f;
+			MB_setState(pMoby, 6, -1);
+		}
+		if (oClass == 3709) {
+			M3709_INIT_CACHE(pMoby, S3709Cache);
+			if (MB_GetBogeyType(pMorphed) == 16)
+				pMoby->scale = pMoby->pClass->gScale * 0.9f;
+			else
+				pMoby->scale = pMoby->pClass->gScale;
+			MoveAnimData *data = pMoby->pClass->seqs[2]->animInfo->auxData;
+			if (data)
+				data->speed = 0.02877f;
+			M3709_SpawnPoofEffect(pMoby, false);
+			MB_setState(pMoby, 11, -1);
+		}
+		if (oClass == 270) {
+			M3709_INIT_CACHE(pMoby, S270Cache);
+			pMoby->scale = pMoby->pClass->gScale;
+			if (*(volatile int *)&g_gameType != 1)
+				M3709_SpawnFeatherEffect(pMoby, false);
+			MB_setState(pMoby, 3, -1);
+		}
+		if (oClass == 7107) {
+			M3709_INIT_CACHE(pMoby, S7107Cache);
+			if (MB_GetBogeyType(pMorphed) == 16) {
+				pMoby->scale = pMoby->pClass->gScale;
+			} else {
+				pMoby->scale = pMoby->pClass->gScale * 1.25f;
+				pMoby->bangles |= 3;
+			}
+			if (g_gameType != 1)
+				M3709_SpawnFeatherEffect(pMoby, false);
+			MB_setState(pMoby, 3, -1);
+		}
+		if (!GB_IsMobyAHero(pVar->pMorphed)) {
+			pMorphed->collData = 0;
+			pMorphed->modeBits |= 0x41;
+			pMorphed->modeBits &= ~0x1000;
+			sound_KillByMoby(pMorphed, 1);
+			pMorphed->modeBits |= 2;
+		}
+		MoveVars_V2 *prevMove = MB_GetMoveVars_2(pMorphed);
+		if (prevMove && prevMove->pAttach) {
+			prevMove->pAttach->modeBits |= 0x41;
+			prevMove->pAttach->modeBits &= ~0x1000;
+			prevMove->pAttach->collData = 0;
+			sound_KillByMoby(prevMove->pAttach, 1);
+		}
+		PostUpdateMoby(pMoby);
+	}
+	return pMoby;
+}
+}
+
+#undef M3709_INIT_CACHE
