@@ -39,7 +39,6 @@ void WPN_AddGravity(vec4 &, vec4 &, float);
 int WPN_RC3InitWeaponsOnMovingTrain(Hero *);
 void WPN_AddHeroExternal_Pos(vec4 &, vec4 &, Hero *);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8244", Sticky_PointRelativeToShadowVolumeJoint);
 
 GAME_SECTION(Sticky_GetStickPoint) bool Sticky_GetStickPoint(vec4 pos, stickVars_t &stickVars)
 {
@@ -89,6 +88,187 @@ static inline s128 turnJointPoint(s128 v, mtx3 &m)
 	VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+l"(acc) : "j"(m.m_v2.v), "j"(v));
 	VU0_OP("vmaddw.xyzw %0, vf0, %2w" : "=&j"(r) : "l"(acc), "j"(v));
 	return r;
+}
+
+float Lerp___dupe2(float, float, float);
+s128 Lerp___dupe3(s128, s128, float);
+
+/* Spheres occupy 0x20 bytes. Capsules append a second center and radius. */
+typedef struct stickyPrimitive {
+	/* 0x00 */ short kind;
+	/* 0x02 */ u8 unknown02[6];
+	/* 0x08 */ int sphereJoint;
+	/* 0x0c */ short capsuleJoint;
+	/* 0x0e */ short unknown0e;
+	/* 0x10 */ vec4f start;
+	/* 0x20 */ vec4f end;
+} stickyPrimitive_t;
+
+static inline s128 stickyVec(stickyPrimitive_t *p)
+{
+	return wordsJoinXyZw(FLOATS_LOAD_PAIR(p->start.x, p->start.y), FLOATS_LOAD_PAIR(p->start.z, p->start.w));
+}
+
+static inline s128 stickyEnd(stickyPrimitive_t *p)
+{
+	return wordsJoinXyZw(FLOATS_LOAD_PAIR(p->end.x, p->end.y), FLOATS_LOAD_PAIR(p->end.z, p->end.w));
+}
+
+static inline s128 stickySum(s128 v)
+{
+	int acc;
+	s128 sum;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(v));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(v), "l"(acc));
+	return sum;
+}
+
+static inline float stickyDot(s128 a, s128 b)
+{
+	s128 saved[1];
+	saved[0] = stickySum(vecProductFree(a, b));
+	return vecXFloatVu(saved[0]);
+}
+
+static inline void stickyNormalize(s128 *unit)
+{
+	s128 saved[2];
+	int q;
+	s128 sum = stickySum(vecProductFree(*unit, *unit));
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline float stickyLength(s128 v)
+{
+	s128 saved[2];
+	int q;
+	saved[0] = stickySum(vecProductFree(v, v));
+	VU0_OP("vsqrt Q,%1x" : "=h"(q) : "j"(saved[0]));
+	VU0_ASM("vwaitq" : : "h"(q));
+	s128 root;
+	VU0_OP("vaddq.x %0,vf0,Q" : "=j"(root) : "h"(q));
+	saved[1] = root;
+	return vecXFloatVu(root);
+}
+
+static inline u8 stickySphere(vec4 &pos, stickyPrimitive_t *prim)
+{
+	s128 away = vecSub3Free(pos.v, stickyVec(prim));
+	int outside = prim->start.w * prim->start.w < stickyDot(away, away);
+	if ((u8)outside)
+		return 0;
+	return 1;
+}
+
+static inline u8 stickyCapsule(vec4 &pos, stickyPrimitive_t *prim, s128 *away)
+{
+	s128 start = stickyVec(prim);
+	s128 end = stickyEnd(prim);
+	s128 axis = vecSub3Free(end, start);
+	s128 saved[1];
+	int acc;
+	s128 product = vecProductFree(vecSub3Free(pos.v, start), axis);
+	s128 sum;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(product));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(product), "l"(acc));
+	saved[0] = sum;
+	float over = vecXFloatVu(saved[0]);
+	s128 sum2;
+	s128 product2 = vecProductFree(axis, axis);
+	VU0_OP("vadday.x ACC,%1,%1y" : "+l"(acc) : "j"(product2));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum2) : "j"(vecOneFree()), "j"(product2), "l"(acc));
+	saved[0] = sum2;
+	float under = vecXFloatVu(saved[0]);
+	/* Project onto the capsule axis and clamp with EE min.s and max.s. */
+	float t = over / under;
+	t = t <? 1.0f;
+	float part = t >? 0.0f;
+	*away = vecSub3Free(pos.v, Lerp___dupe3(start, end, part));
+	float distance = stickyLength(*away);
+	if (distance < 0.0f || part == -1.0f)
+		return 0;
+	if (distance - Lerp___dupe2(prim->start.w, prim->end.w, part) > 0.0f)
+		return 0;
+	return 1;
+}
+
+static inline void stickyTranspose(mtx3 &out, mtx3 &in)
+{
+	s128 a = in.m_v0.v, b = in.m_v1.v, c = in.m_v2.v;
+	s128 cd = wordsMergeLowZ(0, c), cd2 = wordsMergeHighZ(0, c);
+	s128 ab = wordsMergeLowZ(b, a), ab2 = wordsMergeHighZ(b, a);
+	out.m_v0.v = wordsJoinLowLoHi(cd, ab);
+	out.m_v1.v = wordsJoinHighFree(cd, ab);
+	out.m_v2.v = wordsJoinLowLoHi(cd2, ab2);
+}
+
+static inline void stickyToJoint(vec4 &place, moby *target, int joint)
+{
+	mtx4 *pose = &target->jointCache[joint];
+	if (pose) {
+		mtx3 rows, turned;
+		rows.m_v0 = pose->m_v0;
+		rows.m_v1 = pose->m_v1;
+		rows.m_v2 = pose->m_v2;
+		turnJointRows(rows, rows, target->rMtx);
+		stickyTranspose(turned, rows);
+		place.v = turnJointPoint(place.v, turned);
+	}
+}
+
+static inline int stickyCount(int **list)
+{
+	return **list;
+}
+
+GAME_SECTION(Sticky_PointRelativeToShadowVolumeJoint)
+bool Sticky_PointRelativeToShadowVolumeJoint(vec4 &vWorldSpacePos, stickVars_t &stickVars)
+{
+	if (!stickVars.pTarget)
+		return false;
+	int *svJoints = (int *)GetMobyShadowVolumesAndJoints(stickVars.pTarget);
+	if (!svJoints)
+		return false;
+	stickyPrimitive_t *list = (stickyPrimitive_t *)((u8 *)svJoints + 0x30);
+	for (int ip = 0; ip < stickyCount(&svJoints); ++ip) {
+		if (list->kind == 0) {
+			if (stickySphere(vWorldSpacePos, list)) {
+				s128 middle = stickyVec(list);
+				stickVars.volumeIdx = ip;
+				stickVars.jointIdx = list->sphereJoint;
+				s128 normal = vecSub3Free(vWorldSpacePos.v, middle);
+				stickyNormalize(&normal);
+				stickVars.hitNormal.v = normal;
+				stickVars.jointSpacePos.v = vecSub3Free(vWorldSpacePos.v, stickyVec(list));
+				stickyToJoint(stickVars.jointSpacePos, stickVars.pTarget, list->sphereJoint);
+				return true;
+			}
+			list = (stickyPrimitive_t *)((u8 *)list + 0x20);
+		} else if (list->kind == 1) {
+			s128 away;
+			if (stickyCapsule(vWorldSpacePos, list, &away)) {
+				stickVars.volumeIdx = ip;
+				stickVars.jointIdx = list->capsuleJoint;
+				s128 normal = away;
+				stickyNormalize(&normal);
+				stickVars.hitNormal.v = normal;
+				stickVars.jointSpacePos.v = vecSub3Free(vWorldSpacePos.v, stickyVec(list));
+				stickyToJoint(stickVars.jointSpacePos, stickVars.pTarget, list->capsuleJoint);
+				return true;
+			}
+			list = (stickyPrimitive_t *)((u8 *)list + 0x30);
+		}
+	}
+	return false;
 }
 
 GAME_SECTION(M8244_AttachPointToJoint)

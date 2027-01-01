@@ -262,6 +262,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |
 | M3709_LayEgg | update/moby3709 | VU0/MMI | Offset the spawn along the up vector and update velocity xyz in place. |
 | Sticky_SetClosestPrim | update/moby8244Closest | VU0/MMI | Compare squared distances to point volumes and segment midpoints. |
+| Sticky_PointRelativeToShadowVolumeJoint | update/moby8244 | VU0/MMI | Test sphere and capsule volumes and transform the contact into joint space. |
 | Sticky_UpdatePos_NearestPrim | update/moby8244 | VU0/MMI | Approach the chosen point or midpoint and reject jumps over ten units. |
 | M3303_DrawSparkles | update/moby3303 | VU0 | Translate each owned particle by the hero position before drawing both layers. |
 | M8244_AttachPointToJoint | update/moby8244 | VU0/MMI | Transform an attachment point with the cached joint matrix. |
@@ -331,6 +332,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M4265_CreatePointLight | update/moby4265 | VU0/MMI | Pack RG and BA with pextlw and adjacent D25 constants, then set the sphere radius in W. |
 | M4265_BsphereCheck | update/moby4265 | VU0/MMI | Construct the radius in the W lane and copy it into the sphere. |
 | M4244_UpdateShotTargeting | update/moby4244 | VU0 | Shared vector helpers for shot targeting. |
+| SpawnMoby_5025 | update/moby5025 | VU0 | Orient the explosion toward the camera and normalize the ground ring direction. |
 | M5025_DamageSphere | update/moby5025 | VU0/MMI | Normalize momentum and pack the retail W constant with sphereDamage.h. |
 | M8076_DamageSphere | update/moby8076Damage | VU0/MMI | Shared sphere damage implementation. Separate SN compilation preserves the moby9923 object boundary. |
 | M9532_DamageSphere | update/moby9532 | VU0/MMI | Same prototype layout and damage calculations as M8076_DamageSphere. |

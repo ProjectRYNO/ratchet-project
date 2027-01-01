@@ -1731,6 +1731,7 @@ functions:
   M8340_FX_UpdateGroundStrand: 0x0041ce70
   M8263_DrawPinchDistortion: 0x00424600
   M8263_SetupLightningRingVerts: 0x00424378
+  Sticky_PointRelativeToShadowVolumeJoint: 0x004210e0
   M8244_AttachPointToJoint: 0x00421690
   Sticky_SetClosestPrim: 0x00420ef8
   Sticky_UpdatePos_NearestPrim: 0x00421b00
@@ -1758,6 +1759,7 @@ functions:
   SpawnMoby_9532: 0x00430308
   M9532_Init: 0x004300d0
   M9532_DamageSphere: 0x0042ffe8
+  SpawnMoby_5025: 0x0041b500
   M5025_DamageSphere: 0x0041c6e8
   SpawnMoby_8076: 0x004329d8
   M8454_UpdateShotTargeting: 0x00433098
