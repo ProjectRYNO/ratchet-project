@@ -179,7 +179,130 @@ extern "C" GAME_SECTION(M3303_AddSparkleEmitter) void M3303_AddSparkleEmitter(mo
 	} while (++i < 12);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", M3303_UpdateSparkleEmitters);
+extern "C" float FastAddRots(float, float);
+extern "C" int FastDecTimer(int &);
+extern "C" void M3303_AddSparkle(moby *, vec4 &, int);
+
+static inline s128 sparkleSum(s128 v, s128 one)
+{
+	int acc;
+	s128 sum;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(v));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(v), "l"(acc));
+	return sum;
+}
+
+static inline void sparkleNormalize(s128 *unit, s128 weight, s128 flat)
+{
+	s128 saved[2];
+	s128 sum = sparkleSum(vecSquareFree(*unit), weight);
+	saved[0] = sum;
+	int q;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = flat;
+	}
+}
+
+static inline s128 sparkleRise(s128 v, float length, s128 one)
+{
+	s128 saved[2];
+	int bits;
+	FLOAT_BITS_REG(bits, length);
+	s128 scale = vecFromBitsFree(bits);
+	s128 r = v;
+	s128 sum = sparkleSum(vecSquareFree(r), one);
+	int q;
+	VU0_OP("vrsqrt Q,%1x,%2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(saved[0])) {
+		VU0_OP("vwaitq" : : "h"(q));
+		VU0_OP("vmulq.xyz %0,%0,Q" : "=j"(r), "=h"(q) : "0"(v), "1"(q));
+	} else {
+		VU0_OP("vsub.xyz %0,vf0,vf0" : "+j"(r));
+	}
+	return r;
+}
+
+static inline void sparkleQuat(s128 *out, const s128 *unit, float angle, s128 zero)
+{
+	s128 bits;
+	FLOAT_BITS_REG(bits, angle * 0.5f);
+	register s128 arg __asm__("vf15");
+	s128 sc;
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(arg) : "r"(bits));
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sc), "+j"(arg) : "i"(VU0_SIN_COS));
+	s128 r = vecScale3Free(*unit, sc);
+	VU0_OP("vsuby.w %0,%1,%2y" : "+j"(r) : "j"(zero), "j"(sc));
+	*out = r;
+}
+
+static inline void sparkleAxisQuat(s128 *out, const s128 *axis, float angle, s128 zero, s128 weight, s128 flat)
+{
+	s128 unit = *axis;
+	sparkleNormalize(&unit, weight, flat);
+	sparkleQuat(out, &unit, angle, zero);
+}
+
+static inline s128 sparkleSpin(s128 v, s128 quat, long root2Bits)
+{
+	s128 scale;
+	VU0_OP("qmtc2 %1,%0" : "=j"(scale) : "r"(root2Bits));
+	VU0_OP("vmulx.xyzw %0,%0,%1x" : "+j"(quat) : "j"(scale));
+	s128 cross;
+	int acc;
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(quat), "j"(v));
+	VU0_OP("vmsubaw.xyz ACC,%1,%2w" : "+l"(acc) : "j"(v), "j"(quat));
+	VU0_OP("vopmsub.xyz %0,%2,%3" : "=j"(cross), "+l"(acc) : "j"(v), "j"(quat));
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "+l"(acc) : "j"(quat), "j"(cross));
+	VU0_OP("vmaddaw.xyz ACC,%1,vf0w" : "+l"(acc) : "j"(v));
+	VU0_OP("vopmsub.xyz %0,%1,%2" : "+j"(v) : "j"(cross), "j"(quat), "l"(acc));
+	return v;
+}
+
+static inline void sparkleTurn(s128 *out, s128 v, s128 axis, float angle, long root2Bits, s128 zero, s128 weight, s128 flat)
+{
+	s128 quat;
+	sparkleAxisQuat(&quat, &axis, angle, zero, weight, flat);
+	*out = sparkleSpin(v, quat, root2Bits);
+}
+
+/* Not byte-exact yet: 2 instruction words differ (sqrt(2) completion and counter clear trade places, daddiu instead of ori). */
+extern "C" GAME_SECTION(M3303_UpdateSparkleEmitters)
+void M3303_UpdateSparkleEmitters(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	risingSparkleEmitter_t *slots = M3303_SparkleEmitters;
+	/* The quaternion rotation uses sqrt(2), 0x3fb504f3 in IEEE single precision. */
+	register s128 high __asm__("$19") = WORDS_CONST_X(0x3fb50000);
+	long root2Bits = (long)high + 0x4f3;
+	s128 weight, flat, zero;
+	weight = vecOneFree();
+	VU0_OP("vsub.xyzw %0,vf0,vf0" : "=j"(zero));
+	flat = vecZero3Free();
+	for (int i = 0; i < 12; i++) {
+		risingSparkleEmitter_t *p = &slots[i];
+		if (p->pParent == pMoby) {
+			vec4 grav, rotPos;
+			s128 riseWeight;
+			VU0_OP("vmaxw.xyzw %0,vf0,vf0w" : "=j"(riseWeight));
+			WPN_GetUp(pVar->pHero->pMoby->pos, grav, 0);
+			float a = p->life / 37.0f;
+			sparkleTurn(&rotPos.v, p->pos.v, grav.v, p->theta, root2Bits, zero, weight, flat);
+			M3303_AddSparkle(pMoby, rotPos, a * 128.0f);
+			p->theta = FastAddRots(p->theta, p->thetaSpeed);
+			grav.v = sparkleRise(grav.v, 0.04f, riseWeight);
+			p->pos.v = vecAdd3Free(p->pos.v, grav.v);
+			if (FastDecTimer(p->life))
+				p->pParent = 0;
+		}
+	}
+}
 
 extern "C" GAME_SECTION(M3303_AddSparkle) void M3303_AddSparkle(moby *pMoby, vec4 &pos, int startAlpha)
 {

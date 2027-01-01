@@ -111,12 +111,69 @@ GAME_SECTION(M3709_HeroDie) void M3709_HeroDie(moby *pMoby)
 }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_SpawnPoofEffect);
+#include "mathutil.h"
+#include "partfunc.h"
+extern MathUtilities MU __asm__("D_222010");
+float MB_randRange2(float min, float max) __asm__("MB_randRange2");
+extern "C" {
+float MB_randRange(float, float);
+int MB_randRangeInt(int, int);
+float MB_randRot();
+void SpawnPart_022(vec4 &, vec4 &, int, int, float, int);
+struct part *SpawnPart_099(vec4 &, vec4 &, int);
+
+GAME_SECTION(M3709_SpawnPoofEffect)
+void M3709_SpawnPoofEffect(moby *pMoby, bool death)
+{
+	vec4 pos, vel, place, speed;
+	for (int i = 0; i < (death ? 40 : 20); ++i) {
+		float radius = MB_randRange(0.0f, 0.37f);
+		float angle = MB_randRot();
+		float elevation = MB_randRot();
+		pos.v = MU.GetVectorSphere(radius, angle, elevation);
+		float lift = MB_randRange(0.35f, 0.6f);
+		pos.v = vecAddZFree(pos.v, wordsFromFloat(lift));
+		pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
+		radius = MB_randRange(0.0016666668f, 0.016666668f);
+		angle = MB_randRot();
+		elevation = MB_randRot();
+		vel.v = MU.GetVectorSphere(radius, angle, elevation);
+		SpawnPart_022(pos, vel, 0x4f20507f, 0x102f, 150000.0f, MB_randRangeInt(30, 57));
+	}
+	for (register int j __asm__("$17") = 0; j < (death ? 50 : 30); ++j) {
+		float x = ((volatile vec4f *)&pMoby->pos)->x;
+		x += MB_randRange2(0.0f, 0.15f);
+		s128 priorx = vecLoadFree(place.v);
+		s128 axisx;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(axisx) : "r"(wordsFromFloat(x)) : "memory");
+		register float centerY __asm__("$f21") = ((vec4f *)&pMoby->pos)->y;
+		VU0_OP("vaddx.x %0, vf0, %1x" : "+j"(priorx) : "j"(axisx) : "memory");
+		place.v = priorx;
+		float baseY = centerY;
+		float y = baseY + MB_randRange2(0.0f, 0.15f);
+		s128 priory = vecLoadFree(place.v);
+		s128 axisy;
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(axisy) : "r"(wordsFromFloat(y)) : "memory");
+		float z = ((vec4f *)&pMoby->pos)->z;
+		VU0_OP("vaddx.y %0, vf0, %1x" : "+j"(priory) : "j"(axisy) : "memory");
+		place.v = priory;
+		z += MB_randRange2(0.0f, 0.15f);
+		place.v = vecSetZFree(place.v, wordsFromFloat(z));
+		float len = MB_randRange(0.9f, 1.1f) * 0.13333334f;
+		float angle = MB_randRot();
+		speed.v = MU.GetVectorCircle(len, angle);
+		float dz = MB_randRange(0.9f, 1.1f) * 0.15f;
+		speed.v = vecSetZFree(speed.v, wordsFromFloat(dz));
+		SpawnPart_099(place, speed, 300);
+	}
+	if (death)
+		M3709_HeroDie(pMoby);
+}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_SpawnFeatherEffect);
 
 void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
-float MB_randRange2(float min, float max) __asm__("MB_randRange2");
 moby *SpawnMoby_7257(vec4 &pos, vec4 &vel, int i, int upgrade, int bRocketRPG) __asm__("SpawnMoby_7257");
 
 static inline void eggX(vec4 &vel, float value)
@@ -209,4 +266,64 @@ GAME_SECTION(M3709_DuckDeath) void M3709_DuckDeath(moby *pMoby)
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_PigDeath);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_PigFlames);
+extern "C" {
+void GetMobyJointWorld(moby *, int, vec4 &);
+void MB_randSphere(vec4 &, float, float);
+int MB_rand(int);
+PartInstance *SpawnPart_097(vec4 &, vec4 &, int, int, int, int, int, float, float, float, int);
+PartInstance *SpawnPart_023(vec4 &, float, float, float, int, vec4 &, float, int, int);
+
+GAME_SECTION(M3709_PigFlames)
+void M3709_PigFlames(moby *pMoby)
+{
+	vec4 jpos, randVec, up, smokeUp, smokeVec;
+	if (!pMoby)
+		return;
+	for (int i = 0; i < 8; ++i) {
+		int jointID = MB_randRangeInt(0, 12);
+		float minSize = 32760.0f;
+		GetMobyJointWorld(pMoby, jointID, jpos);
+		float maxSize = 70560.0f;
+		float fireGrav = -0.0000277777781f;
+		if ((u32)jointID < 2) {
+			minSize = 73710.0f;
+			maxSize = 158760.0f;
+			fireGrav = -0.0000583333313f;
+		}
+		MB_randSphere(randVec, -0.02f, 0.02f);
+		jpos.v = vecAdd3Free(jpos.v, randVec.v);
+		WPN_GetUp(pMoby->pos, up, 0);
+		float speed = MB_randRange(0.4f, 1.0f);
+		register float frameTime __asm__("$f1") = 1.0f / 60.0f;
+		up.v = vecScale3Free(up.v, wordsFromFloat(speed * frameTime));
+		int flameColor;
+		if (MB_rand(4)) {
+			int channel = MB_randRangeInt(64, 100);
+			register int base __asm__("$3") = 0x5f404000;
+			flameColor = channel | base;
+		} else {
+			int channel = MB_randRangeInt(150, 100);
+			register int base __asm__("$3") = 0x5f002c2c;
+			flameColor = (channel << 16) | base;
+		}
+		int frames = MB_randRangeInt(10, 15);
+		PartInstance *pPart = SpawnPart_097(jpos, up, frames, flameColor, 1, 0x4f, 0, maxSize, minSize, fireGrav, 0);
+		if (pPart)
+			pPart->tex = PartClassTexs[91][0];
+	}
+	float scale = 0.4f;
+	WPN_GetUp(pMoby->pos, smokeUp, 0);
+	float speed = MB_randRange(scale, 1.0f);
+	smokeUp.v = vecScale3Free(smokeUp.v, wordsFromFloat(speed * (1.0f / 60.0f)));
+	MB_randSphere(smokeVec, -0.02f, 0.02f);
+	jpos.v = vecAdd3Free(jpos.v, smokeVec.v);
+	int rotSpeed = MB_rand(5) + 1;
+	float size = MB_randRange(0.25f, scale) * 210000.0f;
+	int color = MB_randRangeInt(64, 80) | 0x404000;
+	PartInstance *pPart = SpawnPart_023(jpos, 0.0f, 0.99f, 0.995f, rotSpeed, smokeUp, size, color, 0);
+	if (pPart) {
+		pPart->gs_alpha = MB_rand(2) ? 0x44 : 0x48;
+		pPart->timer = 3;
+	}
+}
+}

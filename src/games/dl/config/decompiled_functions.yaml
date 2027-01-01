@@ -1661,6 +1661,8 @@ functions:
   Create_WidgetRectangle_: 0x00430e80
   M3709_SheepDeath: 0x0042f638
   M3709_DuckDeath: 0x0042f7a8
+  M3709_SpawnPoofEffect: 0x0042edd8
+  M3709_PigFlames: 0x0042fc88
   M3709_HeroDie: 0x0042ed30
   M8263_DrawShrinkingRings: 0x004255c0
   UpdateMoby_8263: 0x00424fe8
@@ -1668,6 +1670,7 @@ functions:
   M8263_ExplodeTargetFX: 0x00424ec8
   M8263_ProcessTargets: 0x00424f40
   M3303_InitDust: 0x00428380
+  M3303_UpdateSparkleEmitters: 0x00428770
   M3303_AddSparkle: 0x004289c0
   M8263_InitLightningRing: 0x00424490
   M8263_Stage3_A_RegFX: 0x00424c78

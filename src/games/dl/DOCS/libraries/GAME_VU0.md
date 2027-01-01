@@ -289,7 +289,10 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M4249_RelativeZ | update/moby4249 | VU0 | Project the position delta onto the normalized reticule normal. The vmove memory clobber keeps the copy before the stack adjustment. |
 | M4249_WaterExplode | update/moby4249 | VU0 | Emit water droplets and normalized puffs, reducing particle counts at a distance. |
 | M357_UpdateTracking | update/moby357 | VU0/MMI | Rotate the position and orientation with the tracked object, optionally undoing its old rotation first. |
+| M3709_SpawnPoofEffect | update/moby3709 | VU0 | Spawn two groups of particles. Keep the center Y coordinate separate from its randomized value and preserve the fourth lane when setting XYZ. |
 | Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
+| M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
+| M3303_UpdateSparkleEmitters | update/moby3303 | VU0 | Rotate each active emitter around local up, spawn a sparkle, and advance the emitter. |
 | M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
 | M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
 | M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |
