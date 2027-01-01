@@ -1704,6 +1704,7 @@ functions:
   M3303_AddSparkleEmitter: 0x00428608
   M3303_DrawBoltExp: 0x00429408
   M4249_GetGround: 0x0041acf0
+  M8340_FX_UpdateAirStrand: 0x0041d270
   M8340_FX_ResetAirStrand: 0x0041d120
   M7326_SmokeCluster: 0x004234f8
   M7326_SpawnSmoke: 0x00423218

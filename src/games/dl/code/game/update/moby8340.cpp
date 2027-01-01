@@ -333,13 +333,78 @@ GAME_SECTION(M8340_FX_ResetAirStrand) void M8340_FX_ResetAirStrand(vec4 *airArc,
 	airArc[0].v = a;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateAirStrand);
+GAME_SECTION(M8340_FX_UpdateAirStrand) void M8340_FX_UpdateAirStrand(moby *pMoby, vec4 vStartPos, vec4 *airArc, float fStepInc, FXU_CubicPoint *endPoints)
+{
+	// The rotated target, start position and tangent remain live across the slerp.
+	vec4 tmp[3];
+	tmp[1] = vStartPos;
+	if (((vec4f *)airArc)->w >= 1.0f)
+		M8340_FX_ResetAirStrand(airArc, endPoints);
+
+	register s128 a __asm__("vf1");
+	VU0_OP("lqc2 %0,0(%1)" : "=j"(a) : "r"(airArc), "m"(airArc[0].v));
+	mtx3 *r = &pMoby->rMtx;
+	register int normalized __asm__("$6") = 0;
+	register s128 x __asm__("vf6") = r->m_v0.v;
+	s128 y = r->m_v1.v;
+	s128 z = r->m_v2.v;
+	int acc;
+	VU0_OP("vmulax.xyzw ACC,%1,%2x" : "=l"(acc) : "j"(x), "j"(a));
+	VU0_OP("vmadday.xyzw ACC,%1,%2y" : "+l"(acc) : "j"(y), "j"(a));
+	VU0_OP("vmaddaz.xyzw ACC,%1,%2z" : "+l"(acc) : "j"(z), "j"(a));
+	s128 b = airArc[1].v;
+	s128 from;
+	VU0_OP("vmaddw.xyzw %0,vf0,%1w" : "=j"(from) : "j"(a), "l"(acc));
+
+	// W of the first arc direction carries the interpolation parameter.
+	register s128 bits __asm__("$4");
+	VU0_ASM("qmfc2.ni %0,%1" : "=r"(bits) : "j"(a));
+	register s128 hi __asm__("$3");
+	hi = wordsJoinHigh(bits, bits);
+	register s128 lo __asm__("$2");
+	MMI_ASM("prot3w %0,%1" : "=r"(lo) : "r"(hi));
+	float f;
+	MMI_OP("mtc1 %1,%0" : "=f"(f) : "r"(lo));
+
+	VU0_OP("vmulax.xyzw ACC,%1,%2x" : "=l"(acc) : "j"(x), "j"(b));
+	VU0_OP("vmadday.xyzw ACC,%1,%2y" : "+l"(acc) : "j"(y), "j"(b));
+	VU0_OP("vmaddaz.xyzw ACC,%1,%2z" : "+l"(acc) : "j"(z), "j"(b));
+	register s128 to __asm__("vf1");
+	VU0_OP("vmaddw.xyzw %0,vf0,%1w" : "=j"(to) : "j"(b), "l"(acc));
+	register s128 start __asm__("$2") = tmp[1].v;
+	endPoints[0].pos.v = start;
+	vec4 vFrom;
+	vFrom.v = from;
+	vecStore(tmp[0].v, to);
+	VU0_OP("vsub.xyz %0,%0,%1" : "+j"(from) : "j"(to));
+	vecStore(tmp[2].v, from);
+
+	s128 raw = MB_SlerpVectors(vFrom, tmp[0], f, normalized).v;
+	register s128 diff __asm__("vf3") = vecLoad(tmp[2].v);
+	register s128 result __asm__("vf2");
+	VU0_ASM("qmtc2.ni %1,%0" : "=j"(result) : "r"(raw));
+	register int fb __asm__("$3");
+	FLOAT_BITS_ORDERED(fb, fStepInc);
+	register int wide __asm__("$2") = fb;
+	endPoints[1].pos.v = result;
+	// Keep the tangent store ahead of the start-position reload.
+	*(volatile s128 *)&endPoints[1].vTangent.v = diff;
+	s128 base = *(volatile s128 *)&tmp[1].v;
+	result = vecAdd3Free(result, base);
+	endPoints[1].pos.v = result;
+	endPoints[0].vTangent.v = tmp[0].v;
+
+	register s128 step __asm__("vf2");
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(step) : "r"(wide));
+	s128 v = airArc[0].v;
+	VU0_OP("vaddx.w %0,%0,%1x" : "+j"(v) : "j"(step));
+	airArc[0].v = v;
+}
 
 extern void *pRegistered_PostDraws;
 void RegisterDrawFunction(void *&, void (*)(moby *), moby *);
 void M8340_PostFX_Draw(moby *);
 void M8340_FX_UpdateGroundStrand(moby *, FXU_CubicPoint *, vec4, char &, char &);
-void M8340_FX_UpdateAirStrand(moby *, vec4, vec4 *, float, FXU_CubicPoint *);
 
 void M8340_FX_UpdateReadyLightning(moby *) __asm__("FUN_0041d388");
 GAME_SECTION(FUN_0041d388)
