@@ -299,6 +299,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
 | M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
 | UpdateMoby_3303 | update/moby3303 | VU0 | Compute the bolt direction and damage impulse. |
+| UpdateMoby_167 | update/moby167 | VU0/MMI | Scatter particles about the thruster joint and set their downward velocity. |
 | M3303_DrawBolt | update/moby3303 | VU0/MMI | Build camera-facing frames from the path and place the core and glow corners for each segment. |
 | SpawnMoby_3709 | update/moby3709 | VU0 | Set up the morphed object and resize its motion vector. |
 | M3303_UpdateSparkleEmitters | update/moby3303 | VU0 | Rotate each active emitter around local up, spawn a sparkle, and advance the emitter. |
