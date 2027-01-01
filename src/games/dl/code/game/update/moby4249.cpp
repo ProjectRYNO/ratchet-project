@@ -391,7 +391,129 @@ GAME_SECTION(FUN_0041a4a0) void FUN_0041a4a0(vec4 &pos, moby *pMoby, vec4 &vel)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", Spawn_Moby4249_mine);
+extern int mineTeamColors[] __asm__("D_3CFB38");
+extern int mineFrameTime[1] __asm__("worldUpdateTime");
+moby *CreateMoby(int, int);
+void FastMemZero(void *, int);
+int GetJuggSafeTeam(Hero *);
+int MB_Level99ColorTimeBased(int);
+float GetGadgetDamage(GadgetBox *, int, int, int);
+float GetGadgetDamageDirectly(int, int, int, int);
+void AttachManipulator(moby *, int, Manipulator *);
+void Sticky_Init(stickVars_t &);
+void PostUpdateMoby(void *);
+
+static inline float mineDistanceSq(const vec4 &from, const vec4 &to)
+{
+	s128 origin = from.v;
+	s128 delta = vecSub3Free(to.v, origin);
+	s128 sum = vecSum3SelfFree(vecSquareSelfFree(delta), vecOneFree());
+	s128 saved[1];
+	saved[0] = sum;
+	return vecXFloatVu(saved[0]);
+}
+
+GAME_SECTION(Spawn_Moby4249_mine)
+moby *Spawn_Moby4249_mine(moby *pParent, Hero *pHero, vec4 &pos, vec4 &vel, int seed, u32 shotUID)
+{
+	moby *pMoby = CreateMoby(4249, sizeof(update4249_t));
+	if (!pMoby)
+		return 0;
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	FastMemZero(pVar, sizeof(update4249_t));
+	pMoby->updateDist = 0xff;
+	pMoby->drawDist = 64;
+	pMoby->drawn = 1;
+	pMoby->state = 0;
+	pMoby->pParent = pHero->pMoby;
+	pVar->randSeed = seed;
+	pVar->reticuleFlags = 0;
+	pVar->pMineArcMoby = 0;
+	pVar->mineArcTimer = 0;
+	pVar->landTime = 0;
+	pVar->bomber = 0;
+	vecStoreZero(pVar->vel.v);
+	pVar->pUserIdx = pHero->mpIndex;
+	pMoby->netObject = (void *)pHero->UID;
+	int *colors = mineTeamColors;
+	int team_rgba = colors[GetJuggSafeTeam(pHero)];
+	pMoby->glow_rgba = team_rgba;
+	if (pVar->level10 == 2) {
+		team_rgba = MB_Level99ColorTimeBased(0x80);
+		pMoby->glow_rgba = team_rgba;
+	}
+	pMoby->modeBits = (pMoby->modeBits & 0xbfff) | 0x1010;
+	pVar->original_glow_rgba = team_rgba;
+	pMoby->pos = pos;
+	pVar->angVelX = MB_randRange(1.0471976f * (1.0f / 60.0f), 3.1415927f * (1.0f / 60.0f));
+	pVar->angVelY = MB_randRange(1.0471976f * (1.0f / 60.0f), 3.1415927f * (1.0f / 60.0f));
+	float zero = 0.0f;
+	pVar->swingAng2 = zero;
+	pVar->swingAng1 = zero;
+	pVar->bobAng = zero;
+	pVar->bobAmp = zero;
+	pVar->fGlowOsc = zero;
+	pVar->spawnTime = mineFrameTime[0];
+	pVar->soundChannel = -1;
+	pVar->fQuadTimer = pHero->timers.damageMuliplierTimer;
+	if (pHero && pHero->hideWeapon)
+		pMoby->modeBits |= 0x41;
+
+	moby *pMineToExplode = 0;
+	int numNearMines = 0;
+	int mineToExplode = MB_rand(10);
+	pVar->damageFlags = 0;
+	pVar->fPrimaryDamage = 0;
+	pVar->fSecondaryDamage = 0;
+	pVar->smallExplode = 0;
+	if (pHero) {
+		pVar->fPrimaryDamage = GetGadgetDamage(pHero->pGadgetBox, 6, 0, (int)pHero->damageMultipler);
+		if (pVar->fPrimaryDamage == 0.0f)
+			pVar->fPrimaryDamage = GetGadgetDamageDirectly(6, 0, 0, 1);
+		pVar->fSecondaryDamage = GetGadgetDamage(pHero->pGadgetBox, 6, 1, (int)pHero->damageMultipler);
+		if (pVar->fSecondaryDamage == 0.0f)
+			pVar->fSecondaryDamage = GetGadgetDamageDirectly(6, 0, 1, 1);
+		if (GetActivePostFXMod(pHero->pGadgetBox, 6) == 3)
+			pVar->damageFlags |= 0x800000;
+		if (GetActivePostFXMod(pHero->pGadgetBox, 6) == 7)
+			pVar->damageFlags |= 0x80;
+		if (GetActivePostFXMod(pHero->pGadgetBox, 6) == 8)
+			pVar->damageFlags |= 0x40;
+		if (GetActivePostFXMod(pHero->pGadgetBox, 6) == 6)
+			pVar->damageFlags |= 0x100;
+		if (GetActivePostFXMod(pHero->pGadgetBox, 6) == 5)
+			pVar->damageFlags |= 0x400;
+	} else {
+		pVar->fPrimaryDamage = GetGadgetDamageDirectly(6, 0, 0, 1);
+	}
+
+	for (int i = 0; i < 10; ++i) {
+		for (int j = 1; j <= ((mineList_t *)(pathData + 0x3f8))[i].indices[0]; ++j) {
+			u32 entry = j * sizeof(short);
+			u32 row = i * sizeof(mineList_t);
+			moby *pNearMine = &MobyInstances[*(short *)(pathData + 0x3f8 + (entry + row))];
+			if (pNearMine && pNearMine->state != 0xfe && pNearMine->state != 0xfd &&
+				!pNearMine->subState && pNearMine != pMoby) {
+				if (mineDistanceSq(pMoby->pos, pNearMine->pos) < 900.0f) {
+					if (numNearMines == mineToExplode)
+						pMineToExplode = pNearMine;
+					++numNearMines;
+				}
+			}
+		}
+	}
+	if (numNearMines > 10 && pMineToExplode) {
+		((update4249_t *)pMineToExplode->pVar)->spawnTime = -1;
+		pMineToExplode->updateDist = 0xff;
+	}
+	for (int joint = 3; joint < 5; ++joint) {
+		if (!pVar->blobManip[joint - 3].state)
+			AttachManipulator(pMoby, joint, &pVar->blobManip[joint - 3]);
+	}
+	Sticky_Init(pVar->stickVars);
+	PostUpdateMoby(pMoby);
+	return pMoby;
+}
 
 GAME_SECTION(M4249_FindMineMoby) moby *M4249_FindMineMoby(int mineOwner, int mineId)
 {

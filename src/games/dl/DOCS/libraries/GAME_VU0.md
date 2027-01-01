@@ -288,6 +288,8 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_FX_ResetAirStrand | update/moby8340 | VU0, MMI | Rotate the initial arc direction around a random axis and clear the interpolation fraction. |
 | M4249_RelativeZ | update/moby4249 | VU0 | Project the position delta onto the normalized reticule normal. The vmove memory clobber keeps the copy before the stack adjustment. |
 | M4249_WaterExplode | update/moby4249 | VU0 | Emit water droplets and normalized puffs, reducing particle counts at a distance. |
+| M357_UpdateTracking | update/moby357 | VU0/MMI | Rotate the position and orientation with the tracked object, optionally undoing its old rotation first. |
+| Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
 | M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
 | M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
 | M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |

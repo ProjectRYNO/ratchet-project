@@ -20,7 +20,7 @@ static inline s128 fxuSinCos(float angle)
 }
 
 /* Compose the rotation rows in local space. */
-static inline void fxuEulerRows(moby *obj, const vec4f &r)
+template <class T> static inline void fxuEulerRows(T *obj, const vec4f &r)
 {
 	float sc[2];
 	float sx, cx, sy, cy, sz, cz, sxsy, cxsy;

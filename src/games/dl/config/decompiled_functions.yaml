@@ -1637,6 +1637,7 @@ functions:
   M4249_FindMineMoby: 0x0041ac68
   M4249_RelativeZ: 0x0041ae88
   M4249_WaterExplode: 0x0041afc0
+  Spawn_Moby4249_mine: 0x0041a7a8
   M4249_KillRelativeZVel: 0x0041af20
   M4249_AddRelativeZ: 0x0041adf0
   mpFlockRotateAngTowardAng: 0x00415790
@@ -1686,6 +1687,7 @@ functions:
   M8340_UpdateShotTargeting: 0x0041f908
   M3303_UpdateSparkles: 0x00428ad8
   UpdateMoby_8244: 0x00422320
+  M357_UpdateTracking: 0x00414628
   UpdateMoby_357: 0x004144e0
   M3303_DrawFX: 0x00428d00
   Sticky_FX: 0x00421800
