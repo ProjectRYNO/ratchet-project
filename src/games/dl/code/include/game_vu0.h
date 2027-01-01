@@ -151,6 +151,8 @@ static inline s128 wordsConstX(int word)
 	return x;
 }
 
+/* Preserve the order of constant loads feeding VU transfers and packed lanes. */
+#define WORDS_CONST_X_ORDERED(out, word) MMI_ASM("li %0, %1" : "=r"(out) : "i"(word))
 #define WORDS_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 
 /* Load a float literal into the low GPR word for a VU transfer. */

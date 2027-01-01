@@ -568,7 +568,343 @@ extern "C" GAME_SECTION(M4265_PostFX_Layer01) void M4265_PostFX_Layer01(moby *pM
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_PostFX_HitLayer01);
+#include "fastfunc.h"
+
+extern vec4 hitCorners[4] __asm__("D_3CFFF0");
+extern float D_3D0030[4][4][2] __asm__("D_3D0030");
+extern s128 D_3CFFF0[4] __asm__("D_3CFFF0");
+float Lerp___dupe2(float, float, float) __asm__("Lerp___dupe2");
+void FastMemCopy(void *, const void *, int) __asm__("FastMemCopy");
+void DrawQuad___dupe3(void *, int) __asm__("DrawQuad___dupe3");
+
+static inline s128 shieldReference()
+{
+	register s128 x __asm__("$5") = WORDS_CONST_X(0xbf800000);
+	register int y __asm__("$4") = fastZero();
+	register s128 xy __asm__("$3");
+	MMI_ASM("pextlw %0,%1,%2" : "=r"(xy) : "r"(y), "r"(x));
+	register int z __asm__("$6");
+	register s128 zw __asm__("$2");
+	MMI_ASM("addiu %1,$0,0\n\tpextlw %0,$0,%1" : "=r"(zw), "=&r"(z));
+	register s128 word __asm__("$4");
+	MMI_OP("pcpyld %0,%1,%2" : "=r"(word) : "r"(zw), "r"(xy));
+	return word;
+}
+
+/* Not byte-exact yet: 6 instruction words differ (independent scheduling and addition instead of OR for the low bits of sqrt(2)). */
+extern "C" GAME_SECTION(M4265_PostFX_HitLayer01) void M4265_PostFX_HitLayer01(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	int color = D_3CFEE8[(u8)pVar->team];
+	if (pVar->level99)
+		color = MB_Level99ColorTimeBased(128);
+	int light = FastTweenColor(color, -1, 0.2f);
+	register int rgb __asm__("$3") = 0xffffff;
+	light &= rgb;
+	register int alpha __asm__("$3") = 0xb0000000;
+	color = light | alpha;
+
+	s128 scratch[1], mat[4], upSaved[1], zeroSaved[1], saved[1];
+	register s128 axis __asm__("vf8") = vecLoadFree(pMoby->rMtx.m_v0.v);
+	register float step __asm__("$f14") = pVar->hitTimer;
+	register float threshold __asm__("$f0") = 8.0f;
+	float start;
+	if (step > threshold) {
+		register float speed __asm__("$f1") = -32.0f;
+		register float diff __asm__("$f0") = step - 40.0f;
+		diff /= speed;
+		step = fastAbs(diff);
+		start = 0.7f;
+	} else {
+		step /= threshold;
+		start = 0.2f;
+	}
+	saved[0] = axis;
+	register float lerped __asm__("$f0") = Lerp___dupe2(start, 2.0f, step);
+	register float scale __asm__("$f21");
+	register vec4 *position __asm__("$20");
+	register s128 sqrtHigh __asm__("$16");
+	/* Rotate the hit quad around the shield normal and draw this layer. */
+	{
+		register s128 normal __asm__("vf8");
+		normal = *(volatile s128 *)saved;
+		scale = lerped;
+		register float angle __asm__("$f1") = ((volatile update4265_t *)pVar)->fHitRot[0];
+		register float half __asm__("$f2") = 0.5f;
+		int bits;
+		register s128 zero __asm__("vf1");
+		register float nz __asm__("$f0");
+		VU0_OP("vsub.xyzw %0,vf0,vf0":"=j"(zero));
+		register s128 zBits __asm__("$2");
+		register s128 up __asm__("vf3");
+		VU0_OP("vmr32.xyzw %0,vf0":"=j"(up));
+		register s128 nb __asm__("$3");
+		VU0_ASM("qmfc2.ni %0,%1":"=r"(nb):"j"(normal));
+		MMI_OP("pextuw %0,$0,%1":"=r"(zBits):"r"(nb));
+		register float cutoff __asm__("$f3") = 0.9f;
+		VU0_ASM("mtc1 %1,%0":"=f"(nz):"r"(zBits));
+		angle *= half;
+		register s128 sc __asm__("vf2");
+		FLOAT_BITS_ORDERED(bits, angle);
+		FAST_ABS_REG(nz, nz);
+		register s128 arg __asm__("vf15") = vecFromBits(bits);
+		*(volatile s128 *)scratch = up;
+		register s128 pair __asm__("$4");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0, %1":"=r"(pair),"+j"(arg):"i"(VU0_SIN_COS));
+		register vec4 *pos __asm__("$7") = &pMoby->pos;
+		VU0_OP("qmtc2.ni %1,%0":"=j"(sc):"r"(pair));
+		position = pos;
+		register s128 quat __asm__("vf9");
+		VU0_OP("vmulx.xyz %0,%1,%2x":"=j"(quat):"j"(normal),"j"(sc));
+		vecStore(upSaved[0], up);
+		zeroSaved[0] = zero;
+		VU0_OP("vsuby.w %0,%1,%2y":"+j"(quat):"j"(zero),"j"(sc));
+		register s128 side __asm__("vf1");
+		int acc;
+		if (nz < cutoff) {
+			s128 axis = vecLoad(upSaved[0]);
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(axis), "j"(normal));
+			register s128 ref __asm__("vf2") = vecLoad(upSaved[0]);
+			side = vecCopyFree(normal);
+			VU0_ASM("vopmsub.xyz %0,%0,%1" : "+j"(side) : "j"(ref), "l"(acc));
+			mat[0] = normal;
+		} else {
+			s128 axis = shieldReference();
+			side = vecCopyFree(normal);
+			register s128 ref __asm__("vf2") = vecFromBitsFree(axis);
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(ref), "j"(normal));
+			mat[0] = normal;
+			VU0_ASM("vopmsub.xyz %0,%0,%1" : "+j"(side) : "j"(ref), "l"(acc));
+		}
+		mat[1] = side;
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(normal), "j"(side));
+		VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(side) : "j"(normal), "l"(acc));
+		mat[2] = side;
+		register int sqrtBitsx __asm__("$2");
+		WORDS_CONST_X_ORDERED(sqrtBitsx, 0x3fb50000);
+		register s128 x __asm__("vf5") = vecLoad(mat[0]);
+		sqrtBitsx |= 0x4f3;
+		register s128 factor __asm__("vf7");
+		register s128 qqx __asm__("vf1");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(qqx) : "r"(sqrtBitsx));
+		register int sqrtBitsy __asm__("$3") = 0x3fb504f3;
+		VU0_ASM("vmulx.xyzw %0,%1,%0x" : "+j"(qqx) : "j"(quat));
+		register float scaleBits __asm__("$2");
+		FLOAT_BITS_REG(scaleBits, scale);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqx), "j"(x));
+		register s128 ttx __asm__("vf2");
+		register s128 sizeBits __asm__("$2") = wordsFromFloat(scaleBits);
+		VU0_ASM("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(x), "j"(qqx));
+		VU0_ASM("qmtc2.ni %1,%0":"=j"(factor):"r"(sizeBits));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(ttx) : "j"(x), "j"(qqx), "l"(acc));
+		register s128 y __asm__("vf4") = vecLoad(mat[1]);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqx), "j"(ttx));
+		register s128 qqy __asm__("vf3");
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(qqy) : "r"(sqrtBitsy));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(x));
+		VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(y) : "j"(factor));
+		VU0_ASM("vmulx.xyzw %0,%1,%0x" : "+j"(qqy) : "j"(quat));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "+j"(x) : "j"(ttx), "j"(qqx), "l"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqy), "j"(y));
+		register int sqrtBitsz __asm__("$2") = 0x3fb504f3;
+		VU0_OP("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(y), "j"(qqy));
+		register s128 tty __asm__("vf6");
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(tty) : "j"(y), "j"(qqy), "l"(acc));
+		register s128 z __asm__("vf1") = vecLoadFree(mat[2]);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqy), "j"(tty));
+		register s128 qqz __asm__("vf2");
+		mat[1] = y;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(qqz) : "r"(sqrtBitsz));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(y));
+		VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(z) : "j"(factor));
+		VU0_OP("vmulx.xyzw %0,%1,%0x" : "+j"(qqz) : "j"(quat));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "+j"(y) : "j"(tty), "j"(qqy), "l"(acc));
+		register s64 high __asm__("$2");
+		register s128 one __asm__("$3");
+		WORDS_CONST_X_ORDERED(one, 0x3f800000);
+		high = (s64)one << 32;
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqz), "j"(z));
+		register s128 translation __asm__("vf3") = pos->v;
+		VU0_ASM("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(z), "j"(qqz));
+		s128 w;
+		MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(high));
+		register s128 ttz __asm__("vf6");
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(ttz) : "j"(z), "j"(qqz), "l"(acc));
+		vecStore(mat[2], z);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqz), "j"(ttz));
+		register s128 hom __asm__("vf7") = vecFromBitsFree(w);
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(z));
+		VU0_ASM("vmove.w %0, %1" : "+j"(translation) : "j"(hom));
+		mat[3] = translation;
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(z) : "j"(ttz), "j"(qqz), "l"(acc));
+		vecStore(mat[0], x);
+		s128 *corners = D_3CFFF0;
+		int i = 0;
+		mat[1] = y;
+		mat[2] = z;
+		WORDS_CONST_X_ORDERED(sqrtHigh, 0x3fb50000);
+		for (; i < 4; ++i) {
+			register s128 c __asm__("vf3") = *corners++;
+			int acc;
+			register s128 out __asm__("vf1");
+			s128 *dest = (s128 *)FXReg;
+			VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(mat[0]), "j"(c));
+			VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+l"(acc) : "j"(mat[1]), "j"(c));
+			VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+l"(acc) : "j"(mat[2]), "j"(c));
+			VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(out) : "j"(mat[3]), "j"(c), "l"(acc));
+			*(volatile s128 *)scratch = out;
+			dest[i] = out;
+		}
+		register st_t *dst __asm__("$4") = D_221278;
+		register float (*coords)[4][2] __asm__("$5") = D_3D0030;
+		saved[0] = normal;
+		FastMemCopy(dst, coords[3], 32);
+		scale *= 0.5f;
+		D_221274[0] = color;
+		D_221274[1] = color;
+		D_221274[2] = color;
+		D_221274[3] = color;
+		SetTexture(&FXReg, 0x48);
+		SetBlendMode(&FXReg, 1, 1, 1);
+		DrawQuad___dupe3(&FXReg, 1);
+	}
+
+	color = FastTweenColor(color, -1, 0.8f);
+	/* Rotate the hit quad around the shield normal and draw this layer. */
+	{
+		register s128 normal __asm__("vf8");
+		normal = *(volatile s128 *)saved;
+		register float angle __asm__("$f0") = ((volatile update4265_t *)pVar)->fHitRot[1];
+		register float cutoff __asm__("$f2") = 0.9f;
+		int bits;
+		register s128 nb __asm__("$3");
+		VU0_ASM("qmfc2.ni %0,%1":"=r"(nb):"j"(normal));
+		angle *= 0.5f;
+		register float nz __asm__("$f1");
+		register s128 zBits __asm__("$2");
+		MMI_OP("pextuw %0,$0,%1":"=r"(zBits):"r"(nb));
+		VU0_ASM("mtc1 %1,%0":"=f"(nz):"r"(zBits));
+		register s128 up __asm__("$4") = vecLoadGpr(upSaved[0]);
+		register s128 pair __asm__("$2");
+		FLOAT_BITS_REG(bits, angle);
+		register s128 quat __asm__("vf9");
+		register s128 zero __asm__("vf2") = vecLoadFree(zeroSaved[0]);
+		FAST_ABS_REG(nz, nz);
+		register s128 arg __asm__("vf15") = vecFromBitsFree(bits);
+		register s128 sc __asm__("vf1");
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1":"=r"(pair),"+j"(arg):"i"(VU0_SIN_COS));
+		VU0_OP("qmtc2.ni %1,%0":"=j"(sc):"r"(pair));
+		*(volatile s128 *)scratch = up;
+		VU0_OP("vmulx.xyz %0,%1,%2x":"=j"(quat):"j"(normal),"j"(sc));
+		VU0_OP("vsuby.w %0,%1,%2y":"+j"(quat):"j"(zero),"j"(sc));
+		register s128 side __asm__("vf1");
+		int acc;
+		if (nz < cutoff) {
+			register s128 ref __asm__("vf7") = up;
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(ref), "j"(normal));
+			side = vecCopyFree(normal);
+			VU0_ASM("vopmsub.xyz %0,%0,%1" : "+j"(side) : "j"(ref), "l"(acc));
+			mat[0] = normal;
+		} else {
+			s128 axis = shieldReference();
+			side = vecCopyFree(normal);
+			register s128 ref __asm__("vf2") = vecFromBitsFree(axis);
+			VU0_ASM("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(ref), "j"(normal));
+			mat[0] = normal;
+			VU0_ASM("vopmsub.xyz %0,%0,%1" : "+j"(side) : "j"(ref), "l"(acc));
+		}
+		mat[1] = side;
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(normal), "j"(side));
+		VU0_ASM("vopmsub.xyz %0, %0, %1" : "+j"(side) : "j"(normal), "l"(acc));
+		mat[2] = side;
+		register s128 factor __asm__("vf7");
+		register s64 sqrtBitsx __asm__("$16") = (s64)sqrtHigh + 0x4f3;
+		register s128 x __asm__("vf5") = vecLoad(mat[0]);
+		register s128 qqx __asm__("vf1");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(qqx) : "r"(sqrtBitsx));
+		register int sqrtBase __asm__("$2");
+		WORDS_CONST_X_ORDERED(sqrtBase, 0x3fb50000);
+		int sqrtBitsy = sqrtBase | 0x4f3;
+		VU0_OP("vmulx.xyzw %0,%1,%0x" : "+j"(qqx) : "j"(quat));
+		VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqx), "j"(x));
+		register float scaleBits __asm__("$3");
+		FLOAT_BITS_REG(scaleBits, scale);
+		VU0_OP("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(x), "j"(qqx));
+		register s128 ttx __asm__("vf3");
+		register s128 sizeBits __asm__("$3") = wordsFromFloat(scaleBits);
+		register s128 qqy __asm__("vf2");
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "=j"(ttx) : "j"(x), "j"(qqx), "l"(acc));
+		VU0_OP("qmtc2.ni %1,%0":"=j"(factor):"r"(sizeBits));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqx), "j"(ttx));
+		register s128 y __asm__("vf4") = vecLoad(mat[1]);
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(qqy) : "r"(sqrtBitsy));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(x));
+		VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(y) : "j"(factor));
+		VU0_ASM("vmulx.xyzw %0,%1,%0x" : "+j"(qqy) : "j"(quat));
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(x) : "j"(ttx), "j"(qqx), "l"(acc));
+		register int sqrtBitsz __asm__("$2");
+		WORDS_CONST_X_ORDERED(sqrtBitsz, 0x3fb50000);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqy), "j"(y));
+		sqrtBitsz |= 0x4f3;
+		VU0_ASM("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(y), "j"(qqy));
+		register s128 tty __asm__("vf6");
+		register s128 z __asm__("vf1") = vecLoad(mat[2]);
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(tty) : "j"(y), "j"(qqy), "l"(acc));
+		vecStore(mat[1], y);
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqy), "j"(tty));
+		register s128 qqz __asm__("vf3");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(qqz) : "r"(sqrtBitsz));
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(y));
+		VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(z) : "j"(factor));
+		VU0_ASM("vmulx.xyzw %0,%1,%0x" : "+j"(qqz) : "j"(quat));
+		VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(y) : "j"(tty), "j"(qqy), "l"(acc));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqz), "j"(z));
+		register s128 one __asm__("$3");
+		WORDS_CONST_X_ORDERED(one, 0x3f800000);
+		register s64 high __asm__("$2");
+		high = (s64)one << 32;
+		VU0_ASM("vmaddaw.xyz ACC, %1, %2w" : "+l"(acc) : "j"(z), "j"(qqz));
+		register s128 translation __asm__("vf2") = position->v;
+		register s128 ttz __asm__("vf6");
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "=j"(ttz) : "j"(z), "j"(qqz), "l"(acc));
+		s128 w;
+		MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(high));
+		VU0_ASM("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(qqz), "j"(ttz));
+		vecStore(mat[2], z);
+		register s128 hom __asm__("vf7") = vecFromBitsFree(w);
+		VU0_ASM("vmaddaw.xyz ACC, %1, vf0w" : "+l"(acc) : "j"(z));
+		VU0_OP("vmove.w %0, %1" : "+j"(translation) : "j"(hom));
+		VU0_ASM("vopmsub.xyz %0, %1, %2" : "+j"(z) : "j"(ttz), "j"(qqz), "l"(acc));
+		mat[3] = translation;
+		mat[0] = x;
+		mat[1] = y;
+		mat[2] = z;
+		vec4 *corners = hitCorners;
+
+		int i;
+		for (i = 0; i < 4; i++) {
+			register s128 c __asm__("vf3") = (corners++)->v;
+			int acc;
+			register s128 out __asm__("vf1");
+			s128 *dest = (s128 *)FXReg;
+			VU0_OP("vmulax.xyzw ACC, %1, %2x" : "=l"(acc) : "j"(mat[0]), "j"(c));
+			VU0_OP("vmadday.xyzw ACC, %1, %2y" : "+l"(acc) : "j"(mat[1]), "j"(c));
+			VU0_OP("vmaddaz.xyzw ACC, %1, %2z" : "+l"(acc) : "j"(mat[2]), "j"(c));
+			VU0_OP("vmaddw.xyzw %0, %1, %2w" : "=j"(out) : "j"(mat[3]), "j"(c), "l"(acc));
+			*(volatile s128 *)scratch = out;
+			dest[i] = out;
+		}
+		register float (*coords)[4][2] __asm__("$5") = D_3D0030;
+		FastMemCopy(D_221278, coords[3], 32);
+		D_221274[0] = color;
+		D_221274[1] = color;
+		D_221274[2] = color;
+		D_221274[3] = color;
+		SetTexture(&FXReg, 0x48);
+		SetBlendMode(&FXReg, 1, 1, 1);
+		DrawQuad___dupe3(&FXReg, 1);
+	}
+}
 
 float FastAddRots(float, float) __asm__("FastAddRots");
 float MB_randRot() __asm__("MB_randRot");

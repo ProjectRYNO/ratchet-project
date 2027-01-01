@@ -242,6 +242,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
 | M4265_PostFX_Layer01 | update/moby4265 | VU0 | Compute camera facing and draw the layered shield strips and quad. |
+| M4265_PostFX_HitLayer01 | update/moby4265 | VU0/MMI | Rotate and draw both layers of the shield hit effect using the hit timer and team color. |
 | M4265_DrawParticleTrail | update/moby4265 | VU0 | Step along the shield path and spawn trail and fragment particles. |
 | M4265_GrowShield | update/moby4265 | VU0 | Resize shield axes to the current width and height with zero-length handling. |
 | Cam_GetCurrHeroElv | update/camera0 | VU0/MMI | Project the direction to the hero into the camera elevation plane and determine its signed angle. |
