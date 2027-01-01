@@ -122,56 +122,93 @@ float MB_randRot();
 void SpawnPart_022(vec4 &, vec4 &, int, int, float, int);
 struct part *SpawnPart_099(vec4 &, vec4 &, int);
 
+static inline void spawnMorphPuff(moby *pMoby, vec4 &pos, vec4 &vel)
+{
+	float radius = MB_randRange(0.0f, 0.37f);
+	float angle = MB_randRot();
+	float elevation = MB_randRot();
+	pos.v = MU.GetVectorSphere(radius, angle, elevation);
+	float lift = MB_randRange(0.35f, 0.6f);
+	pos.v = vecAddZFree(pos.v, wordsFromFloat(lift));
+	pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
+	radius = MB_randRange(0.0016666668f, 0.016666668f);
+	angle = MB_randRot();
+	elevation = MB_randRot();
+	vel.v = MU.GetVectorSphere(radius, angle, elevation);
+	SpawnPart_022(pos, vel, 0x4f20507f, 0x102f, 150000.0f, MB_randRangeInt(30, 57));
+}
+
+/* Preserve the W lane of the stack vector while setting xyz, as in LayEgg.
+ * Inline functions prevent SN GCC from hoisting the per-loop constants. */
+#define M3709_FRAGMENT(pMoby, place, speed, spread, length, rise) { \
+	float x = ((volatile vec4f *)&(pMoby)->pos)->x; \
+	x += MB_randRange2(0.0f, (spread)); \
+	s128 priorx = vecLoadFree((place).v); \
+	s128 axisx; \
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(axisx) : "r"(wordsFromFloat(x)) : "memory"); \
+	register float centerY __asm__("$f21") = ((vec4f *)&(pMoby)->pos)->y; \
+	VU0_OP("vaddx.x %0, vf0, %1x" : "+j"(priorx) : "j"(axisx) : "memory"); \
+	(place).v = priorx; \
+	float baseY = centerY; \
+	float y = baseY + MB_randRange2(0.0f, (spread)); \
+	s128 priory = vecLoadFree((place).v); \
+	s128 axisy; \
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(axisy) : "r"(wordsFromFloat(y)) : "memory"); \
+	float z = ((vec4f *)&(pMoby)->pos)->z; \
+	VU0_OP("vaddx.y %0, vf0, %1x" : "+j"(priory) : "j"(axisy) : "memory"); \
+	(place).v = priory; \
+	z += MB_randRange2(0.0f, (spread)); \
+	(place).v = vecSetZFree((place).v, wordsFromFloat(z)); \
+	float len = MB_randRange(0.9f, 1.1f) * (length); \
+	float angle = MB_randRot(); \
+	(speed).v = MU.GetVectorCircle(len, angle); \
+	float dz = MB_randRange(0.9f, 1.1f) * (rise); \
+	(speed).v = vecSetZFree((speed).v, wordsFromFloat(dz)); \
+}
+
 GAME_SECTION(M3709_SpawnPoofEffect)
 void M3709_SpawnPoofEffect(moby *pMoby, bool death)
 {
 	vec4 pos, vel, place, speed;
 	for (int i = 0; i < (death ? 40 : 20); ++i) {
-		float radius = MB_randRange(0.0f, 0.37f);
-		float angle = MB_randRot();
-		float elevation = MB_randRot();
-		pos.v = MU.GetVectorSphere(radius, angle, elevation);
-		float lift = MB_randRange(0.35f, 0.6f);
-		pos.v = vecAddZFree(pos.v, wordsFromFloat(lift));
-		pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
-		radius = MB_randRange(0.0016666668f, 0.016666668f);
-		angle = MB_randRot();
-		elevation = MB_randRot();
-		vel.v = MU.GetVectorSphere(radius, angle, elevation);
-		SpawnPart_022(pos, vel, 0x4f20507f, 0x102f, 150000.0f, MB_randRangeInt(30, 57));
+		spawnMorphPuff(pMoby, pos, vel);
 	}
 	for (register int j __asm__("$17") = 0; j < (death ? 50 : 30); ++j) {
-		float x = ((volatile vec4f *)&pMoby->pos)->x;
-		x += MB_randRange2(0.0f, 0.15f);
-		s128 priorx = vecLoadFree(place.v);
-		s128 axisx;
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(axisx) : "r"(wordsFromFloat(x)) : "memory");
-		register float centerY __asm__("$f21") = ((vec4f *)&pMoby->pos)->y;
-		VU0_OP("vaddx.x %0, vf0, %1x" : "+j"(priorx) : "j"(axisx) : "memory");
-		place.v = priorx;
-		float baseY = centerY;
-		float y = baseY + MB_randRange2(0.0f, 0.15f);
-		s128 priory = vecLoadFree(place.v);
-		s128 axisy;
-		VU0_OP("qmtc2.ni %1, %0" : "=j"(axisy) : "r"(wordsFromFloat(y)) : "memory");
-		float z = ((vec4f *)&pMoby->pos)->z;
-		VU0_OP("vaddx.y %0, vf0, %1x" : "+j"(priory) : "j"(axisy) : "memory");
-		place.v = priory;
-		z += MB_randRange2(0.0f, 0.15f);
-		place.v = vecSetZFree(place.v, wordsFromFloat(z));
-		float len = MB_randRange(0.9f, 1.1f) * 0.13333334f;
-		float angle = MB_randRot();
-		speed.v = MU.GetVectorCircle(len, angle);
-		float dz = MB_randRange(0.9f, 1.1f) * 0.15f;
-		speed.v = vecSetZFree(speed.v, wordsFromFloat(dz));
+		M3709_FRAGMENT(pMoby, place, speed, 0.15f, 0.13333334f, 0.15f);
 		SpawnPart_099(place, speed, 300);
 	}
 	if (death)
 		M3709_HeroDie(pMoby);
 }
-}
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_SpawnFeatherEffect);
+struct part *SpawnPart_121(vec4 &, vec4 &, int);
+moby *SpawnMoby_428(moby *, vec4 &, vec4 &);
+
+GAME_SECTION(M3709_SpawnFeatherEffect)
+void M3709_SpawnFeatherEffect(moby *pMoby, bool death)
+{
+	int i;
+	vec4 pos, vel, place, speed, fragPos, fragVel;
+	for (i = 0; i < (death ? 40 : 20); ++i) {
+		spawnMorphPuff(pMoby, pos, vel);
+	}
+	int clr = (pMoby->oClass == 0x1bc3 || pMoby->oClass == 0x10e) ? 0x7f306060 : 0x7f606060;
+	for (i = 0; i < (death ? 40 : 20); ++i) {
+		M3709_FRAGMENT(pMoby, place, speed, 0.15f, 0.13333334f, 0.15f);
+		PartInstance *pPart = (PartInstance *)SpawnPart_121(place, speed, 300);
+		if (pPart)
+			pPart->rgba = clr;
+	}
+	if (death) {
+		for (int i = 0; i < 8; ++i) {
+			M3709_FRAGMENT(pMoby, fragPos, fragVel, 0.2f, 0.058333337f, 0.075f);
+			SpawnMoby_428(pMoby, fragPos, fragVel);
+		}
+	}
+	M3709_HeroDie(pMoby);
+}
+}
+#undef M3709_FRAGMENT
 
 void WPN_GetUp(vec4 &pos, vec4 &up, Hero *pHero) __asm__("WPN_GetUp");
 moby *SpawnMoby_7257(vec4 &pos, vec4 &vel, int i, int upgrade, int bRocketRPG) __asm__("SpawnMoby_7257");

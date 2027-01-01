@@ -1662,6 +1662,7 @@ functions:
   M3709_SheepDeath: 0x0042f638
   M3709_DuckDeath: 0x0042f7a8
   M3709_SpawnPoofEffect: 0x0042edd8
+  M3709_SpawnFeatherEffect: 0x0042f0c0
   M3709_PigFlames: 0x0042fc88
   M3709_HeroDie: 0x0042ed30
   M8263_DrawShrinkingRings: 0x004255c0
