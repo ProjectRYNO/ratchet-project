@@ -1594,6 +1594,7 @@ functions:
   M8299_Unattach: 0x004259c8
   M8299_IsAttached: 0x004259e0
   M9747_GetHero: 0x004312a8
+  M9747_SetupTargetPaths: 0x004312d0
   M9747_SetRocketTargets: 0x00431568
   M3709_MakeHeroControlled: 0x0042ed20
   Sticky_GetStickPoint: 0x00421670

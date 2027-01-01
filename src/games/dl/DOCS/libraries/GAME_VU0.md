@@ -251,6 +251,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | FUN_0041a4a0 | update/moby4249 | VU0/MMI | Compute mine launch spread, gravity and collision reflection. |
 | M4249_ImpactFX | update/moby4249 | VU0/MMI | Scale the mine debris velocities along the shot direction, local axes and up vector. |
 | Camera_DeactivateMobyDrivenCam | update/camera5 | VU0/MMI | Rebuild orientation from hero angles and offset the exiting camera along its up and back axes. |
+| M9747_SetupTargetPaths | update/moby9747 | VU0/MMI | Trace the launch corridor and distribute targets between the side hits. CollOutputIP is CollOutput.ip at +0x20. |
 | SpawnMoby_8263 | update/moby8263 | VU0 | Normalize the up vector, direction to the camera and perpendicular axis to orient the blast. |
 | M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
 | M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |

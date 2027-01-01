@@ -3567,6 +3567,7 @@ D_328EB0 = 0x00328EB0;
 D_1D3F70 = 0x001D3F70;
 vu1_bufLimit = 0x00221E24;
 vu1_useBeforeMobys = 0x00221E34;
+CollOutputIP = 0x00239760;
 CollOutputNormal = 0x00239780;
 LameShadows = 0x00237540;
 D_001CFB04 = 0x001CFB04;

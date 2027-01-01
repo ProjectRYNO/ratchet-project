@@ -47,9 +47,52 @@ JUNK_ASM(func_004312B8,
 	"\taddiu $2, $2, 0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby9747", M9747_SetupTargetPaths);
+/* CollOutput.ip at +0x20. Retail loads through the member address. */
+extern "C" vec4 CollOutputIP;
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *) __asm__("CollLine_Fix");
+float MB_randRange2(float, float) __asm__("MB_randRange2");
 
 bool M9747_SetupTargetPaths(vec4, mtx3 &, vec4 *, int) __asm__("M9747_SetupTargetPaths");
+GAME_SECTION(M9747_SetupTargetPaths)
+bool M9747_SetupTargetPaths(vec4 barrel, mtx3 &shot, vec4 *targets, int count)
+{
+	vec4 start, end, middle, left;
+	s128 reach = WORDS_CONST_X(0x40400000);
+	s128 point = barrel.v;
+	start.v = point;
+	point = vecAdd3Free(point, vecScale3Free(shot.m_v0.v, reach));
+	end.v = point;
+	middle.v = point;
+	if (CollLine_Fix(&start, &end, 0x82, 0, 0))
+		return false;
+	start.v = vecAdd3Free(middle.v, vecScale3Free(shot.m_v2.v, reach));
+	end.v = vecSub3Free(middle.v, vecScale3Free(shot.m_v2.v, reach));
+	if (CollLine_Fix(&start, &end, 0x82, 0, 0))
+		middle.v = vecAdd3Free(CollOutputIP.v, vecScale3Free(shot.m_v2.v, reach));
+	start.v = middle.v;
+
+	register s128 width __asm__("$16") = WORDS_CONST_X(0x40e00000);
+	s128 off = shot.m_v1.v;
+	VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(off) : "j"(width));
+	end.v = vecAdd3Free(middle.v, off);
+	int hit = CollLine_Fix(&start, &end, 0x82, 0, 0);
+	s128 span = width;
+	if (hit)
+		left.v = CollOutputIP.v;
+	else
+		left.v = end.v;
+	end.v = vecSub3Free(middle.v, vecScale3Free(shot.m_v1.v, span));
+	s128 right = CollLine_Fix(&start, &end, 0x82, 0, 0) ? CollOutputIP.v : end.v;
+	s128 step = vecScale3Free(vecSub3Free(right, left.v), wordsFromFloat(1.0f / (count + 1)));
+	middle.v = left.v;
+	for (int i = 0; i < count; ++i) {
+		middle.v = vecAdd3Free(middle.v, step);
+		targets[i].v = vecAdd3Free(middle.v, vecScale3Free(shot.m_v2.v, wordsFromFloat(MB_randRange2(0.0f, 1.0f))));
+		s128 lateral = vecScale3Free(shot.m_v1.v, wordsFromFloat(MB_randRange2(0.0f, 0.4f)));
+		targets[i].v = vecAdd3Free(targets[i].v, lateral);
+	}
+	return true;
+}
 
 extern "C" {
 GAME_SECTION(M9747_SetRocketTargets)
