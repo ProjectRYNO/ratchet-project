@@ -241,6 +241,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
+| M4265_SetupQuadVerts | update/moby4265 | VU0/MMI | Normalize the up axis and write two rows of shield positions, texture coordinates and colors. |
 | M4265_PostFX_Layer01 | update/moby4265 | VU0 | Compute camera facing and draw the layered shield strips and quad. |
 | M4265_PostFX_HitLayer01 | update/moby4265 | VU0/MMI | Rotate and draw both layers of the shield hit effect using the hit timer and team color. |
 | M4265_DrawParticleTrail | update/moby4265 | VU0 | Step along the shield path and spawn trail and fragment particles. |

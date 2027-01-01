@@ -1635,6 +1635,7 @@ functions:
   M4265_BsphereCheck: 0x00433768
   M4265_AddScrollSpeed: 0x00433638
   M4265_SetupStripColor: 0x004352f8
+  M4265_SetupQuadVerts: 0x00435718
   M4265_PostFX_Layer01: 0x004358e8
   M4265_PostFX_HitLayer01: 0x00435db0
   M4265_DrawParticleTrail: 0x00436590

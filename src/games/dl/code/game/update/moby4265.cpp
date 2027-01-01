@@ -473,7 +473,89 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupStripVerts);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupQuadVerts);
+static inline s128 shieldLengthSquared(s128 r, s128 one)
+{
+	s128 prod = vecSquareFree(r);
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(prod));
+	s128 sum;
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	return sum;
+}
+
+static inline s128 shieldUnit(s128 v)
+{
+	s128 saved[2], r;
+	r = v;
+	s128 sum = shieldLengthSquared(v, vecOneFree());
+	s128 *at = &r;
+	int valid = vecBitsFree(sum);
+	int q;
+	VU0_ASM("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(sum));
+	saved[0] = sum;
+	if (valid) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 temp = *at;
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(temp) : "h"(q));
+		*at = temp;
+	} else {
+		*at = saved[1] = vecZero3Free();
+	}
+	return r;
+}
+
+extern vec4 *quadFXReg __asm__("FXReg");
+extern float *quadST __asm__("D_221278");
+
+extern "C" GAME_SECTION(M4265_SetupQuadVerts)
+int M4265_SetupQuadVerts(moby *pMoby, float *sideOfs, int iColor, float fSofs, float fTscale,
+	float fVofs, float fSrepeat, float fTrepeat)
+{
+	s128 up = shieldUnit(pMoby->rMtx.m_v2.v);
+	int rows = 2;
+	register int vb __asm__("$3");
+	FLOAT_BITS_ORDERED(vb, fVofs);
+	register s128 vertical __asm__("vf4") = vecScale3Free(up, vecFromBitsV0Free(vb));
+	s128 side = pMoby->rMtx.m_v1.v;
+	float half = 0.5f;
+	int i = 0;
+	/* A conventional do-while changes how SN GCC schedules the two rows. */
+drawRow:
+	do {
+		register float width __asm__("$f1") = sideOfs[i] / sideOfs[0] * half;
+		register s128 center __asm__("vf3") = vecAdd3Free(pMoby->pos.v, vertical);
+		float yb = i * fTscale * half;
+		register s128 rise __asm__("vf1");
+		VU0_OP("qmtc2.ni %1,%0" : "=j"(rise) : "r"(up));
+		center = vecAdd3Free(center, vecScale3Free(rise, wordsFromFloat(yb)));
+		int j = 0;
+		register int nextRow __asm__("$14") = i + 1;
+		for (; j < 2; ++j) {
+			register float parity __asm__("$f2") = (j & 1) ? 1.0f : -1.0f;
+			register float s __asm__("$f0") = width * parity;
+			register int radius __asm__("$3") = *(volatile int *)&sideOfs[i];
+			register s128 rad __asm__("vf2");
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(rad) : "r"(radius));
+			register vec4 *vertices __asm__("$4") = (*(vec4 *volatile *)&quadFXReg);
+			register float pb __asm__("$3");
+			FLOAT_BITS_ORDERED(pb, parity);
+			register s128 across __asm__("vf1");
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(across) : "r"(side));
+			register s128 bits __asm__("$2") = wordsFromFloat(pb);
+			register s128 span __asm__("vf1") = vecScale3Free(across, rad);
+			register s128 arg __asm__("vf2") = vecFromBitsFree(bits);
+			vertices[i * 2 + j].v = vecAdd3Free(center, vecScale3Free(span, arg));
+			register float *st0 __asm__("$3") = (*(float *volatile *)&quadST);
+			st0[i * 4 + j * 2] = (s + 0.5f + fSofs) * fSrepeat;
+			float *st1 = (*(float *volatile *)&quadST);
+			st1[i * 4 + j * 2 + 1] = (float)i;
+			D_221274[i * 2 + j] = iColor;
+		}
+		if ((i = nextRow) < rows)
+			goto drawRow;
+	} while (0);
+	return rows * 2;
+}
 
 #include "camera.h"
 #include "draw.h"
@@ -488,7 +570,6 @@ int MB_Level99ColorTimeBased(int);
 int FastTweenColor(int, int, float);
 int M4265_SetupStripVerts(moby *, int);
 int M4265_SetupStripSTs(moby *, float, float, float, float);
-int M4265_SetupQuadVerts(moby *, float *, int, float, float, float, float, float);
 /* The EE passes the two floats of st_t together in a single argument register. */
 void STScale(void *, u64, float, float, int, st_t *);
 void SetTexture(void *, int);
