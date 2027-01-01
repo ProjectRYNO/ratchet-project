@@ -587,7 +587,127 @@ extern "C" GAME_SECTION(M4265_DrawFlyingBall) void M4265_DrawFlyingBall(moby *pM
 	FX_DrawCamFacingPoly(pMoby->pos, 0x2f, 0x507f7f7f, 1, 0.11f, 0.08f, MB_randRot());
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_DrawParticleTrail);
+float MB_randRange2(float, float) __asm__("MB_randRange2");
+s128 MB_RandomizeVector(float) __asm__("MB_RandomizeVector");
+extern "C" int rand(void);
+extern "C" PartInstance *SpawnPart_015(vec4 &, vec4 &, int, int, float, int, int, int, int, int);
+extern "C" PartInstance *SpawnPart_044(vec4 &, vec4 &, int, int, int, int, float, float, float, float, float);
+
+static inline s128 shieldTrailSum(s128 v)
+{
+	s128 sq = vecSquareFree(v);
+	s128 sum;
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(vecOneFree()), "j"(sq), "l"(acc));
+	return sum;
+}
+
+static inline float shieldTrailLength(s128 v)
+{
+	s128 saved[2];
+	return vecXFloatVu(vecSqrtXSaved(shieldTrailSum(v), saved));
+}
+
+static inline s128 shieldTrailStep(s128 delta, float spacing)
+{
+	s128 saved[2];
+	saved[0] = shieldTrailSum(delta);
+	s128 dir = vecCopyFree(delta);
+	int bits;
+	int state;
+	s128 scale;
+	VU0_RSQRT_FLOAT(state, bits, scale, spacing, saved[0]);
+	register s128 step __asm__("vf1");
+	if (vecBitsFree(saved[0])) {
+		qWait();
+		VU0_OP("vmulq.xyz %0, %0, Q" : "=j"(step), "=h"(state) : "0"(dir), "h"(state));
+	} else {
+		step = vecClear3Free(delta);
+	}
+	return step;
+}
+
+static inline u8 shieldTrailBlend(int alpha)
+{
+	if (alpha == 64)
+		return 72;
+	return 68;
+}
+
+static inline int shieldTrailHeroReady(Hero *hero)
+{
+	typedef struct localFlag {
+		/* 0x00 */ u8 value;
+	} localFlag_t;
+	localFlag_t valid;
+	valid.value = 0;
+	if (hero && hero->state != HERO_STATE_DROPPED && hero->pNetPlayer) {
+		s32 ready = hero->pNetPlayer->pNetPlayerData != 0;
+		valid.value = ready;
+	}
+	return valid.value;
+}
+
+/* Not byte-exact yet: 1 instruction word differs (subtraction from zero for strictly positive speed). */
+extern "C" GAME_SECTION(M4265_DrawParticleTrail)
+void M4265_DrawParticleTrail(moby *pMoby, vec4 posIn, vec4 lpos)
+{
+	vec4 to, from;
+	from = lpos;
+	to = posIn;
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	Hero *hero = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+	if (!shieldTrailHeroReady(hero))
+		hero = GB_GetLocalHeroFromSlot(0);
+	float length = shieldTrailLength(pVar->vel.v);
+	int num = (int)(length / 0.1f);
+	vec4 pos = from;
+	s128 step = shieldTrailStep(vecSub3Free(to.v, from.v), length / num);
+	for (int i = 0; i < num; ++i) {
+		vec4 vel;
+		float zero = 0.0f;
+		int spin = (int)MB_randRange2(1.0f, 3.0f);
+		float speed = MB_randRange(0.1f, 0.2f) * 0.016666668f;
+		vel.v = vecScale3Free(hero->ground.gravity.v, wordsFromFloat(zero - speed));
+		int life = MB_randRangeInt(3, 6);
+		int alpha, color;
+		if (rand() & 2) {
+			alpha = 64;
+			color = 0xff7f40;
+		} else {
+			alpha = 96;
+			color = 0xff4040;
+		}
+		PartInstance *part = SpawnPart_044(pos, vel, life, alpha, color, spin, 63000.004f, 10000.0f, 1.0f, 0.0f, 0.0f);
+		pos.v = vecAdd3Free(pos.v, step);
+		if (part) {
+			part->tex = PartClassTexs[23][0];
+			part->gs_alpha = shieldTrailBlend(alpha);
+		}
+	}
+	if (pVar->timeOut < 60 && MB_rand(2)) {
+		vec4 fragVel;
+		fragVel.v = vecScale3Free(pVar->vel.v, WORDS_CONST_X(0xbd088889));
+		s128 jitter = MB_RandomizeVector(0.10000001f);
+		fragVel.v = vecAdd3Free(fragVel.v, jitter);
+		s128 *raised = &fragVel.v;
+		*raised = vecAddZFree(*raised, WORDS_CONST_X(0x3d4cccce));
+		int color = MB_rand(2) ? 0x7f407fff : 0x7f80dfff;
+		PartInstance *part = SpawnPart_015(pMoby->pos, fragVel, color, 255, 94500.0f, MB_randRangeInt(10, 20), 0, -1, -1, 0);
+		if (part) {
+			register s128 bits __asm__("$3") = WORDS_CONST_X(0x3ada740e);
+			register s64 upper __asm__("$2") = (s64)bits << 32;
+			s128 value;
+			VU0_ASM("lqc2 %0, %1" : "=j"(value) : "m"(*(s128 *)part->update));
+			s128 lane;
+			MMI_OP("pcpyld %0,%1,$0" : "=r"(lane) : "r"(upper));
+			VU0_OP("vmove.w %0, %1" : "+j"(value) : "j"(lane));
+			*(s128 *)part->update = value;
+			part->tex = PartClassTexs[53][0];
+		}
+	}
+}
 
 void M4265_AddHoloShield(moby *pMoby, int playerIndex) __asm__("M4265_AddHoloShield");
 

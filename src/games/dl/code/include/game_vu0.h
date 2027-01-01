@@ -82,6 +82,13 @@ static inline int floatBits(float f)
 	return res;
 }
 
+/* Keep the three transfers/operations on one expansion line. SN debug labels
+ * between statements add a hazard nop before vrsqrt. */
+#define VU0_RSQRT_FLOAT(state, bits, scale, spacing, squared) \
+	VU0_OP(".set noreorder\n\tmfc1 %0,%1" : "=r"(bits) : "f"(spacing)); \
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(scale) : "r"(bits)); \
+	VU0_OP("vrsqrt Q,%1x,%2x\n\t.set reorder" : "=h"(state) : "j"(scale), "j"(squared))
+
 // Ordered transfers used by InitBodyState.
 static inline float vecLowFloatOrdered(s128 value)
 {
