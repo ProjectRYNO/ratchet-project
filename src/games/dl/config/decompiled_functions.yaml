@@ -1635,6 +1635,8 @@ functions:
   M4265_RemoveHoloShield: 0x004369f0
   M4249_IgnoreMoby: 0x00415e88
   M4249_FindMineMoby: 0x0041ac68
+  M4249_RelativeZ: 0x0041ae88
+  M4249_WaterExplode: 0x0041afc0
   M4249_KillRelativeZVel: 0x0041af20
   M4249_AddRelativeZ: 0x0041adf0
   mpFlockRotateAngTowardAng: 0x00415790
@@ -1699,6 +1701,7 @@ functions:
   M7326_ConcreteEffectByPos: 0x004239c8
   M7326_CollisionRockEffect: 0x004236d0
   UpdateMoby_7326: 0x00423c48
+  FUN_00431a50: 0x00431a50
   M9747_PickTargets: 0x004319a8
   M9747_UpdatePointLights: 0x00431730
   M4265_SpawnShotParts: 0x004337b0
@@ -1736,10 +1739,14 @@ functions:
   M4249_ImpactFX: 0x00415b88
   FUN_0041a4a0: 0x0041a4a0
   SpawnMoby_8263: 0x00424040
+  M8076_Init: 0x004327c8
   M8076_DamageSphere: 0x004326e0
   SpawnMoby_9923: 0x004321d8
   SpawnMoby6249: 0x00436ad8
   M6249_UpdateDamage: 0x00436a38
+  M9450_SpawnMoby: 0x00429ed0
+  SpawnMoby_9532: 0x00430308
+  M9532_Init: 0x004300d0
   M9532_DamageSphere: 0x0042ffe8
   M5025_DamageSphere: 0x0041c6e8
   SpawnMoby_8076: 0x004329d8
@@ -13829,6 +13836,7 @@ rodata:
       - {object: game/update/moby8263, function: UpdateMoby_8263, section: .game_UpdateMoby_8263.rodata, start: 0x003cfc70, end: 0x003cfc84}
       - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata, start: 0x003cfd90, end: 0x003cfdb0}
       - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata.1, start: 0x003cfdb0, end: 0x003cfdd0}
+      - {object: game/update/moby9747, function: FUN_00431a50, section: .game_FUN_00431a50.rodata, start: 0x003cfe80, end: 0x003cfe94}
       - {object: game/update/moby6249, function: M6249_UpdateDamage, section: .game_M6249_UpdateDamage.rodata, start: 0x003cff10, end: 0x003cff28}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata, start: 0x003D0490, end: 0x003D04BC}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata.1, start: 0x003D04C0, end: 0x003D04EC}

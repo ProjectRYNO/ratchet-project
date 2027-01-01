@@ -251,6 +251,11 @@ which encodes the same as the literal. They were identified from the reversed mi
 | FUN_0041a4a0 | update/moby4249 | VU0/MMI | Compute mine launch spread, gravity and collision reflection. |
 | M4249_ImpactFX | update/moby4249 | VU0/MMI | Scale the mine debris velocities along the shot direction, local axes and up vector. |
 | Camera_DeactivateMobyDrivenCam | update/camera5 | VU0/MMI | Rebuild orientation from hero angles and offset the exiting camera along its up and back axes. |
+| UpdateMoby_9747 | update/moby9747 | VU0 | Build the firing frame with two cross products. The first preserves forward.w and the second preserves up.w. |
+| M8076_Init | update/moby8076 | VU0 | Initialize pillar motion using the same dot product and length helpers as M9532_Init. |
+| M9450_SpawnMoby | update/moby9450 | VU0, MMI | Offset the spawned piece along its initial velocity and construct the rotation quaternion from a randomized axis. |
+| SpawnMoby_9532 | update/moby9532 | VU0 | Normalize particle velocity with the shared burstVelocity helper used by SpawnMoby_8076. |
+| M9532_Init | update/moby9532 | VU0 | Reflect pillar velocity into the normal-facing hemisphere and measure its speed. |
 | M9747_SetupTargetPaths | update/moby9747 | VU0/MMI | Trace the launch corridor and distribute targets between the side hits. CollOutputIP is CollOutput.ip at +0x20. |
 | SpawnMoby_8263 | update/moby8263 | VU0 | Normalize the up vector, direction to the camera and perpendicular axis to orient the blast. |
 | M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
@@ -281,6 +286,8 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_7257 | update/moby7257 | VU0, MMI | Compute sine and cosine, assemble the rotation rows and scale the spin vector. |
 | Sticky_FX | update/moby8244 | VU0 | Translate the particle position and scale its upward velocity. |
 | M8340_FX_ResetAirStrand | update/moby8340 | VU0, MMI | Rotate the initial arc direction around a random axis and clear the interpolation fraction. |
+| M4249_RelativeZ | update/moby4249 | VU0 | Project the position delta onto the normalized reticule normal. The vmove memory clobber keeps the copy before the stack adjustment. |
+| M4249_WaterExplode | update/moby4249 | VU0 | Emit water droplets and normalized puffs, reducing particle counts at a distance. |
 | M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
 | M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
 | M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |

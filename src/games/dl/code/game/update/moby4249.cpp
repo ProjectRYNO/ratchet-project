@@ -506,7 +506,44 @@ GAME_SECTION(M4249_AddRelativeZ) void M4249_AddRelativeZ(moby *pMoby, vec4 &vec,
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_RelativeZ);
+GAME_SECTION(M4249_RelativeZ) float M4249_RelativeZ(moby *pMoby, vec4 &pos)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	struct {
+		/* 0x00 */ vec4 lengthSq;
+		/* 0x10 */ vec4 zero;
+		/* 0x20 */ vec4 normal;
+	} work;
+	s128 one = vecOneFree();
+	s128 unit;
+	VU0_OP("vmove.xyzw %0, %1" : "=j"(unit) : "j"(one) : "memory");
+	vec4 *dir = &work.normal;
+	register s128 v __asm__("vf1") = pVar->reticuleNormal.v;
+	s128 sq = vecSquareFree(v);
+	s128 origin = vecLoad(pMoby->pos.v);
+	accSum2(sq);
+	s128 target = pos.v;
+	s128 len = accAddZ(one, sq);
+	s128 delta = vecSub3Free(target, origin);
+	work.normal.v = v;
+	int nonzero = vecBits(len);
+	vecStore(work.lengthSq.v, len);
+	qInvSqrt(len);
+	if (nonzero) {
+		qWait();
+		s128 temp = vecLoad(dir->v);
+		dir->v = qScale3(temp);
+	} else {
+		s128 zero = vecZero3();
+		work.normal.v = zero;
+		vecStore(work.zero.v, zero);
+	}
+	s128 prod = vecProductFree(delta, work.normal.v);
+	s128 dot = vecSum3SelfFree(prod, unit);
+	float dz = vecXFloatVu(dot);
+	vecStore(work.lengthSq.v, dot);
+	return dz;
+}
 
 GAME_SECTION(M4249_KillRelativeZVel) void M4249_KillRelativeZVel(moby *pMoby)
 {
@@ -545,5 +582,137 @@ GAME_SECTION(M4249_KillRelativeZVel) void M4249_KillRelativeZVel(moby *pMoby)
 	M4249_AddRelativeZ(pMoby, pVar->vel, -dz);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", M4249_WaterExplode);
+#include "../partfunc.h"
+extern "C" {
+struct part;
+float GetGroundZ(vec4, int, float, moby *, float);
+int MB_FastBsphereCheck(vec4, float, float *);
+int ReorderRGB___dupe2(int, int);
+int TweenColor(int, int, float);
+float MB_randRot();
+part *SpawnPart_015(vec4 &, vec4 &, int, int, float, int, int, int, int, int);
+part *SpawnPart_064(vec4 &, vec4 &, int, float, float, int, int, int, float);
+}
+
+/* As in retail, replace only XYZ and preserve the destination W lane. */
+static inline void mineSetXYZ(s128 &dst, s128 xyz)
+{
+	VU0_OP("vmove.xyz %0, %1" : "+j"(dst) : "j"(xyz));
+}
+
+static inline void mineDropVelocity(s128 *v, float x, float y, float z)
+{
+	*v = wordsJoinXyZw(floatsJoinXy(x, y), floatsJoinZ0(z));
+}
+
+static inline void minePuffVelocity(s128 *v, float x, float y, float z)
+{
+	s128 value = wordsJoinXyZw(floatsJoinXy(x, y), floatsJoinZ0(z));
+	mineSetXYZ(*v, value);
+}
+
+static inline void minePutZ(s128 *v, float z)
+{
+	*v = vecSetZFree(*v, wordsFromFloat(z));
+}
+
+static inline float mineStep(float a, float b)
+{
+	return MB_randRange(a, b) * 0.016666668f;
+}
+
+static inline float mineSize()
+{
+	return MB_randRange(31500.002f, 52500.0f);
+}
+
+GAME_SECTION(M4249_WaterExplode)
+void M4249_WaterExplode(moby *pMoby)
+{
+	float sc[2];
+	/* Two-vector scratch for the normalized velocity, as in the original frame. */
+	vec4 saved[2];
+	float closestCam;
+	vec4 vel, pos, puffVel, puffPos;
+	vec4 probe;
+
+	probe.v = vecAddZFree(pMoby->pos.v, WORDS_CONST_FLOAT_X(3.5f));
+	float water = GetGroundZ(probe, 0, 0.5f, 0, 32.0f);
+	vec4 sphere;
+	sphere.v = pMoby->pos.v;
+	VU0_OP("vmove.w %0, vf0" : "+j"(sphere.v));
+	if (MB_FastBsphereCheck(sphere, 64.0f, &closestCam) < 0)
+		return;
+
+	int drops = 100, puffs = 20;
+	if (1024.0f <= closestCam) {
+		drops = 50;
+		puffs = 5;
+	}
+	int cr = 0x60, cg = 0x60, cb = 0x7f;
+	for (int i = 0; i < drops; ++i) {
+		float x = MB_randRange(-0.012500001f, 0.012500001f);
+		float y = MB_randRange(-0.012500001f, 0.012500001f);
+		float z = MB_randRange(0.06666667f, 0.26666668f);
+		mineDropVelocity(&vel.v, x, y, z);
+		float radius = MB_randRange(0.0f, 0.35f);
+		float angle = MB_randRot();
+		s128 raw;
+		FLOAT_BITS_REG(raw, angle);
+		register s128 arg __asm__("vf15") = vecFromBitsFree(raw);
+		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(raw), "+j"(arg) : "i"(VU0_SIN_COS));
+		sc[0] = vecLowFloat(raw);
+		sc[1] = vecLowFloat(wordsYzxFree(raw));
+		s128 zw;
+		int lo, hi;
+		WORDS_CONST_PAIR(zw, lo, hi, 0, 0);
+		s128 xyz = wordsJoinXyZw(floatsJoinXy(sc[1] * radius, sc[0] * radius), zw);
+		mineSetXYZ(pos.v, xyz);
+		pos.v = vecAdd3Free(pos.v, pMoby->pos.v);
+		pos.v = vecSetZFree(pos.v, wordsFromFloat(water + 0.5f));
+		vel.v = vecSubZFree(vel.v, wordsFromFloat(radius * 0.016666668f * 8.0f));
+		SpawnPart_064(pos, vel, 0, MB_randRange(0.35f, 1.25f), water,
+			(0x16 << 24) | (cb << 16) | (cg << 8) | cr, (cb << 16) | (cg << 8) | cr, 1, 0.0055555557f);
+	}
+
+	for (int j = 0; j < puffs; ++j) {
+		int begin = TweenColor(0x7f000000, (0x7f << 24) | (cb << 16) | (cg << 8) | cr, MB_randRange(0.25f, 1.0f));
+		int end = TweenColor(0, ((cb / 2) << 16) | ((cg / 2) << 8) | (cr / 2), MB_randRange(0.5f, 1.0f));
+		float lo = -3.0f;
+		float hi = 3.0f;
+		float x = MB_randRange(lo, hi);
+		float y = MB_randRange(lo, hi);
+		float z = MB_randRange(0.06666667f, 0.23333335f);
+		minePuffVelocity(&puffVel.v, x, y, z);
+		float speed = mineStep(1.5f, 3.0f);
+		s128 v = puffVel.v;
+		s128 weight = vecOneFree();
+		int word;
+		FLOAT_BITS_REG(word, speed);
+		s128 scale = vecFromBitsFree(word);
+		s128 dir = v;
+		s128 product = vecSquareFree(dir);
+		s128 sum = vecSum3SelfFree(product, weight);
+		int q;
+		VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+		saved[0].v = sum;
+		if (vecBitsFree(sum)) {
+			VU0_ASM("vwaitq" : : "h"(q));
+			dir = qScale3Free(v);
+		} else {
+			VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(dir));
+		}
+		puffVel.v = dir;
+		z = mineStep(3.0f, 6.0f);
+		puffPos = pMoby->pos;
+		minePutZ(&puffVel.v, z);
+		minePutZ(&puffPos.v, water);
+		begin = ReorderRGB___dupe2(begin, 0);
+		end = ReorderRGB___dupe2(end, 0);
+		float size = mineSize();
+		int frames = MB_randRangeInt(90, 150);
+		SpawnPart_015(puffPos, puffVel, begin, end, size, frames,
+			1, PartClassTexs[11][0], -1, 0);
+	}
+}
 }
