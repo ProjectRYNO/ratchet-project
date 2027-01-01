@@ -293,6 +293,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M3709_SpawnPoofEffect | update/moby3709 | VU0 | Spawn two groups of particles. Keep the center Y coordinate separate from its randomized value and preserve the fourth lane when setting XYZ. |
 | Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
 | M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
+| UpdateMoby_3303 | update/moby3303 | VU0 | Compute the bolt direction and damage impulse. |
 | M3303_DrawBolt | update/moby3303 | VU0/MMI | Build camera-facing frames from the path and place the core and glow corners for each segment. |
 | SpawnMoby_3709 | update/moby3709 | VU0 | Set up the morphed object and resize its motion vector. |
 | M3303_UpdateSparkleEmitters | update/moby3303 | VU0 | Rotate each active emitter around local up, spawn a sparkle, and advance the emitter. |

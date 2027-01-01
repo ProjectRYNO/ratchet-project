@@ -42,7 +42,6 @@ float MB_randRange2(float, float) __asm__("MB_randRange2");
 float MB_randRot() __asm__("MB_randRot");
 int MB_randRangeInt(int, int) __asm__("MB_randRangeInt");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3303", UpdateMoby_3303);
 
 extern "C" GAME_SECTION(M3303_InitDust) void M3303_InitDust(moby *pMoby)
 {
@@ -216,7 +215,7 @@ static inline s128 sparkleRise(s128 v, float length, s128 one)
 	FLOAT_BITS_REG(bits, length);
 	s128 scale = vecFromBitsFree(bits);
 	s128 r = v;
-	s128 sum = sparkleSum(vecSquareFree(r), one);
+	register s128 sum __asm__("vf1") = sparkleSum(vecSquareFree(r), one);
 	int q;
 	VU0_OP("vrsqrt Q,%1x,%2x" : "=h"(q) : "j"(scale), "j"(sum));
 	saved[0] = sum;
@@ -823,3 +822,241 @@ extern "C" GAME_SECTION(M3303_DrawBolt) void M3303_DrawBolt(moby *pMoby, int alp
 #undef boltFrame
 #undef BOLT_CROSS
 #undef BOLT_PAIR
+
+#include "fxuEuler.h"
+#include "lights.h"
+#include "sphereDamage.h"
+
+extern "C" {
+extern int StreamSys;
+extern vec4 CollOutputIP;
+extern moby *CollMobyList[];
+extern PointLight PointLights[];
+extern moby *M3303_currentInstance[2];
+extern void *pRegistered_PostDraws;
+int Play___dupe2(void *, int, int, int, int);
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *);
+void *MobyGetInterface___dupe2(int, int, int);
+void SetCollDamIn(collDamIn_t *, moby *, int, vec4, float);
+void CollDamageMobyDirect(moby *, collDamIn_t *);
+void DeleteMoby(moby *);
+void DeletePointLight(int);
+float FastSubRots(float, float);
+int GetMobyShadowVolumes(moby *, int);
+void MB_randSphere(vec4 &, float, float);
+PartInstance *SpawnPart_097(vec4 &, vec4 &, int, int, int, int, int, float, float, float, int);
+void RegisterDrawFunction(void *&, void (*)(moby *), moby *);
+}
+
+template <int value> static inline s128 burstRadius()
+{
+	u32 bits;
+	u64 zw;
+	s128 v;
+	MMI_OP("li %0, %2\n\tdsll32 %1, %0, 0" : "=r"(bits), "=r"(zw) : "i"(value));
+	MMI_OP("pcpyld %0,%1,$0" : "=r"(v) : "r"(zw));
+	return v;
+}
+
+static inline void burstCopy(s128 *to, s128 value)
+{
+	*to = value;
+}
+
+static inline void burstAdd(s128 *to, s128 value)
+{
+	*to = vecAdd3Free(*to, value);
+}
+
+static inline float burstW(s128 v)
+{
+	s128 hi, w;
+	float result;
+	MMI_OP("pcpyud %1, %3, %3\n\tprot3w %2, %1\n\tmtc1 %2, %0" : "=f"(result), "=&r"(hi), "=&r"(w) : "r"(v));
+	return result;
+}
+
+static inline s128 burstLerp(s128 a, s128 b, s128 t)
+{
+	int acc;
+	VU0_OP("vaddax.xyz ACC,%1,vf0x" : "=l"(acc) : "j"(a));
+	VU0_OP("vmsubax.xyz ACC,%2,%3x" : "=l"(acc) : "0"(acc), "j"(a), "j"(t));
+	VU0_OP("vmaddx.xyz %0,%2,%3x" : "+j"(a) : "l"(acc), "j"(b), "j"(t));
+	return a;
+}
+
+typedef struct burstVolume {
+	/* 0x00 */ vec4 start;
+	/* 0x10 */ vec4 end;
+} burstVolume_t;
+
+extern "C" GAME_SECTION(UpdateMoby_3303) void UpdateMoby_3303(moby *pMoby)
+{
+	update3303_t *pVar = (update3303_t *)pMoby->pVar;
+	float ta;
+	pMoby->pos.v = pVar->pHero->pMoby->pos.v;
+	switch (pMoby->state) {
+	case 0:
+		pMoby->state = 1;
+		pVar->timer = 60;
+		pVar->surgeRadius = 0.0f;
+		Play___dupe2(&StreamSys, 6, 6, 0, 0);
+	case 1:
+		pMoby->state = 2;
+	case 2:
+		pVar->surgeRadius = Bias0(1.0f - (float)pVar->timer / 60.0f) * 15.0f;
+		if (!pVar->miniMode) {
+			vec4 newPos;
+			float ang = MB_randRot();
+			float elv = MB_randRot();
+			newPos.v = MU.GetVectorSphere(pVar->surgeRadius, ang, elv);
+			newPos.v = vecAdd3Free(newPos.v, pVar->pHero->cg.v);
+			if (CollLine_Fix(&pVar->pHero->cg, &newPos, 0, pVar->pHero->pMoby, 0))
+				newPos.v = CollOutputIP.v;
+			M3303_AddMyBoltExp(pMoby, newPos, 2);
+		}
+		if (pVar->timer < 10 && !(pVar->timer & 7))
+			M3303_AddSparkleEmitter(pMoby);
+		if (FastDecTimer(pVar->timer)) {
+			pVar->timer = 120;
+			pMoby->state = 3;
+			if (!pVar->miniMode) {
+				int numHit = CollMobysSphere_Fix(pVar->pHero->cg, 12.5f, 0, pMoby, 0);
+				for (int x = 0; x < numHit; ++x) {
+					if (!MobyGetInterface___dupe2(CollMobyList[x]->oClass, 6, 0xd0)) {
+						moby *target = CollMobyList[x];
+						if ((*(u64 *)&target->updateDist & 0x500000000000UL) && target != pVar->pHero->pMoby &&
+							target->oClass != 0xce7 && target->oClass != 0xbb8 && target->oClass != 0x268b) {
+							collDamIn_t damIn;
+							s128 origin = pVar->pHero->cg.v;
+							s128 away = vecSub3Free(target->pos.v, origin);
+							boltNormalize(&away);
+							vec4 dirvec;
+							dirvec.v = away;
+							/* Retail normalizes the incoming stack value before SetCollDamIn overwrites it. */
+							s128 dir = damIn.momentum.v;
+							boltNormalize(&dir);
+							damIn.momentum.v = dir;
+							SetCollDamIn(&damIn, pMoby, 0x81800, dirvec, 30.0f);
+							damIn.momentum.v = dirvec.v;
+							damIn.momentum.v = sphereMomentum(damIn.momentum.v);
+							damIn.flags = 1;
+							damIn.damageClass = 5;
+							damIn.damageStrength = 3;
+							damIn.damageIndex = CollMobyList[x]->oClass;
+							CollDamageMobyDirect(CollMobyList[x], &damIn);
+						}
+					}
+				}
+			}
+			M3303_InitDust(pMoby);
+		}
+		break;
+	case 3:
+		if (!(pVar->timer & 7))
+			M3303_AddSparkleEmitter(pMoby);
+		FastDecTimer(pVar->timer);
+		M3303_DrawDust(pMoby);
+		if (pVar->timer == 40)
+			pMoby->state = 4;
+		break;
+	case 4:
+		if (FastDecTimer(pVar->timer) && !pVar->partReferences_0) {
+			if (pVar->pShineA)
+				DeleteMoby(pVar->pShineA);
+			if (pVar->pShineB)
+				DeleteMoby(pVar->pShineB);
+			if (pVar->pointLight != -1)
+				DeletePointLight(pVar->pointLight);
+			Hero *hero = pVar->pHero;
+			M3303_currentInstance[hero->mpIndex] = 0;
+			DeleteMoby(pMoby);
+			return;
+		}
+		break;
+	}
+	ta = (FastCos((1.0f - (float)pVar->timer / 120.0f) * 6.2831855f - 3.1415927f) + 1.0f) * 0.5f;
+	if (pVar->pShineA) {
+		*(int *)pVar->pShineA->pVar = (int)(ta * 32.0f);
+		pVar->pShineA->rot.z = FastAddRots(pVar->pShineA->rot.z, 0.052359882f);
+		fxuEulerRows(pVar->pShineA, pVar->pShineA->rot);
+		((float *)&pVar->pShineA->rMtx)[0] *= 0.5f;
+		((float *)&pVar->pShineA->rMtx)[5] *= 0.5f;
+		((float *)&pVar->pShineA->rMtx)[10] = ta * 1.5f;
+		pVar->pShineA->pos.v = pVar->pHero->pMoby->pos.v;
+	}
+	if (pVar->pShineB) {
+		*(int *)pVar->pShineB->pVar = (int)(ta * 32.0f);
+		pVar->pShineB->rot.z = FastSubRots(pVar->pShineB->rot.z, 0.052359882f);
+		fxuEulerRows(pVar->pShineB, pVar->pShineB->rot);
+		((float *)&pVar->pShineB->rMtx)[10] = ta;
+		pVar->pShineB->pos.v = pVar->pHero->pMoby->pos.v;
+	}
+	register int idx __asm__("$4") = pVar->pointLight;
+	if (idx != -1) {
+		PointLight *light = &PointLights[idx];
+		register s128 normal __asm__("vf6") = pVar->pHero->ground.normal.v;
+		s128 ahead = sparkleRise(normal, 0.5f, vecOneFree());
+		light->pos.v = vecAdd3Free(pVar->pHero->pMoby->pos.v, ahead);
+		ahead = vecSub3Free(Camera.pos.v, light->pos.v);
+		ahead = sparkleRise(ahead, 0.15f, vecOneFree());
+		light->pos.v = vecAdd3Free(light->pos.v, ahead);
+		light->pos.v = vecCopyWFree(light->pos.v, burstRadius<0x40a00000>());
+		light->color.v = vecSetZFree(light->color.v, wordsFromFloat(ta));
+		light->color.v = vecCopyWFree(light->color.v, burstRadius<0>());
+	}
+	M3303_UpdateSparkleEmitters(pMoby);
+	M3303_UpdateSparkles(pMoby);
+	M3303_UpdateMyBoltExp(pMoby);
+	if (pVar->miniMode && (pMoby->state == 1 || pMoby->state == 2)) {
+		int count = GetMobyShadowVolumes(pVar->pHero->pMoby, 0);
+		if (count) {
+			burstVolume_t *shape = (burstVolume_t *)0x70000000;
+			int n;
+			PartInstance *pPart;
+			for (int i = 0; i < count; ++i, ++shape) {
+				s128 start = shape->start.v;
+				s128 raw = shape->end.v;
+				s128 end = raw;
+				float radius = burstW(start);
+				if (burstW(raw) == 0.0f) {
+					vec4 pos, offset;
+					float size;
+					burstCopy(&pos.v, start);
+					pos.v = vecSetW1Free(pos.v);
+					MB_randSphere(offset, 0.0f, radius);
+					pos.v = vecAdd3Free(pos.v, offset.v);
+					n = (int)MB_randRange2(2.0f, 5.0f);
+					size = MB_randRange(0.8f, 1.3f) * radius;
+					MB_randSphere(offset, 0.0f, radius * 0.4f);
+					SpawnPart_097(pos, offset, MB_randRangeInt(10, 15), 0x804020, n, 0x7f, 0x7f,
+						size * 210000.0f, 0.01f * 210000.0f, -0.00083333335f, 1);
+					n *= -2;
+					pPart = SpawnPart_097(pos, offset, MB_randRangeInt(10, 15), 0x804020, n, 0x30, 0x30,
+						size * 6.0f * 210000.0f, 0.02f * 210000.0f, -0.00083333335f, 0);
+					if (pPart)
+						pPart->tex = PartClassTexs[53][0];
+				} else {
+					vec4 pos, offset;
+					float size;
+					s128 from = vecSetW1Free(start);
+					s128 to = vecSetW1Free(end);
+					float t = MB_randRange(0.0f, 1.0f);
+					burstCopy(&pos.v, burstLerp(from, to, wordsFromFloat(t)));
+					burstAdd(&pos.v, MB_RandomizeVector(radius * 0.4f));
+					n = (int)MB_randRange2(2.0f, 5.0f);
+					size = MB_randRange(0.8f, 1.3f) * radius;
+					MB_randSphere(offset, 0.0f, radius * 0.4f);
+					SpawnPart_097(pos, offset, MB_randRangeInt(10, 15), 0x804020, n, 0x7f, 0x7f,
+						size * 210000.0f, 0.01f * 210000.0f, -0.00083333335f, 1);
+					n *= -2;
+					pPart = SpawnPart_097(pos, offset, MB_randRangeInt(10, 15), 0x804020, n, 0x30, 0x30,
+						size * 6.0f * 210000.0f, 0.02f * 210000.0f, -0.00083333335f, 0);
+					if (pPart)
+						pPart->tex = PartClassTexs[53][0];
+				}
+			}
+		}
+	}
+	RegisterDrawFunction(pRegistered_PostDraws, M3303_DrawFX, pMoby);
+}
