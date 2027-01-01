@@ -273,6 +273,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_FX_MineBasic | update/moby8340 | VU0/MMI | Normalize barrel spark directions and scale the random particle velocity. |
 | M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
 | M8340_FX_UpdateFiringLightning | update/moby8340 | VU0/MMI | Offset the three gun strands from the piston positions. |
+| UpdateMoby_8340 (FUN_0041eda0) | update/moby8340 | VU0 | Calculate the mine radius and update the launcher state. |
 | M8340_CalcTrajectory | update/moby8340 | VU0/MMI | Choose the mine launch direction and adjust the velocity for a double jump. |
 | M8340_FX_UpdateAirStrand | update/moby8340 | VU0/MMI | Rotate both arc directions, interpolate the strand and advance the parameter in W. |
 | M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
@@ -299,6 +300,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
 | M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
 | UpdateMoby_3303 | update/moby3303 | VU0 | Compute the bolt direction and damage impulse. |
+| _167_CreatePartFx | update/moby167 | VU0/MMI | Transform the thruster offsets and compute particle distances. |
 | UpdateMoby_167 | update/moby167 | VU0/MMI | Scatter particles about the thruster joint and set their downward velocity. |
 | M3303_DrawBolt | update/moby3303 | VU0/MMI | Build camera-facing frames from the path and place the core and glow corners for each segment. |
 | SpawnMoby_3709 | update/moby3709 | VU0 | Set up the morphed object and resize its motion vector. |

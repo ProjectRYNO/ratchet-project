@@ -865,7 +865,328 @@ vec4 M8340_CalcTrajectory(moby *pMoby)
 	return vMineVel;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041eda0);
+}
+
+#include "guber/GameController.h"
+#include "actuator.h"
+#include "mobyfunc.h"
+
+extern "C" {
+extern GameData g_GameControllerData;
+// D23. Use the same short address form as the mine launcher data.
+extern int mineGameType[1] __asm__("g_gameType");
+extern int ZeroVecWords[2] __asm__("ZeroVec");
+extern u8 pathData[] __asm__("Paths");
+extern actuatorWave M8340_AW[8];
+moby *SpawnMoby_9475(moby *);
+void GB_AssignLocalPlayerToWeapon(moby *, Hero **);
+int FastDecTimer___dupe2(short &);
+void actuator_killWave(int, PAD *);
+int actuator_SetWave(actuatorWave *, PAD *);
+bool GadgetHasAmmo(GadgetBox *, s32);
+void EndFiringAnim(Hero *);
+s32 GetGadgetLevel(GadgetBox *, s32);
+s32 GetGadgetEvent(Hero *, u8, bool, GadgetEvent *);
+s16 sound_MobyPlay(u32, u32, moby *);
+void sound_Kill(int);
+void sound_KillByMoby(moby *, int);
+void MB_transAnim___dupe2(moby *, int, float, int, int);
+void MB_transAnim(moby *, int, float, int);
+float MobyMayaFrame(moby *);
+void FastMemCopy(void *, const void *, int);
+s32 GetActivePostFXMod(GadgetBox *, s32);
+bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
+void AddPoolMod(GadgetBox *, modPostFXType_e, s32, s32) __asm__("AddPoolMod___dupe2");
+moby *M4249_FindMineMoby(int, int);
+bool M8340_UpdateMinePos(moby *) __asm__("FUN_0041e3b0");
+moby *Spawn_Moby4249_mine(moby *, Hero *, vec4 &, vec4 &, int, u32);
+void PlayFiringAnim(Hero *, int);
+int GB_GadgetIdToIndex(int);
+void FUN_0041a4a0(vec4 &, moby *, vec4 &);
+void MB_AddMobyToDynamicGroup(moby *, short *, short);
+
+static inline int mineFirstFrame(moby *m)
+{
+	if ((m->triggers ^ 1) & 1) {
+		m->triggers |= 1;
+		return 1;
+	}
+	return 0;
+}
+
+static inline void mineWaitPose(moby *m)
+{
+	if (m->animFlags & 2) {
+		if (m->animSeqId != 1)
+			MB_transAnim___dupe2(m, 1, 0.0f, 2, 0);
+		else if (mineGameType[0] == 1)
+			m->animSpeed = 0.0f;
+	}
+}
+
+static inline void mineRestartArcs(update8340_t *pVar)
+{
+	pVar->groundArcLifeTimer1 = MB_rand(15);
+	pVar->groundArcLifeTimer2 = MB_rand(15);
+	pVar->groundArcWaitTimer1 = 0;
+	pVar->groundArcWaitTimer2 = 0;
+}
+
+static inline void mineRefire(moby *pMoby)
+{
+	update8340_t *state = (update8340_t *)pMoby->pVar;
+	float fShotsPerSec = GadgetBox::GetGadgetDef(6, 0).shotsPerSec1;
+	int iNumSpeedMods = NumModActive(state->pUser->pGadgetBox, 6, MOD_BSC_SPEED);
+	if (iNumSpeedMods)
+		fShotsPerSec *= 1.0f - iNumSpeedMods * 0.05f;
+	state->nextThrowTimer = (short)(fShotsPerSec * 60.0f);
+	state->nextLoadTimer = (short)(state->nextThrowTimer * 0.85f);
+	state->pUser->timers.gadgetRefire = fShotsPerSec;
+}
+
+static inline s128 mineLoadRadius(s128 a, s128 b, s128 one)
+{
+	s128 saved[2];
+	s128 d = vecSub3Free(a, b);
+	return vecSqrtXSaved(vecSum3Free(one, vecSquareFree(d)), saved);
+}
+
+static inline int mineReady(moby *weapon)
+{
+	return MobyMayaFrame(weapon) > 17.9f;
+}
+
+void UpdateMoby_8340(moby *) __asm__("FUN_0041eda0");
+GAME_SECTION(FUN_0041eda0)
+void UpdateMoby_8340(moby *pMoby)
+{
+	if (!pMoby)
+		return;
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	if (!pMoby->state) {
+		mineRestartArcs(pVar);
+		pVar->nextThrowTimer = 0;
+		pVar->pReticule = SpawnMoby_9475(pMoby);
+		pVar->detonateFromRemote = 0;
+		pVar->actuatorIdx = -1;
+		pVar->soundChannel = -1;
+		GB_AssignLocalPlayerToWeapon(pMoby, &pVar->pUser);
+	}
+	Hero *hero = pVar->pUser;
+	if (!hero)
+		return;
+	FastDecTimer___dupe2(pVar->nextThrowTimer);
+	if (hero->state == HERO_STATE_LOOK) {
+		typedef s32 (*initBodyState_t)(Hero *, s32, s32, bool, bool);
+		((initBodyState_t *)hero->__vtable)[15](hero, HERO_STATE_TARGETING, 1, false, true);
+	}
+	if (!hero->firing && pVar->actuatorIdx >= 0) {
+		actuator_killWave(pVar->actuatorIdx, hero->pPad);
+		pVar->actuatorIdx = -1;
+	}
+	if (hero->timers.firing >= 31 || !GadgetHasAmmo(hero->pGadgetBox, 6))
+		EndFiringAnim(hero);
+	if (pVar->pUser && pVar->pUser->pGadgetBox) {
+		int level = GetGadgetLevel(pVar->pUser->pGadgetBox, 6);
+		if (level >= 98)
+			pVar->level10 = 2;
+		else if (level >= 9)
+			pVar->level10 = 1;
+	}
+	switch (pMoby->state) {
+	case 0:
+		M8340_FX_InitLightning(pMoby);
+		GetMobyJointWorld(pMoby, 1, pVar->vMineLoadPos);
+		MB_setState(pMoby, 1, -1);
+		// Fall through.
+	case 1:
+		if (pMoby->animFlags & 2) {
+			if (GadgetHasAmmo(pVar->pUser->pGadgetBox, 6)) {
+				hero->gadgetNotReady = 0;
+				MB_setState(pMoby, 2, -1);
+			} else {
+				MB_setState(pMoby, 3, -1);
+			}
+		}
+		break;
+	case 3: {
+		GadgetEvent event;
+		int trigger = GetGadgetEvent(hero, 0, true, &event);
+		if (!pVar->nextThrowTimer && trigger == 4)
+			sound_MobyPlay(2, 0, pMoby);
+		if (pVar->soundChannel != -1) {
+			sound_Kill(pVar->soundChannel);
+			pVar->soundChannel = -1;
+		}
+		mineWaitPose(pMoby);
+		if (pMoby->drawn || (pVar->loadedMine && pVar->loadedMine->drawn))
+			M8340_FX_MineBasic(pMoby, false, false);
+		if (GadgetHasAmmo(pVar->pUser->pGadgetBox, 6))
+			MB_setState(pMoby, 2, -1);
+		break;
+	}
+	case 4: {
+		// Wait for the throw frame during a double jump.
+		if (!pVar->loadedMine || pVar->loadedMine->state == 0xfe || pVar->loadedMine->state == 0xfd || pVar->loadedMine->oClass != 4249) {
+			MB_setState(pMoby, 2, -1);
+			break;
+		}
+		mineWaitPose(pMoby);
+		if (mineFirstFrame(pMoby)) {
+			pVar->fShellPulse = 0.0f;
+			pVar->cFireTriggered = 0;
+		}
+		if (pVar->soundChannel == -1)
+			pVar->soundChannel = sound_MobyPlay(0, 4, pMoby);
+		M8340_CalcTrajectory(pMoby);
+		GadgetEvent event;
+		int fire = 0;
+		int trigger = GetGadgetEvent(hero, 0, true, &event);
+		if (!pVar->nextThrowTimer)
+			fire = trigger == 8;
+		int jumping = pVar->pUser->pMoby->animSeqId == 15;
+		int delayed = 0;
+		if (jumping) {
+			delayed = mineReady(pVar->pUser->pMoby);
+			if (fire)
+				pVar->cFireTriggered = 1;
+		}
+		if (fire)
+			FastMemCopy(&pVar->delayedEvent, &event, sizeof(event));
+		if ((delayed && pVar->cFireTriggered) || (!jumping && fire)) {
+			pVar->mineId = pVar->delayedEvent.gadgetEventMsg.targetUID >> 16;
+			if (mineGameType[0] == 1 && !hero->isLocal) {
+				u8 mod = pVar->delayedEvent.gadgetEventMsg.extraData / 10u;
+				if (mod && GetActivePostFXMod(hero->pGadgetBox, 6) != mod && GadgetIsModSupported(6, (modPostFXType_e)mod))
+					AddPoolMod(hero->pGadgetBox, (modPostFXType_e)mod, -1, 6);
+			}
+			if (pVar->delayedEvent.gadgetEventMsg.firingLoc.x >= 0.0f) {
+				moby *old = M4249_FindMineMoby(pVar->delayedEvent.gadgetEventMsg.playerIndex, (int)pVar->delayedEvent.gadgetEventMsg.firingLoc.x);
+				if (old) {
+					((update4249_t *)old->pVar)->spawnTime = -1;
+					old->updateDist = 255;
+				}
+			}
+			MB_setState(pMoby, 5, -1);
+		}
+		if (pVar->detonateFromRemote) {
+			M8340_DetonateLoadedMine(pMoby);
+			pVar->detonateFromRemote = 0;
+		} else if (M8340_UpdateMinePos(pMoby) && hero->hitPoints > 0.0f && hero->timers.postTeleportTimer <= 0.0f &&
+			pMoby->alpha && (pMoby->drawn || (pVar->loadedMine && pVar->loadedMine->drawn))) {
+			M8340_FX_UpdateReadyLightning(pMoby);
+			M8340_FX_SpawnElecParts(pMoby, pVar->loadedMine->pos, 1, 0.4f, 0.2f, 0.3f);
+		}
+		break;
+	}
+	case 6: {
+		bool first = false;
+		if (mineFirstFrame(pMoby)) {
+			pVar->groundArcLifeTimer1 = 0;
+			pVar->groundArcLifeTimer2 = 0;
+			pVar->groundArcWaitTimer1 = 0;
+			pVar->groundArcWaitTimer2 = 0;
+			first = true;
+		}
+		mineWaitPose(pMoby);
+		if (!pVar->loadedMine || pVar->loadedMine->state == 0xfe || pVar->loadedMine->state == 0xfd || pVar->loadedMine->oClass != 4249)
+			pVar->loadedMine = 0;
+		if (FastDecTimer___dupe2(pVar->nextLoadTimer)) {
+			pVar->loadedMine = 0;
+			if (GadgetHasAmmo(pVar->pUser->pGadgetBox, 6)) {
+				hero->gadgetNotReady = 0;
+				MB_setState(pMoby, 2, -1);
+			} else {
+				MB_setState(pMoby, 3, -1);
+			}
+		} else {
+			vec4 barrel;
+			GetMobyJointWorld(pMoby, 0, barrel);
+			M8340_FX_FireParts(pMoby, barrel);
+			M8340_FX_UpdateFiringLightning(pMoby, first);
+			M8340_FX_MineBasic(pMoby, true, first);
+		}
+		break;
+	}
+	case 2: {
+		// Reload the mine between the barrel joints.
+		if (pVar->loadedMine) {
+			if (pVar->level10) {
+				pVar->loadedMine->alpha = 64;
+				pVar->loadedMine->scale = pVar->loadedMine->pClass->gScale * 2.0f;
+			}
+		} else {
+			vec4 load, inner, piston;
+			mineWaitPose(pMoby);
+			mineRestartArcs(pVar);
+			GetMobyJointWorld(pMoby, 1, load);
+			GetMobyJointWorld(pMoby, 0, inner);
+			moby *mine = Spawn_Moby4249_mine(pMoby, hero, inner, *(vec4 *)ZeroVecWords, worldUpdateTime, 0xffffffff);
+			if (!mine)
+				break;
+			pVar->loadedMine = mine;
+			mine->scale *= 1.5f;
+			GetMobyJointWorld(pMoby, 2, piston);
+			s128 one;
+			{
+				s128 saved[2];
+				s128 sq = vecSquareFree(vecSub3Free(piston.v, mine->pos.v));
+				saved[0] = mineSum(sq, vecOneFree());
+				int state;
+				VU0_OP("vsqrt Q, %1x" : "=h"(state) : "j"(saved[0]));
+				VU0_ASM("vwaitq" : : "h"(state));
+				s128 root;
+				VU0_OP("vaddq.x %0, vf0, Q" : "=j"(root) : "h"(state));
+				one = vecOne();
+				vecStore(saved[1], root);
+				union { int bits; float value; } radius;
+				radius.bits = vecBits(root);
+				pVar->fMineRad = radius.value;
+			}
+			pVar->fLoadDist = vecXFloatVu(mineLoadRadius(load.v, vecLoadFree(inner.v), one)) * 0.5f;
+			pVar->vMineLoadPos = load;
+			update4249_t *mv = (update4249_t *)mine->pVar;
+			vecStoreZero(mv->vel.v);
+			if (pVar->level10) {
+				pVar->loadedMine->alpha = 48;
+				pVar->loadedMine->scale *= 2.0f;
+				pVar->loadedMine->modeBits |= 0x200;
+				pVar->loadedMine->modeBits2 |= 8;
+				mv->level10 = pVar->level10;
+			}
+		}
+		MB_setState(pMoby, 4, -1);
+		break;
+	}
+	case 5: {
+		// Transfer the held mine to the player's active mine list.
+		moby *mine = pVar->loadedMine;
+		if (mine) {
+			update4249_t *mv = (update4249_t *)mine->pVar;
+			mv->mineId = pVar->mineId;
+			MB_transAnim(pMoby, 2, 0.0f, 10);
+			PlayFiringAnim(hero, -1);
+			pVar->actuatorIdx = actuator_SetWave(M8340_AW, hero->pPad);
+			g_GameControllerData.playerStats.weaponShotsFired[pVar->pUser->mpIndex][GB_GadgetIdToIndex(6)]++;
+			sound_MobyPlay(1, 0, pMoby);
+			vec4 vel = M8340_CalcTrajectory(pMoby);
+			mv->vel = vel;
+			FUN_0041a4a0(mine->pos, mine, vel);
+			mine->collActive = 1;
+			mineRefire(pMoby);
+			mineList_t *mines = (mineList_t *)(pathData + 0x3f8);
+			MB_AddMobyToDynamicGroup(mine, mines[hero->mpIndex].indices, 63);
+			pVar->loadedMine->alpha = 255;
+			pVar->loadedMine = 0;
+			MB_setState(pMoby, 6, -1);
+		}
+		break;
+	}
+	case 7:
+		sound_KillByMoby(pMoby, 1);
+		break;
+	}
+}
 
 extern moby *MobyInstances __asm__("MobyInstances");
 extern u8 pathData[] __asm__("Paths");

@@ -3,8 +3,6 @@
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby167", _167_DrawMesh);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby167", _167_CreatePartFx);
-
 // D21: stranded delay-slot instructions and padding after a return. No incoming references.
 JUNK_ASM(func_00426A28,
 	"\taddiu $29, $29, 0x10\n"
@@ -207,3 +205,190 @@ extern "C" GAME_SECTION(UpdateMoby_167) void UpdateMoby_167(moby *pMoby)
 		break;
 	}
 }
+
+#include "fxuEuler.h"
+extern "C" {
+extern int worldUpdateTime;
+float MB_randRot();
+int MB_rand(int);
+PartInstance *SpawnPart_021(vec4 &, vec4 &, int, int, float, int, int);
+PartInstance *SpawnPart_023(vec4 &, float, float, float, int, vec4 &, float, int, int);
+}
+
+#define THRUSTER_PAIR(low, high) __extension__({ \
+	int h_, l_; s128 pair_; \
+	MMI_OP("li %0,%3\n\tli %1,%4\n\tpextlw %2,%0,%1" : "=r"(h_), "=r"(l_), "=r"(pair_) : "i"(high), "i"(low)); \
+	pair_; })
+
+#define THRUSTER_TURN(val, m, acc) __extension__({ \
+	s128 v_ = (val), r_; const mtx3 *m_ = &(m); \
+	VU0_OP("vmulax.xyzw ACC,%1,%2x" : "=l"(acc) : "j"(m_->m_v0.v), "j"(v_)); \
+	VU0_OP("vmadday.xyzw ACC,%2,%3y" : "=l"(acc) : "0"(acc), "j"(m_->m_v1.v), "j"(v_)); \
+	VU0_OP("vmaddaz.xyzw ACC,%2,%3z" : "=l"(acc) : "0"(acc), "j"(m_->m_v2.v), "j"(v_)); \
+	VU0_OP("vmaddw.xyzw %0,vf0,%2w" : "=&j"(r_) : "l"(acc), "j"(v_)); \
+	r_; })
+
+static inline float thrusterDist(vec4 &a, vec4 &b)
+{
+	s128 saved[2];
+	s128 d = vecSub3Free(a.v, b.v);
+	s128 product = vecProductFree(d, d), sum, root;
+	int acc, q;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(product));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(product), "l"(acc));
+	saved[0] = sum;
+	VU0_OP("vsqrt Q,%1x" : "=h"(q) : "j"(sum));
+	VU0_ASM("vwaitq" : : "h"(q));
+	VU0_OP("vaddq.x %0,vf0,Q" : "=j"(root) : "h"(q));
+	saved[1] = root;
+	return vecXFloatVu(root);
+}
+
+static inline void thrusterDirection(s128 *v, float angle, float length)
+{
+	float heading[2];
+	s128 lanes = fxuSinCos(angle);
+	heading[0] = vecLowFloat(lanes);
+	heading[1] = vecLowFloat(__builtin_prot3w(lanes));
+	s128 xy = floatsJoinXy(heading[1] * length, heading[0] * length);
+	s128 xyz = WORDS_JOIN_XY_ZW(xy, THRUSTER_PAIR(0, 0));
+	s128 r = *v;
+	VU0_OP("vmove.xyz %0,%1" : "+j"(r) : "j"(xyz));
+	*v = r;
+}
+
+static inline s128 thrusterClear(s128 v)
+{
+	VU0_OP("vsub.xyz %0,vf0,vf0" : "+j"(v));
+	return v;
+}
+
+static inline s128 thrusterResize(s128 *at, s128 weight, float length)
+{
+	s128 v = *at, sum, out;
+	s128 saved[2];
+	s128 product = vecProductFree(v, v);
+	int q;
+	/* Track ACC through the second scratch slot, as in camera5.cpp. */
+	VU0_OP("vadday.x ACC,%1,%1y" : "=m"(saved[1]) : "j"(product));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(weight), "j"(product), "m"(saved[1]));
+	s128 r = v;
+	saved[0] = sum;
+	int bitsLength = floatBits(length);
+	s128 scale;
+	/* Keep both operations on one line so the assembler pads vrsqrt once. */
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vrsqrt Q,%1x,%2x" : "=h"(q) : "j"(scale), "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		VU0_OP("vmulq.xyz %0,%0,Q" : "=j"(out), "=h"(q) : "0"(r), "1"(q));
+	} else {
+		s128 zero = thrusterClear(v);
+		out = zero;
+	}
+	return out;
+}
+
+static inline void thrusterCopy(s128 *v, const s128 *other)
+{
+	*v = *other;
+}
+
+static inline void thrusterLower(s128 *v, s128 by)
+{
+	*v = vecSubZFree(*v, by);
+}
+
+static inline s128 thrusterGap(s128 *a, s128 *b)
+{
+	s128 s = *a;
+	return vecSub3Free(*b, s);
+}
+
+static inline s128 thrusterTurn(s128 v, const mtx3 &m)
+{
+	int acc;
+	return THRUSTER_TURN(v, m, acc);
+}
+
+extern "C" GAME_SECTION(_167_CreatePartFx) void _167_CreatePartFx(moby *pMoby)
+{
+	vec4 vec, pos;
+	s128 delta, flat, ones;
+	update167_t *pVar = (update167_t *)pMoby->pVar;
+	float mul, dist, maxScale;
+	int acc, i, count, smokeColor;
+	PartInstance *pPart;
+
+	/* Retail initializes only XYZ. The direction retains the previous stack W. */
+	thrusterDirection(&vec.v, MB_randRot(), 0.05f);
+	thrusterLower(&vec.v, wordsFromFloat(-MB_randRange(0.01f, 0.03f)));
+	vec.v = thrusterTurn(vec.v, pMoby->rMtx);
+	vec.v = vecAdd3Free(vec.v, MyHero->move.actualFromExternal.v);
+	thrusterCopy(&pos.v, &pMoby->pos.v);
+	if (MyHero->state == 125) {
+		if (worldUpdateTime % 3 == 0)
+			SpawnPart_021(pos, vec, 0x4f007fff, 0x1fffffff, 10000.0f, 10, 1);
+	} else {
+		SpawnPart_021(pos, vec, 0x4f007fff, 0x1fffffff, 10000.0f, 10, 1);
+	}
+	if (pVar->lastRec) {
+		dist = thrusterDist(pVar->lastPos, pos);
+		mul = dist * 0.5f;
+		delta = vecSub3Free(pVar->lastPos.v, pos.v);
+		for (i = 1; i < 2; ++i) {
+			vec4 step;
+			ones = vecOneFree();
+			step.v = thrusterResize(&delta, ones, mul * (float)i);
+			step.v = vecAdd3Free(pos.v, step.v);
+			SpawnPart_021(step, vec, 0x4f007fff, 0x1fffffff, 10000.0f, 10, 1);
+		}
+	}
+	pVar->timer = MB_rand(10);
+	flat = THRUSTER_PAIR(0, 0);
+	vec.v = WORDS_JOIN_XY_ZW(flat, THRUSTER_PAIR(0xbe99999a, 0x3f800000));
+	vec.v = THRUSTER_TURN(vec.v, pMoby->rMtx, acc);
+	pos.v = vecAdd3Free(pMoby->pos.v, vec.v);
+	vec.v = WORDS_JOIN_XY_ZW(flat, THRUSTER_PAIR(0xbd99999a, 0x3f800000));
+	vec.v = THRUSTER_TURN(vec.v, pMoby->rMtx, acc);
+	vec.v = vecSetZFree(vec.v, WORDS_CONST_X(0x3ccccccd));
+	vec.v = vecAdd3Free(vec.v, MyHero->move.actualFromExternal.v);
+	maxScale = 1.075f;
+	smokeColor = 0x808080;
+	if (MyHero->state == 8) {
+		vec.v = vecSubZFree(vec.v, WORDS_CONST_X(0x3daaaaab));
+		smokeColor = 0xa0a0a0;
+		maxScale = 1.0165f;
+	}
+	if (MyHero->state == 125) {
+		vec.v = vecSubZFree(vec.v, WORDS_CONST_X(0x3d4cccce));
+		smokeColor = 0xa0a0a0;
+		maxScale = 1.037f;
+	}
+	pPart = SpawnPart_023(pos, 0.05f, 1.01f, maxScale, 6, vec, 30000.0f, smokeColor, 0);
+	if (pPart)
+		pPart->gs_alpha = 0x44;
+	if (pVar->lastRec) {
+		dist = thrusterDist(pVar->lastPos, pos);
+		mul = dist * 0.16667f;
+		count = 4;
+		if (MyHero->state == 8)
+			count = 2;
+		if (MyHero->state == 125)
+			count = 1;
+		delta = thrusterGap(&pos.v, &pVar->lastPos.v);
+		ones = vecOneFree();
+		for (i = 1; i < count; ++i) {
+			vec4 step;
+			step.v = thrusterResize(&delta, ones, mul * (float)i);
+			step.v = vecAdd3Free(pos.v, step.v);
+			pPart = SpawnPart_023(step, 0.05f, 1.01f, maxScale, 6, vec, 30000.0f, smokeColor, 0);
+			if (pPart)
+				pPart->gs_alpha = 0x44;
+		}
+	}
+	pVar->lastPos.v = pos.v;
+	pVar->lastRec = 1;
+}
+
+#undef THRUSTER_PAIR
+#undef THRUSTER_TURN

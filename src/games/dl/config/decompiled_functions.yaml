@@ -1622,6 +1622,7 @@ functions:
   M4246_SetSoftAim: 0x00415780
   M4246_GetSoftAim: 0x00415788
   UpdateMoby_3303: 0x00427670
+  _167_CreatePartFx: 0x004263b0
   UpdateMoby_167: 0x00426a30
   M3303_DrawBolt: 0x004295e0
   M3303_CapBolt: 0x004295b8
@@ -1707,6 +1708,7 @@ functions:
   M3303_DrawBoltExp: 0x00429408
   M4249_GetGround: 0x0041acf0
   M8340_FX_UpdateFiringLightning: 0x0041dc08
+  FUN_0041eda0: 0x0041eda0
   M8340_CalcTrajectory: 0x0041ea18
   M8340_FX_UpdateAirStrand: 0x0041d270
   M8340_FX_ResetAirStrand: 0x0041d120
@@ -13845,6 +13847,7 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/update/moby8340, function: FUN_0041eda0, section: .game_FUN_0041eda0.rodata, start: 0x003cfb60, end: 0x003cfb80}
       - {object: game/update/camera0, function: HandleSpecialTargetUpVec, section: .game_HandleSpecialTargetUpVec.rodata, start: 0x003cfb80, end: 0x003cfba4}
       - {object: game/update/camera0, function: GetIdealPitchTarget, section: .game_GetIdealPitchTarget.rodata, start: 0x003cfbb0, end: 0x003cfbcc}
       - {object: game/update/camera5, function: Camera_DeactivateMobyDrivenCam, section: .game_Camera_DeactivateMobyDrivenCam.rodata, start: 0x003cfbd0, end: 0x003cfbe4}

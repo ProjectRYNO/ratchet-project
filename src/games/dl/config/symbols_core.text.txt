@@ -2481,6 +2481,7 @@ g_GameControllerData = 0x00354630;
 // .data
 M5025_PointLightFlash = 0x003CD520;
 M5025_RandFloats0_1 = 0x003CD570;
+M8340_AW = 0x003cd620;
 M8340_MineGunStyle = 0x003CD6A0;
 M8340_MineGunAirArcStyle = 0x003CD760;
 _M167_StripST0 = 0x003CE400;
