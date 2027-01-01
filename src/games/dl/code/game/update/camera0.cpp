@@ -167,7 +167,209 @@ GAME_SECTION(GetWorldHeightAtHeroGndOfs) void GetWorldHeightAtHeroGndOfs(GAMECAM
 	res.v = vecScale3Free(axis, vecFromBitsV0Free(bits));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/camera0", HandleSpecialTargetUpVec);
+int kCam0MagInterpTime GAME_GP_DATA = 30;
+int kCam0SphericalInterpTime GAME_GP_DATA = 10;
+extern int SphericalWorld[2] __asm__("SphericalWorld");
+int CollSphere_Fix(vec4 *, int, moby *, float) __asm__("CollSphere_Fix");
+int FastDecTimer___dupe2(short *) __asm__("FastDecTimer___dupe2");
+
+typedef struct cameraControlTarget0 {
+	/* 0x000 */ vec4 pos;
+	/* 0x010 */ vec4 upPos;
+	/* 0x020 */ vec4 upOrg;
+	/* 0x030 */ vec4 upTarg;
+	/* 0x040 */ vec4 posOfs;
+	/* 0x050 */ vec4 posOfsCam;
+	/* 0x060 */ vec4 cPos;
+	/* 0x070 */ vec4 prevUsedPos;
+	/* 0x080 */ vec4 savedPos;
+	/* 0x090 */ vec4 cSpeed;
+	/* 0x0a0 */ vec4 cUpSpeed;
+	/* 0x0b0 */ vec4 altPosOfs;
+	/* 0x0c0 */ vec4 aSpeed;
+	/* 0x0d0 */ float ofsZ;
+	/* 0x0d4 */ float reqOfsZ;
+	/* 0x0d8 */ float reqOfsZGain;
+	/* 0x0dc */ float reqOfsZSp;
+	/* 0x0e0 */ moby *pMoby;
+	/* 0x0e4 */ u8 follHero;
+	/* 0x0e5 */ u8 follHeroFrom;
+	/* 0x0e6 */ short follTimer;
+	/* 0x0e8 */ float follTimerMaxInv;
+	/* 0x0ec */ float follUpTimerInv;
+	/* 0x0f0 */ float follHeight;
+	/* 0x0f4 */ short follUpTimer;
+	/* 0x0f6 */ u8 usecPosState;
+	/* 0x0f7 */ u8 follHeroColl;
+	/* 0x0f8 */ u8 cPosTimer;
+	/* 0x0f9 */ u8 usecPos;
+	/* 0x0fa */ short reqOfsZFlag;
+	/* 0x0fc */ float cpGain;
+	/* 0x100 */ float cpDamp;
+	/* 0x104 */ float cpUpGain;
+	/* 0x108 */ float cpUpDamp;
+	/* 0x10c */ short cPosTimerMax;
+	/* 0x10e */ u8 cPosMagnetic;
+	/* 0x10f */ s8 cPosMagneticTimer;
+	/* 0x110 */ float cPosUpDist;
+	/* 0x114 */ int cPosUpFrames;
+	/* 0x118 */ moby *pFloor;
+	/* 0x11c */ float floorLastHeight;
+} cameraControlTarget0_t;
+
+typedef struct cameraControl0 {
+	/* 0x00 */ u8 position[0x20];
+	/* 0x20 */ short frames;
+	/* 0x22 */ u8 rotation[0x22];
+	/* 0x44 */ float invFrames;
+	/* 0x48 */ u8 rotationOffsets[0x18];
+	/* 0x60 */ cameraControlTarget0_t target;
+} cameraControl0_t;
+
+static inline s128 cameraUpSum(s128 a, s128 b, s128 one)
+{
+	s128 prod = vecProductFree(a, b), sum;
+	int acc;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	return sum;
+}
+
+static inline float cameraUpDot(s128 a, s128 b, s128 one)
+{
+	union { s128 v; float f[4]; } sum;
+	sum.v = cameraUpSum(a, b, one);
+	return vecXFloatVu(sum.v);
+}
+
+static inline s128 cameraUpLerp(s128 a, s128 b, s128 t)
+{
+	int acc;
+	VU0_OP("vaddax.xyz ACC,%1,vf0x" : "=l"(acc) : "j"(a));
+	VU0_OP("vmsubax.xyz ACC,%2,%3x" : "=l"(acc) : "0"(acc), "j"(a), "j"(t));
+	VU0_OP("vmaddx.xyz %0,%2,%3x" : "+j"(a) : "l"(acc), "j"(b), "j"(t));
+	return a;
+}
+
+/* Not byte-exact yet: 2 instruction words differ (follHeight load and upOrg store trade places at +0x550 and +0x554). */
+extern "C" GAME_SECTION(HandleSpecialTargetUpVec) void HandleSpecialTargetUpVec(UpdateCam *pCam, vec4 &upVec)
+{
+	GAMECAMERA *gameCam = &GameCamera[pCam->gameCamIdx];
+	cameraControlTarget0_t *pTarg = &((cameraControl0_t *)pCam->control)->target;
+	CameraStatics *pCs = &gameCam->camStatics;
+	CameraHeroData *camHeroData = &gameCam->camHeroData;
+	vec4 hpos, ground, point;
+	int tilted = 0;
+	float angle;
+	u8 flag;
+
+	if (cameraUpDot(pCs->heroUp.v, pCs->heroUpActual.v, vecOneFree()) < 0.999f || SphericalWorld[0])
+		tilted = 1;
+	if ((u8)tilted) {
+		pTarg->cPosMagnetic = 1;
+		if (SphericalWorld[0])
+			pTarg->cPosMagneticTimer = kCam0SphericalInterpTime;
+		else if (pTarg->cPosMagneticTimer <= 0)
+			pTarg->cPosMagneticTimer = kCam0MagInterpTime;
+		else {
+			pTarg->cPosMagneticTimer += 2;
+			pTarg->cPosMagneticTimer = pTarg->cPosMagneticTimer > kCam0MagInterpTime ? kCam0MagInterpTime : pTarg->cPosMagneticTimer;
+		}
+	}
+	if (camHeroData->groundMagnetic || SphericalWorld[0] || (pTarg->cPosMagnetic && camHeroData->groundOffGood)) {
+		pTarg->upPos.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(pTarg->pos.v, pCs->heroUpActual.v, vecOneFree())));
+		pTarg->upOrg = pTarg->upPos;
+		upVec = pTarg->upPos;
+		if (pTarg->follHero == 5 || pTarg->follHero == 6 || pTarg->follHero == 7 || pTarg->follHero == 3)
+			GetWorldHeightAtHeroGndOfs(gameCam, pTarg->upTarg, 1.5f, 1);
+	}
+	Cam0_GetHeroPos(pCam, hpos);
+	if (camHeroData->state == 0x76) {
+		upVec.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(pTarg->pos.v, pCs->heroUpActual.v, vecOneFree())));
+		pTarg->pos.v = vecSub3Free(pTarg->pos.v, upVec.v);
+		upVec.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(pCs->heroUpActual.v, pTarg->cPos.v, vecOneFree())));
+		pTarg->upPos = upVec;
+		if (pTarg->follHero != 11) {
+			pTarg->follHero = 11;
+			*(vec4 *)&pCam->rot = pCam->mtx.m_v0;
+			cameraControl0_t *control = (cameraControl0_t *)pCam->control;
+			control->frames = 90;
+			control->invFrames = 1.0f / control->frames;
+		}
+		return;
+	}
+
+	switch (pTarg->follHero) {
+	case 2:
+		if (camHeroData->state == 0x11 || (camHeroData->jumpDescend && camHeroData->groundDist > 0.2f &&
+			((angle = Cam_GetCurrHeroElv(pCam, pTarg->ofsZ)) < -0.01f || angle > 1.5707964f))) {
+			pTarg->follHero = 1;
+			pTarg->follTimer = 10;
+			pTarg->follTimerMaxInv = 1.0f / pTarg->follTimer;
+		}
+		flag = 0;
+		if (camHeroData->groundOffAny && (!camHeroData->jumpDescend || camHeroData->jumpFramesToLand >= 16))
+			flag = 1;
+		else if (GetHeroGroundPos(gameCam, ground, 1) != 1)
+			flag = 1;
+		else if (cameraUpDot(ground.v, pCs->heroUpActual.v, vecOneFree()) < camVectorLength(cameraUpSum(pTarg->upPos.v, pTarg->upPos.v, vecOneFree())))
+			flag = 1;
+		if (flag) {
+			upVec = pTarg->upPos;
+			pTarg->pos.v = vecSub3Free(hpos.v, vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(hpos.v, pCs->heroUpActual.v, vecOneFree()))));
+		} else {
+			GetHeroGroundPos(gameCam, point, 1);
+			upVec.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(point.v, pCs->heroUpActual.v, vecOneFree())));
+			pTarg->pos.v = vecSub3Free(point.v, upVec.v);
+		}
+		break;
+	case 3:
+	case 5:
+	case 6:
+	case 7:
+		pTarg->upPos.v = cameraUpLerp(pTarg->upTarg.v, pTarg->upOrg.v, wordsFromFloat(pTarg->follUpTimer * pTarg->follUpTimerInv));
+		if (!pTarg->follHeroColl && CollSphere_Fix(&pCam->pos, 0x1002, 0, 0.2f)) {
+			pTarg->follHeroColl = 1;
+			pTarg->upTarg = pTarg->upPos;
+		}
+		upVec = pTarg->upPos;
+		pTarg->pos.v = vecSub3Free(hpos.v, vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(hpos.v, pCs->heroUpActual.v, vecOneFree()))));
+		if (FastDecTimer___dupe2(&pTarg->follUpTimer)) {
+			if (pTarg->follHero == 9) {
+				pTarg->follHero = 10;
+				pTarg->follUpTimer = 30;
+				pTarg->upOrg = pTarg->upPos;
+				register s128 mag __asm__("vf3");
+				VU0_OP("qmtc2.ni %1,%0" : "=j"(mag) : "r"(*(int *)&pTarg->follHeight));
+				pTarg->upTarg.v = vecSub3Free(pTarg->upOrg.v, vecScale3Free(pCs->heroUpActual.v, mag));
+			} else if (pTarg->follHero == 6) {
+				pTarg->follHero = 7;
+				pTarg->follUpTimer = 35;
+				pTarg->upTarg = pTarg->upOrg;
+				pTarg->upOrg = pTarg->upPos;
+			} else {
+				pTarg->follHero = 4;
+				pTarg->follTimer = 20;
+				pTarg->follTimerMaxInv = 1.0f / pTarg->follTimer;
+			}
+		}
+		break;
+	case 8:
+		upVec = pTarg->upPos;
+		pTarg->pos.v = vecSub3Free(hpos.v, vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(hpos.v, pCs->heroUpActual.v, vecOneFree()))));
+		break;
+	case 9:
+	case 10:
+		upVec.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(hpos.v, pCs->heroUpActual.v, vecOneFree())));
+		pTarg->pos.v = vecSub3Free(hpos.v, upVec.v);
+		upVec.v = cameraUpLerp(upVec.v, pTarg->upOrg.v, WORDS_CONST_X(0x3f000000));
+		break;
+	default:
+		upVec.v = vecScale3Free(pCs->heroUpActual.v, wordsFromFloat(cameraUpDot(hpos.v, pCs->heroUpActual.v, vecOneFree())));
+		pTarg->pos.v = vecSub3Free(hpos.v, upVec.v);
+		break;
+	}
+}
 
 JUNK_ASM(func_004207F8,
 	"\taddiu $29, $29, 0x50\n"

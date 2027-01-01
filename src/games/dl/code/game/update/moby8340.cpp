@@ -736,7 +736,134 @@ GAME_SECTION(M8340_DetonateLoadedMine) void M8340_DetonateLoadedMine(moby *pMoby
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041e3b0);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_CalcTrajectory);
+extern vec4 arr_M8340_DefaultDoubleThrowDir;
+vec4 &M8340_DefaultDoubleThrowDir GAME_GP_DATA = arr_M8340_DefaultDoubleThrowDir;
+
+void WPN_MP_CalcProjectileVelocity(Hero *, vec4 &, vec4 &, float, float, float, float, moby *, moby *);
+int WPN_CalculateTrajectory(vec4 &, vec4 &, float, vec4 &, vec4 &, moby *, moby **, int *, Hero *, vec4 *, int, int *);
+
+static inline s128 mineSum(s128 product, s128 weight)
+{
+	int acc;
+	s128 sum;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(product));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(weight), "j"(product), "l"(acc));
+	return sum;
+}
+
+static inline float mineDot(s128 a, s128 b)
+{
+	s128 saved[1];
+	saved[0] = mineSum(vecProductFree(a, b), vecOneFree());
+	return vecXFloatVu(saved[0]);
+}
+
+static inline float mineLength(s128 v)
+{
+	s128 saved[2];
+	return vecXFloatVu(vecSqrtXSaved(mineSum(vecSquareFree(v), vecOneFree()), saved));
+}
+
+static inline s128 mineForward(s128 forward)
+{
+	s128 result, saved[2];
+	int state, bits;
+	FLOAT_BITS_REG(bits, 0.125f);
+	s128 scale = vecFromBits(bits);
+	result = vecCopyFree(forward);
+	s128 sq = vecSquareFree(result);
+	s128 sum = vecSum3SelfFree(sq, vecOneFree());
+	VU0_OP("vrsqrt Q,%1x,%2x" : "=h"(state) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(state));
+		result = qScale3Free(vecCopyFree(forward));
+	} else {
+		VU0_OP("vsub.xyz %0,vf0,vf0" : "+j"(result));
+	}
+	return result;
+}
+
+static inline s128 mineTransform(mtx4 &matrix, s128 direction)
+{
+	int acc;
+	s128 result[1], world;
+	VU0_OP("vmulax.xyzw ACC,%1,%2x" : "=l"(acc) : "j"(matrix.m_v0.v), "j"(direction));
+	VU0_OP("vmadday.xyzw ACC,%2,%3y" : "=l"(acc) : "0"(acc), "j"(matrix.m_v1.v), "j"(direction));
+	VU0_OP("vmaddaz.xyzw ACC,%2,%3z" : "=l"(acc) : "0"(acc), "j"(matrix.m_v2.v), "j"(direction));
+	VU0_OP("vmaddw.xyzw %0,%2,%3w" : "=j"(world) : "l"(acc), "j"(matrix.m_v3.v), "j"(direction));
+	result[0] = world;
+	return result[0];
+}
+
+GAME_SECTION(M8340_CalcTrajectory)
+vec4 M8340_CalcTrajectory(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	moby *loadedMine = pVar->loadedMine;
+	vec4 vMineVel;
+	if (!loadedMine) {
+		vec4 nil;
+		nil.v = 0;
+		return nil;
+	}
+	update4249_t *pMineVar = (update4249_t *)loadedMine->pVar;
+	if (pVar->pUser->state == HERO_STATE_DOUBLE_JUMP) {
+		if (mineDot(pMineVar->vel.v, pMineVar->vel.v) < 0.004166667f)
+			vMineVel.v = mineForward(pVar->pUser->mtx.m_v0.v);
+		else
+			vMineVel.v = vecScale3Free(pMineVar->vel.v, WORDS_CONST_X(0x40000000));
+
+		// Preserve the throw speed when redirecting a mine that would travel sideways or back.
+		float speed = mineLength(vMineVel.v);
+		if (mineDot(vecScale3Free(vMineVel.v, wordsFromFloat(1.0f / speed)), pVar->pUser->mtx.m_v0.v) < 0.2f) {
+			vec4 dir;
+			{
+				s128 *v = &dir.v;
+				register s128 input __asm__("vf1") = M8340_DefaultDoubleThrowDir.v;
+				s128 sum = mineSum(vecSquareFree(input), vecOneFree());
+				dir.v = input;
+				int bits = vecBitsFree(sum);
+				s128 tmp[2];
+				tmp[0] = sum;
+				qInvSqrt(tmp[0]);
+				if (bits) {
+					qWait();
+					*v = qScale3(*v);
+				} else {
+					s128 clear = vecZero3Free();
+					vecStore(dir.v, clear);
+					tmp[1] = clear;
+				}
+			}
+			vMineVel.v = vecScale3Free(mineTransform(pVar->pUser->mtx, dir.v), wordsFromFloat(speed));
+		}
+	} else {
+		float maxDist = pVar->pUser->fps.active ? 12.0f : 6.5f;
+		WPN_MP_CalcProjectileVelocity(pVar->pUser, vMineVel, pVar->vMineLoadPos, 0.00001f, maxDist, 0.10833334f, 0.0033333334f, 0, 0);
+	}
+	if (pVar->pReticule) {
+		update9475_t *ret = (update9475_t *)pVar->pReticule->pVar;
+		pVar->trajCollided = WPN_CalculateTrajectory(pVar->vMineLoadPos, vMineVel, 0.0033333334f, ret->vReticulePos, ret->vReticuleNorm, pMoby, 0, 0, pVar->pUser, ret->pvReticuleNorms, 15, &ret->iReticuleNormTimer);
+		s128 zero = WORDS_CONST_X(0);
+		s128 d = vecSub3Free(vecSetZFree(ret->vReticulePos.v, zero), vecSetZFree(loadedMine->pos.v, zero));
+		if (mineDot(d, d) < 4.0f) {
+			// A nearby landing point makes the mine pop straight up.
+			s128 rise = WORDS_CONST_X(0x3daaaaab);
+			s128 x = vecFromBitsFree(WORDS_CONST_X(0));
+			s128 afterX = vecSetXFree(vMineVel.v, x);
+			s128 y = vecFromBitsFree(WORDS_CONST_X(0));
+			register s128 afterY __asm__("vf2") = vecCopyFree(afterX);
+			afterY = vecSetYFree(afterY, y);
+			vecStore(vMineVel.v, afterX);
+			vMineVel.v = afterY;
+			register s128 z __asm__("vf4");
+			VU0_OP("qmtc2.ni %1,%0" : "=j"(z) : "r"(rise));
+			vMineVel.v = vecSetZFree(vMineVel.v, z);
+		}
+	}
+	return vMineVel;
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041eda0);
 

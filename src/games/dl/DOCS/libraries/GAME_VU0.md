@@ -235,6 +235,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 |---|---|---|---|
 | GetHeroGroundPos | update/camera0 | VU0 | Two lqc2 reads for the hero's up vector and position. Shared vector helpers scale the ground offset. |
 | GetWorldHeightAtHeroGndOfs | update/camera0 | VU0 | Scale the hero up vector and project the ground point. |
+| HandleSpecialTargetUpVec | update/camera0 | VU0/MMI | Project and interpolate the camera target along the hero up vector. |
 | GetIdealPitchTarget | update/camera0 | VU0 | Shared vector add for the selected camera target. |
 | M6298_SpawnMobyWithoutParent | update/moby6298 | VU0, MMI | Clear the rotation and construct its matrix using the shared fxuEuler.h helpers. |
 | SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
@@ -272,6 +273,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_FX_MineBasic | update/moby8340 | VU0/MMI | Normalize barrel spark directions and scale the random particle velocity. |
 | M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
 | M8340_FX_UpdateFiringLightning | update/moby8340 | VU0/MMI | Offset the three gun strands from the piston positions. |
+| M8340_CalcTrajectory | update/moby8340 | VU0/MMI | Choose the mine launch direction and adjust the velocity for a double jump. |
 | M8340_FX_UpdateAirStrand | update/moby8340 | VU0/MMI | Rotate both arc directions, interpolate the strand and advance the parameter in W. |
 | M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
 | M8340_FX_UpdateGroundStrand | update/moby8340 | VU0/MMI | Trace across the hero's vertical axis and normalize the ground contact. |

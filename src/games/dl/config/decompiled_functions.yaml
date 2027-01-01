@@ -1604,6 +1604,7 @@ functions:
   GetWorldHeightAtHeroGndOfs: 0x00420078
   GetHeroGroundPos: 0x0041fdb8
   Cam0_GetHeroPos: 0x0041fd80
+  HandleSpecialTargetUpVec: 0x00420130
   GetIdealPitchTarget: 0x00420800
   Camera_DeactivateMobyDrivenCam: 0x004209c0
   M6244_UpdateShotTargeting: 0x00427088
@@ -1705,6 +1706,7 @@ functions:
   M3303_DrawBoltExp: 0x00429408
   M4249_GetGround: 0x0041acf0
   M8340_FX_UpdateFiringLightning: 0x0041dc08
+  M8340_CalcTrajectory: 0x0041ea18
   M8340_FX_UpdateAirStrand: 0x0041d270
   M8340_FX_ResetAirStrand: 0x0041d120
   M7326_SmokeCluster: 0x004234f8
@@ -13842,6 +13844,7 @@ objects:
 rodata:
   asm/build/data.data:
     slots:
+      - {object: game/update/camera0, function: HandleSpecialTargetUpVec, section: .game_HandleSpecialTargetUpVec.rodata, start: 0x003cfb80, end: 0x003cfba4}
       - {object: game/update/camera0, function: GetIdealPitchTarget, section: .game_GetIdealPitchTarget.rodata, start: 0x003cfbb0, end: 0x003cfbcc}
       - {object: game/update/camera5, function: Camera_DeactivateMobyDrivenCam, section: .game_Camera_DeactivateMobyDrivenCam.rodata, start: 0x003cfbd0, end: 0x003cfbe4}
       - {object: game/update/moby8244, function: UpdateMoby_8244, section: .game_UpdateMoby_8244.rodata, start: 0x003cfc10, end: 0x003cfc24}
