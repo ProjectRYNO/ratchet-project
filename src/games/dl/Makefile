@@ -77,7 +77,7 @@ EEAS_SN136 = $(WIBO) $(EESN136_DIR)/lib/gcc-lib/ee/2.95.3/as.exe
 SRC_C   = $(filter-out code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
 SRC_S = $(shell $(FIND) code -type f -name '*.s' | grep -v "asm/matchings\|asm/nonmatchings\|asm/build/core.bss.data.s\|asm/build/bss.data.s\|asm/build/cod/001A5180.bss.s\|asm/build/bss/00221080.bss.s")
 # code/game/levels/ holds level-image-only sources; boot never links them.
-SRC_CPP = $(filter-out code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
+SRC_CPP = $(filter-out code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp code/game/update/moby5025Explode.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
 SRC_BIN = $(shell [ -d assets ] && $(FIND) assets -type f -name '*.bin' || true)
 INCLUDE = -Icode/include
 
@@ -549,6 +549,11 @@ GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.p
 # The nearest primitive search needs -fno-gcse. Other sticky updates need GCSE.
 $(OBJ_DIR)/game/update/moby8244.o: $(OBJ_DIR)/game/update/moby8244Closest.part.o
 $(OBJ_DIR)/game/update/moby8244Closest.part.o: code/game/update/moby8244Closest.cpp code/game/update/stickVars.h code/game/mobyutil.h code/include/game_vu0.h code/game/mathfunc_inline.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Only the explosion particle loops require normal expensive optimizations.
+$(OBJ_DIR)/game/update/moby5025.o: code/game/update/moby5025.h $(OBJ_DIR)/game/update/moby5025Explode.part.o
+$(OBJ_DIR)/game/update/moby5025Explode.part.o: code/game/update/moby5025Explode.cpp code/game/update/moby5025.h code/game/partfunc.h code/game/mobyutil.h code/include/game_vu0.h code/game/mathfunc_inline.h code/game/FXSpawn.h code/game/FXUtil.h code/game/guber/RemoteHero.h $(GAME_SN_DEPS)
 	$(GAME_SN_RECIPE)
 
 # Only the electric particle loop needs -fno-sched-interblock.

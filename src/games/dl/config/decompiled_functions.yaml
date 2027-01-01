@@ -1704,6 +1704,7 @@ functions:
   M3303_AddSparkleEmitter: 0x00428608
   M3303_DrawBoltExp: 0x00429408
   M4249_GetGround: 0x0041acf0
+  M8340_FX_UpdateFiringLightning: 0x0041dc08
   M8340_FX_UpdateAirStrand: 0x0041d270
   M8340_FX_ResetAirStrand: 0x0041d120
   M7326_SmokeCluster: 0x004234f8
@@ -1760,6 +1761,7 @@ functions:
   M9532_Init: 0x004300d0
   M9532_DamageSphere: 0x0042ffe8
   SpawnMoby_5025: 0x0041b500
+  M5025_Explode: 0x0041bb08
   M5025_DamageSphere: 0x0041c6e8
   SpawnMoby_8076: 0x004329d8
   M8454_UpdateShotTargeting: 0x00433098

@@ -568,7 +568,80 @@ void M8340_PostFX_Draw(moby *pMoby)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", M8340_FX_UpdateFiringLightning);
+static inline void addStrandOffset(s128 *v, const s128 *other)
+{
+	*v = vecAdd3Free(*v, *other);
+}
+
+extern int worldUpdateTime;
+s128 Lerp___dupe3(s128, s128, float);
+
+static inline s128 strandSum(const s128 &a, s128 b)
+{
+	s128 result = a;
+	addStrandOffset(&result, &b);
+	return result;
+}
+
+GAME_SECTION(M8340_FX_UpdateFiringLightning)
+void M8340_FX_UpdateFiringLightning(moby *pMoby, bool bFirstFrame)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	// The two empty countdowns are the retail vec4[3] constructor loops.
+	vec4 points[6]; // Piston positions at 0x00, strand endpoints at 0x30.
+	for (int j = 2; j != -1; --j) {}
+	for (register int k __asm__("$2") = 2; k != -1; --k) {}
+
+	vec4 barrel;
+	GetMobyJointWorld(pMoby, 0, barrel);
+	GetMobyJointWorld(pMoby, 2, points[0]);
+	GetMobyJointWorld(pMoby, 3, points[1]);
+	GetMobyJointWorld(pMoby, 4, points[2]);
+	if (bFirstFrame || worldUpdateTime == worldUpdateTime / 4 * 4) {
+		vec4 offset;
+		s128 scale = WORDS_CONST_X(0x3ecccccd);
+
+		MB_randSphere(offset, 0.0f, 0.7f);
+
+		s128 place = vecLoadFree(pMoby->rMtx.m_v0.v);
+		register s128 ahead __asm__("vf2");
+		VU0_OP("qmtc2.ni %1,%0" : "=j"(ahead) : "r"(WORDS_CONST_X(0x3f666666)));
+		place = vecScale3Free(place, ahead);
+		register s128 delta __asm__("vf2");
+		VU0_OP("lqc2 %0,%1" : "=j"(delta) : "m"(offset.v));
+		place = vecAdd3Free(place, delta);
+		pVar->gunArc[2].v = place;
+
+		MB_randSphere(offset, 0.0f, 0.7f);
+		pVar->gunArc[0].v = Lerp___dupe3(points[0].v, points[2].v, 0.5f);
+		place = vecSub3Free(pVar->gunArc[0].v, points[1].v);
+		place = vecScale3Free(place, scale);
+		place = strandSum(place, offset.v);
+		pVar->gunArc[0].v = place;
+
+		MB_randSphere(offset, 0.0f, 0.7f);
+		pVar->gunArc[1].v = Lerp___dupe3(points[1].v, points[2].v, 0.5f);
+		place = vecSub3Free(pVar->gunArc[1].v, points[0].v);
+		place = vecScale3Free(place, scale);
+		place = strandSum(place, offset.v);
+		pVar->gunArc[1].v = place;
+	}
+
+	for (int i = 0; i < 3; ++i) {
+		s128 middle = points[i].v;
+		addStrandOffset(&middle, &pVar->gunArc[i].v);
+		points[i + 3].v = middle;
+		M8340_FX_UpdateGunStrand(pMoby, pVar->gun_endPoints[i], points[i], barrel, points[i + 3], barrel);
+	}
+
+	M8340_FX_UpdateGroundStrand(pMoby, pVar->groundArcA_endPoints, points[MB_rand(3)],
+		pVar->groundArcLifeTimer1, pVar->groundArcWaitTimer1);
+	M8340_FX_UpdateGroundStrand(pMoby, pVar->groundArcB_endPoints, points[MB_rand(3)],
+		pVar->groundArcLifeTimer2, pVar->groundArcWaitTimer2);
+	M8340_FX_UpdateAirStrand(pMoby, points[MB_rand(3)], pVar->airArcA, 0.03f, pVar->airArcA_endPoints);
+	M8340_FX_UpdateAirStrand(pMoby, points[MB_rand(3)], pVar->airArcB, 0.07f, pVar->airArcB_endPoints);
+	RegisterDrawFunction(pRegistered_PostDraws, M8340_PostFX_Draw, pMoby);
+}
 
 static inline float mineParticleScale(float radius)
 {

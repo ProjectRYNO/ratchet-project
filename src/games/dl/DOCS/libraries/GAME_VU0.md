@@ -271,6 +271,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_DrawShell | update/moby8340 | VU0/MMI | Scale the three mine basis vectors with the pulse angle. |
 | M8340_FX_MineBasic | update/moby8340 | VU0/MMI | Normalize barrel spark directions and scale the random particle velocity. |
 | M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
+| M8340_FX_UpdateFiringLightning | update/moby8340 | VU0/MMI | Offset the three gun strands from the piston positions. |
 | M8340_FX_UpdateAirStrand | update/moby8340 | VU0/MMI | Rotate both arc directions, interpolate the strand and advance the parameter in W. |
 | M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
 | M8340_FX_UpdateGroundStrand | update/moby8340 | VU0/MMI | Trace across the hero's vertical axis and normalize the ground contact. |
@@ -333,6 +334,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M4265_BsphereCheck | update/moby4265 | VU0/MMI | Construct the radius in the W lane and copy it into the sphere. |
 | M4244_UpdateShotTargeting | update/moby4244 | VU0 | Shared vector helpers for shot targeting. |
 | SpawnMoby_5025 | update/moby5025 | VU0 | Orient the explosion toward the camera and normalize the ground ring direction. |
+| M5025_Explode | update/moby5025Explode | VU0/MMI | Rotate and launch the explosion fragments and apply inherited velocity. |
 | M5025_DamageSphere | update/moby5025 | VU0/MMI | Normalize momentum and pack the retail W constant with sphereDamage.h. |
 | M8076_DamageSphere | update/moby8076Damage | VU0/MMI | Shared sphere damage implementation. Separate SN compilation preserves the moby9923 object boundary. |
 | M9532_DamageSphere | update/moby9532 | VU0/MMI | Same prototype layout and damage calculations as M8076_DamageSphere. |
