@@ -734,7 +734,232 @@ GAME_SECTION(M8340_DetonateLoadedMine) void M8340_DetonateLoadedMine(moby *pMoby
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby8340", FUN_0041e3b0);
+extern s32 g_gameType;
+extern vec4 CollOutputIP;
+void GetMobyJointMatrix(moby *, int, mtx4 &);
+int CollSphere_Fix(vec4 *, int, moby *, float);
+int MB_isCrate(moby *);
+int M4249_IsMobyAnEnemy(int, moby *, Guber *);
+
+static inline int mineIgnores(moby *pMoby, moby *target)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	int skip = false;
+	int type = target->oClass;
+	if (type == 0x1388 || type == 0x15ee || type == 0x2094 || type == 0x2075 ||
+		type == 0x268b || type == 0x10c3 || type == 0x253a || type == 0x261f ||
+		type == 0x2628 || type == 0x1a27 || target == pVar->pUser->pMoby)
+		skip = true;
+	return skip & 0xff;
+}
+
+static inline int mineExceedsSpeed(s128 v, float speed, s128 one, s128 *saved)
+{
+	s128 sq = vecProductFree(v, v);
+	s32 acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+	VU0_OP("vmaddz.x %0, %0, %1z" : "+j"(one) : "j"(sq), "l"(acc));
+	saved[0] = one;
+	int flag = 1;
+	if (!(vecXFloatVu(saved[0]) > speed * speed))
+		flag = 0;
+	return flag & 0xff;
+}
+
+static inline s128 mineLimitVelocity(s128 v, float speed, s128 one, s128 *saved)
+{
+	int bits;
+	FLOAT_BITS_REG(bits, speed);
+	s128 scale = vecFromBitsFree(bits);
+	s128 r = v;
+	s128 sum = strandLengthSq(r, one);
+	int q;
+	VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(r);
+	}
+	return r;
+}
+
+static inline float mineOffsetLength(s128 squared, s128 one, s128 *saved)
+{
+	s128 sum;
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(squared));
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(one), "j"(squared), "l"(acc));
+	int q;
+	VU0_ASM("vsqrt Q, %1x" : "=h"(q) : "j"(sum));
+	saved[0] = sum;
+	VU0_ASM("vwaitq" : : "h"(q));
+	s128 length;
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(length) : "h"(q));
+	saved[1] = length;
+	return vecXFloatVu(saved[1]);
+}
+
+bool M8340_UpdateMinePos(moby *pMoby) __asm__("FUN_0041e3b0");
+GAME_SECTION(FUN_0041e3b0)
+bool M8340_UpdateMinePos(moby *pMoby)
+{
+	update8340_t *pVar = (update8340_t *)pMoby->pVar;
+	moby *loadedMine;
+	if (pVar->loadedMine && pVar->loadedMine->oClass != 4249) {
+		pVar->loadedMine = 0;
+		goto fail;
+	}
+	loadedMine = pVar->loadedMine;
+	if (!loadedMine)
+		goto fail;
+
+	{
+		mtx4 innerMtx;
+		s128 saved[2];
+		vec4 piston[3];
+		// Ray start, end and collision direction. Placement holds the load position and hero up axis.
+		vec4 ray[3], placement[2];
+		GetMobyJointMatrix(pMoby, 1, innerMtx);
+		GetMobyJointWorld(pMoby, 2, piston[0]);
+		GetMobyJointWorld(pMoby, 3, piston[1]);
+		GetMobyJointWorld(pMoby, 4, piston[2]);
+		if (pMoby->alpha < 64)
+			loadedMine->alpha = 0;
+		else if (!pVar->level10)
+			loadedMine->alpha = 128;
+
+		// Place the mine behind the barrel joint and cast from 2.5 units above it to one below.
+		register Hero *user __asm__("$2") = pVar->pUser;
+		register int backBits __asm__("$3") = 0xbf800000;
+		register float margin __asm__("$f1") = 0.04f;
+		register s128 back __asm__("vf2");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(back) : "r"(backBits));
+		register s128 upBits __asm__("$2") = user->mtx.m_v2.v;
+		register int distBits __asm__("$3") = *(int *)&pVar->fLoadDist;
+		register s128 offset __asm__("vf1") = vecLoad(innerMtx.m_v1.v);
+		vec4 *pStart = &ray[0];
+		VU0_OP("sq %1, %0" : "=m"(placement[1].v) : "r"(upBits));
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(back));
+		register int factorBits __asm__("$2") = 0x3fc00000;
+		register s128 distance __asm__("vf3");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(distance) : "r"(distBits));
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(distance));
+		register s128 down __asm__("vf4") = vecLoad(placement[1].v);
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(distance) : "r"(factorBits));
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(down) : "j"(back));
+		register s128 loadBits __asm__("$2") = innerMtx.m_v3.v;
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(offset) : "j"(distance));
+		vec4 *pEnd = &ray[1];
+		register vec4 *castStart __asm__("$4") = pStart;
+		register s128 pos __asm__("vf3");
+		VU0_OP("qmtc2.ni %1, %0" : "=j"(pos) : "r"(loadBits));
+		VU0_ASM("sq %1, %0" : "=m"(placement[0].v) : "r"(loadBits));
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(pos) : "j"(offset));
+		int bits = 0x40200000;
+		register s128 factor __asm__("vf1");
+		VU0_ASM("sqc2 %1, %0" : "=m"(placement[0].v) : "j"(pos));
+		register vec4 *castEnd __asm__("$5") = pEnd;
+		VU0_ASM("qmtc2.ni %1, %0" : "=j"(factor) : "r"(bits));
+		register int castMask __asm__("$6") = 0x82;
+		register s128 rise __asm__("vf3") = vecLoad(placement[1].v);
+		register void *castData __asm__("$8") = 0;
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(rise) : "j"(factor));
+		register s128 lower __asm__("vf2") = vecLoad(placement[0].v);
+		register s128 upper __asm__("vf1") = vecLoadFree(placement[0].v);
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(lower) : "j"(down));
+		VU0_ASM("vadd.xyz %0, %0, %1" : "+j"(upper) : "j"(rise));
+		ray[1].v = lower;
+		ray[0].v = upper;
+
+		// Smooth both terrain contacts and contacts with other mines.
+		float hover = pVar->fMineRad + margin;
+		if (CollLine_Fix(castStart, castEnd, castMask, (moby *)pVar->pUser, castData)) {
+			register s128 localDir __asm__("vf1") = placement[1].v;
+			register s128 radius __asm__("vf2") = vecFromBitsFree(wordsFromFloat(hover));
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(localDir) : "j"(radius));
+			register s128 hit __asm__("vf2") = CollOutputIP.v;
+			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(hit) : "j"(localDir));
+			placement[0].v = Lerp___dupe3(pVar->vMineLoadPos.v, hit, 0.5f);
+		}
+		if (CollLine_Fix(pStart, pEnd, 1, pMoby, 0) && CollOutput.pMoby && CollOutput.pMoby->oClass == 4249) {
+			register s128 hit __asm__("vf1") = CollOutput.ip.v;
+			register s128 localDir __asm__("vf3") = placement[1].v;
+			register s128 radius __asm__("vf2") = wordsFromFloat(hover);
+			VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(localDir) : "j"(radius));
+			VU0_OP("vadd.xyz %0, %0, %1" : "+j"(hit) : "j"(localDir));
+			placement[0].v = Lerp___dupe3(pVar->vMineLoadPos.v, hit, 0.5f);
+		}
+
+		// Detonate on a live enemy contact. Otherwise push the load position out of the surface.
+		if (CollSphere_Fix(&loadedMine->pos, 0x81, loadedMine, hover)) {
+			moby *target = CollOutput.pMoby;
+			Hero *hero = pVar->pUser;
+			if (target && !MB_isCrate(target) && !mineIgnores(pMoby, target) &&
+				M4249_IsMobyAnEnemy(hero->mpTeam, target, 0) && pMoby->drawn && hero->hitPoints > 0.0f &&
+				(g_gameType != 1 || (pVar->pUser && pVar->pUser->isLocal))) {
+				M8340_DetonateLoadedMine(pMoby);
+				goto fail;
+			}
+			if (!target || !mineIgnores(pMoby, target) || pVar->pUser->pMoby == target) {
+				ray[2].v = vecSub3Free(placement[0].v, CollOutputIP.v);
+				register vec4 *direction __asm__("$4") = &ray[2];
+				strandNormalize(direction->v, vecOneFree(), saved);
+				s128 hoverBits = wordsFromFloat(hover);
+				register s128 hit __asm__("vf1");
+				register vec4 *ip __asm__("$3") = &CollOutputIP;
+				register s128 localDir __asm__("vf2") = vecLoad(ray[2].v);
+				register s128 radius __asm__("vf3");
+				VU0_ASM("qmtc2.ni %1, %0" : "=j"(radius) : "r"(hoverBits));
+				register float half __asm__("$f20") = 0.5f;
+				VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(localDir) : "j"(radius));
+				VU0_ASM("lqc2 %0, %1" : "=j"(hit) : "m"(*(volatile s128 *)&ip->v));
+				VU0_OP("vadd.xyz %0, %0, %1" : "+j"(hit) : "j"(localDir));
+				s128 point = Lerp___dupe3(*(volatile s128 *)&placement[0].v, hit, half);
+				s128 loadPos = point;
+				vecStoreGprFree(placement[0].v, point);
+				register s128 minePos __asm__("$5") = *(volatile s128 *)&loadedMine->pos.v;
+				loadedMine->pos.v = Lerp___dupe3(loadPos, minePos, half);
+			}
+		}
+
+		// Limit the previous velocity before pulling the mine toward its new load position.
+		pVar->vMineLoadPos = placement[0];
+		update4249_t *mine = (update4249_t *)loadedMine->pVar;
+		float maxSpeed = 0.033333335f;
+		register s128 unit __asm__("vf2");
+		VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(unit));
+		s128 one;
+		VU0_OP("vmove.xyzw %0, %1" : "=j"(one) : "j"(unit));
+		if (mineExceedsSpeed(mine->vel.v, maxSpeed, unit, saved))
+			mine->vel.v = mineLimitVelocity(mine->vel.v, maxSpeed, one, saved);
+		register s128 current __asm__("vf2") = loadedMine->pos.v;
+		s128 delta = placement[0].v;
+		VU0_OP("vsub.xyz %0, %0, %1" : "+j"(delta) : "j"(current));
+		s128 amount = vecFromBits(WORDS_CONST_X(0x3e19999a));
+		VU0_ASM("vmulx.xyz %0, %0, %1x" : "+j"(delta) : "j"(amount));
+		register s128 velocity __asm__("vf2") = *(volatile s128 *)&mine->vel.v;
+		s128 sq = vecSquare(delta);
+		mine->vel.v = vecAdd3Free(velocity, delta);
+		if (mineOffsetLength(sq, one, saved) < 2.0f)
+			loadedMine->pos = placement[0];
+		else
+			loadedMine->pos.v = vecAdd3Free(loadedMine->pos.v, mine->vel.v);
+
+		// Both X and Y use the old X rotation in retail.
+		float x = FastWrapRot(loadedMine->rot.x + 0.075f);
+		float y = FastWrapRot(loadedMine->rot.x + 0.075f);
+		float z = FastWrapRot(loadedMine->rot.z + 0.075f);
+		vec4f *rot = &loadedMine->rot;
+		rot->x = x;
+		rot->y = y;
+		rot->z = z;
+		return true;
+	}
+fail:
+	return false;
+}
 
 extern vec4 arr_M8340_DefaultDoubleThrowDir;
 vec4 &M8340_DefaultDoubleThrowDir GAME_GP_DATA = arr_M8340_DefaultDoubleThrowDir;
@@ -898,7 +1123,6 @@ s32 GetActivePostFXMod(GadgetBox *, s32);
 bool GadgetIsModSupported(s32, modPostFXType_e) __asm__("GadgetIsModSupported___dupe2");
 void AddPoolMod(GadgetBox *, modPostFXType_e, s32, s32) __asm__("AddPoolMod___dupe2");
 moby *M4249_FindMineMoby(int, int);
-bool M8340_UpdateMinePos(moby *) __asm__("FUN_0041e3b0");
 moby *Spawn_Moby4249_mine(moby *, Hero *, vec4 &, vec4 &, int, u32);
 void PlayFiringAnim(Hero *, int);
 int GB_GadgetIdToIndex(int);

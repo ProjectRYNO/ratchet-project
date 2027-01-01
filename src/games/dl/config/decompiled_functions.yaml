@@ -1708,6 +1708,7 @@ functions:
   M3303_DrawBoltExp: 0x00429408
   M4249_GetGround: 0x0041acf0
   M8340_FX_UpdateFiringLightning: 0x0041dc08
+  FUN_0041e3b0: 0x0041e3b0
   FUN_0041eda0: 0x0041eda0
   M8340_CalcTrajectory: 0x0041ea18
   M8340_FX_UpdateAirStrand: 0x0041d270

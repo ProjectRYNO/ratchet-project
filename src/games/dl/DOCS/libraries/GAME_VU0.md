@@ -274,6 +274,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
 | M8340_FX_UpdateFiringLightning | update/moby8340 | VU0/MMI | Offset the three gun strands from the piston positions. |
 | UpdateMoby_8340 (FUN_0041eda0) | update/moby8340 | VU0 | Calculate the mine radius and update the launcher state. |
+| M8340_UpdateMinePos (FUN_0041e3b0) | update/moby8340 | VU0/MMI | Cast from the barrel, smooth the collision point and limit the loaded mine velocity. |
 | M8340_CalcTrajectory | update/moby8340 | VU0/MMI | Choose the mine launch direction and adjust the velocity for a double jump. |
 | M8340_FX_UpdateAirStrand | update/moby8340 | VU0/MMI | Rotate both arc directions, interpolate the strand and advance the parameter in W. |
 | M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
