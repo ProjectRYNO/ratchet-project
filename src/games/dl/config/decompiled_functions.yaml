@@ -1635,6 +1635,7 @@ functions:
   M4265_BsphereCheck: 0x00433768
   M4265_AddScrollSpeed: 0x00433638
   M4265_SetupStripColor: 0x004352f8
+  M4265_PostFX_Layer01: 0x004358e8
   M4265_AddHoloShield: 0x00436970
   M4265_HoloShieldCacheFull: 0x004369b0
   M4265_RemoveHoloShield: 0x004369f0

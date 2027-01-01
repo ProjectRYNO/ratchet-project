@@ -475,7 +475,98 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupQuadVerts);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_PostFX_Layer01);
+#include "camera.h"
+#include "draw.h"
+
+extern "C" {
+extern int D_3CFEE8[];
+extern st_t D_21EA10[];
+extern st_t *D_221278;
+extern int FXReg;
+float D_21EA08[2] GAME_GP_DATA = {0.91f, 1.41f};
+int MB_Level99ColorTimeBased(int);
+int FastTweenColor(int, int, float);
+int M4265_SetupStripVerts(moby *, int);
+int M4265_SetupStripSTs(moby *, float, float, float, float);
+int M4265_SetupQuadVerts(moby *, float *, int, float, float, float, float, float);
+/* The EE passes the two floats of st_t together in a single argument register. */
+void STScale(void *, u64, float, float, int, st_t *);
+void SetTexture(void *, int);
+void SetBlendMode(int *, int, int, int);
+void DrawStrip(void *, int, int, int);
+}
+
+static inline float shieldFacing(const mtx3 &cam, s128 b)
+{
+	s128 saved[1], one = vecOneFree(), prod = vecProductFree(cam.m_v0.v, b);
+	int acc;
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	VU0_OP("vmaddz.x %0,%0,%2z" : "+j"(one) : "l"(acc), "j"(prod));
+	saved[0] = one;
+	return vecXFloatVu(saved[0]);
+}
+
+static inline void shieldScale(const st_t &source, float scale, int count)
+{
+	st_t anchor = source;
+	union { st_t st; u32 bits[2]; } copy;
+	copy.st = anchor;
+	STScale(&FXReg, ((u64)copy.bits[1] << 32) | copy.bits[0], scale, 1.0f, count, D_221278);
+}
+
+extern "C" GAME_SECTION(M4265_PostFX_Layer01) void M4265_PostFX_Layer01(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	int team = (u8)pVar->team;
+	int iColor = D_3CFEE8[team];
+	if (pVar->level99)
+		iColor = MB_Level99ColorTimeBased(0x80);
+	iColor = (FastTweenColor(iColor, 0xff000000, 0.75f) & 0xffffff) | 0x99000000;
+	if (pMoby->state == 5) {
+		float time = pVar->timeOut;
+		iColor = FastTweenColor(0, iColor, time / 20.0f);
+	}
+
+	int reverse = shieldFacing(Camera.uMtx, pMoby->rMtx.m_v0.v) > 0.0f;
+	int iNumVerts = M4265_SetupStripVerts(pMoby, iColor);
+	st_t stAnchor = D_21EA10[0];
+	float flip = -1.0f;
+	M4265_SetupStripSTs(pMoby, pVar->baseScroll, 0.0f, 1.0f, 1.0f);
+	shieldScale(stAnchor, 1.0f, iNumVerts);
+	SetTexture(&FXReg, 0x2a);
+	SetBlendMode(&FXReg, 1, 1, 1);
+	DrawStrip(&FXReg, iNumVerts, 1, 1);
+
+	M4265_SetupStripSTs(pMoby, -pVar->baseScroll, 0.0f, 1.0f, 1.0f);
+	shieldScale(stAnchor, flip, iNumVerts);
+	DrawStrip(&FXReg, iNumVerts, 1, 1);
+
+	if (g_gameType != 1) {
+		M4265_SetupStripSTs(pMoby, pVar->extraScroll, -0.1f, 1.0f, 2.0f);
+		shieldScale(stAnchor, 1.0f, iNumVerts);
+		SetTexture(&FXReg, 0x1a);
+		SetBlendMode(&FXReg, 0, 1, 1);
+		DrawStrip(&FXReg, iNumVerts, 1, 1);
+	}
+	if (g_gameType != 1) {
+		M4265_SetupStripSTs(pMoby, 0.0f, pVar->scanScroll, 1.0f, 2.5f);
+		M4265_SetupStripColor(pMoby, 0xff151515);
+		SetTexture(&FXReg, 0x1c);
+		SetBlendMode(&FXReg, 0, 1, 1);
+		DrawStrip(&FXReg, iNumVerts, 1, 1);
+	}
+	if (g_gameType != 1) {
+		float fScroll = pVar->shieldScroll;
+		if (reverse)
+			fScroll = -fScroll;
+		M4265_SetupQuadVerts(pMoby, D_21EA08, 0xaf202020, fScroll, -3.0f, 1.7f, 2.0f, 1.0f);
+		if (reverse)
+			shieldScale(stAnchor, flip, 4);
+		SetTexture(&FXReg, 9);
+		SetBlendMode(&FXReg, 0, 1, 1);
+		DrawStrip(&FXReg, 4, 1, 1);
+	}
+}
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_PostFX_HitLayer01);
 
