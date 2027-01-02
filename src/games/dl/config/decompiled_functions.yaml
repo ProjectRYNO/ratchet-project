@@ -1675,6 +1675,7 @@ functions:
   SpawnMoby_3709: 0x0042e3b0
   M3709_SpawnPoofEffect: 0x0042edd8
   M3709_SpawnFeatherEffect: 0x0042f0c0
+  M3709_PigDeath: 0x0042f918
   M3709_PigFlames: 0x0042fc88
   M3709_HeroDie: 0x0042ed30
   M8263_DrawShrinkingRings: 0x004255c0

@@ -305,6 +305,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M3709_SpawnFeatherEffect | update/moby3709 | VU0 | Share puff and fragment generation with SpawnPoofEffect. The death branch adds eight debris objects. |
 | M3709_SpawnPoofEffect | update/moby3709 | VU0 | Spawn two groups of particles. Keep the center Y coordinate separate from its randomized value and preserve the fourth lane when setting XYZ. |
 | Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
+| M3709_PigDeath | update/moby3709 | VU0/MMI | Scatter 25 particles relative to the camera, then launch flaming debris. |
 | M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
 | UpdateMoby_3303 | update/moby3303 | VU0 | Compute the bolt direction and damage impulse. |
 | _167_CreatePartFx | update/moby167 | VU0/MMI | Transform the thruster offsets and compute particle distances. |

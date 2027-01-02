@@ -286,7 +286,93 @@ GAME_SECTION(M3709_DuckDeath) void M3709_DuckDeath(moby *pMoby)
 }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby3709", M3709_PigDeath);
+#include "game_vu0.h"
+#include "mathfunc_inline.h"
+#include "fastfunc.h"
+#include "camera.h"
+#include "guber/RemoteHero.h"
+extern "C" {
+extern GAMECAMERA GameCamera[4];
+float FastArcTan(float, float);
+float FastAddRots(float, float);
+
+void MB_randSphere(vec4 &,float, float);
+struct part *SpawnPart_102(vec4 &,vec4 &,int);
+void MB_BlowFlamingCorn(moby *,int, vec4, int, int, float, float, float, float, float, unsigned char, float, float, int, bool, moby *);
+
+GAME_SECTION(M3709_PigDeath)
+void M3709_PigDeath(moby *pMoby)
+{
+	if (!pMoby)
+		return;
+	M3709_HeroDie(pMoby);
+	spawnMorphExplosion(pMoby);
+	vec4 randVec, pos, vel, momentum, offset;
+	offset.v = WORDS_CONST_FLOAT_X(0.75f);
+	int i = 0;
+	do {
+		++i;
+		s128 eye = GameCamera[0].pos.v;
+		s128 center = pMoby->pos.v;
+		float angToCam = FastArcTan(vecLowFloat(eye) - vecLowFloat(center), vecYFloat(eye) - vecYFloat(center));
+		MB_randRange2(1.0f, 2.0f);
+		MB_randSphere(randVec, -0.7f, 0.7f);
+		pos.v = vecAdd3Free(pMoby->pos.v, randVec.v);
+
+		s128 raised = pos.v;
+		VU0_OP("vaddx.z %0,%0,%1x" : "+j"(raised) : "j"(offset.v));
+		pos.v = raised;
+		float angle = FastAddRots(angToCam, MB_randRange2(0, -1.5707964f));
+		register s128 zw __asm__("$5");
+		int lo, hi;
+		WORDS_CONST_PAIR(zw, lo, hi, 0, 0);
+		register s128 angleBits __asm__("$4");
+		FLOAT_BITS_REG(angleBits, angle);
+		register s128 arg __asm__("vf15") = vecFromBitsFree(angleBits);
+		/* Only xyz are set. The particle keeps its previous w lane. */
+		register s128 out __asm__("vf1") = vel.v;
+		register s128 pair __asm__("$4");
+		VU0_ASM("vcallms %2\n\tqmfc2.i %0,%1" : "=r"(pair), "+j"(arg) : "i"(VU0_SIN_COS));
+		float sc[2];
+		register int lift __asm__("$7");
+		WORDS_CONST_X_ORDERED(lift, 0x3d99999a);
+		register s128 y __asm__("$2");
+		MMI_OP("prot3w %0,%1" : "=r"(y) : "r"(pair));
+		register float sx __asm__("$f2"), sy __asm__("$f3");
+		sx = vecLowFloat(pair);
+		sy = vecLowFloat(y);
+		register float xs __asm__("$f1") = sx * 0.06666667f, ys __asm__("$f0") = sy * 0.06666667f;
+		sc[0] = sx;
+		sc[1] = sy;
+		register s128 xy __asm__("$2") = floatsJoinXy(ys, xs);
+		register s128 rot __asm__("vf2") = vecFromBitsFree(wordsJoinLowFree(zw, xy));
+		VU0_OP("vmove.xyz %0,%1" : "+j"(out) : "j"(rot));
+		vel.v = out;
+		register s128 liftZ __asm__("vf2");
+		VU0_OP("qmtc2.ni %1,%0" : "=j"(liftZ) : "r"(lift));
+		VU0_OP("vaddx.z %0, vf0,%1x" : "+j"(out) : "j"(liftZ));
+		vel.v = out;
+		SpawnPart_102(pos, vel, 225);
+	} while (i < 25);
+	s128 flashX = WORDS_CONST_FLOAT_X(0.0f);
+	s128 flashY = WORDS_CONST_FLOAT_X(0.0f);
+	s128 flashZ = WORDS_CONST_FLOAT_X(0.083333336f);
+
+	register s128 m __asm__("vf1") = momentum.v;
+	VU0_OP("vaddx.x %0, vf0,%1x" : "+j"(m) : "j"(flashX));
+	VU0_OP("vaddx.y %0, vf0,%1x" : "+j"(m) : "j"(flashY));
+	VU0_OP("vaddx.z %0, vf0,%1x" : "+j"(m) : "j"(flashZ));
+	vec4 flash;
+	flash.v = m;
+	MB_BlowFlamingCorn(pMoby, 255, flash, 1, 30, -1, 1, 2, 1, 2, 0xff, -1, -1, 300, true, 0);
+	int **data = &pMoby->collData;
+	*data = 0;
+	if (g_gameType != 1)
+		DeleteMoby(pMoby);
+	else
+		MB_setState(pMoby, 17, -1);
+}
+}
 
 extern "C" {
 void GetMobyJointWorld(moby *, int, vec4 &);
