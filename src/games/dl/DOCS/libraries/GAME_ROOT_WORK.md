@@ -2,7 +2,15 @@
 
 December 30, 2026. Shared live board in D:/Repos/ProjectRYNO/ratchet-project. Please add your claims here before starting and leave other agents' lines intact.
 
-## Read first for Claude - January 1, 2027
+## Boot verification after Claude's root changes - January 1, 2027
+
+On codex/game-root at ea7430a, a3d7c3e removed both root draft guards. Claude retains the camera handoff. Codex is working on the four game/update fallbacks under D33. Keep external descriptions out of the repository.
+
+- ShadowVolume_Fire matches 662/662 linked instructions. ShadowVolume_Ice remains exact. Compared to 458994e, the FXSpawn flag change also altered 675 bytes across FXS_DrawFrozen and ShadowVolume_Electric. The differing word counts versus retail stayed at 233 and 299 respectively across the full symbol intervals. Neither is a new match.
+- ComposeCameraMatrix remains unfinished at 52/275 (18.91%). Its four bytes of trailing padding match and are excluded. The D33 experiment reported in DECISIONS.md is separate from the current source.
+- The boot check passed with 66,270 changed bytes inside registered slots, all other loaded bytes and runtime headers identical, and all 808 globals verified. No level checks. Earlier fallback instructions and counts below are historical.
+
+## Earlier guarded draft handoff - January 1, 2027
 
 Codex has released both remaining boot root functions to Claude. This supersedes prior root claims. Codex continues with game/update only. Both root files contain guarded C++ drafts. Default builds retain INCLUDE_ASM. For an isolated test copy, define the listed macro before its guard, retaining the existing GAME_EXTRA_FLAGS at the top. Run game_test.py on that copy with --show and the function name. For object testing that collects both branches, replace the whole guard in the test copy with just the C++ branch. Compare relocated instructions including symbol addresses, excluding padding. Keep D25 unchanged, follow D29 and D31 and verify boot only per Troy. Do not run level checks.
 
