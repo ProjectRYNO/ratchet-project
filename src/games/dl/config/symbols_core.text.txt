@@ -4763,3 +4763,16 @@ D_0030A130 = 0x0030a130;
 D_0030A660 = 0x0030a660;
 D_0030AC28 = 0x0030ac28;
 D_0030B8D0 = 0x0030b8d0;
+D_229BE0 = 0x00229be0; // Camera.uMtx axes used by FXS_DrawFrozen
+D_355A00 = 0x00355a00; // g_TransitionData_Multiplayer.m_sWeaponsLbl
+D_355C00 = 0x00355c00; // g_TransitionData_Multiplayer.m_numGameSettings
+D_327B40 = 0x00327b40; // Projectile surface normal history
+
+OcclOct = 0x00221320;
+OcclPreviousGrid = 0x00221330;
+D_221288 = 0x00221288; // FXSpawn + 8, pinch distortion input
+D_1D3F44 = 0x001d3f44;
+D_1DFC4A = 0x001dfc4a;
+D_20C428 = 0x0020c428;
+D_229E50 = 0x00229e50;
+D_23F800 = 0x0023f800;

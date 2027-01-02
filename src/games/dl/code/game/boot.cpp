@@ -6,6 +6,87 @@
 // Eight little-endian bytes encoded as sixteen uppercase hexadecimal digits.
 extern "C" {
 
+#ifdef BOOT_RETAIL_OPTIONS
+// SPDX-License-Identifier: GPL-3.0-only
+// Adapted from OpenRAC/rac4-decomp src/core/boot_options_{pack,unpack}.c
+// edeadfc0501c3dcebb85f47b45071e6ea7ea41cd. See drawCamera.LICENSE.
+// Retail comparison only. The reserved nibble retains stack bits and the
+// decoder requires exactly 16 uppercase hex digits followed by a NUL.
+// Use BOOT_OPTIONS=safe for deterministic output or untrusted input.
+extern u8 optionSettings[] __asm__("bootSettings");
+extern const char bootByteFormat[] __asm__("D_0021DC88");
+int sprintf(char *, const char *, ...);
+char *strcpy(char *, const char *);
+
+typedef struct bootPacket {
+	/* 0x00:0 */ u64 wide : 1;
+	/* 0x00:1 */ u64 progressive : 1;
+	/* 0x00:2 */ u64 stereo : 1;
+	/* 0x00:3 */ u64 music : 11;
+	/* 0x01:6 */ u64 effects : 11;
+	/* 0x03:1 */ u64 language : 3;
+	/* 0x03:4 */ u64 reserved : 4;
+	/* 0x08 */ u64 high;
+} bootPacket_t;
+
+void __attribute__((section(".boot_get_options"))) GetBootOptionsFromSettings(char *output)
+{
+	bootPacket_t code;
+	char text[16];
+	code.progressive = progressiveScan;
+	code.wide = optionSettings[0xb3];
+	code.stereo = *(u32 *)(optionSettings + 8);
+	code.music = *(u32 *)(optionSettings + 0xc);
+	code.effects = *(u32 *)(optionSettings + 0x10);
+	code.language = optionSettings[0xbd];
+	((u16 *)&code)[2] = *(u16 *)&displayX;
+	((u16 *)&code)[3] = *(u16 *)&displayY;
+	u8 *bytes = (u8 *)&code;
+	for (u32 i = 0; i < 8; ++i) {
+		sprintf(text, bootByteFormat, bytes[i]);
+		strcpy(output, text);
+		output += 2;
+	}
+}
+
+void __attribute__((section(".boot_apply_options"))) ApplyBootOptionsToSettings(const char *input)
+{
+	union {
+		u8 bytes[8];
+		u64 bits;
+		GameBootOptions flags;
+		u16 half[4];
+	} packed;
+	const u8 *cursor = (const u8 *)input;
+	u8 *out = packed.bytes;
+	while (*cursor) {
+		s32 hi = -1, lo = -1;
+		if (*cursor >= '0' && *cursor <= '9')
+			hi = *cursor - '0';
+		else if (*cursor >= 'A' && *cursor <= 'F')
+			hi = *cursor - 'A' + 10;
+		if (cursor[1] >= '0' && cursor[1] <= '9')
+			lo = cursor[1] - '0';
+		else if (cursor[1] >= 'A' && cursor[1] <= 'F')
+			lo = cursor[1] - 'A' + 10;
+		cursor += 2;
+		*out++ = (hi << 4) + lo;
+	}
+	s32 progressive = packed.bits >> 1;
+	s32 stereo = packed.bits >> 2;
+	s32 music = packed.bits >> 3;
+	s32 effects = packed.bits >> 14;
+	s32 language = packed.bits >> 25;
+	progressiveScan = progressive & 1;
+	bootSettings.Wide = packed.flags.wideScreen;
+	bootSettings.Stereo = stereo & 1;
+	bootSettings.MusicVolume = music & 0x7ff;
+	bootSettings.EffectsVolume = effects & 0x7ff;
+	bootSettings.Language = language & 7;
+	displayX = packed.half[2];
+	displayY = packed.half[3];
+}
+#else
 void __attribute__((section(".boot_get_options"))) GetBootOptionsFromSettings(char *output)
 {
     unsigned int words[2];
@@ -51,49 +132,5 @@ void __attribute__((section(".boot_apply_options"))) ApplyBootOptionsToSettings(
     displayX = words[1] & 0xFFFF;
     displayY = words[1] >> 16;
 }
-}
-
-extern "C" {
-
-void __main(void);
-int strncmp(const char *left, const char *right, unsigned int length);
-int strcmp(const char *left, const char *right);
-void InitializeLobbyControllerSettingsToDefaults(void);
-void startlevel(void);
-
-// Names recovered in Ghidra; these bind to the existing split data symbols.
-extern unsigned char gParsedBootOptions;
-extern int nwLobbyInitIntoScreen;
-extern int g_SkipBootIntro;
-extern const char bootOptionsPrefix[]; // "BOPT="
-extern const char gooeyOption[];       // "gooey"
-extern const char multiOption[];       // "multi"
-}
-
-// Original: 0x00157C58. This EE compiler needs the runtime call explicitly.
-int __attribute__((section(".boot_main"))) main(int argc, char **argv)
-{
-    __main();
-    gParsedBootOptions = 0;
-    for (; argc > 0; --argc, ++argv) {
-        if (strncmp(*argv, bootOptionsPrefix, 5) == 0) {
-            ApplyBootOptionsToSettings(*argv + 5);
-        } else if (strcmp(*argv, gooeyOption) == 0) {
-            nwLobbyInitIntoScreen = 2;
-        } else if (strcmp(*argv, multiOption) == 0) {
-            g_SkipBootIntro = 1;
-        } else {
-            continue;
-        }
-        ++gParsedBootOptions;
-    }
-
-    InitializeLobbyControllerSettingsToDefaults();
-    BootEntry nextEntry = startlevel;
-    for (;;) {
-        nextEntry();
-        nextEntry = ParseBin();
-        FlushCache(0);
-        FlushCache(2);
-    }
+#endif
 }

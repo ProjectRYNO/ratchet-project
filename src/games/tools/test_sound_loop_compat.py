@@ -22,6 +22,17 @@ class LoopProfileTests(unittest.TestCase):
         output, _ = adapt(source)
         self.assertEqual(output, source)
 
+    def test_game_call_delay_lo16(self):
+        op = '$4,$16,%lo(image)'
+        body = '.Lboot:\n.set noreorder\n jal reboot\n addiu ' + op + '\n.set reorder\n beq $2,$0,.Lboot\n'
+        with patch.object(loop_profile, 'GAME_MODE', False):
+            self.assertFalse(single_word('addiu', op))
+        with patch.object(loop_profile, 'GAME_MODE', True):
+            self.assertTrue(single_word('addiu', op))
+            self.assertFalse(single_word('addiu', '$4,$16,%lo(image)+4'))
+            self.assertFalse(single_word('ori', op))
+            self.assertEqual(self.transform(body).count('\tnop\n'), 3)
+
     def test_game_lo16_delay_slot(self):
         operand = '$3,%lo(state)($16)'
         body = '.set noreorder\n.Lagain:\n addiu $2,$2,-1\n bgez $2,.Lagain\n sw ' + operand + '\n.set reorder\n'

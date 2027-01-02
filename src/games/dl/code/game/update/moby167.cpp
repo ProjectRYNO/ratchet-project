@@ -226,6 +226,13 @@ PartInstance *SpawnPart_023(vec4 &, float, float, float, int, vec4 &, float, int
 	VU0_OP("vmaddw.xyzw %0,vf0,%2w" : "=&j"(r_) : "l"(acc), "j"(v_)); \
 	r_; })
 
+static inline s128 meshOnes()
+{
+	s128 v;
+	VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(v));
+	return v;
+}
+
 static inline float thrusterDist(vec4 &a, vec4 &b)
 {
 	s128 saved[2];
@@ -462,7 +469,7 @@ static inline void meshNormal(s128 *unit)
 	int q, acc;
 	prod = meshRead(vecProductFree(*unit, *unit));
 	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
-	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(prod), "l"(acc));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(meshOnes()), "j"(prod), "l"(acc));
 	saved[0] = sum;
 	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
 	if (vecBitsFree(saved[0])) {
@@ -560,7 +567,6 @@ static inline void meshCopy(mtx3 &m, const mtx4 &mat)
 	m.m_v2 = mat.m_v2;
 }
 
-/* Not byte-exact yet: 10 instruction words differ (stack spill offsets only). */
 extern "C" GAME_SECTION(_167_DrawMesh) void _167_DrawMesh(moby *pMoby)
 {
 	QuadDef quad;
@@ -713,13 +719,13 @@ extern "C" GAME_SECTION(_167_DrawMesh) void _167_DrawMesh(moby *pMoby)
 		vtmp0.v = vecSub3Free(Camera.pos.v, vecLoadFree(glow.m_v3.v));
 		meshNormal(&vtmp0.v);
 		right = meshCross(MyHero->ground.gravity.v, vtmp0.v);
-		right = meshResize(&right, vecOneFree(), -1.0f);
+		right = meshResize(&right, meshOnes(), -1.0f);
 		up = meshCross(vtmp0.v, right);
 		glow.m_v0.v = vtmp0.v;
 		glow.m_v1.v = right;
 		glow.m_v2.v = up;
 		glow.m_v3.v = place;
-		register s128 scale __asm__("vf5") = WORDS_CONST_X(0x3dcccccd);
+		register s128 scale __asm__("vf5") = wordsConstX(0x3dcccccd);
 		quad.rgba[0] = quad.rgba[1] = quad.rgba[2] = quad.rgba[3] = 0x7f2020ff;
 		for (int j = 0; j < 4; ++j) {
 			s128 point = _167_Verts_Sq[j];

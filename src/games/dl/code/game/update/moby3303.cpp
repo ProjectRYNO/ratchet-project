@@ -248,7 +248,7 @@ static inline void sparkleAxisQuat(s128 *out, const s128 *axis, float angle, s12
 	sparkleQuat(out, &unit, angle, zero);
 }
 
-static inline s128 sparkleSpin(s128 v, s128 quat, long root2Bits)
+static inline s128 sparkleSpin(s128 v, s128 quat, int root2Bits)
 {
 	s128 scale;
 	VU0_OP("qmtc2 %1,%0" : "=j"(scale) : "r"(root2Bits));
@@ -264,27 +264,28 @@ static inline s128 sparkleSpin(s128 v, s128 quat, long root2Bits)
 	return v;
 }
 
-static inline void sparkleTurn(s128 *out, s128 v, s128 axis, float angle, long root2Bits, s128 zero, s128 weight, s128 flat)
+static inline void sparkleTurn(s128 *out, s128 v, s128 axis, float angle, int root2Bits, s128 zero, s128 weight, s128 flat)
 {
 	s128 quat;
 	sparkleAxisQuat(&quat, &axis, angle, zero, weight, flat);
 	*out = sparkleSpin(v, quat, root2Bits);
 }
 
-/* Not byte-exact yet: 2 instruction words differ (sqrt(2) completion and counter clear trade places, daddiu instead of ori). */
+/* Retail saves the full 128-bit s3 even though the scale constant uses one word. */
+extern "C" void M3303_UpdateSparkleEmitters(moby *) __attribute__((register_precision(s3, 128)));
 extern "C" GAME_SECTION(M3303_UpdateSparkleEmitters)
 void M3303_UpdateSparkleEmitters(moby *pMoby)
 {
 	update3303_t *pVar = (update3303_t *)pMoby->pVar;
 	risingSparkleEmitter_t *slots = M3303_SparkleEmitters;
+	int i = 0;
 	/* The quaternion rotation uses sqrt(2), 0x3fb504f3 in IEEE single precision. */
-	register s128 high __asm__("$19") = WORDS_CONST_X(0x3fb50000);
-	long root2Bits = (long)high + 0x4f3;
+	int root2Bits = 0x3fb504f3;
 	s128 weight, flat, zero;
 	weight = vecOneFree();
 	VU0_OP("vsub.xyzw %0,vf0,vf0" : "=j"(zero));
 	flat = vecZero3Free();
-	for (int i = 0; i < 12; i++) {
+	for (; i < 12; i++) {
 		risingSparkleEmitter_t *p = &slots[i];
 		if (p->pParent == pMoby) {
 			vec4 grav, rotPos;

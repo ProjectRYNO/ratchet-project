@@ -5,91 +5,6 @@
 #include "mathutil.h"
 
 
-float FastArcSin(float) __asm__("FastArcSin");
-float Lerp___dupe2(float, float, float) __asm__("Lerp___dupe2");
-
-/* v.xyz scaled to length len, or zeroed when v has no length. */
-static inline s128 slScaleTo(s128 v, float len, s128 one)
-{
-	s128 lenSq = vecDot3(v, v, one);
-	qRsqrt(vecFromBits(floatBits(len)), lenSq);
-	if (vecBits(lenSq)) {
-		qWait();
-		v = qScale3Free(v);
-	} else {
-		VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(v));
-	}
-	return v;
-}
-
-/* Rotates vFrom toward vTo by fInterp of the angle between them (at least fLimit when fLimit > 0); bClamp lerps the length. */
-/* Not byte-exact yet: 211 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(VecSlerp) s128 MathUtilities::VecSlerp(vec4 vFrom, vec4 vTo, float fInterp, float fLimit, bool bNormalized, bool bClamp)
-{
-	s128 from = vFrom.v;
-	s128 to = vTo.v;
-	s128 one = vecOneFree();
-	s128 perp;
-	s128 lenSq;
-	s128 sinCos;
-	s128 quat;
-	s128 rotated;
-	s128 res;
-	float fDot;
-	float fFromLen;
-	float fToLen;
-	float fAngle;
-	float fRot;
-
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvopmsub.xyz %0, %2, %1" : "=j"(perp) : "j"(from), "j"(to));
-	lenSq = vecDot3(perp, perp, one);
-	qInvSqrt(lenSq);
-	if (vecBits(lenSq)) {
-		qWait();
-		perp = qScale3Free(perp);
-	} else {
-		VU0_OP("vsub.xyz %0, vf0, vf0" : "+j"(perp));
-	}
-	fDot = vecXFloat(vecToGprFree(vecDot3(from, to, one)));
-	if (!bNormalized) {
-		float fDiv;
-		fFromLen = vecSqrtXFloat(vecDot3(from, from, one));
-		fToLen = vecSqrtXFloat(vecDot3(to, to, one));
-		fDiv = fFromLen * fToLen;
-		if (fDiv == 0.0f)
-			return to;
-		fDot = fDot / fDiv;
-	} else {
-		fFromLen = 1.0f;
-		fToLen = 1.0f;
-	}
-	fAngle = 1.5707964f - FastArcSin(fDot);
-	if (fLimit > 0.0f) {
-		if (fAngle < fLimit) {
-			if (bClamp || bNormalized)
-				return to;
-			return slScaleTo(to, fFromLen, one);
-		}
-		fRot = fAngle * fInterp;
-		if (fRot < fLimit) {
-			fInterp = fLimit / fAngle;
-			fRot = fLimit;
-		}
-	} else {
-		fRot = fAngle * fInterp;
-	}
-	sinCos = vecSinCos(vecFromBits(floatBits(fRot * 0.5f)));
-	quat = perp;
-	VU0_OP("vmulx.xyz %0, %0, %1x\n\tvmuly.w %0, vf0, %1y" : "+j"(quat) : "j"(sinCos));
-	VU0_OP("vmulx.xyzw %0, %0, %1x" : "+j"(quat) : "j"(vecFromBitsFree(0x3fb504f3)));
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %2, %1w\n\tvopmsub.xyz %0, %2, %1" : "=&j"(rotated) : "j"(quat), "j"(from));
-	res = from;
-	VU0_OP("vopmula.xyz ACC, %1, %2\n\tvmaddaw.xyz ACC, %0, vf0w\n\tvopmsub.xyz %0, %2, %1" : "+j"(res) : "j"(quat), "j"(rotated));
-	if (!bClamp || bNormalized)
-		return res;
-	return slScaleTo(res, Lerp___dupe2(fFromLen, fToLen, fInterp), one);
-}
-
 JUNK_ASM(func_004FE840,
 	"\taddiu $29, $29, 0x80\n"
 	"\tnop\n"
@@ -108,34 +23,6 @@ static inline s128 vec4SetT(float x, float y, float z, int w)
 	_zw = wordsMergeLowNew(_tmp4, _tmp3);
 	return wordsJoinLow(_zw, _xy);
 }
-/* Not byte-exact yet: 25 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(GetVectorSphere) s128 MathUtilities::GetVectorSphere(float rad, float ang, float elv)
-{
-	float sincos[2];
-	float z, r;
-	register s128 be __asm__("$5");
-	register s128 ba __asm__("$4");
-	register s128 sce __asm__("$5");
-	register s128 sca __asm__("$4");
-	FLOAT_BITS_REG(be, elv);
-	FLOAT_BITS_REG(ba, ang);
-	{
-		register s128 arg __asm__("vf15") = be;
-		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sce), "+j"(arg) : "i"(VU0_SIN_COS));
-	}
-	sincos[0] = vecLowFloat(sce);
-	sincos[1] = vecLowFloat(wordsYzxFree(sce));
-	z = sincos[0] * rad;
-	r = sincos[1];
-	{
-		register s128 arg __asm__("vf15") = ba;
-		VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(sca), "+j"(arg) : "i"(VU0_SIN_COS));
-	}
-	sincos[0] = vecLowFloat(sca);
-	sincos[1] = vecLowFloat(wordsYzxFree(sca));
-	return vec4SetT(sincos[1] * rad * r, sincos[0] * rad * r, z, 0);
-}
-
 GAME_SECTION(GetVectorCircle) s128 MathUtilities::GetVectorCircle(float rad, float ang)
 {
 	register s128 a __asm__("vf15");

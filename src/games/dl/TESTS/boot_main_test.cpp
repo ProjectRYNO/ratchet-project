@@ -3,6 +3,7 @@
 #define PERMUTER
 #define main tested_boot_main
 #include "../code/game/boot.cpp"
+#include "../code/game/bootEntry.cpp"
 #undef main
 
 extern "C" int puts(const char *);
@@ -10,7 +11,6 @@ extern "C" void abort(void);
 
 unsigned char gParsedBootOptions;
 int nwLobbyInitIntoScreen;
-int g_SkipBootIntro;
 const char bootOptionsPrefix[] = "BOPT=";
 const char gooeyOption[] = "gooey";
 const char multiOption[] = "multi";
@@ -72,6 +72,7 @@ static void run(int argc, char **argv, unsigned int parsed, int screen, int skip
     nwLobbyInitIntoScreen = -7;
     g_SkipBootIntro = -9;
     try {
+        __main(); // SN GCC inserts this call at entry on the EE.
         tested_boot_main(argc, argv);
         abort(); // main must not return
     } catch (const Finished &) {}

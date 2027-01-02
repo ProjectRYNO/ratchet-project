@@ -91,25 +91,18 @@ The old `build/elf-investigation` logs were removed by a subsequent full-clean.
 
 ## First C++ replacement: main (initial validation)
 
-`code/game/boot.cpp` now implements `main` in C++, replacing its `INCLUDE_ASM`.
-It was recovered from the open Ghidra program and checked against the original
-instructions at `0x00157C58`. Initially the other five functions remained
-assembly includes. The generated original assembly is reference material and
-is not linked for `main`.
+The Makefile links the SN GCC entry point in `code/game/bootEntry.cpp` with
+the EE GCC option codec in `code/game/boot.cpp` to produce `game/boot.o`.
+SN GCC inserts the initial `__main` call. The host test simulates that call.
 
-The function processes `BOPT=`, `gooey`, and `multi` arguments, initializes lobby
-controller settings, then runs the entry/ParseBin loop and flushes caches 0 and
-2 between entries. The byte-sized parsed-options counter retains its wraparound
-behavior. EE GCC 3.2.3 requires an explicit `__main()` runtime initialization
-call here. Existing data symbols provide the option strings and globals.
+The entry point processes `BOPT=`, `gooey`, and `multi` arguments, initializes
+lobby controller settings, then runs the entry/ParseBin loop and flushes
+caches 0 and 2 between entries. The parsed-options byte increments once per
+recognized argument and wraps at 256.
 
-The compiler emits 260 bytes (`0x104`), the original function size, at the
-original address. The instructions are not byte-matching: 203 loaded bytes
-change, all within main's `0x108`-byte allocation including trailing padding.
-Every other loaded byte and runtime ELF header matches the extracted original.
-`check_main_elf.py` also verifies that main is a real function defined in the
-compiled object and ELF, with no `main.NON_MATCHING` assembly definition.
-The whole-file loaded-byte comparison intentionally fails for this replacement.
+The linked `main` symbol at `0x00157c58` spans `0x104` bytes. Its entire
+`0x108`-byte slot matches retail, including padding. The verifier also checks
+that the object and ELF define the compiled symbol without an assembly fallback.
 
 Two build-tool details matter for subsequent decompilation:
 
@@ -121,13 +114,9 @@ Two build-tool details matter for subsequent decompilation:
   assert entry addresses and object bounds, padding smaller objects to keep
   later code fixed. Add equivalent bounds when converting other objects.
 
-The Makefile changes for this experiment are limited to the symbol generator's
-manifest argument and dependencies. Keep `ALLOW_NONMATCHING=0`; enabling it
-suppresses the assembly that the mixed build still needs. Larger replacements
-will require an explicit placement strategy because existing raw pointers and
-assembly references constrain addresses.
+Keep `ALLOW_NONMATCHING=0` to include the assembly still needed by the mixed build.
 
-Validation for this C++ version:
+### Historical validation of the earlier entry point
 
 * A separate container passed full-clean, toolchain installation, ROM extraction,
   split, compilation, and the ELF audit, with no retained objects or assembly.
@@ -156,11 +145,9 @@ the behavior test, not the PS2 build.
 
 ## Boot-option encoder and decoder
 
-`code/game/boot.cpp` contains C++ replacements for
-`GetBootOptionsFromSettings` at `0x001579F0` and
-`ApplyBootOptionsToSettings` at `0x00157B30`. Their original includes have been
-removed from `boot.cpp`. Three functions there still use assembly: `unpackbuff`,
-`ParsePatch`, and `ParseBin`.
+`code/game/boot.cpp` implements `GetBootOptionsFromSettings` at `0x001579f0`
+and `ApplyBootOptionsToSettings` at `0x00157b30`. The three loader routines
+`unpackbuff`, `ParsePatch`, and `ParseBin` live in `code/game/boot_loader.cpp`.
 
 The wire format is eight little-endian bytes represented by sixteen uppercase
 hexadecimal digits. The first word holds one-bit flags at bits 0, 1, and 2,
@@ -185,18 +172,40 @@ The functions use separate code sections, registered as fixed address slots in
 `config/decompiled_functions.yaml`. `split_dl.py` inserts each section at its
 original address, fills the unused space with zeros, and rejects overflow.
 This allows shorter compiled functions without shifting main or later code.
-No additional Makefile changes were needed for these two replacements.
 
-Current ELF audit: encoder size `0x104` within its `0x140` allocation, decoder
-size `0x128` within its `0x128` allocation (including the original trailing nop),
-and main size `0x104` within its `0x108` allocation. All three are compiled
-function symbols, with no corresponding original assembly definitions linked.
-727 loaded bytes differ from the original, all within those three slots.
-Every other loaded byte and runtime header matches. A separate full-clean
-rebuild also passes this audit.
+The encoder occupies `0x104` bytes of its `0x140`-byte slot. The decoder
+occupies its full `0x128`-byte slot. Their linked slots differ from retail by
+283 and 240 bytes respectively.
 
-`tests/check_main_elf.py` now audits all three functions using the manifest.
-`tests/boot_options_test.cpp` checks known vectors, field masking, untouched
+Run the boot game audit from the Deadlocked directory after linking.
+
+```sh
+python3 TESTS/check_main_elf.py ../assets/dl/boot.elf build/boot_elf.elf build/code/game/boot.o --strict-game
+```
+
+The report includes registered `.boot_*` and `.game_*` slots and attributes
+each read-only table to its function. The optional `--strict-game` flag makes
+any difference in these slots fail the command. The default layout check
+reports these differences while allowing them within the registered slots.
+
+### Boot option profiles
+
+The default `make elf` uses the retail encoder and decoder for binary comparison.
+The encoder preserves four uninitialized stack bits. The decoder assumes exactly
+16 uppercase hex digits and a terminating NUL. Short or odd strings can cause
+invalid reads, and long strings can overwrite the stack. Do not use this build
+with untrusted input.
+
+Use `make BOOT_OPTIONS=safe elf` for deterministic padding and bounded decoding.
+Only the two option slots differ in this profile. Running `make elf` again
+restores the retail profile. Compare the full loaded image with
+
+```sh
+python3 ../tools/compare_elf.py ../assets/dl/boot.elf build/boot_elf.elf --loaded-only
+```
+
+The host test uses the safe profile by default.
+`TESTS/boot_options_test.cpp` checks known vectors, field masking, untouched
 settings, output bounds, malformed input, and 4096 deterministic round trips.
 It passes with AddressSanitizer and UndefinedBehaviorSanitizer:
 

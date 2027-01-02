@@ -78,11 +78,48 @@ GUI_PART_C = code/game/projectgui/menu/menucheatsInput.c code/game/projectgui/me
 GUI_PART_CPP = code/game/projectgui/menu/menuplanetSearch.cpp code/game/projectgui/menu/menumissionList.cpp \
 	code/game/projectgui/hud/hudmpnodeSplit.cpp code/game/projectgui/hud/hudmpnodePulse.cpp
 
+# Per-function compiler profiles for particle effects in partupd.o.
+PARTUPD_PROFILES = 002 011 015 023 028 029 053 074 085 089 092 097 111 127
+PARTUPD_C = $(PARTUPD_PROFILES:%=code/game/partupd%.c)
+PARTUPD_OBJS = $(PARTUPD_PROFILES:%=$(OBJ_DIR)/game/partupd%.part.o)
+
+# Per-function compiler profiles for weapon and showcase functions in weapons.o.
+WEAPONS_PROFILES = DrawReticule MPCalcProjectileVelocity CalculateTrajectory VelOrientExternal CreateMoby UpgradeModeUpdate PostFXShowcase PostFXScreen ShowcaseGadget ShowcaseSide
+WEAPONS_C = $(WEAPONS_PROFILES:%=code/game/weapons%.c)
+WEAPONS_OBJS = $(WEAPONS_PROFILES:%=$(OBJ_DIR)/game/weapons%.part.o)
+
+# Per-function compiler profiles for functions in mobyutil.o.
+MOBYUTIL_PROFILES = SpawnBolts CubicInterpVec GetGroundZ SegmentIntersect2D DamageSphereAtPos CollDamageMobyDirectdupe2 CollWaterHeight CollMovingSphere RegisterLameShadow randPrimPoints AccelDeltdupe2 MistDeathEffect DecomposeMtx4ToAng UpdateColorFlash RandomizeVector RandomizeVectordupe2 RandomizeVectorRange IsPntInCylinder IsPntInSphere decompressVector MayaFrameTrigger UpdateMotionBlur AttachMobyToJoint ComputeTargetScore autoTarget3D GetLocalSpaceVector FindGravityCageMatch AlignWithNormal DrawGlowFX BlowCorn DrawDestroyIcon FindVisibleContextCommand BotResetGlobalComm GetShadowSurface GetRandomShadowPoints GetRandomShadowSurfacePoint GetRandomShadowSurfacePoints
+MOBYUTIL_C = $(MOBYUTIL_PROFILES:%=code/game/mobyutil%.c)
+MOBYUTIL_OBJS = $(MOBYUTIL_PROFILES:%=$(OBJ_DIR)/game/mobyutil%.part.o)
+
+# Per-function compiler profiles for functions in move.o.
+MOVE_PROFILES = MoveSystemInit MoveSystemUpdate MVECollision2 MVEGetGroundInfo2 MVESpawnHitGroundDust MVESpawnWaterSplash
+MOVE_C = $(MOVE_PROFILES:%=code/game/move%.c)
+MOVE_OBJS = $(MOVE_PROFILES:%=$(OBJ_DIR)/game/move%.part.o)
+
+# Per-function compiler profiles for functions in move.o.
+MOTION_PROFILES = MVEDrawImpactEffect Move2 MoveSystemUpdateAttach ProcessDamage2dupe2 UpdateReaction2 UpdateReactionEffects
+MOTION_C = $(MOTION_PROFILES:%=code/game/motion%.c)
+MOTION_OBJS = $(MOTION_PROFILES:%=$(OBJ_DIR)/game/motion%.part.o)
+
+# Separate SN compiler profiles for effects and transitions.
+EFFECTS_PART_NAMES = quadDrawBillboard transitionUpdateMovieMobys transitionMovieRobotEyeGlow FXUtilCubicLineSetUpdate FXUtilCubicLineDraw FXUtilDrawShellEdgeFaded FXUtilBuildCubicLineGeometry FXUtilDrawLayeredRing FXUtilSetupRingStripVerts transitionPre
+EFFECTS_PART_C = $(EFFECTS_PART_NAMES:%=code/game/%.c)
+EFFECTS_PART_OBJS = $(EFFECTS_PART_NAMES:%=$(OBJ_DIR)/game/%.part.o)
+
+BOOT_PART_C = code/game/bootPartSetMovieDrawSmallVIFChain.c code/game/bootPartProcessManipulators.c code/game/bootPartLoadIOPModuleQueue.c code/game/bootPartClearDrawBufferLarge.c code/game/bootPartSTCalculateExterminatorCardVisibility.c code/game/bootPartSkyInitNightSprites.c code/game/bootPartPostEffectsCreateFrameBufferAlphaFromDepthimm.c code/game/bootPartTransitionPreSpace.c code/game/bootPartNewPostUpdateMobyBsphere.c code/game/bootPartVU1setScissor.c code/game/bootPartSTScale.c code/game/bootPartCreatePointLight.c code/game/bootPartStashSendData.c code/game/bootPartPostEffectsAddStrips.c code/game/bootPartmodepop.c code/game/bootPartTransitionDrawSpace.c code/game/bootPartmodemovieInit.c code/game/bootPartFontSet.c code/game/bootPartFontPrintdupe2.c code/game/bootPartmusicTransition.c code/game/bootPartGuiDrawDecoratedWindow.c code/game/bootPartFXDrawCamFacingPoly.c code/game/bootPartDrawTfrag.c
+
+# Per-function SN flags for boot update functions.
+UPDATE_PART_NAMES = camera0HandleSpecialTargetUpVec moby4249Update moby4249Detonate moby4265DrawParticleTrail moby4265PostFXHitLayer01 moby6295Update3709 moby7326ConcreteEffectByPos moby7326SpawnSmoke moby7326Init moby8374Spawn moby9747UpdatePointLights moby4265Update
+UPDATE_PART_C = $(UPDATE_PART_NAMES:%=code/game/update/%.c)
+UPDATE_PART_OBJS = $(UPDATE_PART_NAMES:%=$(OBJ_DIR)/game/update/%.part.o)
+
 # Collect sources
-SRC_C   = $(filter-out $(GUI_PART_C) code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
+SRC_C   = $(filter-out code/game/guber/heroStateTransitions.c $(UPDATE_PART_C) code/game/guber/resetHero.c code/game/guber/handleGadgetSwitching.c code/game/guber/handleDamage.c code/game/guber/relativeZAngle.c code/game/guber/mpFPSCam_NetTargeting.c code/game/guber/doBehavior.c code/game/guber/doBehavior_Swing.c code/game/guber/updateGameController.c code/game/guber/gameControllerEndGame.c code/game/guber/getResurrectionSpot.c code/game/projectgui/menu/menuSkinModel.c code/game/projectgui/pausemode/memcardButtons.c code/game/projectgui/menu/menuMods.c code/game/projectgui/menu/menuPlanets.c code/game/projectgui/hud/hudBonus.c code/game/projectgui/hud/hudRewards.c code/game/projectgui/hud/hudView.c code/game/projectgui/hud/hudCursor.c code/game/projectgui/hud/hudMap.c code/game/projectgui/guiDialog.c code/game/projectgui/guiFrames.c code/game/projectgui/guiCursor.c $(BOOT_PART_C) code/game/mathSphere.c code/game/mathSlerp.c code/game/waterHeight.c code/game/soundClass.c code/game/soundPlay.c code/game/soundUpdate.c code/game/soundPan.c code/game/shadowDraw.c code/game/padUpdate.c code/game/hudRotated.c code/game/hudBank.c $(EFFECTS_PART_C) code/game/fpsCamInit.c code/game/fpsCamReset.c code/game/fpsCamHandleExtension.c code/game/setMobyCollPill.c code/game/getMobyBangleVolume.c code/game/getMobyCornVerts.c code/game/getMobyJointMatrix.c code/game/processMobyTeamTexs.c code/game/drawMobysSetup.c code/game/moby2dDraw.c code/game/buildOcclVisibility.c code/game/initViewContext.c code/game/calcWorldSpaceUV.c code/game/drawSprite.c code/game/fastDrawStripInit.c code/game/freezeUpdate.c code/game/freezeOrient.c code/game/path3D.c code/game/path2D.c code/game/navSteer.c code/game/navCollect.c $(MOVE_C) $(MOTION_C) $(MOBYUTIL_C) code/game/camera_BlendCamsPosQuat.c code/game/handleCameraShake.c code/game/camera_UpdateHeroInfo.c code/game/cam_HandleHotspots.c code/game/camera_StartShake.c code/game/navClosest.c code/game/navUpdate.c code/game/navRoute.c code/game/navInside.c code/game/navSphere.c code/game/initSystem.c code/game/attachPaintJobTextures.c code/game/setUpVisGif.c code/game/parsePermGsRam.c code/game/parseTfrag.c code/game/loadLevelData.c code/game/parseNpcChunk.c code/game/pushMobyStack.c $(WEAPONS_C) code/game/chunkSpawn.c code/game/chunkInit.c code/game/chunkBlock.c code/game/chunkSphere.c code/game/chunkCollision.c code/game/chunkPrune.c code/game/chunkRot.c code/game/helpUpdate.c code/game/bmainUpdate.c $(PARTUPD_C) code/game/draw2dMap.c code/game/draw2dUvs.c code/game/cameraOrbit.c $(GUI_PART_C) code/game/transitionDraw.c code/game/transitionRules.c code/game/transitionIcons.c code/game/moveAnim.c code/game/FXSpawnElectric.c code/game/FXSpawnFrozen.c code/game/cameraSpring.c code/game/drawCamera.c code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
 SRC_S = $(shell $(FIND) code -type f -name '*.s' | grep -v "asm/matchings\|asm/nonmatchings\|asm/build/core.bss.data.s\|asm/build/bss.data.s\|asm/build/cod/001A5180.bss.s\|asm/build/bss/00221080.bss.s")
 # code/game/levels/ holds level-image-only sources; boot never links them.
-SRC_CPP = $(filter-out $(GUI_PART_CPP) code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp code/game/update/moby5025Explode.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
+SRC_CPP = $(filter-out code/game/bootEntry.cpp $(GUI_PART_CPP) code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp code/game/update/moby5025Explode.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
 SRC_BIN = $(shell [ -d assets ] && $(FIND) assets -type f -name '*.bin' || true)
 INCLUDE = -Icode/include
 
@@ -543,7 +580,7 @@ $(EESN136) -x $(if $(filter %.c,$(GAME_SN_SOURCE)),c,c++) -S $(GAME_COMPILE_FLAG
 $(if $(findstring @stackargs,$(shell sed -n 's|^// GAME_EXTRA_FLAGS: ||p' $(GAME_SN_SOURCE))),$(PYTHON) $(TOOLS)/stack_args.py $(@:.o=.s) $(@:.o=.s),)
 $(PYTHON) $(TOOLS)/svo3_rodata_sections.py $(@:.o=.s)
 $(PYTHON) $(TOOLS)/sound_loop_compat.py --likely $(@:.o=.s) $(@:.o=.compat.s)
-$(EEAS_SNAS136) -G8 -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
+$(EEAS_SNAS136) $(or $(GAME_SN_AS_G),-G8) -Icode/include -o $(@:.o=.cpp.o) $(@:.o=.compat.s)
 $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.cpp.o)
 endef
 # Compiles one game object (GAME_SN_SOURCE) to $@ with its INCLUDE_ASM functions; shared by
@@ -555,7 +592,340 @@ $(PS2DEV_DIR)/ee/bin/ee-as -EL -G8 -no-pad-sections -Icode/include $(@:.o=.asm.s
 $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
 $(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) $(filter %.part.o,$^) -o $@
 endef
-GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+GAME_SN_DEPS = Makefile code/include/common.h code/include/types.h code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+$(OBJ_DIR)/game/camera.o: $(OBJ_DIR)/game/camera_BlendCamsPosQuat.part.o $(OBJ_DIR)/game/handleCameraShake.part.o $(OBJ_DIR)/game/camera_UpdateHeroInfo.part.o $(OBJ_DIR)/game/cam_HandleHotspots.part.o $(OBJ_DIR)/game/camera_StartShake.part.o
+$(OBJ_DIR)/game/camera_BlendCamsPosQuat.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/camera_BlendCamsPosQuat.part.o: code/game/camera_BlendCamsPosQuat.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/handleCameraShake.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/handleCameraShake.part.o: code/game/handleCameraShake.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/camera_UpdateHeroInfo.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/camera_UpdateHeroInfo.part.o: code/game/camera_UpdateHeroInfo.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/cam_HandleHotspots.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/cam_HandleHotspots.part.o: code/game/cam_HandleHotspots.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/camera_StartShake.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/camera_StartShake.part.o: code/game/camera_StartShake.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/camera.o: $(OBJ_DIR)/game/cameraOrbit.part.o
+$(OBJ_DIR)/game/cameraOrbit.part.o: code/game/cameraOrbit.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/fpsmode.o: $(OBJ_DIR)/game/fpsCamInit.part.o $(OBJ_DIR)/game/fpsCamReset.part.o $(OBJ_DIR)/game/fpsCamHandleExtension.part.o
+$(OBJ_DIR)/game/mobyfunc.o: $(OBJ_DIR)/game/setMobyCollPill.part.o $(OBJ_DIR)/game/getMobyBangleVolume.part.o $(OBJ_DIR)/game/getMobyCornVerts.part.o $(OBJ_DIR)/game/getMobyJointMatrix.part.o $(OBJ_DIR)/game/processMobyTeamTexs.part.o $(OBJ_DIR)/game/drawMobysSetup.part.o $(OBJ_DIR)/game/moby2dDraw.part.o
+$(OBJ_DIR)/game/fpsCamInit.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/fpsCamInit.part.o: code/game/fpsCamInit.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/fpsCamReset.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/fpsCamReset.part.o: code/game/fpsCamReset.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/fpsCamHandleExtension.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/fpsCamHandleExtension.part.o: code/game/fpsCamHandleExtension.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/setMobyCollPill.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/setMobyCollPill.part.o: code/game/setMobyCollPill.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/getMobyBangleVolume.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/getMobyBangleVolume.part.o: code/game/getMobyBangleVolume.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/getMobyCornVerts.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/getMobyCornVerts.part.o: code/game/getMobyCornVerts.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/getMobyJointMatrix.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/getMobyJointMatrix.part.o: code/game/getMobyJointMatrix.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/processMobyTeamTexs.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/processMobyTeamTexs.part.o: code/game/processMobyTeamTexs.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/drawMobysSetup.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/drawMobysSetup.part.o: code/game/drawMobysSetup.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/moby2dDraw.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/moby2dDraw.part.o: code/game/moby2dDraw.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/guber/Hero.o: $(OBJ_DIR)/game/guber/resetHero.part.o $(OBJ_DIR)/game/guber/handleGadgetSwitching.part.o $(OBJ_DIR)/game/guber/handleDamage.part.o $(OBJ_DIR)/game/guber/relativeZAngle.part.o $(OBJ_DIR)/game/guber/mpFPSCam_NetTargeting.part.o
+$(OBJ_DIR)/game/guber/HeroBehavior.o: $(OBJ_DIR)/game/guber/doBehavior.part.o $(OBJ_DIR)/game/guber/doBehavior_Swing.part.o
+$(OBJ_DIR)/game/guber/GameController.o: $(OBJ_DIR)/game/guber/updateGameController.part.o $(OBJ_DIR)/game/guber/gameControllerEndGame.part.o $(OBJ_DIR)/game/guber/getResurrectionSpot.part.o
+$(OBJ_DIR)/game/guber/resetHero.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/resetHero.part.o: code/game/guber/resetHero.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/handleGadgetSwitching.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/handleGadgetSwitching.part.o: code/game/guber/handleGadgetSwitching.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/handleDamage.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/handleDamage.part.o: code/game/guber/handleDamage.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/relativeZAngle.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/relativeZAngle.part.o: code/game/guber/relativeZAngle.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/doBehavior.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/doBehavior.part.o: code/game/guber/doBehavior.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/doBehavior_Swing.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/doBehavior_Swing.part.o: code/game/guber/doBehavior_Swing.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/updateGameController.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/updateGameController.part.o: code/game/guber/updateGameController.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/gameControllerEndGame.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/gameControllerEndGame.part.o: code/game/guber/gameControllerEndGame.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/getResurrectionSpot.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/getResurrectionSpot.part.o: code/game/guber/getResurrectionSpot.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/guber/mpFPSCam_NetTargeting.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/mpFPSCam_NetTargeting.part.o: code/game/guber/mpFPSCam_NetTargeting.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# The vector spring uses the C compiler and only vf0 through vf5.
+$(OBJ_DIR)/game/camera.o: $(OBJ_DIR)/game/cameraSpring.part.o
+$(OBJ_DIR)/game/cameraSpring.part.o: code/game/cameraSpring.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Separate C register profiles for the electric particles and frozen-surface draw.
+$(OBJ_DIR)/game/FXSpawn.o: $(OBJ_DIR)/game/FXSpawnElectric.part.o $(OBJ_DIR)/game/FXSpawnFrozen.part.o
+$(OBJ_DIR)/game/FXSpawnElectric.part.o: code/game/FXSpawnElectric.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/FXSpawnFrozen.part.o: code/game/FXSpawnFrozen.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/move.o: $(OBJ_DIR)/game/moveAnim.part.o
+$(OBJ_DIR)/game/moveAnim.part.o: code/game/moveAnim.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Compile UV projection and screen strips separately for their vf9 and -fno-gcse profiles.
+$(OBJ_DIR)/game/draw2d.o: $(OBJ_DIR)/game/draw2dMap.part.o $(OBJ_DIR)/game/draw2dUvs.part.o
+$(OBJ_DIR)/game/draw2dUvs.part.o: code/game/draw2dUvs.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/draw2dMap.part.o: code/game/draw2dMap.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/partupd.o: $(PARTUPD_OBJS)
+$(PARTUPD_OBJS): $(OBJ_DIR)/game/partupd%.part.o: code/game/partupd%.c code/game/partupdVector.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/transitionmulti.o: $(OBJ_DIR)/game/transitionDraw.part.o $(OBJ_DIR)/game/transitionRules.part.o $(OBJ_DIR)/game/transitionIcons.part.o
+$(OBJ_DIR)/game/transitionDraw.part.o: code/game/transitionDraw.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/transitionRules.part.o: code/game/transitionRules.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/transitionIcons.part.o: code/game/transitionIcons.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/help.o: $(OBJ_DIR)/game/helpUpdate.part.o
+$(OBJ_DIR)/game/helpUpdate.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/helpUpdate.part.o: code/game/helpUpdate.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/bmain.o: $(OBJ_DIR)/game/bmainUpdate.part.o
+$(OBJ_DIR)/game/bmainUpdate.part.o: code/game/bmainUpdate.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/weapons.o: $(WEAPONS_OBJS)
+$(WEAPONS_OBJS): $(OBJ_DIR)/game/weapons%.part.o: code/game/weapons%.c code/game/weaponsVector.h code/game/fastfunc.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/initonce.o: $(OBJ_DIR)/game/initSystem.part.o
+$(OBJ_DIR)/game/initSystem.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/initSystem.part.o: code/game/initSystem.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/loaders.o: $(OBJ_DIR)/game/attachPaintJobTextures.part.o $(OBJ_DIR)/game/setUpVisGif.part.o $(OBJ_DIR)/game/parsePermGsRam.part.o $(OBJ_DIR)/game/parseTfrag.part.o $(OBJ_DIR)/game/loadLevelData.part.o $(OBJ_DIR)/game/parseNpcChunk.part.o $(OBJ_DIR)/game/pushMobyStack.part.o
+$(OBJ_DIR)/game/attachPaintJobTextures.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/attachPaintJobTextures.part.o: code/game/attachPaintJobTextures.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/setUpVisGif.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/setUpVisGif.part.o: code/game/setUpVisGif.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/parsePermGsRam.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/parsePermGsRam.part.o: code/game/parsePermGsRam.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/parseTfrag.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/parseTfrag.part.o: code/game/parseTfrag.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/loadLevelData.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/loadLevelData.part.o: code/game/loadLevelData.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/parseNpcChunk.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/parseNpcChunk.part.o: code/game/parseNpcChunk.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/pushMobyStack.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/pushMobyStack.part.o: code/game/pushMobyStack.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/mobyutil.o: $(MOBYUTIL_OBJS)
+$(MOBYUTIL_OBJS): $(OBJ_DIR)/game/mobyutil%.part.o: code/game/mobyutil%.c code/game/mobyutilVector.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/moveMoveSystemInit.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/move.o: $(MOVE_OBJS)
+$(MOVE_OBJS): $(OBJ_DIR)/game/move%.part.o: code/game/move%.c code/game/moveVector.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/move.o: $(MOTION_OBJS)
+$(MOTION_OBJS): $(OBJ_DIR)/game/motion%.part.o: code/game/motion%.c code/game/motionVector.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/quad.o: $(filter $(OBJ_DIR)/game/quad%.part.o,$(EFFECTS_PART_OBJS))
+$(OBJ_DIR)/game/transition.o: $(filter $(OBJ_DIR)/game/transition%.part.o,$(EFFECTS_PART_OBJS))
+$(OBJ_DIR)/game/FXUtil.o: $(filter $(OBJ_DIR)/game/FXUtil%.part.o,$(EFFECTS_PART_OBJS))
+$(EFFECTS_PART_OBJS): $(OBJ_DIR)/game/%.part.o: code/game/%.c code/game/effectsCommonVector.h code/include/game_vu0.h code/game/fastfunc.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/update/camera0.o: $(filter $(OBJ_DIR)/game/update/camera0%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby4249.o: $(filter $(OBJ_DIR)/game/update/moby4249%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby4265.o: $(filter $(OBJ_DIR)/game/update/moby4265%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby6295.o: $(filter $(OBJ_DIR)/game/update/moby6295%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby7326.o: $(filter $(OBJ_DIR)/game/update/moby7326%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby8374.o: $(filter $(OBJ_DIR)/game/update/moby8374%.part.o,$(UPDATE_PART_OBJS))
+$(OBJ_DIR)/game/update/moby9747.o: $(filter $(OBJ_DIR)/game/update/moby9747%.part.o,$(UPDATE_PART_OBJS))
+$(UPDATE_PART_OBJS): $(OBJ_DIR)/game/update/%.part.o: code/game/update/%.c code/game/update/updateVector.h code/include/game_vu0.h code/game/fastfunc.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Link the C camera pass into the original draw object.
+$(OBJ_DIR)/game/draw.o: $(OBJ_DIR)/game/buildOcclVisibility.part.o $(OBJ_DIR)/game/initViewContext.part.o $(OBJ_DIR)/game/calcWorldSpaceUV.part.o $(OBJ_DIR)/game/drawSprite.part.o $(OBJ_DIR)/game/fastDrawStripInit.part.o
+$(OBJ_DIR)/game/buildOcclVisibility.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/buildOcclVisibility.part.o: code/game/buildOcclVisibility.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/initViewContext.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/initViewContext.part.o: code/game/initViewContext.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/calcWorldSpaceUV.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/calcWorldSpaceUV.part.o: code/game/calcWorldSpaceUV.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/drawSprite.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/drawSprite.part.o: code/game/drawSprite.c code/include/stack_args.h code/include/stack_args_front.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/fastDrawStripInit.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/fastDrawStripInit.part.o: code/game/fastDrawStripInit.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/draw.o: $(OBJ_DIR)/game/drawCamera.part.o
+$(OBJ_DIR)/game/drawCamera.part.o: code/game/drawCamera.c code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Each chunk pass has its own VU register budget. Link the parts into the retail chunk object.
+$(OBJ_DIR)/game/chunk.o: $(OBJ_DIR)/game/chunkSpawn.part.o $(OBJ_DIR)/game/chunkInit.part.o $(OBJ_DIR)/game/chunkBlock.part.o $(OBJ_DIR)/game/chunkSphere.part.o $(OBJ_DIR)/game/chunkCollision.part.o $(OBJ_DIR)/game/chunkPrune.part.o $(OBJ_DIR)/game/chunkRot.part.o
+$(OBJ_DIR)/game/chunkSpawn.part.o: code/game/chunkSpawn.c code/game/chunkVu.h code/game/chunkState.h code/include/stack_args.h code/include/stack_args_front.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkInit.part.o: code/game/chunkInit.c code/game/chunkVu.h code/game/chunkState.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkBlock.part.o: code/game/chunkBlock.c code/game/chunkVu.h code/game/chunkState.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkSphere.part.o: code/game/chunkSphere.c code/game/chunkVu.h code/game/chunkState.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkCollision.part.o: code/game/chunkCollision.c code/game/chunkVu.h code/game/chunkState.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkPrune.part.o: code/game/chunkPrune.c code/game/chunkVu.h code/game/chunkState.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/chunkRot.part.o: code/game/chunkRot.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/navsysglobal.o: $(OBJ_DIR)/game/navSphere.part.o $(OBJ_DIR)/game/navInside.part.o $(OBJ_DIR)/game/navRoute.part.o $(OBJ_DIR)/game/navUpdate.part.o $(OBJ_DIR)/game/navClosest.part.o
+$(OBJ_DIR)/game/navSphere.part.o: code/game/navSphere.c code/game/navVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/navInside.part.o: code/game/navInside.c code/game/navVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/navRoute.part.o: code/game/navRoute.c code/game/navVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/navUpdate.part.o: code/game/navUpdate.c code/game/navVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/navClosest.part.o: code/game/navClosest.c code/game/navVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/navsyslocal.o: $(OBJ_DIR)/game/navCollect.part.o
+$(OBJ_DIR)/game/navCollect.part.o: code/game/navCollect.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/navsyslocal.o: $(OBJ_DIR)/game/navSteer.part.o
+$(OBJ_DIR)/game/navSteer.part.o: code/game/navSteer.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/path.o: $(OBJ_DIR)/game/path2D.part.o
+$(OBJ_DIR)/game/path2D.part.o: code/game/path2D.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/path.o: $(OBJ_DIR)/game/path3D.part.o
+$(OBJ_DIR)/game/path3D.part.o: code/game/path3D.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/freeze.o: $(OBJ_DIR)/game/freezeOrient.part.o
+$(OBJ_DIR)/game/freezeOrient.part.o: code/game/freezeOrient.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/freeze.o: $(OBJ_DIR)/game/freezeUpdate.part.o
+$(OBJ_DIR)/game/freezeUpdate.part.o: code/game/freezeUpdate.c code/game/pathVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/hud.o: $(OBJ_DIR)/game/hudBank.part.o
+$(OBJ_DIR)/game/hudBank.part.o: code/game/hudBank.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/hud.o: $(OBJ_DIR)/game/hudRotated.part.o
+$(OBJ_DIR)/game/hudRotated.part.o: code/game/hudRotated.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/pad.o: $(OBJ_DIR)/game/padUpdate.part.o
+$(OBJ_DIR)/game/padUpdate.part.o: code/game/padUpdate.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/shadow.o: $(OBJ_DIR)/game/shadowDraw.part.o
+$(OBJ_DIR)/game/shadowDraw.part.o: code/game/shadowDraw.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/sound.o: $(OBJ_DIR)/game/soundPan.part.o
+$(OBJ_DIR)/game/soundPan.part.o: code/game/soundPan.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/sound.o: $(OBJ_DIR)/game/soundUpdate.part.o
+$(OBJ_DIR)/game/soundUpdate.part.o: code/game/soundUpdate.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/sound.o: $(OBJ_DIR)/game/soundPlay.part.o
+$(OBJ_DIR)/game/soundPlay.part.o: code/game/soundPlay.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/sound.o: $(OBJ_DIR)/game/soundClass.part.o
+$(OBJ_DIR)/game/soundClass.part.o: code/game/soundClass.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/water.o: $(OBJ_DIR)/game/waterHeight.part.o
+$(OBJ_DIR)/game/waterHeight.part.o: code/game/waterHeight.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/mathutil.o: $(OBJ_DIR)/game/mathSlerp.part.o
+$(OBJ_DIR)/game/mathSlerp.part.o: code/game/mathSlerp.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/mathutil.o: $(OBJ_DIR)/game/mathSphere.part.o
+$(OBJ_DIR)/game/mathSphere.part.o: code/game/mathSphere.c code/game/effectVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/projectgui/guisupport.o: $(OBJ_DIR)/game/projectgui/guiCursor.part.o
+$(OBJ_DIR)/game/projectgui/guiCursor.part.o: code/game/projectgui/guiCursor.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/guisupport.o: $(OBJ_DIR)/game/projectgui/guiFrames.part.o
+$(OBJ_DIR)/game/projectgui/guiFrames.part.o: code/game/projectgui/guiFrames.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/guisupport.o: $(OBJ_DIR)/game/projectgui/guiDialog.part.o
+$(OBJ_DIR)/game/projectgui/guiDialog.part.o: code/game/projectgui/guiDialog.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/hud/hudradar.o: $(OBJ_DIR)/game/projectgui/hud/hudMap.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudMap.part.o: code/game/projectgui/hud/hudMap.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/hud/hudradar.o: $(OBJ_DIR)/game/projectgui/hud/hudCursor.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudCursor.part.o: code/game/projectgui/hud/hudCursor.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/hud/hudradar.o: $(OBJ_DIR)/game/projectgui/hud/hudView.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudView.part.o: code/game/projectgui/hud/hudView.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/hud/hudcomplete.o: $(OBJ_DIR)/game/projectgui/hud/hudRewards.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudRewards.part.o: code/game/projectgui/hud/hudRewards.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/hud/hudcomplete.o: $(OBJ_DIR)/game/projectgui/hud/hudBonus.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudBonus.part.o: code/game/projectgui/hud/hudBonus.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/menu/menuplanet.o: $(OBJ_DIR)/game/projectgui/menu/menuPlanets.part.o
+$(OBJ_DIR)/game/projectgui/menu/menuPlanets.part.o: code/game/projectgui/menu/menuPlanets.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/menu/menuplanet.o: $(OBJ_DIR)/game/projectgui/menu/menuMods.part.o
+$(OBJ_DIR)/game/projectgui/menu/menuMods.part.o: code/game/projectgui/menu/menuMods.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/pausemode/memcardcontrol.o: $(OBJ_DIR)/game/projectgui/pausemode/memcardButtons.part.o
+$(OBJ_DIR)/game/projectgui/pausemode/memcardButtons.part.o: code/game/projectgui/pausemode/memcardButtons.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/projectgui/menu/menuskinscreen.o: $(OBJ_DIR)/game/projectgui/menu/menuSkinModel.part.o
+$(OBJ_DIR)/game/projectgui/menu/menuSkinModel.part.o: code/game/projectgui/menu/menuSkinModel.c code/game/projectgui/guiVu.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
 # Keep the C input handler in the original menu object.
 $(OBJ_DIR)/game/projectgui/menu/menucheats.o: code/game/projectgui/menu/menucheats.h $(OBJ_DIR)/game/projectgui/menu/menucheatsInput.part.o
 $(OBJ_DIR)/game/projectgui/menu/menucheatsInput.part.o: code/game/projectgui/menu/menucheatsInput.c code/game/projectgui/menu/menucheats.h $(GAME_SN_DEPS)
@@ -634,3 +1004,53 @@ $(OBJ_DIR)/asm/build/vutext/000000.o: $(BUILD_DIR)/vu/vutext.bin
 $(BUILD_DIR)/assets/%.o: assets/%.bin
 	@$(MKDIR) -p $(dir $@)
 	$(CROSS)-objcopy -I binary -O elf32-tradlittlemips -B mips $< $@
+
+$(OBJ_DIR)/game/framebuf.o: $(OBJ_DIR)/game/bootPartSetMovieDrawSmallVIFChain.part.o
+$(OBJ_DIR)/game/mobyanim_c.o: $(OBJ_DIR)/game/bootPartProcessManipulators.part.o
+$(OBJ_DIR)/game/iopload.o: $(OBJ_DIR)/game/bootPartLoadIOPModuleQueue.part.o
+$(OBJ_DIR)/game/framebuf.o: $(OBJ_DIR)/game/bootPartClearDrawBufferLarge.part.o
+$(OBJ_DIR)/game/stats.o: $(OBJ_DIR)/game/bootPartSTCalculateExterminatorCardVisibility.part.o
+$(OBJ_DIR)/game/skyfunc.o: $(OBJ_DIR)/game/bootPartSkyInitNightSprites.part.o
+$(OBJ_DIR)/game/posteffects.o: $(OBJ_DIR)/game/bootPartPostEffectsCreateFrameBufferAlphaFromDepthimm.part.o
+$(OBJ_DIR)/game/transitionfunc.o: $(OBJ_DIR)/game/bootPartTransitionPreSpace.part.o
+$(OBJ_DIR)/game/mobyanim_c.o: $(OBJ_DIR)/game/bootPartNewPostUpdateMobyBsphere.part.o
+$(OBJ_DIR)/game/vuchain.o: $(OBJ_DIR)/game/bootPartVU1setScissor.part.o
+$(OBJ_DIR)/game/FXRegistry.o: $(OBJ_DIR)/game/bootPartSTScale.part.o
+$(OBJ_DIR)/game/lights.o: $(OBJ_DIR)/game/bootPartCreatePointLight.part.o
+$(OBJ_DIR)/game/stash.o: $(OBJ_DIR)/game/bootPartStashSendData.part.o
+$(OBJ_DIR)/game/posteffects.o: $(OBJ_DIR)/game/bootPartPostEffectsAddStrips.part.o
+$(OBJ_DIR)/game/mode.o: $(OBJ_DIR)/game/bootPartmodepop.part.o
+$(OBJ_DIR)/game/transitionfunc.o: $(OBJ_DIR)/game/bootPartTransitionDrawSpace.part.o
+$(OBJ_DIR)/game/update_core.o: $(OBJ_DIR)/game/bootPartmodemovieInit.part.o
+$(OBJ_DIR)/game/fonts.o: $(OBJ_DIR)/game/bootPartFontSet.part.o
+$(OBJ_DIR)/game/fonts.o: $(OBJ_DIR)/game/bootPartFontPrintdupe2.part.o
+$(OBJ_DIR)/game/music.o: $(OBJ_DIR)/game/bootPartmusicTransition.part.o
+$(OBJ_DIR)/game/menu.o: $(OBJ_DIR)/game/bootPartGuiDrawDecoratedWindow.part.o
+$(OBJ_DIR)/game/effects.o: $(OBJ_DIR)/game/bootPartFXDrawCamFacingPoly.part.o
+$(OBJ_DIR)/game/tfragfunc.o: $(OBJ_DIR)/game/bootPartDrawTfrag.part.o
+$(BOOT_PART_C:code/%.c=$(OBJ_DIR)/%.part.o): $(OBJ_DIR)/game/%.part.o: code/game/%.c code/game/bootPartVector.h code/include/game_vu0.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+$(OBJ_DIR)/game/bootPartCreatePointLight.part.o: GAME_SN_AS_G = -G0
+
+$(OBJ_DIR)/game/bootEntry.part.o: code/game/bootEntry.cpp code/game/boot.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+# Rebuild this unit on profile changes, including when switching back.
+BOOT_OPTIONS ?= retail
+.PHONY: FORCE_BOOT_OPTIONS
+$(OBJ_DIR)/game/boot.o: FORCE_BOOT_OPTIONS
+ifeq ($(BOOT_OPTIONS),retail)
+$(OBJ_DIR)/game/boot.o: private GAME_COMPILE_FLAGS += -DBOOT_RETAIL_OPTIONS
+$(OBJ_DIR)/game/boot.o: code/game/boot.cpp code/game/boot.h code/game/gameglobals.h $(OBJ_DIR)/game/bootEntry.part.o $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+else ifeq ($(BOOT_OPTIONS),safe)
+$(OBJ_DIR)/game/boot.o: code/game/boot.cpp code/game/boot.h code/game/gameglobals.h $(OBJ_DIR)/game/bootEntry.part.o
+	$(EEGXX) -c $(COMMON_COMPILE_FLAGS) $(INCLUDE) $< -o $(@:.o=.options.o)
+	$(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.options.o) $(filter %.part.o,$^) -o $@
+else
+$(error BOOT_OPTIONS must be retail or safe)
+endif
+
+$(OBJ_DIR)/game/guber/HeroTransitions.o: $(OBJ_DIR)/game/guber/heroStateTransitions.part.o
+$(OBJ_DIR)/game/guber/heroStateTransitions.part.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
+$(OBJ_DIR)/game/guber/heroStateTransitions.part.o: code/game/guber/heroStateTransitions.c $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)

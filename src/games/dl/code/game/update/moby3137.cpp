@@ -165,17 +165,6 @@ static inline float deathW(s128 v)
 	return result;
 }
 
-static inline s128 deathScalar(float blend)
-{
-	// EE register zero widens the scalar transfer as in ScaleMotion.
-	register long zero __asm__("$0");
-	register s32 raw __asm__("$2") = floatBits(blend);
-	register long bits __asm__("$2") = raw + zero;
-	register s128 t __asm__("vf1");
-	VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "e"(bits));
-	return t;
-}
-
 static inline s128 deathPoint(s128 v)
 {
 	VU0_OP("vmove.w %0, vf0" : "+j"(v));
@@ -215,18 +204,6 @@ int MB_randRangeInt(int, int);
 float MB_randRange2(float, float);
 PartInstance *SpawnPart_097(vec4 &, void *, int, int, int, int, int, float, float, float, int);
 
-static inline s128 smokeScalar(float blend)
-{
-	// EE register zero widens the scalar transfer as in ScaleMotion.
-	register long zero __asm__("$0");
-	register s32 raw __asm__("$2") = floatBits(blend);
-	register long bits __asm__("$2") = raw + zero;
-	register s128 t __asm__("vf2");
-	VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "e"(bits));
-	return t;
-}
-
-/* Not byte-exact yet: 4 instruction words differ in scheduling. */
 GAME_SECTION(M3137_SpawnDeathSmoke)
 void M3137_SpawnDeathSmoke(moby *pMoby, int *RGBAs, float interp, int primMask, int type)
 {
@@ -262,7 +239,7 @@ void M3137_SpawnDeathSmoke(moby *pMoby, int *RGBAs, float interp, int primMask, 
 				s128 from = deathPoint(start);
 				s128 to = deathPoint(end);
 				float blend = MB_randRange(0.0f, 1.0f);
-				pos.v = deathLerp(from, to, smokeScalar(blend));
+				pos.v = deathLerp(from, to, wordsFromFloat(blend));
 				offset.v = MB_RandomizeVector(radius * 0.4f);
 				pos.v = vecAdd3Free(pos.v, offset.v);
 				spin = MB_randRange2(2.0f, 5.0f);
@@ -325,18 +302,6 @@ static inline void deathAdd(vec4 &v, s128 step)
 	v.v = vecAdd3Free(v.v, step);
 }
 
-static inline s128 sootScalar(float blend)
-{
-	// EE register zero widens the scalar transfer as in ScaleMotion.
-	register long zero __asm__("$0");
-	register s32 raw __asm__("$2") = floatBits(blend);
-	register long bits __asm__("$2") = raw + zero;
-	register s128 t __asm__("vf3");
-	VU0_OP("qmtc2.ni %1, %0" : "=j"(t) : "e"(bits));
-	return t;
-}
-
-/* Not byte-exact yet: 2 instruction words differ in scheduling. */
 GAME_SECTION(M3137_SpawnDeathSoot)
 void M3137_SpawnDeathSoot(moby *pMoby, int *RGBAs, float interp)
 {
@@ -373,7 +338,7 @@ void M3137_SpawnDeathSoot(moby *pMoby, int *RGBAs, float interp)
 				s128 from = deathPoint(start);
 				s128 to = volume[1].v;
 				float blend = MB_randRange(0.0f, 1.0f);
-				pt.v = deathLerp(from, deathPoint(to), sootScalar(blend));
+				pt.v = deathLerp(from, deathPoint(to), wordsFromFloat(blend));
 				deathAdd(pt, MB_RandomizeVector(radius * 0.4f));
 				spin = MB_randRange2(2.0f, 5.0f);
 				float size = MB_randRange(0.7f, 1.0f) * radius;
@@ -426,7 +391,6 @@ void M3137_SpawnDeathSoot(moby *pMoby, int *RGBAs, float interp)
 }
 
 
-/* Not byte-exact yet: 2 instruction words differ in scheduling. */
 GAME_SECTION(M3137_SpawnDeathAsh)
 void M3137_SpawnDeathAsh(moby *pMoby, int *RGBAs, float interp)
 {
@@ -451,7 +415,7 @@ void M3137_SpawnDeathAsh(moby *pMoby, int *RGBAs, float interp)
 					vec4 pos, offset;
 					s128 from = deathPoint(start);
 					s128 to = deathPoint(end);
-					s128 t = deathScalar(MB_randRange(0.0f, 1.0f));
+					s128 t = wordsFromFloat(MB_randRange(0.0f, 1.0f));
 					pos.v = deathLerp(from, to, t);
 					offset.v = MB_RandomizeVector(radius * 0.4f);
 					pos.v = vecAdd3Free(pos.v, offset.v);
@@ -464,7 +428,6 @@ void M3137_SpawnDeathAsh(moby *pMoby, int *RGBAs, float interp)
 }
 
 
-/* Not byte-exact yet: 2 instruction words differ in scheduling. */
 GAME_SECTION(M3137_SpawnDeathIce)
 void M3137_SpawnDeathIce(moby *pMoby, int *RGBAs, float interp)
 {
@@ -491,7 +454,7 @@ void M3137_SpawnDeathIce(moby *pMoby, int *RGBAs, float interp)
 					s128 end = volume[1].v;
 					float blend = MB_randRange(0.0f, 1.0f);
 					s128 to = deathPoint(end);
-					register s128 t __asm__("vf1") = deathScalar(blend);
+					s128 t = wordsFromFloat(blend);
 					pos.v = deathLerp(from, to, t);
 					offset.v = MB_RandomizeVector(radius * 0.4f);
 					pos.v = vecAdd3Free(pos.v, offset.v);

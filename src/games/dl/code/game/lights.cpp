@@ -81,28 +81,7 @@ static inline s128 cplVecW(float w_)
 	return v;
 }
 int CreatePointLight(vec4 &pos, float radius, float backlight, float r, float g, float b) __asm__("CreatePointLight");
-/* Not byte-exact yet: 21 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(CreatePointLight) int CreatePointLight(vec4 &pos, float radius, float backlight, float r, float g, float b)
-{
-	int index;
-	if (*gNumLocalHeroes < 2) {
-		index = 0;
-		while (index < 8 && PointLightData[index].state)
-			index++;
-		if (index != 8) {
-			PointLight *plight = &PointLights[index];
-			PL_Data *pdata = &PointLightData[index];
-			s128 p = vecCopyWFree(pos.v, vecFromBitsFree(cplVecW(radius)));
-			plight->color.v = cplVec4Set(r, g, b, backlight);
-			plight->pos.v = p;
-			FastMemZero16(pdata, 0x30);
-			pdata->state = 1;
-			pdata->list = PointLightLists[index];
-			return index;
-		}
-	}
-	return -1;
-}
+/* CreatePointLight is built from bootPartCreatePointLight.c. */
 
 GAME_SECTION(DeletePointLight) void DeletePointLight(int index)
 {

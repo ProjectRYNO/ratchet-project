@@ -75,7 +75,7 @@ void FontPrintCenterScaledLarge(int, int, unsigned long, const char *, int, floa
 int FastDecTimer(int *) __asm__("FastDecTimer");
 void Transition_SetScreenFade(float) __asm__("Transition_SetScreenFade");
 typedef struct mpTransition { // 0xa80
-	/* 0x000 */ bool m_bDefaultArray[11];
+	/* 0x000 */ u8 m_bDefaultArray[11];
 	/* 0x00c */ int m_nMapIDUsed;
 	/* 0x010 */ int m_Timer;
 	/* 0x014 */ int m_State;
@@ -106,18 +106,18 @@ typedef struct mpTransition { // 0xa80
 	/* 0x8e4 */ char m_sGameTypeLbls[6][32];
 	/* 0x9a4 */ char m_sGameTypeValues[6][32];
 	/* 0xa64 */ int m_numGameTypes;
-	/* 0xa68 */ bool m_displayBecauseValid;
-	/* 0xa69 */ bool m_displayBecauseNotLobby;
+	/* 0xa68 */ u8 m_displayBecauseValid;
+	/* 0xa69 */ u8 m_displayBecauseNotLobby;
 	/* 0xa6c */ int m_nTipToShow;
 	/* 0xa70 */ int m_nTimeInMinutes;
-	/* 0xa74 */ bool m_bWeaponEnabledSniper;
-	/* 0xa75 */ bool m_bWeaponEnabledMachineGunN60;
-	/* 0xa76 */ bool m_bWeaponEnabledShotGunBlitz;
-	/* 0xa77 */ bool m_bWeaponEnabledRocketLauncher;
-	/* 0xa78 */ bool m_bWeaponEnabledBombLauncherGravity;
-	/* 0xa79 */ bool m_bWeaponEnabledMineGlove;
-	/* 0xa7a */ bool m_bWeaponEnabledSheepinator;
-	/* 0xa7b */ bool m_bWeaponEnabledLavaGun;
+	/* 0xa74 */ u8 m_bWeaponEnabledSniper;
+	/* 0xa75 */ u8 m_bWeaponEnabledMachineGunN60;
+	/* 0xa76 */ u8 m_bWeaponEnabledShotGunBlitz;
+	/* 0xa77 */ u8 m_bWeaponEnabledRocketLauncher;
+	/* 0xa78 */ u8 m_bWeaponEnabledBombLauncherGravity;
+	/* 0xa79 */ u8 m_bWeaponEnabledMineGlove;
+	/* 0xa7a */ u8 m_bWeaponEnabledSheepinator;
+	/* 0xa7b */ u8 m_bWeaponEnabledLavaGun;
 } mpTransition_t;
 extern mpTransition_t g_TransitionData_Multiplayer __asm__("g_TransitionData_Multiplayer");
 extern lobbyTransition_t g_TransitionData_Lobby __asm__("g_TransitionData_Lobby");
@@ -467,153 +467,7 @@ GAME_SECTION(TransitionMP_SetupCommonRulesText) void TransitionMP_SetupCommonRul
 }
 
 
-char s_rulesStr0[8] __asm__("TransitionMP_RulesStr0") GAME_GP_DATA = {0};
-char s_rulesStr1[8] __asm__("TransitionMP_RulesStr1") GAME_GP_DATA = {0};
-char s_rulesStr2[8] __asm__("TransitionMP_RulesStr2") GAME_GP_DATA = {0};
-char s_rulesStr3[8] __asm__("TransitionMP_RulesStr3") GAME_GP_DATA = {0};
-char s_rulesStr4[8] __asm__("TransitionMP_RulesStr4") GAME_GP_DATA = {0};
-char s_kills2Win[8] __asm__("TransitionMP_Kills2Win") GAME_GP_DATA = {0};
-char s_rulesStr6[8] __asm__("TransitionMP_RulesStr6") GAME_GP_DATA = {0};
-char s_rulesStr7[8] __asm__("TransitionMP_RulesStr7") GAME_GP_DATA = {0};
-char s_rulesStr8[8] __asm__("TransitionMP_RulesStr8") GAME_GP_DATA = {0};
 void TransitionMP_SetupGameRulesText() __asm__("TransitionMP_SetupGameRulesText");
-/* Not byte-exact yet: 420 instruction words differ from retail (cross-jumping: ours merges the msg_string calls of the if/else chains and the inner gameFlags[0x33] switch into shared calls, retail keeps separate calls, so the alignment drifts). */
-GAME_SECTION(TransitionMP_SetupGameRulesText) void TransitionMP_SetupGameRulesText()
-{
-	int i;
-	char *pszSpecialRules;
-	char pszHillArmor[4];
-	int id;
-	bool bVar;
-	i = 0;
-	switch (*(unsigned char *)&g_NW_GameSettings->gameRules) {
-	case 0:
-		if (!g_LocalGameOptions.gameFlags[0xa]) strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3421));
-		if (!g_LocalGameOptions.gameFlags[0x23] && !g_LocalGameOptions.gameFlags[0xa]) strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ee2));
-		if (!g_LocalGameOptions.gameFlags[0xa]) strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ea4));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ea5));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x311d));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3120));
-		i = 0;
-		if (!g_LocalGameOptions.gameFlags[0xa]) {
-			sprintf(s_rulesStr0, s_fmtNumber, g_LocalGameOptions.gameFlags[0x29]);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr0);
-		}
-		if (!g_LocalGameOptions.gameFlags[0x23] && !g_LocalGameOptions.gameFlags[0xa]) {
-			sprintf(s_rulesStr1, s_fmtNumber, g_LocalGameOptions.gameFlags[0x1b] * 10);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr1);
-		}
-		if (!g_LocalGameOptions.gameFlags[0xa]) {
-			sprintf(s_rulesStr2, s_fmtNumber, g_LocalGameOptions.gameFlags[0x26]);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr2);
-		}
-		sprintf(s_rulesStr3, s_fmtNumber, g_LocalGameOptions.gameFlags[0x24]);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr3);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string((g_LocalGameOptions.gameFlags[0x2a] > 0) ? 0x311b : 0x311c));
-		if (g_LocalGameOptions.gameFlags[0x23]) pszSpecialRules = msg_string(0x311e);
-		else if (g_LocalGameOptions.gameFlags[0xa]) pszSpecialRules = msg_string(0x311f);
-		else pszSpecialRules = msg_string(0x1328);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], pszSpecialRules);
-		break;
-	case 1:
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec1));
-		bVar = false;
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec2));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec3));
-		if (g_LocalGameOptions.gameFlags[2] > 0 || g_LocalGameOptions.gameFlags[0] > 0 || g_LocalGameOptions.gameFlags[1] > 0 || g_LocalGameOptions.gameFlags[3] > 0) bVar = true;
-		if (bVar) strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3121));
-		i = 0;
-		if (g_LocalGameOptions.gameFlags[0x1a] > 0) {
-			sprintf(s_rulesStr4, s_fmtNumber, g_LocalGameOptions.gameFlags[0x1a]);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr4);
-		} else {
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(0x1328));
-		}
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string((g_LocalGameOptions.gameFlags[0x37] < 1) ? 0xf3e : 0xf3f));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string((g_LocalGameOptions.gameFlags[0x39] > 0) ? 0xf3e : 0xf3f));
-		if (bVar) {
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(g_LocalGameOptions.gameFlags[0x3a] ? 0xf3e : 0xf3f));
-		}
-		break;
-	case 2:
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec4));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3512));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec6));
-		i = 0;
-		if (g_LocalGameOptions.gameFlags[0x19] > 0 && !g_LocalGameOptions.gameFlags[0x1e]) {
-			sprintf(s_kills2Win, s_fmtNumber, g_LocalGameOptions.gameFlags[0x19]);
-			pszSpecialRules = s_kills2Win;
-		} else {
-			pszSpecialRules = msg_string(0x1328);
-		}
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], pszSpecialRules);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(g_LocalGameOptions.gameFlags[0x1e] ? 0xf3e : 0xf3f));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(g_LocalGameOptions.gameFlags[0x22] ? 0xf3e : 0xf3f));
-		break;
-	case 3:
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec9));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2eca));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec6));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3122));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3123));
-		i = 0;
-		if (g_LocalGameOptions.gameFlags[0x1d] > 0) {
-			sprintf(s_rulesStr6, s_fmtNumber, g_LocalGameOptions.gameFlags[0x1d] * 30);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr6);
-		} else {
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(0x1328));
-		}
-		sprintf(s_rulesStr7, s_fmtNumber, (unsigned char)g_LocalGameOptions.gameFlags[0x2c]);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr7);
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string((g_LocalGameOptions.gameFlags[0x22] < 1) ? 0xf3f : 0xf3e));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string((g_LocalGameOptions.gameFlags[0x2d] > 0) ? 0xf3e : 0xf3f));
-		if (g_LocalGameOptions.gameFlags[0x2e] > 0) {
-			sprintf(pszHillArmor, s_fmtNumber, g_LocalGameOptions.gameFlags[0x2e]);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], pszHillArmor);
-		} else {
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(0xf3f));
-		}
-		break;
-	case 4:
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ec4));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x2ecb));
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeLbls[i++], msg_string(0x3519));
-		i = 0;
-		if (g_LocalGameOptions.gameFlags[0x19] > 0) {
-			sprintf(s_rulesStr8, s_fmtNumber, g_LocalGameOptions.gameFlags[0x19]);
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], s_rulesStr8);
-		} else {
-			strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(0x1328));
-		}
-		id = 0x3487;
-		if (g_LocalGameOptions.gameFlags[0x34]) {
-			id = 0x3517;
-			if (!g_LocalGameOptions.gameFlags[0x35]) id = 0x3518;
-		}
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], msg_string(id));
-		switch (g_LocalGameOptions.gameFlags[0x33]) {
-		case 0:
-			pszSpecialRules = msg_string(0xf3f);
-			break;
-		case 2:
-			pszSpecialRules = msg_string(0x3513);
-			break;
-		case 4:
-			pszSpecialRules = msg_string(0xf2c);
-			break;
-		case 6:
-			pszSpecialRules = msg_string(0x3514);
-			break;
-		default:
-			pszSpecialRules = msg_string(0xf3f);
-			break;
-		}
-		strcpy(g_TransitionData_Multiplayer.m_sGameTypeValues[i++], pszSpecialRules);
-		break;
-	}
-	g_TransitionData_Multiplayer.m_numGameTypes = i;
-}
-
 JUNK_ASM(func_0054C248,
 	"\tsb $2, 0xa($4)\n"
 	"\tnop\n");
@@ -755,85 +609,6 @@ int TransitionMP_CenterXInit __asm__("TransitionMP_CenterXInit") GAME_GP_DATA = 
 int TransitionMP_CenterY __asm__("TransitionMP_CenterY") GAME_GP_DATA = 0;
 int TransitionMP_CenterYInit __asm__("TransitionMP_CenterYInit") GAME_GP_DATA = 0;
 
-/* Quadword (x, y, z, 0) from float values, packed in GPRs as the inlined vec4 constructor does. */
-static inline s128 tdmVec3(float x, float y, float z)
-{
-	int bx;
-	int by;
-	int bz;
-	FLOAT_BITS_REG(bx, x);
-	FLOAT_BITS_REG(by, y);
-	FLOAT_BITS_REG(bz, z);
-	return wordsJoinLowFree(wordsMergeLowFree(0, bz), wordsMergeLowFree(by, bx));
-}
-
-/* Not byte-exact yet: 173 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(TransitionDraw_Multiplayer) void TransitionDraw_Multiplayer()
-{
-	int fontName = g_CurrentFontName;
-	FontSet(0);
-	ClearDrawBufferLarge(0);
-	ResetGsRegisters();
-	VU1_addGSregister(0x47, 0x33001, false);
-	if (g_UploadTransitionImage) {
-		g_GsTransitionAddress = 0x300000;
-		UploadGSMemLinear(g_RawTransitionImageData + 0x10, 0x300000, 0x200, 0x200);
-		g_UploadTransitionImage = false;
-	}
-	if (g_GsTransitionAddress) {
-		DrawSpriteInt(0, 0, 0x200, Scrn.size_y, 0, 0, 0x200, 0x200, 0x80808080, (long)(g_GsTransitionAddress >> 8) | 0x8000000664020000);
-	}
-	{
-		mpTransition_t *t = &g_TransitionData_Multiplayer;
-		s128 scx = vecSinCos(vecFromBits(vecFromFloatFree(t->m_vCamRot.x)));
-		s128 scy = vecSinCos(vecFromBits(vecFromFloatFree(t->m_vCamRot.y)));
-		s128 scz;
-		float sx = vecXFloat(scx);
-		float cx = vecXFloat(wordsYzxFree(scx));
-		float sy = vecXFloat(scy);
-		float cy = vecXFloat(wordsYzxFree(scy));
-		float sz;
-		float cz;
-		scz = vecSinCos(vecFromBits(vecFromFloatFree(t->m_vCamRot.z)));
-		sz = vecXFloat(scz);
-		cz = vecXFloat(wordsYzxFree(scz));
-		Camera.pos = t->m_vCamPos;
-		Camera.uMtx.m_v2.v = tdmVec3(cx * sy * cz + sx * sz, cx * sy * sz - cz * sx, cx * cy);
-		Camera.uMtx.m_v0.v = tdmVec3(cy * cz, cy * sz, -sy);
-		Camera.uMtx.m_v1.v = tdmVec3(cz * sx * sy - cx * sz, cx * cz + sx * sy * sz, cy * sx);
-	}
-	ComposeCameraMatrix();
-	if (TransitionMP_CenterXInit == 0) {
-		TransitionMP_CenterXInit = 1;
-		TransitionMP_CenterX = Scrn.size_x >> 1;
-	}
-	if (TransitionMP_CenterYInit == 0) {
-		TransitionMP_CenterYInit = 1;
-		TransitionMP_CenterY = Scrn.size_y >> 1;
-	}
-	SetupGifPaging(1);
-	if (g_TransitionData_Multiplayer.m_displayBecauseNotLobby) {
-		DrawScreenOverlay(0, 0, 0, 0x40);
-		VU1_addGSregister(0x47, 0x33001, false);
-		TransitionMP_DrawOverlay();
-	}
-	TransitionMP_DrawSplashArt();
-	DoGifPaging();
-	if (g_TransitionData_Multiplayer.m_displayBecauseValid) {
-		SetupGifPaging(1);
-		if (g_TransitionData_Multiplayer.m_displayBecauseNotLobby) {
-			TransitionMP_DrawWeaponsAndVehicleIcons();
-			TransitionMP_DrawTextData();
-		}
-		TransitionMP_DrawTitleText();
-		DoGifPaging();
-	}
-	Moby2dDraw();
-	VU1_syncChain(0x10);
-	PatchMobyGifs();
-	FontSet(fontName);
-}
-
 GAME_SECTION(TransitionMP_DrawOverlay) void TransitionMP_DrawOverlay()
 {
 	DrawRectOverlay((int)((float)Scrn.size_y * D_220FF4), (int)((float)Scrn.size_y * D_220FF8), (int)((float)Scrn.size_x * D_220FEC), (int)((float)Scrn.size_x * D_220FF0), 0x64191919);
@@ -865,81 +640,6 @@ GAME_SECTION(TransitionMP_DrawTitleText) void TransitionMP_DrawTitleText()
 	if (!g_nwInfo.onlyLocalPlayers) FontPrintScaled(g_xGameName, g_yGameName, g_Map_Color, g_GameControllerData.gameName, -1, 1.0f);
 	FontPrintScaled(g_xMapName, g_yMapName, g_Map_Color, g_GameControllerData.mapName, -1, 1.0f);
 }
-
-extern int D_3D4E78[8] __asm__("D_3D4E78");
-extern float D_221048 __asm__("D_221048");
-extern int D_221050[4] __asm__("D_221050");
-
-/* Lays out the enabled-weapon (4x2) and enabled-vehicle (2x2) icon grids under their captions on the multiplayer loading screen. */
-/* Not byte-exact yet: 245 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(TransitionMP_DrawWeaponsAndVehicleIcons) void TransitionMP_DrawWeaponsAndVehicleIcons()
-{
-	float scrW = (float)Scrn.size_x;
-	float scrH = (float)Scrn.size_y;
-	float iconW;
-	float iconH;
-	float gapX;
-	float stepX;
-	float stepY;
-	float y;
-	float vehicleX;
-	int weaponTex[8];
-	int vehicleTex[4];
-	bool weaponOn[8];
-	bool vehicleOn[4];
-	int row;
-	int col;
-
-	incX = fScreenBlock * scrW;
-	incY = fScreenBlock * scrH;
-	iconW = scrW * 0.045f;
-	iconH = scrH * 0.045f;
-	y = incY * 5.75f;
-	for (col = 0; col < 8; col++)
-		weaponTex[col] = D_3D4E78[col];
-	weaponOn[0] = mpIsWeaponEnabled(2);
-	weaponOn[1] = mpIsWeaponEnabled(3);
-	weaponOn[2] = mpIsWeaponEnabled(4);
-	weaponOn[3] = mpIsWeaponEnabled(5);
-	weaponOn[4] = mpIsWeaponEnabled(6);
-	weaponOn[5] = mpIsWeaponEnabled(7);
-	weaponOn[6] = mpIsWeaponEnabled(8);
-	weaponOn[7] = mpIsWeaponEnabled(15);
-	FontPrintScaled(100.0f, y, 0x80808080, g_TransitionData_Multiplayer.m_sWeaponsLbl, -1, D_221048);
-	y += iconH;
-	gapX = incX * 0.125f;
-	stepY = incY * 0.125f + iconH;
-	stepX = gapX + iconW;
-	for (row = 0; row < 2; row++) {
-		float x = 100.0f;
-		float rowY = y + (float)row * stepY;
-		for (col = 0; col < 4; col++) {
-			if (weaponOn[row * 4 + col])
-				DrawSprite(x, rowY, iconW, iconH, 0, 0, 0x20, 0x20, 0x80d6cbbe, GetEffectTex(weaponTex[row * 4 + col], 1));
-			x += stepX;
-		}
-	}
-	for (col = 0; col < 4; col++)
-		vehicleTex[col] = D_221050[col];
-	vehicleOn[0] = g_LocalGameOptions.gameFlags[2] > 0;
-	vehicleOn[1] = g_LocalGameOptions.gameFlags[0] > 0;
-	vehicleOn[2] = g_LocalGameOptions.gameFlags[1] > 0;
-	vehicleOn[3] = g_LocalGameOptions.gameFlags[3] > 0;
-	y = incY * 5.75f;
-	vehicleX = incX * 4.75f;
-	FontPrintScaled(vehicleX, y, 0x80808080, g_TransitionData_Multiplayer.m_sVehiclesLbl, -1, D_221048);
-	y += iconH;
-	for (row = 0; row < 2; row++) {
-		float x = vehicleX + gapX;
-		float rowY = y + (float)row * stepY;
-		for (col = 0; col < 2; col++) {
-			if (vehicleOn[row * 2 + col])
-				DrawSprite(x, rowY, iconW, iconH, 0, 0, 0x20, 0x20, 0x80d6cbbe, GetEffectTex(vehicleTex[row * 2 + col], 1));
-			x += stepX;
-		}
-	}
-}
-
 
 void Moby2dReset() __asm__("Moby2dReset");
 void Moby2dSetWindow(int, int, int, int) __asm__("Moby2dSetWindow");

@@ -97,6 +97,9 @@ def single_word(op, args, small_symbols=()):
     if op in {'addiu', 'slti', 'sltiu', 'andi', 'ori', 'xori'}:
         if len(a) != 3 or any(reg(x) is None for x in a[:2]):
             return False
+        if GAME_MODE and op == 'addiu' and re.fullmatch(r'%lo\([a-zA-Z_][a-zA-Z_0-9]*\)', a[2]):
+            # InitOnce builds the reboot image address in the call delay slot.
+            return True
         n = number(a[2])
         return n is not None and ((0 <= n <= 65535) if op in {'andi', 'ori', 'xori'} else (-32768 <= n <= 32767))
     return False

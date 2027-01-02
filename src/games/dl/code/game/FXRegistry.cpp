@@ -431,50 +431,7 @@ static inline s128 stZeroPair()
 }
 
 void STScale(void *self, st_t stAnchor, float fSScale, float fTScale, int iNumVerts, st_t *pSTCoords) __asm__("STScale");
-/* Not byte-exact yet: 37 instruction words differ from retail (register allocation/scheduling only). */
-GAME_SECTION(STScale) void STScale(void *self, st_t stAnchor, float fSScale, float fTScale, int iNumVerts, st_t *pSTCoords)
-{
-	int iVert;
-	vec4 vTransformed;
-	st_t *pCurrCoord;
-	s128 scale;
-	s128 vertPos;
-	s128 anchor;
-	{
-		s128 _xy = wordsMergeLowFree(fTScale, fSScale);
-		s128 _zero = stZeroPair();
-		s128 _zw;
-		{
-			int _tmp4 = 0x3f800000;
-			int _tmp3;
-			MMI_ASM("addiu %0, $0, 0" : "=r"(_tmp3));
-			_zw = wordsMergeLowFree(_tmp4, _tmp3);
-		}
-		scale = wordsJoinLowFree(_zero, _xy);
-		_xy = wordsMergeLowFree(stAnchor.t, stAnchor.s);
-		vertPos = wordsJoinLowFree(_zw, _zero);
-		anchor = wordsJoinLowFree(_zw, _xy);
-	}
-	for (iVert = 0; iVert < iNumVerts; iVert++) {
-		s128 tmp;
-		s128 v;
-		pCurrCoord = &pSTCoords[iVert];
-		{
-			int _tmp2 = *(int *)&pCurrCoord->t;
-			int _tmp1 = *(int *)&pCurrCoord->s;
-			s128 _xy = wordsMergeLowFree(_tmp2, _tmp1);
-			tmp = wordsJoinLowFree(stZeroPair(), _xy);
-		}
-		vertPos = vecCopyXy(vertPos, tmp);
-		v = vecSub3Free(vertPos, anchor);
-		vTransformed.v = v;
-		tmp = vecMul3Test(v, scale);
-		vTransformed.v = tmp;
-		tmp = vecAdd3Free(tmp, anchor);
-		vTransformed.v = tmp;
-		*pCurrCoord = *(st_t *)&vTransformed;
-	}
-}
+/* STScale is built from bootPartSTScale.c. */
 
 JUNK_ASM(func_0044DE70,
 	"\taddiu $29, $29, 0x40\n"

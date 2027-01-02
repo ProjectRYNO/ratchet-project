@@ -26,11 +26,40 @@ def symbols(path):
     return result
 
 
+def report_game_matches(slots, rodata, names, old_segments, new_segments):
+	"""Check whole registered boot slots, including .boot_* and trailing padding."""
+	owners = set()
+	differing = set()
+	for slot in slots + rodata:
+		if not slot['object'].startswith('game/'):
+			continue
+		start, end = slot['start'], slot['end']
+		name = slot.get('function') or names[start]
+		owners.add(name)
+		for (base, original), (_, rebuilt) in zip(old_segments, new_segments):
+			if base <= start < end <= base + len(original):
+				left, right = start - base, end - base
+				before, after = original[left:right], rebuilt[left:right]
+				if before != after:
+					differing.add(name)
+					delta = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
+					print(f"DIFF {name} ({slot['section']}): {len(delta)} bytes, first at 0x{start + delta[0]:08x}")
+				break
+		else:
+			raise SystemExit(f"FAIL: {slot['section']} is outside the loaded image")
+	if not owners:
+		raise SystemExit("FAIL: no registered game functions")
+	print(f"Boot game functions matching retail, including read-only data: {len(owners) - len(differing)}/{len(owners)}")
+	return differing
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original")
     parser.add_argument("rebuilt")
     parser.add_argument("boot_object")
+    parser.add_argument("--strict-game", action="store_true",
+                        help="fail on any byte difference in registered boot game functions or their tables")
     args = parser.parse_args()
     if runtime_layout(args.original) != runtime_layout(args.rebuilt):
         raise SystemExit("FAIL: runtime ELF headers changed")
@@ -58,6 +87,8 @@ def main():
         print(f'{name}: address=0x{address:08X}, size=0x{size:X}, compiled object verified')
     _, old_segments, _ = read_elf(args.original)
     _, new_segments, _ = read_elf(args.rebuilt)
+    names = {address: name for name, address in manifest['functions'].items()}
+    differing = report_game_matches(slots, rodata_slots, names, old_segments, new_segments)
     count = 0
     for (address, original), (_, rebuilt) in zip(old_segments, new_segments):
         changed = [address+i for i, (a, b) in enumerate(zip(original, rebuilt)) if a != b]
@@ -65,6 +96,8 @@ def main():
         if unexpected:
             raise SystemExit(f"FAIL: {len(unexpected)} unexpected differences; first at 0x{unexpected[0]:08X}")
         count += len(changed)
+    if args.strict_game and differing:
+        raise SystemExit(f"FAIL: {len(differing)} boot game functions differ from retail")
     print(f"PASS: {count} changed bytes, all within registered compiled function slots and their read-only data slots; every other loaded byte and runtime header matches")
 
 

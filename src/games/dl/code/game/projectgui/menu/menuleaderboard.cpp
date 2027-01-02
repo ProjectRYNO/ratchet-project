@@ -354,8 +354,6 @@ extern "C" GAME_SECTION(MenuLeaderboard_ClearWidgets) void MenuLeaderboard_Clear
 	}
 }
 
-// D29: 95/96 words. The score lookup adds the same base and offset in reverse order.
-/* Not byte-exact yet: 1 instruction word differs. */
 extern "C" GAME_SECTION(FUN_004d7bc0) void FUN_004d7bc0()
 {
 	rankPlayer_t *data = &rankPlayers[GetCurrentCanvas()];
@@ -378,7 +376,7 @@ extern "C" GAME_SECTION(FUN_004d7bc0) void FUN_004d7bc0()
 	}
 	Insert(&data->list, &playerEntry, -1);
 	u8 *base = (u8 *)rankings;
-	GuiMain_PrintCommaNumber(playerScore, ((ranking_t *)(base + playerRank * stride))->score, false);
+	GuiMain_PrintCommaNumber(playerScore, *(int *)((u8 *)&rankings[0].score + playerRank * stride), false);
 	playerEntry.field = ((ranking_t *)(base + playerRank * stride))->name;
 	playerEntry.value = rankings[playerRank].status;
 	playerEntry.valueText = playerScore;

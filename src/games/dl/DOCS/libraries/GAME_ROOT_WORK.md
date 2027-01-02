@@ -2,6 +2,32 @@
 
 December 30, 2026. Shared live board in D:/Repos/ProjectRYNO/ratchet-project. Please add your claims here before starting and leave other agents' lines intact.
 
+## Boot exact matching batch 2 - January 2, 2027
+
+Codex on master, boot only. This batch adds 223 exact functions including main and both boot option routines. All 3,814 registered game functions and all 5,158,456 loaded bytes match retail. Levels untouched.
+
+Transitions now matches all 6,611 instructions, padding and jump table using the scoped OpenRAC zero constraint. M4265_SetupStripVerts matches all 111 instructions and padding with shieldAbsRow. See D25a. Use TESTS/check_main_elf.py --strict-game with the arguments in DOCS/build/ELF_REBUILD.md to check all registered game slots.
+
+The default retail boot profile reproduces the original uninitialized padding and unchecked decoder. Use BOOT_OPTIONS=safe for untrusted input. Verified switching to safe and back. The safe build differs only in the two option slots, by 283 and 240 bytes. Host entry and sanitized safe codec tests passed, including 4,096 round trips.
+
+D33 attribution
+
+The batch includes direct GPL-3.0-only adaptations from OpenRAC/rac4-decomp edeadfc0501c3dcebb85f47b45071e6ea7ea41cd after native trials and clean-room guidance. Retain each source notice, intermediate credits and code/game/drawCamera.LICENSE. The user authorized finishing and publishing the matching boot batch. Keep the upstream scalar helpers and scheduling constraints specific to the credited ports, including UpdatePart_089 and WPN_DrawReticule. WPN_CreateMoby matches without its upstream empty constraint. D25a remains scoped to Transitions and M4265_SetupStripVerts.
+
+## Boot exact matching - January 2, 2027
+
+Codex released this boot batch on master. Fresh split and boot link verified 13 additional exact functions against retail. The loaded image differs in 62814 bytes (previously 65597). All bytes outside these 13 slots were unchanged and 813/813 global addresses passed. No level builds.
+
+Project code and clean-room guidance from OpenRAC: Cam_InterpVecs, UpdateCamera, QuadResetQuad, CalcAdditionalScrnInfo, Screen_FadeOut, M3303_UpdateSparkleEmitters and M3137_SpawnDeathSmoke, M3137_SpawnDeathSoot, M3137_SpawnDeathAsh, M3137_SpawnDeathIce. For repeated float to VU transfers try wordsFromFloat before register pins. For quadword saves of scalar registers see register_precision in moby3303.cpp.
+
+Direct GPL-3.0-only ports after clean-room attempts, authorized by Troy: GetEffectTex in draw.cpp, FXS_DrawFrozen in FXSpawnFrozen.c and ShadowVolume_Electric in FXSpawnElectric.c. Credit OpenRAC/rac4-decomp contributors (edeadfc0501c3dcebb85f47b45071e6ea7ea41cd) in the commit. Source paths and notices in the files, license in code/game/drawCamera.LICENSE. The same credit applies to the earlier ComposeCameraMatrix port.
+
+## Boot camera - January 2, 2027
+
+Codex releases ComposeCameraMatrix on master. The boot function at 0x00446e90 matches 275/275 words plus four padding bytes. Earlier draft and fallback notes below are historical. Fresh split and boot link passed check_main_elf.py (65597 changed bytes in registered slots), check_global_map.py (813/813) and a comparison of all loaded segments to the pre-camera build. Only the camera slot changed. No level builds.
+
+D33 direct port authorized by Troy after the clean-room attempts fell short. Credit OpenRAC/rac4-decomp contributors in the commit (GPL-3.0-only, edeadfc0501c3dcebb85f47b45071e6ea7ea41cd). See code/game/drawCamera.c and drawCamera.LICENSE. Compile as C with -mvu0-use-vf0-vf14 and merge drawCamera.part.o into draw.o. Keep the tied float operand and duplicate unit store local to this port. Neither adds an instruction. Removing both changed 37 words in the object test.
+
 ## Boot projectgui and ige - January 2, 2027
 
 Codex claims boot game/projectgui and game/ige on codex/game-root in ryno-root. The first boot batch reduced projectgui from 1,395 to 1,257 INCLUDE_ASM entries and ige from 54 to zero. Of those, 51 functions are exact C++ (guicutscene 2, bootlanguages 6, bootcampaign 14, ctlbox 5, ctllist 14, guipib 10). Separately, 87 projectgui and 54 ige entries are D21 JUNK_ASM fragments. These follow returns or tail jumps, have no branch or return of their own and showed no incoming code references or aligned data pointers. The linked boot image has identical PT_LOAD bytes to the verified DrawMesh build, 66,280 differing bytes from retail and 813 mapped globals verified. No level work, gameplay tests or root library changes.
@@ -47,7 +73,7 @@ January 2 third batch. Verified 300 exact C++ functions in boot projectgui, 87 D
 On codex/game-root at ea7430a, a3d7c3e removed both root draft guards. Claude retains the camera handoff. January 2, 2027. Codex has finished the boot game/update fallbacks on codex/game-root. The worktree has zero INCLUDE_ASM entries there. _167_DrawMesh meets D29 at 613/623 words (98.39%). M4265_SetupStripSTs and M4265_GetStripVerts are exact. The boot audit passed at 66,280 changed bytes. No new level checks. Keep external descriptions out of the repository.
 
 - ShadowVolume_Fire matches 662/662 linked instructions. ShadowVolume_Ice remains exact. Compared to 458994e, the FXSpawn flag change also altered 675 bytes across FXS_DrawFrozen and ShadowVolume_Electric. The differing word counts versus retail stayed at 233 and 299 respectively across the full symbol intervals. Neither is a new match.
-- ComposeCameraMatrix remains unfinished at 52/275 (18.91%). Its four bytes of trailing padding match and are excluded. The D33 experiment reported in DECISIONS.md is separate from the current source.
+- Previous checkpoint before the January 2 port: ComposeCameraMatrix was at 52/275 (18.91%). Its four bytes of trailing padding match and are excluded. The D33 experiment reported in DECISIONS.md is separate from the current source.
 - The boot check passed with 66,270 changed bytes inside registered slots, all other loaded bytes and runtime headers identical, and all 808 globals verified. No level checks. Earlier fallback instructions and counts below are historical.
 
 ## Earlier guarded draft handoff - January 1, 2027

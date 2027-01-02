@@ -44,7 +44,7 @@ static inline int fastZero(void)
 	return res;
 }
 
-// D25a: M4265_SetupStripSTs and M4265_GetStripVerts use rows in [-3, 3].
+// D25a: M4265_SetupStripSTs, M4265_GetStripVerts and M4265_SetupStripVerts use rows in [-3, 3].
 // GuiMain_PrintCommaNumber also needs retail signed subtraction, including the INT_MIN trap.
 // SN GCC's __builtin_abs emits bltzl and subu instead of retail's blezl and sub.
 static inline int shieldAbsRow(int row)

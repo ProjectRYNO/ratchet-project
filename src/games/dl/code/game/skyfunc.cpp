@@ -73,65 +73,7 @@ static inline void skySinCos(float a, float *sc)
 	sc[1] = vecLowFloat(wordsYzxFree(pair));
 }
 
-/* Not byte-exact yet: 72 instruction words differ from retail (register allocation: retail keeps the sprite in $17 and the VU0 position in vf1, and reuses the phi register for abs.s). */
-GAME_SECTION(SkyInitNightSprites) void SkyInitNightSprites(int star_cnt, int upper_hemisphere)
-{
-	int is;
-	SkyPtr[0]->sprite_cnt = star_cnt;
-	for (is = 0; is < SkyPtr[0]->sprite_cnt; is++) {
-		skySprite_t *pspr = &SkyPtr[0]->sprites[is];
-		float size;
-		float theta;
-		float phi;
-		float sinphi;
-		float sc[2];
-		int rand_color;
-		int r;
-		int rand_alpha;
-		*(short *)&pspr->user = MB_rand(0x100);
-		pspr->type = MB_rand(2);
-		r = rand();
-		pspr->gs_alpha = 0x48;
-		pspr->tex = (r >> 16) & 1;
-		pspr->rot = MB_randRot();
-		size = (float)(MB_rand(0x58) + 0x38) * (1.0f / 256.0f);
-		if (0.4f < size) pspr->tex = 1;
-		{
-			long wHigh = (long)floatBits(size) << 32;
-			s128 w;
-			s128 pos = vecLoad(pspr->pos.v);
-			MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(wHigh));
-			pos = vecCopyW(pos, vecFromBits(w));
-			pspr->pos.v = pos;
-		}
-		theta = MB_randRot();
-		phi = MB_randRange2(-1.0f, 1.0f);
-		phi = phi * -fastAbs(phi) * 3.1415927f;
-		skySinCos(theta, sc);
-		{
-			float sintheta = sc[0];
-			float costheta = sc[1];
-			float cosphi;
-			skySinCos(phi, sc);
-			sinphi = sc[0];
-			cosphi = sc[1];
-			if (upper_hemisphere) sinphi = fastAbs(sinphi);
-			{
-				s128 pos = vecLoad(pspr->pos.v);
-				s128 xyz = vec4SetSky(costheta * cosphi * 50.0f, sintheta * cosphi * 50.0f, sinphi * 50.0f, 0);
-				pos = vecCopyXyzFree(pos, vecFromBits(xyz));
-				pspr->pos.v = pos;
-			}
-		}
-		rand_color = MB_rand(0x20);
-		rand_alpha = MB_rand(0x38) << 24;
-		if ((rand() >> 16) & 1) {
-			pspr->user = rand_alpha + ((rand_color << 16) + 0x38505050);
-		} else {
-			pspr->user = (rand_alpha + ((rand_color << 8) + 0x38505050)) | rand_color;
-		}
-	}
-}
+/* SkyInitNightSprites is built from bootPartSkyInitNightSprites.c. */
 
 GAME_SECTION(SkyUpdateNightSprites) void SkyUpdateNightSprites()
 {
