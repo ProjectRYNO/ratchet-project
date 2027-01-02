@@ -453,7 +453,6 @@ void M4265_CheckCollisions(moby *self)
 
 /* M4265_SpawnElecPart is compiled separately in moby4265Elec.cpp. */
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", FUN_00433f30);
 
 void M4265_SetupStripColor(moby *pMoby, int iColor) __asm__("M4265_SetupStripColor");
 
@@ -1160,4 +1159,572 @@ GAME_SECTION(M4265_RemoveHoloShield) int M4265_RemoveHoloShield(moby *pMoby, int
 		}
 	}
 	return 0;
+}
+
+#include "mobyfunc.h"
+#include "sound.h"
+#include "guber/LocalHero.h"
+
+extern "C" {
+extern LocalHero *MyHero;
+extern int *gNumLocalHeroes;
+extern LocalHero g_LocalHero[];
+extern moby *CollMobyList[];
+extern vec4 CollOutputIP;
+extern void *pRegistered_PostDraws;
+void M4265_SpawnElecPart(moby *);
+bool WPN_MP_AddGravity(vec4 &, vec4 &, vec4 &, float, bool);
+int FastDecTimer___dupe2(short &);
+void MB_setState(moby *, int, int);
+void *MobyGetInterface___dupe2(int, int, int);
+void RegisterDrawFunction(void *&, void (*)(moby *), moby *);
+void DeletePointLight(int);
+SoundData *sound_GetChannelFromHandle(s16);
+void sound_Kill(int);
+void WPN_ClearCachedTargets(moby *);
+void DeleteMoby(moby *);
+s16 sound_MobyPlay(u32, u32, moby *);
+int CollMobysSphere_Fix(vec4 &, float, int, moby *, collDamIn_t *);
+TargetVars *MB_getTargetVars(moby *);
+int WPN_CheckCacheForTargetable(moby *, moby *);
+void WPN_CacheTarget(moby *, moby *, int);
+moby *SpawnMoby6249(moby *, vec4, vec4, float, int, int);
+void WPN_AddGravity(vec4 &, vec4 &, float);
+void SetMobyAmbientLights(moby *, u32, u32, u32);
+int IsMobyPlayingSound(moby *, s16);
+void WPN_UpdateCachedTargets(moby *);
+int Lerp(int, int, float);
+void PostUpdateMoby(moby *);
+}
+
+static inline vec4 shieldVector(s128 value)
+{
+	vec4 v = {value};
+	return v;
+}
+
+static inline moby *shieldOwner(Hero *p)
+{
+	return shieldTrailHeroReady(p) ? p->pMoby : 0;
+}
+
+static inline vec4 shieldSphere(const s128 &source)
+{
+	register s128 value __asm__("$3");
+	WORDS_CONST_X_ORDERED(value, 0x40c00000);
+	register s64 high __asm__("$2") = (s64)value << 32;
+	s128 v = source;
+	s128 w;
+	MMI_OP("pcpyld %0, %1, $0" : "=r"(w) : "r"(high));
+	register s128 radius __asm__("vf5") = vecFromBitsFree(w);
+	VU0_OP("vmove.w %0, %1" : "+j"(v) : "j"(radius));
+	return shieldVector(v);
+}
+
+static inline void shieldUnitAt(s128 *at)
+{
+	s128 saved[2];
+	register s128 v __asm__("vf1") = *at;
+	register s128 sum __asm__("vf2") = shieldLengthSquared(v, vecOneFree());
+
+	int valid = vecBitsFree(sum);
+	vecStore(saved[0], sum);
+	int q;
+	VU0_ASM("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(sum));
+	if (valid) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 temp = *at;
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(temp) : "h"(q));
+		*at = temp;
+	} else {
+		*at = saved[1] = vecZero3Free();
+	}
+}
+
+static inline int shieldEnteredState(moby *m)
+{
+	if ((m->triggers ^ 1) & 1) {
+		m->triggers |= 1;
+		return 1;
+	}
+	return 0;
+}
+
+static inline int shieldOutsideMap(s128 p)
+{
+	int r = 0;
+	if (vecXFloat(p) < 2.0f || vecXFloat(p) > 1021.0f || vecYFloat(p) < 2.0f || vecYFloat(p) > 1021.0f
+		|| vecZFloat(p) < 2.0f || vecZFloat(p) > 1021.0f) {
+		r = 1;
+	}
+	return (u8)r;
+}
+
+/* Squared distance between two points. */
+static inline float shieldDistanceSquared(s128 a, s128 b)
+{
+	s128 saved[2];
+	s128 product = vecSquareFree(vecSub3Free(a, b));
+	s128 sum = vecSum3SelfFree(product, vecOneFree());
+
+	saved[0] = sum;
+	return vecXFloat(sum);
+}
+
+static inline int shieldWithinDistance(s128 a, s128 b, float limit)
+{
+	int r = 1;
+	s128 saved[2];
+	s128 product = vecSquareFree(vecSub3Free(a, b));
+	s128 sum = vecSum3Free(vecOneFree(), product);
+
+	register s128 bits __asm__("$2") = vecToGpr(sum);
+	saved[0] = sum;
+	if (!(vecXFloat(bits) < limit)) {
+		r = 0;
+	}
+	return (u8)r;
+}
+
+/* Release the light, looping sound and shield cache entry. */
+static inline void shieldRelease(moby *pMoby, update4265_t *q)
+{
+	SoundData *snd;
+	if (q->pointLight != -1) {
+		DeletePointLight(q->pointLight);
+	}
+	q->pointLight = -1;
+	snd = sound_GetChannelFromHandle(q->soundChannel);
+	if (snd != 0 && pMoby == snd->pMoby && snd->status != 0) {
+		sound_Kill(q->soundChannel);
+		q->soundChannel = -1;
+	}
+	M4265_RemoveHoloShield(pMoby, q->mpIndex);
+}
+
+static inline void shieldDestroy(moby *pMoby, update4265_t *q)
+{
+	shieldRelease(pMoby, q);
+	if ((u8)q->iGadgetLevel >= 9) {
+		WPN_ClearCachedTargets(pMoby);
+	}
+	DeleteMoby(pMoby);
+}
+
+void UpdateMoby_4265(moby *) __asm__("FUN_00433f30");
+/* Not byte-exact yet: 14 instruction words differ (scheduling and vector register allocation). */
+GAME_SECTION(FUN_00433f30) void UpdateMoby_4265(moby *pMoby)
+{
+	update4265_t *pVar = (update4265_t *)pMoby->pVar;
+	Hero *pHero = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+	vec4 vLastPos = pMoby->pos;
+	float fMaxUp;
+	float fMaxSide;
+	float scale;
+	s128 *mtx;
+	float size;
+
+	if ((u8)pVar->iGadgetLevel >= 0x62) {
+		pVar->level99 = 1;
+	}
+	M4265_AddScrollSpeed(pVar->baseScroll, 0.01f);
+	M4265_AddScrollSpeed(pVar->extraScroll, 0.006f);
+	M4265_AddScrollSpeed(pVar->scanScroll, 0.005f);
+	M4265_AddScrollSpeed(pVar->shieldScroll, 0.015f);
+	pVar->fHitRot[0] = FastAddRots(pVar->fHitRot[0], 0.0f);
+	pVar->fHitRot[1] = FastAddRots(pVar->fHitRot[1], pVar->fRotSpeed);
+	if ((u8)pVar->iGadgetLevel >= 9 && pMoby->state != 0) {
+		M4265_SpawnElecPart(pMoby);
+	}
+	fMaxUp = 1.6f;
+	if (g_gameType == 1) {
+		fMaxUp = 1.2f;
+	}
+	fMaxSide = 3.5f;
+	if (g_gameType == 1) {
+		fMaxSide = 2.2f;
+	}
+	switch (pMoby->state) {
+	case 0: {
+		/* In flight, test the center and both edges before deploying. */
+		vec4 aim;
+		s128 vCollCS, vCollCE, vCollRS, vCollRE, vCollLS, vCollLE;
+		int hit;
+
+		if (shieldEnteredState(pMoby)) {
+			pVar->timeOut = 0x14;
+		}
+		aim.v = shieldResize(pVar->firedFromGrav.v, 0.2f);
+		aim.v = vecAdd3Free(aim.v, pMoby->pos.v);
+		pVar->magneGrav = WPN_MP_AddGravity(pVar->firedFromGrav, aim, pVar->vel, (1.0f / 300.0f), (u8)pVar->magneGrav != 0);
+		pMoby->pos.v = vecAdd3Free(pMoby->pos.v, pVar->vel.v);
+		if (shieldOutsideMap(pMoby->pos.v)) {
+			shieldDestroy(pMoby, pVar);
+			return;
+		}
+		{
+			u32 where = (u32)(&pMoby->rMtx.m_v0.v);
+
+			mtx = (s128 *)where;
+		}
+		{
+			s128 pos = pMoby->pos.v;
+			s128 half = wordsConstX(0x3f000000);
+			s128 step;
+
+			vCollCS = vecSub3Free(pos, vecScale3Free(mtx[2], half));
+			step = vecScale3Free(pVar->vel.v, wordsConstX(0x40400000));
+			vCollCE = vecSub3Free(vecAdd3Free(pos, step), vecScale3Free(mtx[2], half));
+			vCollRS = vecSub3Free(vecAdd3Free(pos, mtx[1]), vecScale3Free(mtx[2], half));
+			vCollRE = vecSub3Free(vecAdd3Free(vecAdd3Free(pos, mtx[1]), step), vecScale3Free(mtx[2], half));
+			vCollLS = vecSub3Free(vecSub3Free(pos, mtx[1]), vecScale3Free(mtx[2], half));
+			vCollLE = vecSub3Free(vecAdd3Free(vecSub3Free(pos, mtx[1]), step), vecScale3Free(mtx[2], half));
+		}
+		hit = 0;
+		if (CollLine_Fix((vec4 *)&vCollCS, (vec4 *)&vCollCE, 0x82, 0, 0) != 0
+			|| CollLine_Fix((vec4 *)&vCollRS, (vec4 *)&vCollRE, 0x82, 0, 0) != 0
+			|| CollLine_Fix((vec4 *)&vCollLS, (vec4 *)&vCollLE, 0x82, 0, 0) != 0) {
+			hit = 2;
+		}
+		M4265_GrowShield(pMoby);
+		if (M4265_DoneGrowing(pVar) == 0) {
+			M4265_AdjustPosVsGround(pMoby);
+		}
+		if (hit == 0) {
+			moby *ride = shieldOwner(pHero);
+			int restore = 0;
+			void *hook;
+
+			if (ride != 0 && ride->collData != 0) {
+				ride->collData = 0;
+				restore = 1;
+			}
+			hook = MobyGetInterface___dupe2(0x260a, 0, 4);
+			if (hook != 0) {
+				(*(void (**)(int))hook)(0);
+			}
+			if (CollLine_Fix(&vLastPos, &pMoby->pos, 0x1000, pMoby->pParent, 0) != 0) {
+				moby *h = CollOutput.pMoby;
+				if (h != 0 && h->state != 0xfe && h->state != 0xfd) {
+					if (h->oClass != 0x253a && h->oClass != 0x2554 && h->oClass != 0x2555 && h->oClass != 0x2556) {
+						if (h->oClass != 0x2557) {
+							hit = 1;
+						}
+					}
+				} else {
+					hit = 2;
+				}
+			}
+			if (hook != 0) {
+				(*(void (**)(int))hook)(1);
+			}
+			if (restore) {
+				ride->collData = (int *)ride->pClass->collision;
+			}
+		}
+		if (FastDecTimer___dupe2(pVar->timeOut) != 0 || hit != 0) {
+			s128 n;
+			register s128 side __asm__("vf4");
+			register s128 wide __asm__("$3");
+			register s128 top __asm__("vf6");
+			s128 move;
+			register s128 up __asm__("vf3");
+			mtx3 *m;
+
+			move = shieldResize(pVar->firedFromGrav.v, 0.1f);
+			pMoby->pos.v = vecAdd3Free(pMoby->pos.v, move);
+			MB_setState(pMoby, 1, -1);
+			{
+				s128 way = pVar->firedFromGrav.v;
+
+				shieldUnitAt(&way);
+				/* Build the shield basis and scale its side and up vectors independently. */
+				register s128 forward __asm__("vf1") = pMoby->rMtx.m_v0.v;
+				n = way;
+
+				register float len __asm__("$f0") = ((volatile update4265_t *)pVar)->sideGrow;
+				register s128 ahead __asm__("vf2");
+				VU0_ASM("qmtc2.ni %1, %0" : "=j"(ahead) : "r"(n));
+				register int magnitude __asm__("$2");
+				FLOAT_BITS_ORDERED(magnitude, len);
+				int acc;
+				VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(ahead), "j"(forward));
+				VU0_OP("vmove.xyzw %0, %1" : "=j"(side) : "j"(forward));
+				VU0_OP("vopmsub.xyz %0, %1, %2" : "+j"(side) : "j"(forward), "j"(ahead), "l"(acc));
+				VU0_OP("vmove.xyzw %0, %1" : "=j"(top) : "j"(ahead));
+				VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(side), "j"(ahead));
+				register s128 sq __asm__("vf1");
+				VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(side));
+				VU0_ASM("vopmsub.xyz %0, %1, %2" : "+j"(top) : "j"(ahead), "j"(side), "l"(acc));
+				register s128 scaleSide __asm__("vf3");
+				VU0_OP("qmtc2.ni %1, %0" : "=j"(scaleSide) : "r"(magnitude));
+				s128 scratch[2];
+				VU0_ASM("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+				register s128 one __asm__("vf2") = vecOneFree();
+				VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sq) : "j"(one), "l"(acc));
+				register s128 copy __asm__("vf5");
+				int q;
+				/* Keep each VU setup and its vrsqrt together to preserve EE scheduling. */
+				VU0_ASM("vmove.xyzw %0, %1" : "=j"(copy) : "j"(side)); VU0_ASM("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scaleSide), "j"(sq));
+
+				scratch[0] = sq;
+				if (vecBitsFree(sq)) {
+					VU0_ASM("vwaitq" : : "h"(q));
+					VU0_OP("vmove.xyzw %0, %1" : "=j"(side) : "j"(copy));
+					VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(side) : "h"(q));
+				} else {
+					side = vecZero3();
+				}
+				copy = n;
+				len = pVar->upGrow;
+				VU0_OP("vmove.xyzw %0, %1" : "=j"(up) : "j"(copy));
+				FLOAT_BITS_ORDERED(magnitude, len);
+				VU0_OP("vmul.xyzw %0, %1, %1" : "=j"(sq) : "j"(up));
+				VU0_OP("qmfc2.ni %0, %1" : "=r"(wide) : "j"(side));
+				VU0_ASM("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(sq));
+				register s128 ones __asm__("vf4") = vecOneFree();
+				VU0_ASM("vmaddz.x %0, %1, %0z" : "+j"(sq) : "j"(ones), "l"(acc));
+				register s128 scaleUp __asm__("vf2");
+				VU0_ASM("qmtc2.ni %1, %0" : "=j"(scaleUp) : "r"(magnitude)); VU0_ASM("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scaleUp), "j"(sq));
+
+				scratch[0] = sq;
+				if (vecBitsFree(sq)) {
+					VU0_ASM("vwaitq" : : "h"(q));
+					VU0_OP("vmove.xyzw %0, %1" : "=j"(up) : "j"(copy));
+					VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(up) : "h"(q));
+				} else {
+					up = vecZero3Free();
+				}
+			}
+			m = &pMoby->rMtx;
+			m->m_v0.v = top;
+			m->m_v2.v = up;
+			m->m_v1.v = wide;
+		}
+		M4265_CreatePointLight(pMoby);
+		if (MB_FastBsphereCheck(shieldSphere(pMoby->pos.v), 96.0f, 0) >= 0) {
+			RegisterDrawFunction(pRegistered_PostDraws, M4265_DrawFlyingBall, pMoby);
+			M4265_DrawParticleTrail(pMoby, pMoby->pos, vLastPos);
+		}
+		break;
+	}
+	case 1:
+		if (shieldEnteredState(pMoby)) {
+			pVar->timeOut = 0;
+		}
+		if (M4265_HoloShieldCacheFull(pVar->mpIndex) == 0) {
+			M4265_AddHoloShield(pMoby, pVar->mpIndex);
+		}
+		pVar->ringScroll3 = 0.0f;
+		pVar->fHitRot[0] = 0.0f;
+		pVar->fHitRot[1] = 0.0f;
+		pVar->pTarget = 0;
+		pVar->cBlinkCounter = 0x14;
+		sound_MobyPlay(1, 0, pMoby);
+		MB_setState(pMoby, 2, -1);
+		break;
+	case 2: {
+		s128 move;
+
+		if (shieldOutsideMap(pMoby->pos.v)) {
+			shieldRelease(pMoby, pVar);
+			DeleteMoby(pMoby);
+			return;
+		}
+		M4265_CreatePointLight(pMoby);
+		M4265_GrowShield(pMoby);
+		if (fMaxSide <= pVar->sideGrow && fMaxUp <= pVar->upGrow) {
+			MB_setState(pMoby, 7, -1);
+		}
+		move = shieldResize(pVar->firedFromGrav.v, 0.01f);
+		pMoby->pos.v = vecAdd3Free(pMoby->pos.v, move);
+		if (M4265_BsphereCheck(pMoby) != 0) {
+			RegisterDrawFunction(pRegistered_PostDraws, M4265_PostFX_Layer01, pMoby);
+			M4265_DrawParticleTrail(pMoby, pMoby->pos, vLastPos);
+		}
+		break;
+	}
+	case 4: {
+		/* A hit can trigger a return shot, then resume the active shield update. */
+		float t;
+		int first = shieldEnteredState(pMoby);
+
+		if (first) {
+			pVar->hitCounter++;
+			pVar->hitTimer = 0x28;
+			sound_MobyPlay(2, 0, pMoby);
+			M4265_AddGadgetXP(pMoby, 1);
+			if ((u8)pVar->iGadgetLevel >= 9) {
+				int i;
+				int count = CollMobysSphere_Fix(pMoby->pos, 16.0f, 1, MyHero->pMoby, 0);
+				for (i = 0; i < count; i++) {
+					moby *m = CollMobyList[i];
+					TargetVars *tg = MB_getTargetVars(m);
+
+					if (m != shieldOwner(pHero) && m != 0 && m->state != 0xfe && m->state != 0xfd && m->pClass != 0
+						&& m->pClass->type == 5 && (m->modeBits & 0x1000)
+						&& WPN_CheckCacheForTargetable(pMoby, m) != 0 && tg != 0 && tg->hitPoints > 0.0f && !(m->modeBits & 2)) {
+						pVar->pTarget = m;
+					}
+				}
+			}
+			if (g_gameType == 0) {
+				void *hook = MobyGetInterface___dupe2(0x2682, 0, 0x28);
+				if (hook != 0 && ((void (**)())hook)[9] != 0) {
+					((void (**)())hook)[9]();
+				}
+			}
+		}
+		t = (float)pVar->hitTimer / 40.0f;
+		if (FastDecTimer___dupe2(pVar->hitTimer) != 0) {
+			pMoby->state = 3;
+			pVar->hitTimer = 0x28;
+			if ((u8)pVar->iGadgetLevel >= 9 && pVar->pTarget != 0 && pVar->pTarget->state != 0xfe && pVar->pTarget->state != 0xfd) {
+				TargetVars *tg = MB_getTargetVars(pVar->pTarget);
+				if (tg != 0 && tg->hitPoints > 0.0f && !(pVar->pTarget->modeBits & 2)) {
+					s128 dir;
+					s128 way;
+					float range;
+
+					dir = pVar->pTarget->pos.v;
+					register s128 targetPos __asm__("vf3");
+					VU0_OP("qmtc2.ni %1, %0" : "=j"(targetPos) : "r"(dir));
+					dir = vecAdd3(targetPos, vecScale3Free(pHero->mtx.m_v2.v, vecFromBitsFree(*(int *)&tg->targetHeight)));
+					sound_MobyPlay(5, 0, pMoby);
+					way = vecSub3Free(dir, pMoby->pos.v);
+					dir = way;
+					dir = shieldResize(dir, 1.25f);
+					WPN_CacheTarget(pMoby, pVar->pTarget, 0x23);
+					range = GetGadgetDamage(pHero->pGadgetBox, 8, 0, 1);
+					SpawnMoby6249(pMoby, pMoby->pos, shieldVector(dir), range, GetActivePostFXMod(pHero->pGadgetBox, 8),
+					NumModActive(pHero->pGadgetBox, 8, 4));
+					break;
+				}
+			}
+			pVar->pTarget = 0;
+		} else if ((u8)pVar->iGadgetLevel >= 9) {
+			if (pVar->pTarget != 0 && pVar->pTarget->state != 0xfe && pVar->pTarget->state != 0xfd && M4265_BsphereCheck(pMoby) != 0) {
+				RegisterDrawFunction(pRegistered_PostDraws, M4265_PostFX_HitLayer01, pMoby);
+				M4265_SpawnShotParts(pMoby, t * 0.4f);
+			}
+		}
+	}
+	/* Fall through. */
+	case 3:
+	case 7: {
+		Hero *r = GB_GetHeroFromPlayerIndex(pVar->mpIndex);
+		int team;
+		int i;
+		int found;
+		LocalHero *player;
+		mtx3 *m;
+		s128 *pos;
+		void *hook;
+		vec4 from;
+		vec4 to;
+
+		if (r != 0) {
+			team = r->mpTeam;
+		} else {
+			team = (u8)pVar->team;
+		}
+		found = 0;
+		for (i = 0, player = &g_LocalHero[0]; i < *gNumLocalHeroes; i++, player = &g_LocalHero[i]) {
+			if (player->mpTeam != team && shieldDistanceSquared(player->pos.v, pMoby->pos.v) < 25.0f) {
+				found = 1;
+				break;
+			}
+		}
+		if (g_gameType != 1 || found != 0) {
+			M4265_CheckCollisions(pMoby);
+		}
+		if (pMoby->state == 7) {
+			MB_setState(pMoby, 3, -1);
+			if (g_gameType == 1) {
+				if ((u8)pVar->iGadgetLevel != 0) {
+					pVar->timeOut = 0x5dc;
+				} else {
+					pVar->timeOut = 0x384;
+				}
+			} else {
+				pVar->timeOut = (int)((float)M4265_GetHoloshieldDuration((u8)pVar->iGadgetLevel) * 60.0f);
+			}
+		}
+		pos = &pMoby->pos.v;
+		from.v = *pos;
+		m = &pMoby->rMtx;
+		to.v = vecSub3Free(from.v, vecScale3Free(m->m_v2.v, wordsFromFloat(fMaxUp)));
+		hook = MobyGetInterface___dupe2(0x260a, 0, 4);
+		if (hook != 0) {
+			(*(void (**)(int))hook)(0);
+		}
+		if (CollLine_Fix(&from, &to, 0, 0, 0) == 0) {
+			WPN_AddGravity(*(vec4 *)pos, pVar->vel, (1.0f / 180.0f));
+			pVar->vel.v = shieldResize(pVar->vel.v, 0.116666675f);
+			pMoby->pos.v = vecAdd3Free(pMoby->pos.v, pVar->vel.v);
+		} else if ((g_gameType != 1 || CollLine_Fix(&from, &to, 0x2002, 0, 0) != 0) && (u8)pVar->cSettledDown == 0
+			&& shieldWithinDistance(CollOutputIP.v, pMoby->pos.v, fMaxUp * fMaxUp * 0.85f)) {
+			register s128 delta __asm__("vf4");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(delta) : "r"(wordsConstX(0x3c888889)));
+			pMoby->pos.v = vecAdd3Free(pMoby->pos.v, vecScale3Free(m->m_v2.v, delta));
+		} else {
+			pVar->cSettledDown = 1;
+		}
+		if (hook != 0) {
+			(*(void (**)(int))hook)(1);
+		}
+		if (pVar->timeOut < 0xb4) {
+			if (pVar->cBlinkCounter > 0) {
+				SetMobyAmbientLights(pMoby, 0xff, 0, 0);
+			} else {
+				SetMobyAmbientLights(pMoby, 0, 0, 0);
+			}
+			if (pVar->cBlinkCounter == 0x14) {
+				sound_MobyPlay(3, 0, pMoby);
+			}
+			if (--pVar->cBlinkCounter < -0x13) {
+				pVar->cBlinkCounter = 0x14;
+			}
+		}
+		if (FastDecTimer___dupe2(pVar->timeOut) != 0) {
+			MB_setState(pMoby, 5, -1);
+		}
+		M4265_GrowShield(pMoby);
+		if (IsMobyPlayingSound(pMoby, pVar->soundChannel) == 0) {
+			pVar->soundChannel = sound_MobyPlay(0, 4, pMoby);
+		}
+		if (M4265_BsphereCheck(pMoby) != 0) {
+			RegisterDrawFunction(pRegistered_PostDraws, M4265_PostFX_Layer01, pMoby);
+		}
+		if ((u8)pVar->iGadgetLevel >= 9) {
+			WPN_UpdateCachedTargets(pMoby);
+		}
+		break;
+	}
+	case 5: {
+		float t;
+
+		if (shieldEnteredState(pMoby)) {
+			pVar->timeOut = 0x14;
+		}
+		t = (float)pVar->timeOut / 20.0f;
+		if (FastDecTimer___dupe2(pVar->timeOut) != 0) {
+			shieldDestroy(pMoby, pVar);
+			return;
+		}
+		if (M4265_BsphereCheck(pMoby) != 0) {
+			pMoby->alpha = Lerp(0, 0x32, t);
+			RegisterDrawFunction(pRegistered_PostDraws, M4265_PostFX_Layer01, pMoby);
+		}
+		break;
+	}
+	}
+	size = pVar->sideGrow;
+	scale = pMoby->scale;
+	pMoby->collDamage = 0xff;
+	pMoby->scale = size * scale;
+	pMoby->collData = (int *)pMoby->pClass->collision;
+	PostUpdateMoby(pMoby);
+	pMoby->scale = scale;
+	pMoby->collData = 0;
 }

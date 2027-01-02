@@ -241,6 +241,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
+| UpdateMoby_4265 (FUN_00433f30) | update/moby4265 | VU0/MMI | Grow and settle the shield, select targets and direct return fire. |
 | M4265_SetupQuadVerts | update/moby4265 | VU0/MMI | Normalize the up axis and write two rows of shield positions, texture coordinates and colors. |
 | M4265_PostFX_Layer01 | update/moby4265 | VU0 | Compute camera facing and draw the layered shield strips and quad. |
 | M4265_PostFX_HitLayer01 | update/moby4265 | VU0/MMI | Rotate and draw both layers of the shield hit effect using the hit timer and team color. |
@@ -265,6 +266,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_8263 | update/moby8263 | VU0 | Normalize the up vector, direction to the camera and perpendicular axis to orient the blast. |
 | M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
 | M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |
+| UpdateMoby_3709 (FUN_0042bd60) | update/moby6295 | VU0/MMI | Compute movement, steering and target direction for morphed characters. |
 | M3709_LayEgg | update/moby3709 | VU0/MMI | Offset the spawn along the up vector and update velocity xyz in place. |
 | Sticky_SetClosestPrim | update/moby8244Closest | VU0/MMI | Compare squared distances to point volumes and segment midpoints. |
 | Sticky_PointRelativeToShadowVolumeJoint | update/moby8244 | VU0/MMI | Test sphere and capsule volumes and transform the contact into joint space. |

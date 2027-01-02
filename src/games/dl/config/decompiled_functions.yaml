@@ -1624,6 +1624,7 @@ functions:
   UpdateMoby_3303: 0x00427670
   _167_CreatePartFx: 0x004263b0
   UpdateMoby_167: 0x00426a30
+  FUN_0042bd60: 0x0042bd60
   M3303_DrawBolt: 0x004295e0
   M3303_CapBolt: 0x004295b8
   M9738_SetShieldColl: 0x00436bc0
@@ -1635,6 +1636,7 @@ functions:
   M4265_BsphereCheck: 0x00433768
   M4265_AddScrollSpeed: 0x00433638
   M4265_SetupStripColor: 0x004352f8
+  FUN_00433f30: 0x00433f30
   M4265_SetupQuadVerts: 0x00435718
   M4265_PostFX_Layer01: 0x004358e8
   M4265_PostFX_HitLayer01: 0x00435db0
@@ -13864,7 +13866,12 @@ rodata:
       - {object: game/update/moby3303, function: UpdateMoby_3303, section: .game_UpdateMoby_3303.rodata, start: 0x003cfd70, end: 0x003cfd84}
       - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata, start: 0x003cfd90, end: 0x003cfdb0}
       - {object: game/update/moby3137, function: UpdateMoby_3137, section: .game_UpdateMoby_3137.rodata.1, start: 0x003cfdb0, end: 0x003cfdd0}
+      - {object: game/update/moby6295, function: FUN_0042bd60, section: .game_FUN_0042bd60.rodata, start: 0x003cfdd0, end: 0x003cfe18}
+      - {object: game/update/moby6295, function: FUN_0042bd60, section: .game_FUN_0042bd60.rodata.1, start: 0x003cfe20, end: 0x003cfe34}
+      - {object: game/update/moby6295, function: FUN_0042bd60, section: .game_FUN_0042bd60.rodata.2, start: 0x003cfe40, end: 0x003cfe58}
+      - {object: game/update/moby6295, function: FUN_0042bd60, section: .game_FUN_0042bd60.rodata.3, start: 0x003cfe60, end: 0x003cfe78}
       - {object: game/update/moby9747, function: FUN_00431a50, section: .game_FUN_00431a50.rodata, start: 0x003cfe80, end: 0x003cfe94}
+      - {object: game/update/moby4265, function: FUN_00433f30, section: .game_FUN_00433f30.rodata, start: 0x003cfea0, end: 0x003cfec0}
       - {object: game/update/moby6249, function: M6249_UpdateDamage, section: .game_M6249_UpdateDamage.rodata, start: 0x003cff10, end: 0x003cff28}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata, start: 0x003D0490, end: 0x003D04BC}
       - {object: game/FXUtil, function: CubicLine_Draw, section: .game_CubicLine_Draw.rodata.1, start: 0x003D04C0, end: 0x003D04EC}
