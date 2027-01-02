@@ -207,7 +207,10 @@ GAME_SECTION(GetWidgetTextAreaControlFlag) bool WidgetTextArea_GetWidgetTextArea
 	return (widget->mp_data->m_widget_text_area_control & flags) != 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/WidgetTextArea", func_0050EF80);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050EF80,
+	"\tsw $2, 0x0($6)\n"
+	"\tnop\n");
 
 GAME_SECTION(SetWidgetTextAreaAlignment___dupe2) bool WidgetTextArea_SetWidgetTextAreaAlignment(WidgetTextArea *widget, int x_align, int y_align)
 {
@@ -647,4 +650,17 @@ GAME_SECTION(IsATypeOf___dupe7) int WidgetTextArea_IsATypeOf(WidgetTextArea *wid
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/WidgetTextArea", func_00510570);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510570,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\tswc1 $f0, 0xc($6)\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\tswc1 $f12, 0x14($4)\n"
+	"\tnop\n"
+	"\tswc1 $f12, 0x1c($4)\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");

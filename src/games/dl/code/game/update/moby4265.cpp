@@ -466,17 +466,56 @@ GAME_SECTION(M4265_SetupStripColor) void M4265_SetupStripColor(moby *pMoby, int 
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupStripSTs);
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_GetStripVerts);
-
 #include "draw.h"
+#include "fastfunc.h"
 
 extern "C" {
 extern int *volatile shieldColors __asm__("D_221274");
 float M4265_SidePosOffsets[4] GAME_GP_DATA = {1.4f, 1.35f, 1.23f, 0.9f};
 extern volatile vec4 *volatile shieldXYZ __asm__("FXReg");
 extern volatile st_t *volatile shieldST __asm__("D_221278");
+}
+
+extern "C" GAME_SECTION(M4265_SetupStripSTs) int M4265_SetupStripSTs(moby *pMoby, float fSofs, float fTofs,
+																	 float fSrepeat, float fTrepeat)
+{
+	int rows = 7;
+	int center = rows / 2;
+	for (int i = 0; i < rows; i++) {
+		int row = shieldAbsRow(center - i);
+		float fS = M4265_SidePosOffsets[row] / M4265_SidePosOffsets[0] * 0.5f;
+		for (int j = 0; j < 2; j++) {
+			float parity = (j & 1) ? 1.0f : -1.0f;
+			shieldST[i * 2 + j].s = (fS * parity + 0.5f + fSofs) * fSrepeat;
+			shieldST[i * 2 + j].t = (i * (1.0f / (float)(rows - 1)) + fTofs) * fTrepeat;
+		}
+	}
+	return rows * 2;
+}
+extern "C" GAME_SECTION(M4265_GetStripVerts) int M4265_GetStripVerts(moby *pMoby, vec4 *pMem)
+{
+	mtx3 *basis = &pMoby->rMtx;
+	s128 up = vecScale3Free(basis->m_v2.v, wordsConstX(0x3f800000));
+	s128 side = basis->m_v1.v;
+	int rows = 7;
+	int iCenterRow = rows / 2;
+
+	up = vecScale3Free(up, wordsConstX(0x3eaaaaab));
+	for (int i = 0; i < rows; ++i) {
+		int iRowOfs = iCenterRow - i;
+		s128 centre = vecAdd3Free(pMoby->pos.v, vecScale3Free(up, wordsFromFloat(iRowOfs)));
+		iRowOfs = shieldAbsRow(iRowOfs);
+		for (int j = 0; j < 2; ++j) {
+			float fParity = (j & 1) ? 1.0f : -1.0f;
+			register s128 width __asm__("vf2");
+			VU0_OP("qmtc2.ni %1, %0" : "=j"(width) : "r"(*(volatile int *)&M4265_SidePosOffsets[iRowOfs]));
+			s128 extend = vecScale3Free(vecScale3Free(side, width), wordsFromFloat(fParity));
+			register s128 result __asm__("vf2");
+			VU0_OP("vmove.xyzw %0, %1" : "=j"(result) : "j"(centre));
+			pMem[i * 2 + j].v = vecAdd3Free(result, extend);
+		}
+	}
+	return rows * 2;
 }
 
 /* Not byte-exact yet: 2 instruction words differ (absolute value of the row offset, always -3 through 3). */
@@ -696,7 +735,6 @@ extern "C" GAME_SECTION(M4265_PostFX_Layer01) void M4265_PostFX_Layer01(moby *pM
 	}
 }
 
-#include "fastfunc.h"
 
 extern vec4 hitCorners[4] __asm__("D_3CFFF0");
 extern float D_3D0030[4][4][2] __asm__("D_3D0030");

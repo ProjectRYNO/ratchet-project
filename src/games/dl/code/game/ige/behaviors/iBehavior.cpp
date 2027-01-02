@@ -7,7 +7,10 @@ GAME_SECTION(ValidateExistance) bool iBehavior_ValidateExistance(iBehavior *beha
 	return IsObjectIdInUse(Engine_GetCurrentCanvas(Engine_GetInstance()), behavior->m_object_to_mod);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/behaviors/iBehavior", func_004FEE30);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FEE30,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(_iObject) void iBehavior_Destroy(iBehavior *behavior, int flags)
 {

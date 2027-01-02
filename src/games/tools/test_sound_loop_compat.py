@@ -22,6 +22,37 @@ class LoopProfileTests(unittest.TestCase):
         output, _ = adapt(source)
         self.assertEqual(output, source)
 
+    def test_game_lo16_delay_slot(self):
+        operand = '$3,%lo(state)($16)'
+        body = '.set noreorder\n.Lagain:\n addiu $2,$2,-1\n bgez $2,.Lagain\n sw ' + operand + '\n.set reorder\n'
+        with patch.object(loop_profile, 'GAME_MODE', False):
+            self.assertFalse(single_word('sw', operand))
+            self.unchanged(body)
+        with patch.object(loop_profile, 'GAME_MODE', True):
+            self.assertTrue(single_word('sw', operand))
+            self.assertFalse(single_word('sw', '$3,%lo(state)($32)'))
+            self.assertFalse(single_word('sw', '$3,%hi(state)($16)'))
+            self.assertFalse(single_word('sw', '$3,state($16)'))
+            output, _ = adapt(PREFIX + body, True)
+            self.assertEqual(output.count('\tnop\n'), 3)
+            self.assertEqual(output.count(operand), 1)
+
+    def test_game_loop_after_return(self):
+        # A backward branch can target an earlier return. The assembler
+        # supplies the return delay slot only under .set reorder.
+        tail = '.set noreorder\n blez $8,.Lreturn\n lui $2,47\n.set reorder\n'
+        implicit = '.Lreturn:\n j $31\n.p2align 2\n.Lnext:\n' + tail
+        explicit = '.set noreorder\n.Lreturn:\n j $31\n move $2,$4\n' + tail
+        with patch.object(loop_profile, 'GAME_MODE', True):
+            for body in (implicit, explicit):
+                with self.subTest(body=body):
+                    output, _ = adapt(PREFIX + body, True)
+                    self.assertEqual(output.count('\tnop\n'), 2)
+                    self.assertIn('0x19000000', output)
+                    self.assertIn('(.Lreturn - . - 4)', output)
+        with patch.object(loop_profile, 'GAME_MODE', False):
+            self.unchanged(implicit)
+
     def test_empty_loop(self):
         output = self.transform('.Lagain:\n b .Lagain\n')
         self.assertEqual(output.count('\tnop\n'), 5)

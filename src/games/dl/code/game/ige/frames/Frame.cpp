@@ -211,7 +211,26 @@ GAME_SECTION(_iFrame) void iFrame_Destroy(iFrame *frame, int flags)
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/Frame", func_0050C4E0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050C4E0,
+	"\tswc1 $f12, 0x24($4)\n"
+	"\tnop\n"
+	"\tswc1 $f1, 0x0($6)\n"
+	"\tnop\n"
+	"\tsw $5, 0xc($4)\n"
+	"\tnop\n"
+	"\tsw $2, 0xc($4)\n"
+	"\tnop\n"
+	"\tsw $3, 0x0($6)\n"
+	"\tnop\n"
+	"\tswc1 $f12, 0x14($4)\n"
+	"\tnop\n"
+	"\tswc1 $f1, 0x0($6)\n"
+	"\tnop\n"
+	"\tswc1 $f12, 0x1c($4)\n"
+	"\tnop\n"
+	"\tswc1 $f1, 0x0($6)\n"
+	"\tnop\n");
 
 GAME_SECTION(GetId___dupe2) unsigned int iFrame_GetId(iFrame *frame)
 {

@@ -152,7 +152,12 @@ GAME_SECTION(InitInstance) Engine *Engine_InitInstance(void)
 	return engine;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Engine", func_00501198);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00501198,
+	"\tdaddu $2, $0, $0\n"
+	"\tnop\n"
+	"\tdaddu $2, $0, $0\n"
+	"\tnop\n");
 
 GAME_SECTION(GetHeap) iHeap *GetHeap(Engine *engine, eHeapType type)
 {

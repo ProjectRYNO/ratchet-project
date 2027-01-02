@@ -8,11 +8,13 @@
 #include <stdbool.h>
 #endif
 
+#include "types.h"
+
 // dltypes.txt:13709; ghidra-layout.
 typedef struct { // 0xc
-    /* 0x0 */ int state;
-    /* 0x4 */ int counter;
-    /* 0x8 */ bool trigger;
+	/* 0x00 */ int state;
+	/* 0x04 */ int counter;
+	/* 0x08 */ u8 trigger;
 } HudState_State;
 
 #endif

@@ -139,7 +139,12 @@ GAME_SECTION(ValidateIgeBinaryData) void *ValidateIgeBinaryData(void *pData, uns
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/deserializers/deserializers", func_005027D0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005027D0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(FindAnimationTOC) void *FindAnimationTOC(void *pIgeBank)
 {
@@ -195,7 +200,12 @@ GAME_SECTION(FindScreenParentContainer) void *FindScreenParentContainer(void *pI
 	return pCursor;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/deserializers/deserializers", func_00502930);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00502930,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
 GAME_SECTION(CreateScreen) bool CreateScreen(void *pIgeBank, int layer, int which_screen, bool vis, bool focus, HANDLE_ID base_id)
 {

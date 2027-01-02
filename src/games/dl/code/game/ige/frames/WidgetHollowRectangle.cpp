@@ -277,4 +277,7 @@ GAME_SECTION(_WidgetHollowRectangle) void WidgetHollowRectangle_Destroy(WidgetHo
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/WidgetHollowRectangle", func_0050DAD8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050DAD8,
+	"\tswc1 $f12, 0x40($4)\n"
+	"\tnop\n");

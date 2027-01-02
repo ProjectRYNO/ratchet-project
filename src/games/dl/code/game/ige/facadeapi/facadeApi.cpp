@@ -260,7 +260,10 @@ GAME_SECTION(SetPosition) bool SetPosition(HANDLE_ID id, float x, float y)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504330);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504330,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetPosX) bool SetPosX(HANDLE_ID id, float x)
 {
@@ -332,7 +335,10 @@ GAME_SECTION(GetTextSizes) bool GetTextSizes(HANDLE_ID id, float &w, float &h)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504838);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504838,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetRectLTRB) bool SetRectLTRB(HANDLE_ID id, float fLeft, float fTop, float fRight, float fBottom)
 {
@@ -343,7 +349,10 @@ GAME_SECTION(SetRectLTRB) bool SetRectLTRB(HANDLE_ID id, float fLeft, float fTop
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005048B0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005048B0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetInsets) bool SetInsets(HANDLE_ID id, float x, float y)
 {
@@ -358,7 +367,10 @@ GAME_SECTION(SetInsets) bool SetInsets(HANDLE_ID id, float x, float y)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005049B0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005049B0,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(SetDropShadowColor) bool SetDropShadowColor(HANDLE_ID id, tARGB iColor)
 {
@@ -373,7 +385,10 @@ GAME_SECTION(SetDropShadowColor) bool SetDropShadowColor(HANDLE_ID id, tARGB iCo
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504AA0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504AA0,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(SetTextScale) bool SetTextScale(HANDLE_ID id, float textScale)
 {
@@ -401,7 +416,10 @@ GAME_SECTION(SetRotation) bool SetRotation(HANDLE_ID id, float theta_radians)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504C78);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504C78,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetArtAnimationFrame) bool SetArtAnimationFrame(HANDLE_ID id, float parametricFrameValue)
 {
@@ -429,7 +447,10 @@ GAME_SECTION(SetControlFlags) bool SetControlFlags(HANDLE_ID id, unsigned int wh
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504E60);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504E60,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(SetAlignmentFlags) bool SetAlignmentFlags(HANDLE_ID id, unsigned int xAlign, unsigned int yAlign)
 {
@@ -444,7 +465,10 @@ GAME_SECTION(SetAlignmentFlags) bool SetAlignmentFlags(HANDLE_ID id, unsigned in
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00504F60);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00504F60,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(SetVisibility) bool SetVisibility(HANDLE_ID id, bool value)
 {
@@ -487,7 +511,10 @@ GAME_SECTION(GetBoundingRectangle) bool GetBoundingRectangle(HANDLE_ID id, float
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505230);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505230,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(SetText) bool SetText(HANDLE_ID id, char *pChar)
 {
@@ -502,7 +529,10 @@ GAME_SECTION(SetText) bool SetText(HANDLE_ID id, char *pChar)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505320);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505320,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
 GAME_SECTION(SetColor) bool SetColor(HANDLE_ID id, tARGB color)
 {
@@ -582,7 +612,10 @@ GAME_SECTION(SetDataSource) bool SetDataSource(HANDLE_ID id, void *pData, unsign
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005058D8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005058D8,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
 GAME_SECTION(SetScale) bool SetScale(HANDLE_ID id, float x, float y)
 {
@@ -610,7 +643,14 @@ GAME_SECTION(SetTextScale2) bool SetLineSpacing(HANDLE_ID widget_text_area_id, f
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505AC0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505AC0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(SetCurrentCanvas___dupe2) bool SetCurrentCanvas(int canvas_id)
 {
@@ -627,7 +667,10 @@ GAME_SECTION(GetCurrentCanvas) int GetCurrentCanvas(void)
 	return canvas;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505B68);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505B68,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetCanvasLayer) bool SetCanvasLayer(int whichLayer, int frameId)
 {
@@ -638,7 +681,10 @@ GAME_SECTION(SetCanvasLayer) bool SetCanvasLayer(int whichLayer, int frameId)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505C00);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505C00,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SwapTo___dupe2) bool SwapTo(GuiState &rToState)
 {
@@ -649,7 +695,10 @@ GAME_SECTION(SwapTo___dupe2) bool SwapTo(GuiState &rToState)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505C88);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505C88,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(StartThread___dupe3) int StartThread(GuiState &rState)
 {
@@ -660,7 +709,16 @@ GAME_SECTION(StartThread___dupe3) int StartThread(GuiState &rState)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505D10);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505D10,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(ClearCanvasLayer) bool ClearCanvasLayer(int whichLayer)
 {
@@ -673,7 +731,16 @@ GAME_SECTION(ClearCanvasLayer) bool ClearCanvasLayer(int whichLayer)
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505DB0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505DB0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(AddFrameToContainer) bool AddFrameToContainer(HANDLE_ID containerId, HANDLE_ID widget_id)
 {
@@ -690,7 +757,12 @@ GAME_SECTION(AddFrameToContainer) bool AddFrameToContainer(HANDLE_ID containerId
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00505EC0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00505EC0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(InsertFrameInContainerAt) bool InsertFrameInContainerAt(HANDLE_ID containerId, HANDLE_ID handleId, int pos)
 {
@@ -775,7 +847,12 @@ GAME_SECTION(SetTextAreaScrollSpeeds) bool SetTextAreaScrollSpeeds(HANDLE_ID id,
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005064F8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005064F8,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetFrameContainerControlFlags) bool SetFrameContainerControlFlags(HANDLE_ID container_id, unsigned int flag, bool value)
 {
@@ -788,7 +865,10 @@ GAME_SECTION(SetFrameContainerControlFlags) bool SetFrameContainerControlFlags(H
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_005065D0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005065D0,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(SetFrameContainerClipping) bool SetFrameContainerClipping(HANDLE_ID containerId, bool value)
 {
@@ -817,7 +897,10 @@ GAME_SECTION(SetWidgetTextAreaControlFlags) bool SetWidgetTextAreaControlFlags(H
 	return result;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00506788);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00506788,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
 GAME_SECTION(CreateWidget3d_2D) bool CreateWidget3d_2D(HANDLE_ID widget_id, int art_data_id, int color, float pos_x, float pos_y, float scale_x, float scale_y, float art_animation_frame)
 {
@@ -1027,7 +1110,12 @@ GAME_SECTION(InitGuiFacade) bool InitGuiFacade(void)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/facadeapi/facadeApi", func_00507948);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00507948,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(SafeDownCast_FrameContainer_) FrameContainer *SafeDownCast(iObject *p)
 {

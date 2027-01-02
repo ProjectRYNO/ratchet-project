@@ -8,11 +8,17 @@ GAME_SECTION(Lockable) Lockable *Lockable_Lockable(Lockable *lockable)
 	return lockable;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/mixins/Lockable", func_00510BC8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510BC8,
+	"\taddiu $2, $0, 0x1\n"
+	"\tnop\n");
 
 GAME_SECTION(IsLocked) bool IsLocked(Lockable *lockable)
 {
 	return lockable->mLockerId != 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/mixins/Lockable", func_00510BE0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510BE0,
+	"\taddiu $2, $0, 0x1\n"
+	"\tnop\n");

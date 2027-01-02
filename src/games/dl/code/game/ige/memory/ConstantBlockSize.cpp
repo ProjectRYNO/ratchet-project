@@ -71,4 +71,15 @@ GAME_SECTION(Free___dupe3) void ConstantBlockSizeMemoryManager_Free(ConstantBloc
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/memory/ConstantBlockSize", func_00510B90);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510B90,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\tsw $2, 0x8($4)\n"
+	"\tnop\n"
+	"\tsw $2, 0x14($4)\n"
+	"\tnop\n"
+	"\tdaddu $2, $4, $0\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");

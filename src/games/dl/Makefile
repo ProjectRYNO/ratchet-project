@@ -73,11 +73,16 @@ WIBO_SHA256 = 2575d3b0a2f408b2c2b0850db56f1af5d005a138394a6774eba77b6708ecc304
 EESN136 = $(WIBO) $(EESN136_DIR)/bin/ee-gcc.exe
 EEAS_SN136 = $(WIBO) $(EESN136_DIR)/lib/gcc-lib/ee/2.95.3/as.exe
 
+# GUI companion files are linked into their original game objects by GAME_SN_RECIPE.
+GUI_PART_C = code/game/projectgui/menu/menucheatsInput.c code/game/projectgui/menu/menucontrolsWidgets.c
+GUI_PART_CPP = code/game/projectgui/menu/menuplanetSearch.cpp code/game/projectgui/menu/menumissionList.cpp \
+	code/game/projectgui/hud/hudmpnodeSplit.cpp code/game/projectgui/hud/hudmpnodePulse.cpp
+
 # Collect sources
-SRC_C   = $(filter-out code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
+SRC_C   = $(filter-out $(GUI_PART_C) code/newlib/libm/upstream/% code/game/levels/%,$(shell $(FIND) code -type f -name '*.c'))
 SRC_S = $(shell $(FIND) code -type f -name '*.s' | grep -v "asm/matchings\|asm/nonmatchings\|asm/build/core.bss.data.s\|asm/build/bss.data.s\|asm/build/cod/001A5180.bss.s\|asm/build/bss/00221080.bss.s")
 # code/game/levels/ holds level-image-only sources; boot never links them.
-SRC_CPP = $(filter-out code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp code/game/update/moby5025Explode.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
+SRC_CPP = $(filter-out $(GUI_PART_CPP) code/game/levels/% code/game/update/moby8076Damage.cpp code/game/update/moby4265Elec.cpp code/game/update/moby8244Closest.cpp code/game/update/moby5025Explode.cpp,$(shell $(FIND) code -type f -name '*.cpp'))
 SRC_BIN = $(shell [ -d assets ] && $(FIND) assets -type f -name '*.bin' || true)
 INCLUDE = -Icode/include
 
@@ -453,9 +458,9 @@ clean:
 full-clean: clean
 	rm -rf config/$(BASENAME).rom
 	
-$(TARGET): $(OBJS) $(CONFIG)/$(BASENAME).ld $(CONFIG)/decompiled_functions.yaml $(TOOLS)/gen_matching_symbols.py
+$(TARGET): $(OBJS) $(CONFIG)/$(BASENAME).ld $(CONFIG)/decompiled_functions.yaml $(CONFIG)/gui_gp_aliases.txt $(TOOLS)/gen_matching_symbols.py
 	@$(MKDIR) -p $(dir $@)
-	@$(PYTHON) $(TOOLS)/gen_matching_symbols.py --decompiled $(CONFIG)/decompiled_functions.yaml $(CONFIG)/symbols_core.text.txt code/asm/matchings code/asm/nonmatchings > $(BUILD_DIR)/matching_symbols_auto.txt
+	@$(PYTHON) $(TOOLS)/gen_matching_symbols.py --decompiled $(CONFIG)/decompiled_functions.yaml $(CONFIG)/symbols_core.text.txt $(CONFIG)/gui_gp_aliases.txt code/asm/matchings code/asm/nonmatchings > $(BUILD_DIR)/matching_symbols_auto.txt
 	$(CROSS)-strip -x -N dummy-symbol-name $(OBJS)
 	$(CROSS)-ld -EL -G0 -z muldefs -z max-page-size=0x1000 --no-warn-mismatch --no-check-sections --defsym=_gp=0x22597F -e $(ELF_ENTRYPOINT) -T $(BUILD_DIR)/undefined_funcs_auto.txt -T $(BUILD_DIR)/undefined_syms_auto.txt -T $(BUILD_DIR)/matching_symbols_auto.txt -T $(CONFIG)/$(BASENAME).ld -Map build/$(BASENAME).map $(OBJS) -o $@
 	$(PYTHON) $(TOOLS)/patch_elf_runtime_headers.py $@
@@ -501,8 +506,13 @@ $(OBJ_DIR)/iksemel/%.o: code/iksemel/%.c
 
 # Game objects are SN ProDG GCC 2.95.3 v1.36 (see DOCS/libraries/GAME.md). Objects join this list one at a
 # time once their functions have registered slots; all others stay assembly-only through the generic rule.
-GAME_SN_NAMES = update/moby112 update/moby428 update/moby6298 update/moby7257 update/moby6295 update/moby639 update/moby6736 update/moby122 update/moby1007 update/moby7326 update/moby9479 update/moby9450 update/moby8374 update/moby4236 update/moby357 update/moby167 update/camera5 update/camera0 update/camera4 update/moby3137 update/moby3303 update/moby3709 update/moby4231 update/moby4234 update/moby4244 update/moby4246 update/moby4249 update/moby4261 update/moby4265 update/moby5025 update/moby6244 update/moby6249 update/moby6908 update/moby775 update/moby8076 update/moby8244 update/moby8263 update/moby8299 update/moby8340 update/moby8439 update/moby8454 update/moby9454 update/moby9456 update/moby9475 update/moby9532 update/moby9738 update/moby9747 update/moby9923 effects boot_loader pause mathutil actuator bloaders config_util dead_reckon gameglobals gearmenu group_control init initonce lights menu missionload mobyupd mode mode_level movieoverlay navsyslocal puzzle space tables tfragfunc tuning update wad widget FXRegistry FXUtil bootutil credits draw2d fs fs_handlers globals hud memcard mobyproc bmain framebuf freeze missionfunc pad skyfunc stats transitionfunc transitionmulti update_core vendor camera fonts help iopload mcstate mobyanim_c mobyutil move music navsysglobal posteffects vuchain weapons draw mobyfunc transition stream sound loaders partupd chunk ubersound stash fastfunc tfragproc skyproc collproc partproc shrubproc tieproc cmecpu corefunc mathfunc_asm permcb miscproc mobyanim shadowproc postcpu widgetasm not_labeled mathfunc path FXSpawn tiefunc astrm/ee/src/astrm astrm/ee/src/gadgetcache guber/GadgetBox guber/Guber guber/GuberEvent guber/GuberFunc guber/GuberMoby guber/Hero guber/LevelBox guber/LocalHero guber/Master guber/MessageHandlers guber/Team guber/GameController guber/Vehicle guber/HeroTransitions guber/HeroBehavior guber/HeroInitBodyState guber/Targeting water quad shadow fpsmode snow_c npc gui/behaviors gui/mathUtil gui/memoryManagement movie/audiodec movie/disp movie/movie movie/read movie/readbuf movie/strfile movie/vibuf movie/videodec movie/vobuf network/ss_poweroff network/nwInit network/nwMessages network/nwMGCL network/nwAudioUtil network/nwVoice network/nellymoser_wrapper network/nwObjects network/nw network/nwMediusCallbacks ige/behaviors/iBehavior ige/behaviors/KeyFramerBehavior2f ige/behaviors/TimeLine ige/core/Canvas ige/core/Channels ige/core/Engine ige/core/GarbageCollector ige/core/GuiState ige/core/iObject ige/core/Panel ige/deserializers/deserializers ige/driver/ps2driver/hardware ige/driver/ps2driver/rectangles ige/driver/ps2driver/renderstate ige/driver/ps2driver/ScreenDefs ige/Events/Event ige/Events/EventQue ige/facadeapi/facadeApi ige/frames/Frame ige/frames/FrameContainer ige/frames/Widget3d ige/frames/WidgetHollowRectangle ige/frames/WidgetRectangle ige/frames/WidgetText ige/frames/WidgetTextArea ige/memory/ConstantBlockSize ige/mixins/Lockable
+GAME_SN_NAMES = update/moby112 update/moby428 update/moby6298 update/moby7257 update/moby6295 update/moby639 update/moby6736 update/moby122 update/moby1007 update/moby7326 update/moby9479 update/moby9450 update/moby8374 update/moby4236 update/moby357 update/moby167 update/camera5 update/camera0 update/camera4 update/moby3137 update/moby3303 update/moby3709 update/moby4231 update/moby4234 update/moby4244 update/moby4246 update/moby4249 update/moby4261 update/moby4265 update/moby5025 update/moby6244 update/moby6249 update/moby6908 update/moby775 update/moby8076 update/moby8244 update/moby8263 update/moby8299 update/moby8340 update/moby8439 update/moby8454 update/moby9454 update/moby9456 update/moby9475 update/moby9532 update/moby9738 update/moby9747 update/moby9923 effects boot_loader pause mathutil actuator bloaders config_util dead_reckon gameglobals gearmenu group_control init initonce lights menu missionload mobyupd mode mode_level movieoverlay navsyslocal puzzle space tables tfragfunc tuning update wad widget FXRegistry FXUtil bootutil credits draw2d fs fs_handlers globals hud memcard mobyproc bmain framebuf freeze missionfunc pad skyfunc stats transitionfunc transitionmulti update_core vendor camera fonts help iopload mcstate mobyanim_c mobyutil move music navsysglobal posteffects vuchain weapons draw mobyfunc transition stream sound loaders partupd chunk ubersound stash fastfunc tfragproc skyproc collproc partproc shrubproc tieproc cmecpu corefunc mathfunc_asm permcb miscproc mobyanim shadowproc postcpu widgetasm not_labeled mathfunc path FXSpawn tiefunc astrm/ee/src/astrm astrm/ee/src/gadgetcache guber/GadgetBox guber/Guber guber/GuberEvent guber/GuberFunc guber/GuberMoby guber/Hero guber/LevelBox guber/LocalHero guber/Master guber/MessageHandlers guber/Team guber/GameController guber/Vehicle guber/HeroTransitions guber/HeroBehavior guber/HeroInitBodyState guber/Targeting water quad shadow fpsmode snow_c npc gui/behaviors gui/mathUtil gui/memoryManagement movie/audiodec movie/disp movie/movie movie/read movie/readbuf movie/strfile movie/vibuf movie/videodec movie/vobuf network/ss_poweroff network/nwInit network/nwMessages network/nwMGCL network/nwAudioUtil network/nwVoice network/nellymoser_wrapper network/nwObjects network/nw network/nwMediusCallbacks ige/behaviors/iBehavior ige/behaviors/KeyFramerBehavior2f ige/behaviors/TimeLine ige/core/Canvas ige/core/Channels ige/core/Engine ige/core/GarbageCollector ige/core/GuiState ige/core/iObject ige/core/Panel ige/deserializers/deserializers ige/driver/ps2driver/hardware ige/driver/ps2driver/rectangles ige/driver/ps2driver/renderstate ige/driver/ps2driver/ScreenDefs ige/Events/Event ige/Events/EventQue ige/facadeapi/facadeApi ige/frames/Frame ige/frames/FrameContainer ige/frames/Widget3d ige/frames/WidgetHollowRectangle ige/frames/WidgetRectangle ige/frames/WidgetText ige/frames/WidgetTextArea ige/memory/ConstantBlockSize ige/mixins/Lockable projectgui/guicutscene projectgui/boot/bootlanguages projectgui/controls/ctlbox projectgui/guipib projectgui/controls/ctllist projectgui/guiapi projectgui/guihud projectgui/guimain projectgui/guimenu projectgui/guisupport projectgui/hud/hudammo projectgui/hud/hudbolt projectgui/hud/hudbosshealth projectgui/hud/hudbot projectgui/hud/hudcomplete projectgui/hud/hudflyby projectgui/hud/hudhealth projectgui/hud/hudinfo projectgui/hud/hudmpnode projectgui/hud/hudmpscore projectgui/hud/hudradar projectgui/menu/dialogdifficulty projectgui/menu/menuarena projectgui/menu/menuaudiovisual projectgui/menu/menubotvendor projectgui/menu/menucardviewer projectgui/menu/menucharacters projectgui/menu/menucheats projectgui/menu/menucinematics projectgui/menu/menuconceptart projectgui/menu/menucontrols projectgui/menu/menucontrolview projectgui/menu/menuequipment projectgui/menu/menuhelplog projectgui/menu/menuleaderboard projectgui/menu/menuload projectgui/menu/menumain projectgui/menu/menumission projectgui/menu/menumoves projectgui/menu/menuplanet projectgui/menu/menurobotcutaways projectgui/menu/menuskills projectgui/menu/menuskinscreen projectgui/menu/menustats projectgui/menu/menuvendor projectgui/menu/menuweapon projectgui/pausemode/pausemode projectgui/projectgui projectgui/boot/bootcampaign projectgui/boot/bootmain projectgui/boot/bootmemcard projectgui/hud/hudmpinfo projectgui/projectdatasources projectgui/hud/hudmpvote projectgui/pausemode/memcardcontrol
+$(OBJ_DIR)/game/projectgui/guihud.o $(OBJ_DIR)/game/projectgui/guimain.o $(OBJ_DIR)/game/projectgui/guisupport.o $(OBJ_DIR)/game/projectgui/hud/hudammo.o $(OBJ_DIR)/game/projectgui/hud/hudbolt.o $(OBJ_DIR)/game/projectgui/hud/hudcomplete.o $(OBJ_DIR)/game/projectgui/hud/hudinfo.o $(OBJ_DIR)/game/projectgui/hud/hudmpscore.o $(OBJ_DIR)/game/projectgui/hud/hudradar.o $(OBJ_DIR)/game/projectgui/menu/dialogdifficulty.o $(OBJ_DIR)/game/projectgui/menu/menuarena.o $(OBJ_DIR)/game/projectgui/menu/menuaudiovisual.o $(OBJ_DIR)/game/projectgui/menu/menubotvendor.o $(OBJ_DIR)/game/projectgui/menu/menucardviewer.o $(OBJ_DIR)/game/projectgui/menu/menucharacters.o $(OBJ_DIR)/game/projectgui/menu/menucheats.o $(OBJ_DIR)/game/projectgui/menu/menucinematics.o $(OBJ_DIR)/game/projectgui/menu/menuconceptart.o $(OBJ_DIR)/game/projectgui/menu/menucontrols.o $(OBJ_DIR)/game/projectgui/menu/menucontrolview.o $(OBJ_DIR)/game/projectgui/menu/menuequipment.o $(OBJ_DIR)/game/projectgui/menu/menuhelplog.o $(OBJ_DIR)/game/projectgui/menu/menuleaderboard.o $(OBJ_DIR)/game/projectgui/menu/menuload.o $(OBJ_DIR)/game/projectgui/menu/menumission.o $(OBJ_DIR)/game/projectgui/menu/menuplanet.o $(OBJ_DIR)/game/projectgui/menu/menurobotcutaways.o $(OBJ_DIR)/game/projectgui/menu/menuskills.o $(OBJ_DIR)/game/projectgui/menu/menuskinscreen.o $(OBJ_DIR)/game/projectgui/menu/menustats.o $(OBJ_DIR)/game/projectgui/menu/menuvendor.o: code/game/projectgui/screenstate.h
 GAME_COMPILE_FLAGS = -G8 -O2 -g -fopt-stack -mno-check-zero-division -fno-exceptions -mvu0-use-vf0-vf31
+$(OBJ_DIR)/game/projectgui/guipib.o $(OBJ_DIR)/game/projectgui/projectdatasources.o: code/game/projectgui/imagebuffer.h
+$(OBJ_DIR)/game/projectgui/guimain.o: code/game/projectgui/guimain.h
+$(OBJ_DIR)/game/projectgui/boot/bootmain.o $(OBJ_DIR)/game/projectgui/boot/bootcampaign.o $(OBJ_DIR)/game/projectgui/boot/bootlanguages.o: code/game/projectgui/boot/bootlanguages.h
+$(OBJ_DIR)/game/projectgui/controls/ctlbox.o $(OBJ_DIR)/game/projectgui/controls/ctllist.o: code/game/projectgui/controls/ctlbox.h
 # movie/videodec retail was built without the VU0 register-class flag; decBs0 needs default $2/$3 allocation.
 $(OBJ_DIR)/game/movie/videodec.o: GAME_COMPILE_FLAGS := $(filter-out -mvu0-use-vf0-vf31,$(GAME_COMPILE_FLAGS))
 EEAS_SNAS136 = $(WIBO) $(EESN136_DIR)/lib/gcc-lib/ee/2.95.3/Ps2EeAs.exe
@@ -546,6 +556,32 @@ $(PYTHON) $(TOOLS)/game_fix_symtab.py $(@:.o=.asm.o)
 $(CROSS)-ld -EL -r --no-warn-mismatch $(@:.o=.cpp.o) $(@:.o=.asm.o) $(filter %.part.o,$^) -o $@
 endef
 GAME_SN_DEPS = Makefile code/include/game_section.h $(TOOLS)/sound_loop_compat.py $(TOOLS)/stack_args.py $(TOOLS)/svo3_rodata_sections.py $(TOOLS)/game_asm_parts.py $(TOOLS)/game_fix_symtab.py
+# Keep the C input handler in the original menu object.
+$(OBJ_DIR)/game/projectgui/menu/menucheats.o: code/game/projectgui/menu/menucheats.h $(OBJ_DIR)/game/projectgui/menu/menucheatsInput.part.o
+$(OBJ_DIR)/game/projectgui/menu/menucheatsInput.part.o: code/game/projectgui/menu/menucheatsInput.c code/game/projectgui/menu/menucheats.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/projectgui/menu/menucontrols.o: code/game/projectgui/menu/menucontrols.h $(OBJ_DIR)/game/projectgui/menu/menucontrolsWidgets.part.o
+$(OBJ_DIR)/game/projectgui/menu/menucontrolsWidgets.part.o: code/game/projectgui/menu/menucontrolsWidgets.c code/game/projectgui/menu/menucontrols.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# Only the two planet searches skip $9 for their loop stride.
+$(OBJ_DIR)/game/projectgui/menu/menuplanet.o: code/game/projectgui/menu/menuplanet.h $(OBJ_DIR)/game/projectgui/menu/menuplanetSearch.part.o
+$(OBJ_DIR)/game/projectgui/menu/menuplanetSearch.part.o: code/game/projectgui/menu/menuplanetSearch.cpp code/game/projectgui/menu/menuplanet.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/projectgui/hud/hudmpnode.o: code/game/projectgui/hud/hudmpnode.h $(OBJ_DIR)/game/projectgui/hud/hudmpnodeSplit.part.o $(OBJ_DIR)/game/projectgui/hud/hudmpnodePulse.part.o
+$(OBJ_DIR)/game/projectgui/hud/hudmpnodeSplit.part.o: code/game/projectgui/hud/hudmpnodeSplit.cpp code/game/projectgui/hud/hudmpnode.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+$(OBJ_DIR)/game/projectgui/hud/hudmpnodePulse.part.o: code/game/projectgui/hud/hudmpnodePulse.cpp code/game/projectgui/hud/hudmpnode.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
+# The list-population loop needs GCSE off to preserve its spill placement.
+$(OBJ_DIR)/game/projectgui/menu/menumission.o: code/game/projectgui/menu/menumission.h $(OBJ_DIR)/game/projectgui/menu/menumissionList.part.o
+$(OBJ_DIR)/game/projectgui/menu/menumissionList.part.o: code/game/projectgui/menu/menumissionList.cpp code/game/projectgui/menu/menumission.h code/game/missionfunc.h $(GAME_SN_DEPS)
+	$(GAME_SN_RECIPE)
+
 # The nearest primitive search needs -fno-gcse. Other sticky updates need GCSE.
 $(OBJ_DIR)/game/update/moby8244.o: $(OBJ_DIR)/game/update/moby8244Closest.part.o
 $(OBJ_DIR)/game/update/moby8244Closest.part.o: code/game/update/moby8244Closest.cpp code/game/update/stickVars.h code/game/mobyutil.h code/include/game_vu0.h code/game/mathfunc_inline.h $(GAME_SN_DEPS)
