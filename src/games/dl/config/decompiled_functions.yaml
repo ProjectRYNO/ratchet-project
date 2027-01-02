@@ -1661,6 +1661,7 @@ functions:
   M4249_FX_InitStrand: 0x00416ec8
   M4249_FX_InitLightning: 0x00416f60
   M4249_PostFX_Draw: 0x00416f88
+  SpawnMoby_775_V2: 0x00414bc8
   SpawnMoby_775rot: 0x00414d50
   SpawnMoby_775: 0x00414ec8
   SpawnMoby_9475: 0x00429e38

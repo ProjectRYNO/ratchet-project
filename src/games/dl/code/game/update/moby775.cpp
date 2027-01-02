@@ -12,6 +12,15 @@ static inline s128 loadPosition(vec4 &pos)
 	return tmp;
 }
 
+/* The early-clobber TI scratch keeps the red mask ahead of the moby move. */
+static inline float loadPositionZ(const s128 &v)
+{
+	float z;
+	s128 tmp;
+	__asm__("lwc1 %0, 8(%2)" : "=f"(z), "=&r"(tmp) : "r"(&v), "m"(v));
+	return z;
+}
+
 extern "C" {
 float MB_randRot();
 
@@ -34,7 +43,37 @@ s128 MB_FindGravity(s128, int);
 void MB_AlignWithGravity(mtx3 &, s128, mtx3 *);
 void DecomposeMtx4ToAng(mtx3 &, vec4f &);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby775", SpawnMoby_775_V2);
+GAME_SECTION(SpawnMoby_775_V2)
+moby *SpawnMoby_775_V2(vec4 &pos, vec4f &rot, float initScale, float maxScale, int clr)
+{
+	moby *pMoby = CreateMoby(775, 0x20);
+	if (pMoby) {
+		update775_t *pVar = (update775_t *)pMoby->pVar;
+		MB_SetDefaultLights(pMoby);
+		int blue = (clr >> 16) & 0xff;
+		SetMobyAmbientLights(pMoby, clr & 0xff, (clr >> 8) & 0xff, blue);
+		pVar->startFrame = worldUpdateTime;
+		pVar->initZ = loadPositionZ(pos.v);
+		pVar->minSize = initScale;
+		pVar->maxSize = maxScale;
+		pVar->alternateMotion = 0;
+		pMoby->updateDist = 0xff;
+		pMoby->drawDist = 64;
+		pMoby->scale = pMoby->pClass->gScale * pVar->minSize;
+		pMoby->pos.v = loadPosition(pos);
+		if (rot.x != 0.0f || rot.y != 0.0f || rot.z != 0.0f)
+			*(s128 *)&pMoby->rot = *(s128 *)&rot;
+		else if (SphericalWorld[0]) {
+			mtx3 adjMtx;
+			MB_AlignWithGravity(pMoby->rMtx, MB_FindGravity(pMoby->pos.v, 0), &adjMtx);
+			DecomposeMtx4ToAng(pMoby->rMtx, pMoby->rot);
+		} else {
+			pMoby->rot.z = MB_randRot();
+		}
+		PostUpdateMoby(pMoby);
+	}
+	return pMoby;
+}
 
 GAME_SECTION(SpawnMoby_775rot)
 moby *SpawnMoby_775rot(vec4 &pos, vec4f &rot, float scale, float growSpd, u8 alphaFade, u8 alternateMotion)

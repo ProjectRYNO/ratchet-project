@@ -239,6 +239,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | GetIdealPitchTarget | update/camera0 | VU0 | Shared vector add for the selected camera target. |
 | M6298_SpawnMobyWithoutParent | update/moby6298 | VU0, MMI | Clear the rotation and construct its matrix using the shared fxuEuler.h helpers. |
 | SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
+| SpawnMoby_775_V2 | update/moby775 | MMI | Load the spawn position. The user approved a single lwc1 for Z here only. Prototype dlfuncs.txt line 1252 records the temporary. |
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
 | UpdateMoby_4265 (FUN_00433f30) | update/moby4265 | VU0/MMI | Grow and settle the shield, select targets and direct return fire. |
