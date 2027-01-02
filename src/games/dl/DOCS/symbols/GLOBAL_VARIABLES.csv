@@ -509,8 +509,13 @@ M8263_SwirlRot2,0x0021E69C,.lit,undefined4,5,float M8263_SwirlRot2;,X:/rcb/code/
 M167_P1,0x0021E6A0,.lit,undefined,0,Part074_fixed M167_P1;,X:/rcb/code/stable/game/update/moby167.cpp,662,,deferred,no retail references
 M167_P2,0x0021E6B0,.lit,undefined,0,Part074_fixed M167_P2;,X:/rcb/code/stable/game/update/moby167.cpp,663,,deferred,no retail references
 M167_P3,0x0021E6C0,.lit,undefined,0,Part074_fixed M167_P3;,X:/rcb/code/stable/game/update/moby167.cpp,664,,deferred,no retail references
+_M167_StripXYZ0,0x0021e6d0,.lit,pointer,1,vec4 *_M167_StripXYZ0;,X:/rcb/code/stable/game/update/moby167.cpp,665,FUNCTIONS.txt:91596,mapped,_167_DrawMesh GP load at 0x004262b4 matches prototype use and data order
 _167_Verts_Sq,0x0021E6D4,.lit,pointer,3,vec4 *_167_Verts_Sq;,X:/rcb/code/stable/game/update/moby167.cpp,668,game_dl/update/moby167.cpp:2242,mapped,unique retail data label and matching prototype declaration/source
+_167_Verts_Sq2,0x0021e6d8,.lit,pointer,1,vec4 *_167_Verts_Sq2;,X:/rcb/code/stable/game/update/moby167.cpp,669,FUNCTIONS.txt:91422,mapped,_167_DrawMesh GP load at 0x00425fa4 matches prototype use and data order
+thursterFpsBack,0x0021e6dc,.lit,float,1,float thursterFpsBack;,X:/rcb/code/stable/game/update/moby167.cpp,671,FUNCTIONS.txt:91156,mapped,_167_DrawMesh GP load at 0x00425b74 matches prototype use and data order
 thursterFpsUp,0x0021E6E0,.lit,undefined4,1,float thursterFpsUp;,X:/rcb/code/stable/game/update/moby167.cpp,672,game_dl/update/moby167.cpp:2293,mapped,unique retail data label and matching prototype declaration/source
+thursterFpsLr,0x0021e6e4,.lit,float,1,float thursterFpsLr;,X:/rcb/code/stable/game/update/moby167.cpp,673,FUNCTIONS.txt:91130,mapped,_167_DrawMesh GP load at 0x00425afc matches prototype use and data order
+thursterFpsTVert,0x0021e6e8,.lit,float,1,float thursterFpsTVert;,X:/rcb/code/stable/game/update/moby167.cpp,674,FUNCTIONS.txt:91162,mapped,_167_DrawMesh GP load at 0x00425bc8 matches prototype use and data order
 M6244_SniperBeamClrs,0x0021E700,.lit,undefined,0,,,,,deferred,missing prototype declaration
 _M6244_FLASH_ELV,0x0021E710,.lit,undefined,0,float _M6244_FLASH_ELV;,X:/rcb/code/stable/game/update/moby6244.cpp,682,,deferred,no retail references
 _M6244_FLASH_FRAMES,0x0021E720,.lit,undefined,0,int _M6244_FLASH_FRAMES;,X:/rcb/code/stable/game/update/moby6244.cpp,686,,deferred,no retail references
