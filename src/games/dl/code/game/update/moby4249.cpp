@@ -1,4 +1,6 @@
 // GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf6
+#include "water.h"
+#include "guber/Vehicle.h"
 #include "update/sphereDamage.h"
 #include "common.h"
 #include "globals.h"
@@ -281,8 +283,6 @@ GAME_SECTION(M4249_PostFX_Draw) void M4249_PostFX_Draw(moby *pMoby)
 		pVar->pMineArcMoby = 0;
 	}
 }
-
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_00417038);
 
 JUNK_ASM(func_0041A498,
 	"\taddiu $29, $29, 0x60\n"
@@ -1218,5 +1218,1239 @@ void M4249_Detonate(moby *pMoby, Hero *pHero, u8 InLauncher)
 	else if ((u16)pVar->pUserIdx < 10)
 		MB_DeleteMobyFromDynamicGroup(pMoby, ((mineList_t *)(pathData + 0x3f8))[pVar->pUserIdx].indices);
 	M4249_Death(pMoby);
+}
+
+static inline void mineSurfaceNormalize(s128 *unit)
+{
+	s128 saved[2];
+	register s128 prod __asm__("vf2"), sum __asm__("vf2");
+	register s128 one __asm__("vf1");
+	int q, acc;
+	register s128 input __asm__("vf1") = *unit;
+	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(prod) : "j"(input));
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	one = vecOneFree();
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 mineSurfaceUnit(s128 v)
+{
+	s128 r = v;
+	mineSurfaceNormalize(&r);
+	return r;
+}
+
+static inline void mineUpNormalize(s128 *unit)
+{
+	s128 saved[2];
+	register s128 prod __asm__("vf1"), sum __asm__("vf1");
+	register s128 one __asm__("vf4");
+	int q, acc;
+	register s128 input __asm__("vf4") = *unit;
+	VU0_OP("vmul.xyzw %0,%1,%1" : "=j"(prod) : "j"(input));
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	one = vecOneFree();
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 mineUpUnit(s128 v)
+{
+	s128 r = v;
+	mineUpNormalize(&r);
+	return r;
+}
+
+static inline s128 mineFall(const s128 &input, float length, s128 one)
+{
+	s128 saved[2];
+
+	register s128 v __asm__("vf5") = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale;
+	register s128 r __asm__("vf4") = v;
+	s128 sum = mineLengthSquared(r, one);
+	int q;
+	/* One source line keeps the SN assembler division padding at one nop. */
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(input);
+	}
+	return r;
+}
+
+static inline s128 mineResizeStep(s128 input, float length)
+{
+	s128 saved[2];
+	s128 one = vecOneFree();
+	s128 v;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale;
+	s128 r = input;
+	s128 sum = mineLengthSquared(r, one);
+	int q;
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vmove.xyzw %0,%1" : "=j"(v) : "j"(r)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		register s128 res __asm__("vf1") = v;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(res) : "h"(q));
+		return res;
+	} else {
+		register s128 res __asm__("vf1") = r;
+		VU0_OP("vsub.xyz %0,vf0,vf0" : "+j"(res));
+		return res;
+	}
+	return r;
+}
+
+static inline s128 mineBobLift(const s128 &input, float length)
+{
+	s128 saved[2];
+	s128 other = input;
+	s128 one = vecOneFree();
+	register s128 v __asm__("vf3") = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale;
+	register s128 r __asm__("vf1") = v;
+	int acc;
+	s128 prod = vecProductFree(v, other);
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	s128 sum;
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(one), "j"(prod), "l"(acc));
+	int q;
+	/* One source line keeps the SN assembler division padding at one nop. */
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(input);
+	}
+	return r;
+}
+
+static inline s128 mineStepLift(const s128 &input, float length)
+{
+	s128 saved[2];
+	s128 one = vecOneFree();
+	register s128 v __asm__("vf1") = input;
+	int bitsLength;
+	FLOAT_BITS_REG(bitsLength, length);
+	s128 scale;
+	register s128 r __asm__("vf1") = v;
+	s128 sum = mineLengthSquared(r, one);
+	int q;
+	/* One source line keeps the SN assembler division padding at one nop. */
+	VU0_OP("qmtc2.ni %1, %0" : "=j"(scale) : "r"(bitsLength)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+	saved[0] = sum;
+	if (vecBitsFree(sum)) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		r = qScale3Free(v);
+	} else {
+		r = vecClear3Free(input);
+	}
+	return r;
+}
+
+extern vec4 CollOutputIP;
+extern vec4 CollOutputPush;
+static inline void mineStartNormalize(s128 *unit, s128 *saved)
+{
+	s128 prod, sum;
+	int q, acc;
+	prod = vecProductFree(*unit, *unit);
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(prod), "l"(acc));
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 mineStartUnit(s128 v, s128 *saved)
+{
+	s128 r = v;
+	mineStartNormalize(&r, saved);
+	return r;
+}
+
+extern tNW_Info g_nwInfo;
+extern int Level;
+extern int worldUpdateTime;
+extern int kGidObjectTypeMask;
+extern int kGidObjectTypeShift;
+extern moby *MobyTargetableList[];
+extern moby *CollMobyList[];
+extern COLL_DAM_OUT CollDamage[];
+extern void *pRegistered_PostDraws;
+void MB_GhostMe(moby *);
+int NumModActive(GadgetBox *, int, int);
+int GetGadgetLevel(GadgetBox *, int);
+int FastDecTimer(int &);
+int FastDecTimer___dupe2(short &);
+float FastSin(float);
+float FastArcTan(float, float);
+int FastTweenColor(int, int, float);
+void ShadowVolume_Fire(fxSpawningInterface_t *, moby *, vec4, int, float, int, int);
+COLL_DAM_OUT *_MB_damage(moby *, int, int);
+Guber *GB_GetDamager(moby *);
+modPostFXDef_t &GetModPostFXDefDirectly(int);
+void Sticky_StickingState(moby *, stickVars_t &, short, int, int, int, bool);
+void Sticky_StuckState(moby *, stickVars_t &, short, int, bool);
+bool WPN_MP_AddGravity(vec4 &, vec4 &, vec4 &, float, bool);
+float CollWaterHeight(vec4, vec4 *);
+part *SpawnPart_034(vec4 &, vec4 &, float, float, int);
+part *SpawnPart_035(vec4 &, vec4 &, int, int);
+void WPN_TurnOnHoloShields(int);
+void WPN_TurnOffHoloShields();
+void CollDamageMobyDirect(moby *, collDamIn_t &);
+int CollHotspot();
+void WaterTile_PutDrop(WaterTile *, int, float, float, float, float, int);
+moby *SpawnMoby_775(vec4 &, float, float, char, char);
+float GetGroundZNoWater(vec4);
+int CollSphere_Fix(vec4 *, int, moby *, float);
+float Delt(float &, float, float);
+int MB_TrackMoby_OneFrame(moby *, moby *, vec4, vec4f &, vec4 &, vec4f &);
+void sound_Kill(int);
+int IsMobyPlayingSound(moby *, short);
+void SetCollDamIn(collDamIn_t &, moby *, int, float, vec4);
+void MB_SwingMotion(moby *, float &, float &, float, float, float);
+float MB_WrapRot(float);
+void AddGravity(Hero *, vec4 &, vec4 &, float);
+int NetSendApplicationMessage(u8, HDME, int, u32, int, const void *);
+void MB_DeleteMobyFromDynamicGroup(moby *, short *);
+void RegisterDrawFunction(void *&, void (*)(moby *), moby *);
+void MB_RegisterLameShadow(moby *, float, float);
+
+static inline float mineDot(s128 a, s128 b)
+{
+	s128 saved[1];
+	s128 v = vecProductFree(a, b);
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v));
+	s128 sum;
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(vecOneFree()), "j"(v), "l"(acc));
+	saved[0] = sum;
+	return vecXFloatVu(saved[0]);
+}
+
+static inline float mineSqrt(s128 sum)
+{
+	s128 saved[2];
+	saved[0] = sum;
+	int q;
+	VU0_OP("vsqrt Q, %1x" : "=h"(q) : "j"(sum));
+	VU0_ASM("vwaitq" : : "h"(q));
+	VU0_OP("vaddq.x %0, vf0, Q" : "=j"(saved[1]) : "h"(q));
+	return vecXFloatVu(saved[1]);
+}
+
+static inline float mineXYLength(s128 a)
+{
+	s128 prod = vecSquareFree(a);
+	VU0_OP("vaddy.x %0, %0, %0y" : "+j"(prod));
+	return mineSqrt(prod);
+}
+
+static inline s128 mineUpdateCross(s128 dst, s128 a, s128 b)
+{
+	int acc;
+	VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
+	VU0_OP("vopmsub.xyz %0, %2, %3" : "+j"(dst) : "l"(acc), "j"(b), "j"(a));
+	return dst;
+}
+
+static inline s128 mineAxis()
+{
+	s128 saved[1];
+	saved[0] = vecUnitX();
+	return saved[0];
+}
+
+static inline s128 mineSinCos(float angle)
+{
+	s128 result;
+	FLOAT_BITS_REG(result, angle);
+	register s128 arg __asm__("vf15") = vecFromBitsFree(result);
+	VU0_OP("vcallms %2\n\tqmfc2.i %0, %1" : "=r"(result), "+j"(arg) : "i"(VU0_SIN_COS));
+	return result;
+}
+
+static inline void mineTilt(moby *m, s128 normal, float step, s128 up)
+{
+	float sc[2];
+	s128 pair = mineSinCos(m->rot.z);
+	sc[0] = vecLowFloat(pair);
+	sc[1] = vecLowFloat(wordsYzxFree(pair));
+	float x = vecXFloat(normal);
+	float y = vecYFloat(normal);
+	float z = vecZFloat(normal);
+	mineSetXYZ(up, wordsJoinXyZw(floatsJoinXy(x * sc[1] + y * sc[0], y * sc[1] - x * sc[0]), floatsJoinZ0(z)));
+	x = vecXFloat(up);
+	y = vecYFloat(up);
+	z = vecZFloat(up);
+	m->rot.x = mpFlockRotateAngTowardAng(m->rot.x, -FastArcTan(fastSqrt(x * x + z * z), y), step);
+	m->rot.y = mpFlockRotateAngTowardAng(m->rot.y, FastArcTan(z, x), step);
+}
+
+static inline COLL_DAM_OUT *mineHit(moby *m, int mask)
+{
+	if (m->collDamage == 0xff || CollDamage[m->collDamage].pMoby != m)
+		return 0;
+	return _MB_damage(m, mask, 0);
+}
+
+static inline Hero *mineHero(moby *m)
+{
+	Guber *obj = GetObject(m);
+	if (obj && ((obj->UID & kGidObjectTypeMask) >> kGidObjectTypeShift) == 0)
+		return (Hero *)obj;
+	return 0;
+}
+
+static inline void mineKillSound(moby *m, update4249_t *p)
+{
+	SoundData *s = sound_GetChannelFromHandle(p->soundChannel);
+	if (s && m == s->pMoby && s->status) {
+		sound_Kill(p->soundChannel);
+		p->soundChannel = -1;
+	}
+}
+
+static inline void mineResetColor(moby *m, update4249_t *p)
+{
+	m->glow_rgba = p->original_glow_rgba;
+	if (p->level10 == 2)
+		m->glow_rgba = MB_Level99ColorTimeBased(0x80);
+}
+
+static inline void mineRaiseSpeed(update4249_t *p, float rate, float limit)
+{
+	p->speed += rate;
+	if (p->speed > limit)
+		p->speed = limit;
+}
+
+static inline int mineLoose(int mat)
+{
+	switch (mat) {
+	case 0:
+	case 1:
+	case 3:
+	case 4:
+	case 5:
+	case 6:
+	case 8:
+	case 11:
+	case 12:
+	case 13:
+		return 1;
+	}
+	return 0;
+}
+
+static inline int mineAttackable(moby *m, Hero *h) { return M4249_IsMobyAnEnemy(h->mpTeam, m, 0); }
+
+static inline void mineApplyMods(collDamIn_t &damage, Hero *h)
+{
+	int mods = h ? NumModActive(h->pGadgetBox, 6, 4) : 0;
+	if (mods > 0) {
+		damage.damageFlags |= 0x20;
+		damage.damageStrength += mods;
+		damage.momentum.v = vecScale3Free(damage.momentum.v, wordsFromFloat(mods * mineImpactScale + 1.0f));
+	}
+}
+
+void UpdateMoby_4249_mine(moby *) __asm__("FUN_00417038");
+/* Not byte-exact yet: 62 instruction words differ (scheduling, register allocation and equivalent branches). */
+GAME_SECTION(FUN_00417038)
+void UpdateMoby_4249_mine(moby *pMoby)
+{
+	update4249_t *p = (update4249_t *)pMoby->pVar;
+	Hero *h;
+	TrackVars *moving;
+	int lineHit;
+	vec4 dir, previous, hover;
+	float tiltStep;
+	float fade;
+
+	if (!p->level10) {
+		if (g_gameType != 1 || pMoby->state)
+			pMoby->alpha = 0x80;
+	} else {
+		pMoby->alpha = 0x60;
+		pMoby->modeBits |= 0xa00;
+		MB_GhostMe(pMoby);
+		if (p->level10 == 2)
+			pMoby->glow_rgba = MB_Level99ColorTimeBased(0x80);
+	}
+	fade = 0.0f;
+	moving = 0;
+	if ((u16)p->pUserIdx >= 10) {
+		DeleteMoby(pMoby);
+		return;
+	}
+	h = GB_GetHeroFromPlayerIndex(p->pUserIdx);
+	if (!h || !h->pMoby || h->pMoby->state == 0xfe || h->pMoby->state == 0xfd ||
+		pMoby->pParent->oClass != h->pMoby->oClass || pMoby->pParent != h->pMoby) {
+		M4249_Detonate(pMoby, h, 0);
+		return;
+	}
+
+	if (!pMoby->state) {
+		p->fQuadTimer = h->timers.damageMuliplierTimer;
+		p->fPrimaryDamage = GetGadgetDamage(h->pGadgetBox, 6, 0, (int)h->damageMultipler);
+		if (p->fPrimaryDamage == 0.0f)
+			p->fPrimaryDamage = GetGadgetDamageDirectly(6, 0, 0, 1);
+		p->fSecondaryDamage = GetGadgetDamage(h->pGadgetBox, 6, 1, (int)h->damageMultipler);
+		if (p->fSecondaryDamage == 0.0f)
+			p->fSecondaryDamage = GetGadgetDamageDirectly(6, 0, 1, 1);
+		p->damageFlags = 0;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 3)
+			p->damageFlags |= 0x800000;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 7)
+			p->damageFlags |= 0x80;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 8)
+			p->damageFlags |= 0x40;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 6)
+			p->damageFlags |= 0x100;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 5)
+			p->damageFlags |= 0x400;
+		p->postFXflags = 0;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 1)
+			p->postFXflags = 2;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 4)
+			p->postFXflags = 0x10;
+		if (GetActivePostFXMod(h->pGadgetBox, 6) == 2)
+			p->postFXflags = 4;
+		if (g_gameType == 1)
+			pMoby->collData = 0;
+	} else {
+		if (g_gameType == 1)
+			pMoby->collData = (int *)pMoby->pClass->collision;
+		if ((float)p->fQuadTimer > 0.0f && FastDecTimer(p->fQuadTimer) == 2) {
+			p->fPrimaryDamage *= 0.25f;
+			p->fSecondaryDamage *= 0.25f;
+		}
+	}
+	if ((float)p->fQuadTimer > 0.0f) {
+		vec4 kick;
+		s128 xy;
+		int x;
+		MMI_OP("li %1, 0\n\tpextlw %0, $0, %1" : "=r"(xy), "=&r"(x));
+		kick.v = wordsJoinXyZwOrZero(xy, 0);
+		ShadowVolume_Fire(&FXSpawn, pMoby, kick, 0xffff, 0.6f, pMoby->glow_rgba, 0);
+	}
+
+	COLL_DAM_OUT *hit = mineHit(pMoby, 0xfffffff);
+	if (hit && (!hit->pDamager || (hit->pDamager->oClass != 0x268b && hit->pDamager->oClass != 0x1099)) &&
+		pMoby->state) {
+		bool detonate = true;
+		if (hit->pDamager) {
+			Guber *obj = GB_GetDamager(hit->pDamager);
+			if (obj && hit->pDamager->oClass != 0x23fa && ((mineTeamTest_t *)obj->__vtable)[7](obj, h->mpTeam))
+				detonate = 0;
+		}
+		if (detonate) {
+			if (g_gameType == 1)
+				p->smallExplode = 1;
+			M4249_SetStateDetonate(pMoby, h, 0);
+		}
+	}
+	pMoby->collDamage = 0xff;
+	typedef union minePhase {
+		/* 0x00 */ s128 saved[2];
+		/* 0x00 */ modPostFXDef_t mod;
+		/* 0x00 */ collDamIn_t damage;
+	} minePhase_t;
+	minePhase_t phase;
+	if (pMoby->state == 0x20) {
+		moby *attached = p->stickVars.pTarget;
+		if (!attached || attached->state == 0xfe || attached->state == 0xfd || !MB_GetMoveVars_2(attached) ||
+			(MB_GetMoveVars_2(p->stickVars.pTarget)->internalFlags & 0x100)) {
+			MB_setState(pMoby, 0x80, -1);
+		} else {
+			phase.mod = GetModPostFXDefDirectly(2);
+			Sticky_StickingState(pMoby, p->stickVars, phase.mod.sFXtimer, 0x10, 0x40, 0x80, true);
+		}
+		if (pMoby->state == 0x80)
+			M4249_Detonate(pMoby, h, 0);
+		return;
+	}
+	if (pMoby && h && pMoby->state == 0x40) {
+		moby *attached = p->stickVars.pTarget;
+		if (!attached || attached->state == 0xfe || attached->state == 0xfd || !MB_GetMoveVars_2(attached) ||
+			(MB_GetMoveVars_2(p->stickVars.pTarget)->internalFlags & 0x100) ||
+			(p->stickVars.pTarget->modeBits & 1)) {
+			MB_setState(pMoby, 0x80, -1);
+		} else {
+			phase.mod = GetModPostFXDefDirectly(2);
+			Sticky_StuckState(pMoby, p->stickVars, phase.mod.sFXtimer, 0x80, true);
+		}
+		if (pMoby->state == 0x80)
+			M4249_Detonate(pMoby, h, 0);
+		return;
+	}
+
+	{
+		register s128 start __asm__("vf2") = p->reticuleNormal.v;
+		dir.v = mineStartUnit(start, phase.saved);
+	}
+	if (h && !pMoby->state &&
+		(h->hideWeapon || h->pMoby->alpha < 0x40 || h->hitPoints <= 0.0f ||
+		 (float)h->timers.postTeleportTimer > 0.0f))
+		pMoby->modeBits |= 0x41;
+	else
+		pMoby->modeBits &= ~0x41;
+	if (!h || (!(h->gadgets[0].pMoby &&
+				 (h->gadgets[0].pMoby->oClass == 0x1098 || h->gadgets[0].pMoby->oClass == 0x2094)) &&
+			   !pMoby->state)) {
+		M4249_Death(pMoby);
+		return;
+	}
+	if (!pMoby->state) {
+		if (!h->gadgets[0].pMoby ||
+			(h->gadgets[0].pMoby->oClass != 0x1098 && h->gadgets[0].pMoby->oClass != 0x2094))
+			M4249_Death(pMoby);
+		return;
+	}
+
+	vec4 *position = &pMoby->pos;
+	pMoby->modeBits &= ~0x100;
+	previous = pMoby->pos;
+	if (!(pMoby->state & 4)) {
+		if (!p->inWater) {
+			if (WPN_MP_AddGravity(p->reticuleNormal, *position, p->vel, 0.0032777779f, p->reticuleFlags == -1))
+				p->reticuleFlags = -1;
+			else
+				p->reticuleFlags = 1;
+			{
+				s128 before = pMoby->pos.v;
+				pMoby->pos.v = vecAdd3Free(p->vel.v, before);
+			}
+		} else {
+			p->vel.v = vecSubZFree(p->vel.v, WORDS_CONST_X(0x398eb90d));
+			if (!MB_rand(5)) {
+				vec4 up;
+				float height = CollWaterHeight(pMoby->pos, &up);
+				up.v = vecScale3Free(p->vel.v, WORDS_CONST_FLOAT_X(0.25f));
+				SpawnPart_034(*position, up, MB_randRange(0.05f, 0.1f) * 210000.0f, height, 0x88a0a0a0);
+			}
+		}
+	}
+
+	vec4 up, side;
+	vec4 *currentPosition = &pMoby->pos;
+	phase.damage.pMoby = pMoby;
+	phase.damage.damageFlags = p->damageFlags | 0x81801;
+	phase.damage.damageHp = p->fPrimaryDamage;
+	phase.damage.flags = 1;
+	phase.damage.momentum = p->vel;
+	if (p->reticuleFlags == -1) {
+		register s128 init __asm__("vf4") = p->reticuleNormal.v;
+		up.v = mineUpUnit(init);
+	} else
+		up.v = mineAxis();
+	mineUnit(phase.damage.momentum.v);
+	side.v = mineUnit(mineUpdateCross(up.v, phase.damage.momentum.v, up.v));
+	phase.damage.momentum.v = mineUnit(mineUpdateCross(side.v, up.v, side.v));
+	phase.damage.momentum.v = vecAdd3Free(phase.damage.momentum.v, up.v);
+	register s128 raw __asm__("$3");
+	raw = WORDS_CONST_X(0x45afdf66);
+	register u64 zw __asm__("$2") = (u64)raw << 32;
+	s128 w;
+	MMI_OP("pcpyld %0,%1,$0" : "=r"(w) : "r"(zw));
+	phase.damage.momentum.v = vecCopyWFree(phase.damage.momentum.v, w);
+	phase.damage.damageClass = 2;
+	phase.damage.damageStrength = GadgetBox::GetGadgetDef(6, 0).knockback;
+	if (g_gameType == 1)
+		phase.damage.damageStrength = 3;
+	phase.damage.damageIndex = pMoby->oClass;
+	{
+		int mods = h ? NumModActive(h->pGadgetBox, 6, 4) : 0;
+		if (mods > 0) {
+			phase.damage.damageFlags |= 0x20;
+			phase.damage.damageStrength += mods;
+			phase.damage.momentum.v =
+				vecScale3Free(phase.damage.momentum.v, wordsFromFloat(mods * mineImpactScale + 1.0f));
+		}
+	}
+
+	if ((pMoby->state & 4) || p->timer < 210) {
+		vec4 lift;
+		if (p->reticuleFlags == -1)
+			hover = p->reticuleNormal;
+		else
+			hover.v = mineAxis();
+		lift.v = mineStepLift(hover.v, 0.7f);
+		hover = lift;
+		{
+			register float duration __asm__("$f3") = 6.0f;
+			register float elapsed __asm__("$f1") = (float)(mineFrameTime[0] - (int)p->landTime);
+			register float t __asm__("$f20") = elapsed / duration;
+			t = t <? 1.0f;
+			fade = t >? 0.0f;
+		}
+		hover.v = mineBobLift(hover.v, p->bobAmp * FastSin(p->bobAng) * fade);
+		hover.v = vecAdd3Free(lift.v, hover.v);
+		pMoby->pos.v = vecSub3Free(pMoby->pos.v, hover.v);
+	} else {
+		vecStoreZero(hover.v);
+	}
+	lineHit = 0;
+	if (g_gameType == 1)
+		WPN_TurnOnHoloShields(h->mpTeam);
+	if (!(pMoby->state & 4)) {
+		lineHit = CollLine_Fix(&previous, currentPosition, 0, pMoby, 0);
+		if (!(CollOutput.pMoby &&
+			  ((CollOutput.pMoby->oClass == pMoby->oClass && CollOutput.pMoby != p->pMineArcMoby) ||
+			   mineAttackable(CollOutput.pMoby, h))))
+			lineHit = CollLine_Fix(&previous, currentPosition, M4249_LEVEL_COLL_FLAGS, pMoby, 0);
+		if (lineHit)
+			pMoby->modeBits |= 0x4000;
+		pMoby->pos.v = vecAdd3Free(pMoby->pos.v, hover.v);
+	}
+	if (g_gameType == 1)
+		WPN_TurnOffHoloShields();
+
+	if (!(pMoby->state & 4)) {
+		if (lineHit) {
+			int canDamage = mineAttackable(CollOutput.pMoby, h) != 0;
+			if (canDamage) {
+				float distance = mineLength(vecSub3Free(CollOutput.pMoby->pos.v, pMoby->pos.v));
+				float range = 6.0f;
+				phase.damage.damageHp =
+					p->fSecondaryDamage +
+					(range - distance) / range * (p->fPrimaryDamage - p->fSecondaryDamage);
+				if (phase.damage.damageHp > 0.0f && GetActivePostFXMod(h->pGadgetBox, 6) != 2)
+					CollDamageMobyDirect(CollOutput.pMoby, phase.damage);
+			}
+			vec4 incoming = p->vel;
+			float vz;
+			if (CollHotspot() == 2)
+				vz = mineDot(p->vel.v, mineUnit(CollOutputNormal.v));
+			else
+				vz = vecZFloat(incoming.v);
+
+			if (!p->inWater && CollHotspot() == 0 && vz < 0.0f) {
+				vec4 splash, drop;
+				WaterTile_PutDrop(WaterTiles, WaterTileCnt, vecXFloat(pMoby->pos.v), vecYFloat(pMoby->pos.v),
+								  0.5f, -0.35f, 1);
+				s128 stopped;
+				VU0_OP("qmtc2.ni $0, %0" : "=j"(stopped));
+				p->vel.v = stopped;
+				p->inWater = 1;
+				p->vel.v = vecSetZFree(p->vel.v, WORDS_CONST_X(0xbcccccce));
+				splash = pMoby->pos;
+				splash.v = vecCopyZFree(splash.v, CollOutputIP.v);
+				moby *ring = SpawnMoby_775(splash, 2.0f, 1.025f, 3, 0);
+				if (ring)
+					ring->alpha = 0x70;
+				for (int i = 0; i < 16; ++i) {
+					float angle = MB_randRot();
+					float speed = MB_randRange(0.0f, 0.0500000045f);
+					s128 sc = mineSinCos(angle);
+
+					float pair[2];
+					pair[0] = vecLowFloat(sc);
+					pair[1] = vecLowFloat(wordsYzxFree(sc));
+					float y = pair[0] * speed;
+					float x = pair[1] * speed;
+
+					float vz = MB_randRange(0.0500000045f, 0.10833334f);
+					u64 xy = floatsJoinXFirst(x, y);
+					s128 zw;
+					MMI_OP("pextlw %0,$0,%1" : "=r"(zw) : "r"(vz));
+					drop.v = WORDS_JOIN_XY_ZW(xy, zw);
+					int life = MB_randRangeInt(90, 120);
+					SpawnPart_035(splash, drop, MB_rand(2), life);
+				}
+			} else if (p->inWater || CollHotspot() != 0) {
+				if (CollOutput.pMoby && canDamage && CollOutput.pMoby->oClass != pMoby->oClass && h &&
+					CollOutput.pMoby != h->pMoby) {
+					M4249_SetStateDetonate(pMoby, h, CollOutput.pMoby);
+					if (pMoby->state != 1) {
+						pMoby->pos = CollOutput.ip;
+						Hero *player = mineHero(pMoby);
+						if (!player || !player->gravityType)
+							minePutZ(&pMoby->pos.v, GetGroundZ(pMoby->pos, 0, 0.5f, 0, 32.0f));
+						pMoby->pos.v = vecAdd3Free(pMoby->pos.v, hover.v);
+					}
+				} else if (CollOutput.pMoby && CollOutput.pMoby->oClass == pMoby->oClass) {
+					/* The tilt calculation replaces XYZ and never consumes the scratch W lane. */
+					s128 arcTilt;
+					register vec4 *bounce __asm__("$6") = &CollOutput.normal;
+					CollOutput.normal.v = vecSub3Free(pMoby->pos.v, CollOutput.pMoby->pos.v);
+					if (g_gameType != 1 && p->mineArcTimer && p->pMineArcMoby &&
+						p->pMineArcMoby->oClass == pMoby->oClass && p->pMineArcMoby->state != 0xfe &&
+						p->pMineArcMoby->state != 0xfd) {
+						bounce->v = mineUnit(CollOutput.normal.v);
+						p->vel.v = VecReflect3(p->vel.v, CollOutputNormal.v);
+						p->vel.v = vecScale3Free(p->vel.v, WORDS_CONST_FLOAT_X(0.4f));
+						vec4 away = MB_RandomizeVector(1.0f);
+						away.v = vecSetZFree(away.v, wordsFromFloat(MB_randRange(0.3f, 0.5f)));
+						float speed = MB_randRange(0.0500000045f, 0.083333336f);
+						away.v = mineSpread(away.v, speed);
+						p->vel.v = vecAdd3Free(p->vel.v, away.v);
+					} else {
+						register s128 nv __asm__("vf1") = CollOutputNormal.v;
+						bounce->v = mineSurfaceUnit(nv);
+						p->vel.v = VecReflect3(p->vel.v, CollOutputNormal.v);
+						p->vel.v = vecScale3Free(p->vel.v, WORDS_CONST_FLOAT_X(0.4f));
+					}
+					vec4 *norm = &CollOutputNormal;
+					tiltStep = 0.05235988f;
+					mineTilt(pMoby, norm->v, tiltStep, arcTilt);
+					pMoby->pos = previous;
+					M4249_FX_InitLightning(pMoby);
+					p->pMineArcMoby =
+						((COLLOUTPUT *)((u8 *)norm - ((u8 *)&CollOutput.normal - (u8 *)&CollOutput)))->pMoby;
+					p->mineArcTimer = MB_randRangeInt(10, 25);
+				} else if ((CollOutput.pMoby && h && CollOutput.pMoby != h->pMoby) || CollOutput.poly > 0) {
+					int loose = mineLoose(CollHotspot());
+					if (p->inWater || loose) {
+						M4249_SetStateDetonate(pMoby, h, CollOutput.pMoby);
+						pMoby->pos = CollOutput.ip;
+						pMoby->pos.v = vecAdd3Free(pMoby->pos.v, hover.v);
+						mineSpread(VecReflect3(p->vel.v, CollOutput.normal.v), 0.033333335f);
+						dir.v = mineUnit(CollOutputNormal.v);
+					} else {
+						s128 groundTilt;
+						vec4 ground, push, normal, moved;
+						ground = CollOutput.ip;
+						if (CollOutput.pMoby)
+							moving = MB_getTrackVars(CollOutput.pMoby);
+						pMoby->pos = CollOutput.ip;
+						moved.v = mineResize(CollOutput.normal.v, 0.0026944445f);
+						push = moved;
+						pMoby->pos.v = vecAdd3Free(pMoby->pos.v, moved.v);
+						{
+							register s128 velocity __asm__("vf2") = VecReflect3(p->vel.v, CollOutputNormal.v);
+							p->vel.v = velocity;
+							register s128 scale __asm__("vf1") = WORDS_CONST_FLOAT_X(0.6f);
+							VU0_OP("vmulx.xyz %0, %0, %1x" : "+j"(velocity) : "j"(scale));
+							p->vel.v = velocity;
+						}
+						register s128 normalIn __asm__("vf1") = CollOutputNormal.v;
+						normal.v = mineUnit(normalIn);
+						float facing = mineDot(normal.v, dir.v);
+						if (CollHotspot() == 2) {
+							p->reticuleNormal.v = mineResize(CollOutputNormal.v, 0.0032777779f);
+							s128 one;
+							VU0_OP("vmaxw.xyzw %0, vf0, vf0w" : "=j"(one));
+							float fall = mineDot(p->vel.v, normal.v) * 0.5f;
+							moved.v = mineFall(CollOutputNormal.v, -fall, one);
+							p->vel.v = vecAdd3Free(p->vel.v, moved.v);
+							if (p->bobAmp == 0.0f) {
+								p->bobAmp = fall * 4.0f;
+								p->bobAng = vz > 0.0f ? 0.7853982f : -2.3561945f;
+								p->landTime = mineFrameTime[0];
+							}
+						} else {
+							p->vel.v = vecMulZFree(p->vel.v, WORDS_CONST_FLOAT_X(0.5f));
+							if (p->bobAmp == 0.0f) {
+								p->bobAmp = __builtin_fabsf(vecZFloat(incoming.v)) * 2.0f;
+								float angle = -2.3561945f;
+								if (vecZFloat(incoming.v) > 0.0f)
+									angle = 0.7853982f;
+								p->bobAng = angle;
+								p->landTime = mineFrameTime[0];
+							}
+						}
+						register int sticking __asm__("$21") = 0;
+						if (facing > 0.70700002f && vz < 0.0f) {
+							if (CollHotspot() == 2) {
+								vec4 landing;
+								M4249_GetGround(pMoby, landing, *currentPosition);
+								if (mineDot(vecSub3Free(landing.v, pMoby->pos.v), normal.v) > 0.0f)
+									pMoby->pos = landing;
+								moved.v = mineResize(CollOutputNormal.v, mineDot(p->vel.v, normal.v) * -2.0f);
+								p->vel.v = vecAdd3Free(p->vel.v, moved.v);
+								sticking = 1;
+							} else {
+								float z = GetGroundZ(pMoby->pos, 0, 0.5f, 0, 32.0f);
+								if (Level == 0x30)
+									z = GetGroundZNoWater(pMoby->pos);
+
+								register s128 point __asm__("vf2") = pMoby->pos.v;
+								register float zBits __asm__("$3") = z;
+								register s128 height __asm__("vf1");
+								VU0_OP("qmtc2.ni %1,%0" : "=j"(height) : "r"(wordsFromFloat(zBits)));
+								register s128 flip __asm__("$3");
+								WORDS_CONST_X_ORDERED(flip, 0xbf800000);
+								VU0_ASM("vmaxx.z %0,%0,%1x" : "+j"(point) : "j"(height));
+								pMoby->pos.v = point;
+								register s128 dir __asm__("vf2");
+								VU0_OP("qmtc2.ni %1,%0" : "=j"(dir) : "r"(flip));
+								s128 vel = p->vel.v;
+								VU0_OP("vmulx.z %0,%0,%1x" : "+j"(vel) : "j"(dir));
+								p->vel.v = vel;
+							}
+							if (mineLength(p->vel.v) < 0.008333334f || moving) {
+								vecStoreZero(p->vel.v);
+								pMoby->updateDist = 0x40;
+								pMoby->state |= 4;
+								int count = CollMobysSphere_Fix(*currentPosition, 0.35f, M4249_LEVEL_COLL_FLAGS,
+																pMoby, 0);
+								for (int i = 0; i < count; ++i) {
+									if (mineHero(CollMobyList[i])) {
+										M4249_Detonate(pMoby, h, 0);
+										return;
+									}
+								}
+								pMoby->collData = (int *)pMoby->pClass->collision;
+								pMoby->collActive = 0;
+								if (CollOutput.pMoby && moving)
+									p->pGround = CollOutput.pMoby;
+								if (sticking)
+									p->reticuleFlags = -1;
+							} else {
+								pMoby->pos.v = vecAdd3Free(pMoby->pos.v, hover.v);
+							}
+						} else {
+							pMoby->pos.v = vecAdd3Free(pMoby->pos.v, hover.v);
+						}
+						register s128 pushDir __asm__("vf4") = push.v;
+						normal.v = vecAdd3Free(mineResize(pushDir, 0.01f), ground.v);
+						if (CollLine_Fix(&normal, currentPosition, M4249_LEVEL_COLL_FLAGS, 0, 0))
+							pMoby->pos = CollOutput.ip;
+						tiltStep = 0.05235988f;
+						mineTilt(pMoby, CollOutputNormal.v, tiltStep, groundTilt);
+					}
+				}
+			}
+		}
+	} else {
+		vec4 ground;
+		vec4 *pos;
+		if (!p->level10) {
+			Delt(pMoby->scale, pMoby->pClass->gScale * 1.85f, pMoby->pClass->gScale * 0.05f);
+			pos = currentPosition;
+		} else
+			pos = currentPosition;
+		M4249_GetGround(pMoby, ground, *pos);
+		if (p->pGround) {
+			if (!p->pGround || p->pGround->state == 0xfe || p->pGround->state == 0xfd) {
+				pMoby->subState = 1;
+				p->pGround = 0;
+			} else if (CollOutput.pMoby) {
+				moving = MB_getTrackVars(CollOutput.pMoby);
+				if (moving)
+					MB_TrackMoby_OneFrame(pMoby, p->pGround, pMoby->pos, pMoby->rot, *currentPosition,
+										  pMoby->rot);
+				if (mineLength(vecSub3Free(pMoby->pos.v, ground.v)) < 0.2f) {
+					pMoby->pos = ground;
+					p->timer = 0;
+					if (CollOutput.pMoby) {
+						moving = MB_getTrackVars(CollOutput.pMoby);
+						if (moving)
+							p->pGround = CollOutput.pMoby;
+					}
+				}
+			}
+			if (!moving) {
+				pMoby->state = 1;
+				mineKillSound(pMoby, p);
+				M4249_KillRelativeZVel(pMoby);
+				p->pGround = 0;
+				p->timer = 220;
+			}
+		} else if (!(pMoby->state & 0x10)) {
+			if (mineLength(vecSub3Free(pMoby->pos.v, ground.v)) < 0.2f) {
+				pMoby->pos = ground;
+				p->timer = 0;
+				if (CollOutput.pMoby && MB_getTrackVars(CollOutput.pMoby))
+					p->pGround = CollOutput.pMoby;
+			} else {
+				pMoby->state = 1;
+				mineKillSound(pMoby, p);
+				mineResetColor(pMoby, p);
+				M4249_KillRelativeZVel(pMoby);
+				p->timer = 220;
+			}
+		}
+
+		int lost = 0;
+		if (p->pTarget) {
+			Hero *targetHero = mineHero(p->pTarget);
+			if (targetHero &&
+				(targetHero->stateType == 0x14 || targetHero->state == 0x7a || targetHero->pSheepMoby))
+				lost = 1;
+			VehicleBase *vehicle = GB_GetVehicleForMoby(p->pTarget);
+			if (vehicle && vehicle->hitPoints <= 0.0f)
+				lost = 1;
+		}
+		if (!(p->pTarget && p->pTarget->state != 0xfe && p->pTarget->state != 0xfd && !lost &&
+			  (p->pTarget->modeBits & 0x1000))) {
+			if (pMoby->state & 0x10) {
+				pMoby->state = 1;
+				mineKillSound(pMoby, p);
+				mineResetColor(pMoby, p);
+				M4249_KillRelativeZVel(pMoby);
+				{
+					register int lifetime = 220;
+					s128 saved[1];
+					register s128 unit __asm__("vf1") = vecOne();
+					p->timer = lifetime;
+					p->pTarget = 0;
+					saved[0] = unit;
+					p->blobManip[0].scale.v = saved[0];
+					saved[0] = unit;
+					*(volatile s128 *)&p->blobManip[1].scale.v = saved[0];
+				}
+				p->expanded = 0;
+				if (g_gameType == 1)
+					pMoby->subState = 1;
+			}
+		}
+		if (p->pTarget && (pMoby->state & 0x10)) {
+			collDamIn_t touch;
+			vec4 step, point;
+			p->fGlowOsc = FastAddRots(p->fGlowOsc, 0.31997705f);
+			if (*(volatile int *)&g_gameType == 1) {
+				pMoby->glow_rgba = FastTweenColor(mineTeamColors[GetJuggSafeTeam(h)], 0x80ffffff,
+												  FastSin(p->fGlowOsc) * 0.5f + 0.5f);
+			} else if (p->level10 == 2) {
+				pMoby->glow_rgba = MB_Level99ColorTimeBased(0x80);
+			} else {
+				pMoby->glow_rgba = FastTweenColor(0x8000ffff, 0x800000ff, FastSin(p->fGlowOsc) * 0.5f + 0.5f);
+			}
+			if (!IsMobyPlayingSound(pMoby, p->soundChannel))
+				p->soundChannel = sound_MobyPlay(1, 4, pMoby);
+			if (g_gameType == 1) {
+				if (!GetGadgetLevel(h->pGadgetBox, 6))
+					mineRaiseSpeed(p, 0.0022222223f, 0.13333334f);
+				else
+					mineRaiseSpeed(p, 0.006666667f, 0.20000002f);
+			} else {
+				mineRaiseSpeed(p, 0.0111111114f, 0.40000004f);
+			}
+			if (p->hopState == 1) {
+				M4249_AddRelativeZ(pMoby, *currentPosition, 0.05f);
+				if (FastDecTimer___dupe2(p->hop_timer)) {
+					p->hop_timer = 7;
+					p->hopState = 2;
+				}
+			} else if (p->hopState == 2) {
+				M4249_AddRelativeZ(pMoby, *currentPosition, -0.05f);
+				if (FastDecTimer___dupe2(p->hop_timer))
+					p->hopState = 0;
+			}
+			step.v = vecSub3Free(p->pTarget->pos.v, pMoby->pos.v);
+			step.v = mineResizeStep(step.v, p->speed);
+			register int strength __asm__("$2") = 3;
+			pMoby->pos.v = vecAdd3(pMoby->pos.v, step.v);
+			touch.damageStrength = strength;
+			float power = h ? GetGadgetDamage(h->pGadgetBox, 6, 0, (int)h->damageMultipler)
+							: GetGadgetDamageDirectly(6, 0, 0, 1);
+			SetCollDamIn(touch, pMoby, 0x801, power, step);
+			touch.damageStrength = GadgetBox::GetGadgetDef(6, 0).knockback;
+			if (g_gameType == 1)
+				touch.damageStrength = 3;
+			touch.damageFlags = p->damageFlags;
+			mineApplyMods(touch, h);
+			point = pMoby->pos;
+			M4249_AddRelativeZ(pMoby, point, 0.35f);
+			if (NumModActive(h->pGadgetBox, 6, 5) > 0) {
+				ModBasicDef mod = GadgetBox::GetModBasicDefDirectly(5);
+			}
+			if (g_gameType == 1)
+				WPN_TurnOnHoloShields(h->mpTeam);
+			if (CollMobysSphere_Fix(point, 0.55f, 0x1000, pMoby, &touch)) {
+				moby *other = CollOutput.pMoby;
+				if (other && (other->modeBits & 0x1000) && other->oClass != 0x363 && other->oClass != 0x1099 &&
+					other->oClass != 0x458 && other->oClass != 0x365 && other->oClass != 0x367)
+					pMoby->subState = 1;
+			}
+			if (g_gameType == 1)
+				WPN_TurnOffHoloShields();
+			point = pMoby->pos;
+			M4249_AddRelativeZ(pMoby, point, 0.45f);
+			if (g_gameType == 1)
+				WPN_TurnOnHoloShields(h->mpTeam);
+			if (CollSphere_Fix(&point, M4249_LEVEL_COLL_FLAGS, pMoby, 0.45f))
+				pMoby->pos.v = vecAdd3Free(pMoby->pos.v, vecSub3Free(CollOutputPush.v, point.v));
+			if (g_gameType == 1)
+				WPN_TurnOffHoloShields();
+			if (FastDecTimer___dupe2(p->trackingTimer))
+				pMoby->subState = 1;
+		}
+		MB_SwingMotion(pMoby, p->swingAng1, p->swingAng2, 0.5235988f, 0.008726647f, 0.0049451f);
+		if (pMoby->state & 4)
+			p->vel.v = vecSub3Free(pMoby->pos.v, previous.v);
+	}
+
+	if (p->level10 && p->step > 0 && p->timer > 0) {
+		vec4 kick;
+		kick.v = 0;
+		ShadowVolume_Fire(&FXSpawn, pMoby, kick, 0xffff, 1.0f, -1, 0);
+	}
+	if (!(pMoby->state & 2) && FastDecTimer___dupe2(p->timer)) {
+		pMoby->state |= 2;
+		p->pTarget = 0;
+	}
+	hit = mineHit(pMoby, 0x81800);
+	if (hit && !M4249_IgnoreMoby(hit->pDamager) && hit->pDamager->oClass != pMoby->oClass) {
+		int ok = 1;
+		Guber *obj = GB_GetDamager(hit->pDamager);
+		if (obj) {
+			((mineTeamTest_t *)obj->__vtable)[7](obj, h->mpTeam);
+			ok = 0;
+		}
+		if (ok)
+			pMoby->subState = 1;
+	}
+	pMoby->collDamage = 0xff;
+	if (pMoby->state & 4) {
+		if (p->bobAmp > 0.05f) {
+			p->bobAmp *= 0.988f;
+			if (p->bobAmp < 0.05f)
+				p->bobAmp = 0.05f;
+		}
+		{
+			register float duration __asm__("$f3") = 6.0f;
+			register float elapsed __asm__("$f2") = (float)(mineFrameTime[0] - (int)p->landTime);
+			register float t __asm__("$f20") = elapsed / duration;
+			register float top __asm__("$f1") = 1.0f;
+			register float low __asm__("$f0") = 0.0f;
+			t = t <? top;
+			fade = t >? low;
+		}
+		p->bobAng = FastAddRots(p->bobAng, 0.104719765f);
+		if (p->reticuleFlags == -1) {
+			vec4 lift;
+			{
+				const s128 &input = p->reticuleNormal.v;
+				float length = 0.7f;
+				s128 saved[2];
+				register s128 one __asm__("vf5") = vecOneFree();
+				s128 v = input;
+				int bitsLength;
+				FLOAT_BITS_ORDERED(bitsLength, length);
+				register s128 scale __asm__("vf2") = vecFromBitsFree(bitsLength);
+				s128 r;
+				register s128 sum __asm__("vf1") = mineLengthSquared(v, one);
+				int q;
+				VU0_OP("vmove.xyzw %0,%1" : "=j"(r) : "j"(v)); VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(scale), "j"(sum));
+				saved[0] = sum;
+				if (vecBitsFree(sum)) {
+					VU0_ASM("vwaitq" : : "h"(q));
+					register s128 res __asm__("vf1") = r;
+					VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(res) : "h"(q));
+					lift.v = res;
+				} else {
+					register s128 res __asm__("vf1") = v;
+					VU0_OP("vsub.xyz %0,vf0,vf0" : "+j"(res));
+					lift.v = res;
+				}
+			}
+			pMoby->pos.v = vecAdd3Free(pMoby->pos.v, lift.v);
+			lift.v = mineSpread(lift.v, p->bobAmp * FastSin(p->bobAng) * fade);
+			pMoby->pos.v = vecAdd3Free(pMoby->pos.v, lift.v);
+		} else {
+			float offset = p->bobAmp * FastSin(p->bobAng) * fade;
+			pMoby->pos.v = vecAddZFree(pMoby->pos.v, wordsFromFloat(offset));
+			pMoby->pos.v = vecAddZFree(pMoby->pos.v, WORDS_CONST_FLOAT_X(0.7f));
+		}
+	}
+
+	if (pMoby->state & 2) {
+		pMoby->rot.x = MB_WrapRot(pMoby->rot.x + 0.1f);
+		pMoby->rot.z = MB_WrapRot(pMoby->rot.z + 0.1f);
+		if (!(pMoby->state & 4)) {
+			pMoby->subState = 1;
+			goto done;
+		}
+		int near = 0;
+		if (h && mineXYLength(vecSub3Free(h->cg.v, pMoby->pos.v)) < 1.4f &&
+			__extension__({
+				float r;
+				FAST_ABS_REG(r, M4249_RelativeZ(pMoby, h->cg));
+				r;
+			}) < 0.9f)
+			near = ((u64)pMoby->state >> 4) & 1;
+		if ((u8)near) {
+			pMoby->subState = 1;
+			goto done;
+		}
+		if ((worldUpdateTime & 3) == (((s32)pMoby >> 8) & 3)) {
+
+			vec4 point;
+			moby *target, *best = 0;
+			float bestDistance = 0.0f;
+			float range = 12.0f;
+			for (moby **it = MobyTargetableList; (target = *it) != 0; ++it) {
+				if (!target->collData)
+					continue;
+				if (target->pClass->type != 5 && target->pClass->type != 13 && target->pClass->type != 1 &&
+					target->pClass->type != 16)
+					continue;
+				if (target->oClass == 0x20d7)
+					continue;
+				TargetVars *vars = MB_getTargetVars(target);
+				if (vars) {
+					point = target->pos;
+					register vec4 *out __asm__("$21") = &point;
+					register vec4 *in __asm__("$20") = &target->pos;
+					Hero *heroTarget = mineHero(target);
+					if (heroTarget)
+						AddGravity(heroTarget, *out, *in, -vars->targetHeight);
+				} else {
+					point = target->pos;
+				}
+				int outside = mineLength(vecSub3Free(pMoby->pos.v, point.v)) > range + 4.0f;
+				if ((u8)outside)
+					continue;
+				if (!mineAttackable(target, h))
+					continue;
+				if (mineLength(vecSub3Free(pMoby->pos.v, point.v)) < 2.0f) {
+					M4249_SetStateDetonate(pMoby, h, target);
+					break;
+				}
+				s128 delta;
+				VU0_OP("vsub.xyzw %0, %1, %2" : "=j"(delta) : "j"(pMoby->pos.v), "j"(point.v));
+				delta = vecSetZFree(delta, wordsFromFloat(vecZFloat(delta) * 0.5f));
+				float distance = mineLength(delta);
+				VehicleBase *vehicle = GB_GetVehicleForMoby(target);
+				if (vehicle && vehicle->hitPoints <= 0.0f)
+					continue;
+				if (distance < range &&
+					__builtin_fabsf(M4249_RelativeZ(pMoby, point)) - target->bSphere.rad * 0.5f < 3.0f &&
+					(!p->pTarget || p->pTarget->state == 0xfe || p->pTarget->state == 0xfd || !p->expanded) &&
+					(!best || distance < bestDistance)) {
+					best = target;
+					bestDistance = distance;
+				}
+			}
+			if (best) {
+				vec4 moby_cg, target_cg;
+				moby_cg = pMoby->pos;
+				M4249_AddRelativeZ(pMoby, moby_cg, 1.0f);
+				target_cg = best->pos;
+				M4249_AddRelativeZ(pMoby, target_cg, 2.0f);
+				MoveVars_V2 *mVars2 = MB_GetMoveVars_2(best);
+				/* Retail leaves pBody at sp+0x2b0 untouched unless mVars2 has an attachment. */
+				moby *pBody;
+				if (mVars2 && mVars2->pAttach)
+					pBody = mVars2->pAttach;
+				if (!CollLine_Fix(&moby_cg, &target_cg, M4249_LEVEL_COLL_FLAGS, pMoby, 0) ||
+					CollOutput.pMoby == best || CollOutput.pMoby == pBody) {
+					pMoby->state |= 0x10;
+					if (p->soundChannel != -1) {
+
+						int playing = 0;
+						SoundData *sound = sound_GetChannelFromHandle(3);
+						if (sound && pMoby == sound->pMoby)
+							playing = sound->status != 0;
+						if (playing)
+							mineKillSound(pMoby, p);
+						p->soundChannel = -1;
+					}
+					sound_MobyPlay(0, 0, pMoby);
+					{
+						s128 saved[1];
+						register int chase __asm__("$2") = 600;
+						register s128 ones __asm__("vf2") = vecOne();
+						p->trackingTimer = chase;
+						p->pTarget = best;
+						p->speed = 0.0f;
+
+						p->hopState = 1;
+						register int hop __asm__("$3") = 7;
+						p->hop_timer = hop;
+						saved[0] = ones;
+						register int teamMode __asm__("$3") = 1;
+						p->blobManip[0].scale.v = vecScale3Free(saved[0], WORDS_CONST_FLOAT_X(1.75f));
+						saved[0] = ones;
+						p->blobManip[1].scale.v = vecScale3(saved[0], WORDS_CONST_FLOAT_X(0.75f));
+						p->expanded = 1;
+						if (g_gameType == teamMode)
+							pMoby->glow_rgba = mineTeamColors[GetJuggSafeTeam(h)];
+						else if (p->level10 == 2)
+							pMoby->glow_rgba = MB_Level99ColorTimeBased(0x80);
+						else
+							pMoby->glow_rgba = 0x8000ffff;
+					}
+					Guber *obj = GetObject(best);
+					if (obj) {
+						int kind = (obj->UID & kGidObjectTypeMask) >> kGidObjectTypeShift;
+						if (kind == 0 || kind == 2) {
+							int local = 0;
+							if (kind == 0)
+								local = ((Hero *)obj)->isLocal != 0;
+							else if (kind == 2 && ((VehicleBase *)obj)->pDriver)
+								local = ((VehicleBase *)obj)->pDriver->isLocal != 0;
+							if (local) {
+								tNW_ShotSpawnMessage msg;
+								msg.type = 14;
+								msg.shotUID = (h->mpIndex << 16) | p->mineId;
+								msg.sourceUID = 0x20;
+								msg.targetUID = obj->UID;
+								msg.timeStamp = g_nwInfo.NetFrameTime;
+								s128 pos = best->pos.v;
+								msg.targetPosX = minePackPos(vecXFloat(pos));
+								msg.targetPosY = minePackPos(vecYFloat(pos));
+								msg.targetPosZ = minePackPos(vecZFloat(pos));
+								mineBroadcast(&msg, sizeof(msg));
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+done:
+	if (p->spawnTime < 0) {
+		MB_genericExplosion(pMoby, pMoby->pos, 0.33f, -1, 0.0f);
+		MB_DeleteMobyFromDynamicGroup(pMoby, ((mineList_t *)(pathData + 0x3f8))[h->mpIndex].indices);
+		M4249_Death(pMoby);
+		return;
+	}
+	register int flags __asm__("$6") = M4249_LEVEL_COLL_FLAGS;
+	if (CollLine_Fix(&previous, currentPosition, flags, pMoby, 0)) {
+		pMoby->pos = previous;
+		if (!CollOutput.pMoby || !M4249_IgnoreMoby(CollOutput.pMoby))
+			pMoby->subState = 1;
+	}
+	if (pMoby->subState && h && !(pMoby->state & 0x20)) {
+		M4249_Detonate(pMoby, h, 0);
+		return;
+	}
+	RegisterDrawFunction(pRegistered_PostDraws, M4249_PostFX_Draw, pMoby);
+	MB_RegisterLameShadow(pMoby, 0.25f, 0.0f);
 }
 }

@@ -242,6 +242,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
 | UpdateMoby_4265 (FUN_00433f30) | update/moby4265 | VU0/MMI | Grow and settle the shield, select targets and direct return fire. |
+| UpdateMoby_4249_mine (FUN_00417038) | update/moby4249 | VU0/MMI | Normalize impact vectors, tilt the mine, track moving targets and pack the position for network events. |
 | M7326_Init | update/moby7326 | VU0/MMI | Normalize the ground axes, rotate dust offsets and pack the radius in W. |
 | M4265_SetupStripVerts | update/moby4265 | VU0 | Scale the shield axes per row and write both strip edges, UVs and colors. |
 | M4265_SetupQuadVerts | update/moby4265 | VU0/MMI | Normalize the up axis and write two rows of shield positions, texture coordinates and colors. |
