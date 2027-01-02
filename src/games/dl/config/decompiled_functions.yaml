@@ -1637,6 +1637,7 @@ functions:
   M4265_AddScrollSpeed: 0x00433638
   M4265_SetupStripColor: 0x004352f8
   FUN_00433f30: 0x00433f30
+  M4265_SetupStripVerts: 0x00435558
   M4265_SetupQuadVerts: 0x00435718
   M4265_PostFX_Layer01: 0x004358e8
   M4265_PostFX_HitLayer01: 0x00435db0
@@ -1785,6 +1786,7 @@ functions:
   M4231_UpdateShotTargeting: 0x00427420
   M4234_UpdateShotTargeting: 0x00420d00
   M4261_UpdateShotTargeting: 0x00427558
+  M7326_Init: 0x00422cb0
   M7326_SetColorsByType: 0x004230f8
   Spawn_Moby1007: 0x00414f48
   Spawn_Moby122: 0x00414308
@@ -13854,6 +13856,9 @@ objects:
 # each slot is exactly the retail table or constant-pool extent. Compiled read-only
 # data is placed there and checked byte-for-byte by the owning library verifier.
 rodata:
+  asm/build/lit.data:
+    slots:
+      - {object: game/update/moby7326, function: M7326_Init, section: .rodata, start: 0x0021e5d0, end: 0x0021e5e0}
   asm/build/data.data:
     slots:
       - {object: game/update/moby8340, function: FUN_0041eda0, section: .game_FUN_0041eda0.rodata, start: 0x003cfb60, end: 0x003cfb80}

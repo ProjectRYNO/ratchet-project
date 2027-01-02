@@ -470,7 +470,57 @@ INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_
 
 INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_GetStripVerts);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4265", M4265_SetupStripVerts);
+#include "draw.h"
+
+extern "C" {
+extern int *volatile shieldColors __asm__("D_221274");
+float M4265_SidePosOffsets[4] GAME_GP_DATA = {1.4f, 1.35f, 1.23f, 0.9f};
+extern volatile vec4 *volatile shieldXYZ __asm__("FXReg");
+extern volatile st_t *volatile shieldST __asm__("D_221278");
+}
+
+/* Not byte-exact yet: 2 instruction words differ (absolute value of the row offset, always -3 through 3). */
+extern "C" GAME_SECTION(M4265_SetupStripVerts) int M4265_SetupStripVerts(moby *pMoby, int iColor)
+{
+	mtx3 *basis = &pMoby->rMtx;
+	s128 up = vecScale3Free(basis->m_v2.v, wordsConstX(0x3f800000));
+	s128 side = basis->m_v1.v;
+	int rows = 7;
+	int iCenterRow = rows / 2;
+	up = vecScale3Free(up, wordsConstX(0x3eaaaaab));
+	int edge = iColor & 0xffffff;
+	for (int i = 0; i < rows; ++i) {
+		int iRowOfs = iCenterRow - i;
+		s128 centre = vecAdd3Free(pMoby->pos.v, vecScale3Free(up, wordsFromFloat(iRowOfs)));
+		iRowOfs = __builtin_abs(iRowOfs);
+		float fS = M4265_SidePosOffsets[iRowOfs] / M4265_SidePosOffsets[0] * 0.5f;
+		for (int j = 0; j < 2; ++j) {
+			register float fParity __asm__("$f0") = (j & 1) ? 1.0f : -1.0f;
+			int widthBits = *(volatile int *)&M4265_SidePosOffsets[iRowOfs];
+			register int bits __asm__("$9");
+			FLOAT_BITS_ORDERED(bits, fParity);
+			s128 width = vecFromBits(widthBits);
+			volatile vec4 *dest = shieldXYZ;
+			s128 across = vecFromBits(side);
+			register int sign __asm__("$2") = bits;
+			across = vecScale3(across, width);
+			int last = rows - 1;
+			s128 parity;
+			VU0_ASM("qmtc2.ni %1,%0" : "=j"(parity) : "r"(sign));
+			volatile vec4 *spot = (volatile vec4 *)((i * 2 + j) * sizeof(vec4) + (u32)dest);
+			s128 extend = vecScale3(across, parity);
+			float denom = (float)last;
+			register float sMult __asm__("$f0") = fS * fParity;
+			register s128 centreCopy __asm__("vf2");
+			VU0_OP("vmove.xyzw %0,%1" : "=j"(centreCopy) : "j"(centre));
+			spot->v = vecAdd3(centreCopy, extend);
+			shieldST[i * 2 + j].s = 0.5f + sMult;
+			shieldST[i * 2 + j].t = (float)i * (1.0f / denom);
+			shieldColors[i * 2 + j] = (i == 0 || i == last) ? edge : iColor;
+		}
+	}
+	return rows * 2;
+}
 
 static inline s128 shieldLengthSquared(s128 r, s128 one)
 {
@@ -557,7 +607,6 @@ drawRow:
 }
 
 #include "camera.h"
-#include "draw.h"
 
 extern "C" {
 extern int D_3CFEE8[];
@@ -567,7 +616,6 @@ extern int FXReg;
 float D_21EA08[2] GAME_GP_DATA = {0.91f, 1.41f};
 int MB_Level99ColorTimeBased(int);
 int FastTweenColor(int, int, float);
-int M4265_SetupStripVerts(moby *, int);
 int M4265_SetupStripSTs(moby *, float, float, float, float);
 /* The EE passes the two floats of st_t together in a single argument register. */
 void STScale(void *, u64, float, float, int, st_t *);
