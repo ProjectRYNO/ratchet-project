@@ -1653,6 +1653,7 @@ functions:
   M4249_AddRelativeZ: 0x0041adf0
   mpFlockRotateAngTowardAng: 0x00415790
   M4249_Death: 0x00415ec8
+  FUN_00415f40: 0x00415f40
   M4249_FX_InitStrand: 0x00416ec8
   M4249_FX_InitLightning: 0x00416f60
   M4249_PostFX_Draw: 0x00416f88

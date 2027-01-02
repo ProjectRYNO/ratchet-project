@@ -15,6 +15,11 @@
 #include "move.h"
 #include "guber/Hero.h"
 #include "guber/Guber.h"
+#include "guber/GadgetBox.h"
+#include "guber/RemoteHero.h"
+#include "stats.h"
+#include "network/nw.h"
+#include "update/moby4249.h"
 
 struct mineArcStyle;
 extern mineArcStyle M4249_MineGunGroundArcStyle __asm__("D_3CD4C0");
@@ -204,7 +209,6 @@ GAME_SECTION(M4249_Death) void M4249_Death(moby *pMoby)
 	DeleteMoby(pMoby);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby4249", FUN_00415f40);
 
 GAME_SECTION(M4249_SetStateDetonate)
 void M4249_SetStateDetonate(moby *pMoby, Hero *pPlayer, moby *pTarget)
@@ -836,5 +840,383 @@ void M4249_WaterExplode(moby *pMoby)
 		SpawnPart_015(puffPos, puffVel, begin, end, size, frames,
 			1, PartClassTexs[11][0], -1, 0);
 	}
+}
+
+extern int numSpawnableMobys;
+extern moby *CollMobyList[];
+extern float mineImpactScale __asm__("D_220ED8"); /* 0.4f per impact mod */
+extern GAMECAMERA GameCamera[];
+extern u32 g_NetMessageIdAll[19] __asm__("D_002120F8");
+extern u32 kInvalidUID;
+int GetGadgetLevel(GadgetBox *, int);
+int NumModActive(GadgetBox *, int, int);
+modPostFXDef_t &GetModPostFXDefDirectly(int);
+void WPN_TurnOnHoloShields(int);
+void WPN_TurnOffHoloShields();
+void CollDamageMobyDirect(moby *, collDamIn_t &);
+void MB_DeleteMobyFromDynamicGroup(moby *, s16 *);
+void MB_BlowCorn(moby *, int, vec4, float, float, float, float, u8, float, float, int, bool, int, int, float,
+				 int, int, float, moby *, int);
+s32 NetSendApplicationMessage(u8, HDME, s32, u32, s32, const void *);
+void SpawnMoby_6295s(moby *, int, vec4, float, float, int, int, int, int);
+moby *SpawnMoby_8374(vec4, vec4, vec4, Hero *, int, float, int);
+void Sticky_StuckState(moby *, stickVars_t &, short, int, bool);
+moby *SpawnMoby_9456(moby *, Hero *, stickVars_t *, int, bool);
+
+static inline void mineNormalize(s128 *unit)
+{
+	s128 saved[2], prod, sum;
+	int q, acc;
+	prod = vecProductFree(*unit, *unit);
+	VU0_OP("vadday.x ACC,%1,%1y" : "=l"(acc) : "j"(prod));
+	VU0_OP("vmaddz.x %0,%1,%2z" : "=j"(sum) : "j"(vecOneFree()), "j"(prod), "l"(acc));
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q,vf0w,%1x" : "=h"(q) : "j"(sum));
+	if (vecBitsFree(saved[0])) {
+		VU0_ASM("vwaitq" : : "h"(q));
+		s128 r = *unit;
+		VU0_OP("vmulq.xyz %0,%0,Q" : "+j"(r), "=h"(q) : "1"(q));
+		*unit = r;
+	} else {
+		*unit = saved[1] = vecZero3Free();
+	}
+}
+
+static inline s128 mineUnit(s128 v)
+{
+	s128 r = v;
+	mineNormalize(&r);
+	return r;
+}
+
+static inline float mineLength(s128 v)
+{
+	s128 saved[2];
+	return vecXFloatVu(vecSqrtXSaved(mineLengthSquared(v, vecOneFree()), saved));
+}
+
+static inline float mineFlatLength(s128 v)
+{
+	s128 saved[2];
+	return vecXFloatVu(vecSqrtXSaved(vecSumXyNew(vecSquareFree(v)), saved));
+}
+
+/* Blend the outward push with the surface normal. */
+static inline void mineImpulse(s128 *out, s128 up, const s128 &src)
+{
+	if (!g_gameType) {
+		up = vecScale3Free(up, WORDS_CONST_FLOAT_X(0.75f));
+		register s128 normal __asm__("vf1") = src;
+		s128 fwd = vecScale3Free(normal, WORDS_CONST_FLOAT_X(0.25f));
+		s128 push;
+		VU0_OP("vadd.xyz %0,%0,%1" : "=j"(push) : "j"(fwd), "0"(up));
+		*out = push;
+	} else {
+		up = vecScale3Free(up, WORDS_CONST_FLOAT_X(0.25f));
+		register s128 normal __asm__("vf1") = src;
+		s128 fwd = vecScale3Free(normal, WORDS_CONST_FLOAT_X(1.5f));
+		s128 push;
+		VU0_OP("vadd.xyz %0,%0,%1" : "=j"(push) : "j"(fwd), "0"(up));
+		*out = push;
+	}
+}
+
+static inline s128 mineUp()
+{
+	s128 v[1];
+	s128 tmp;
+	VU0_OP("vmr32.xyzw %0,vf0" : "=j"(tmp));
+	v[0] = tmp;
+	return v[0];
+}
+
+static inline s128 mineCross(s128 a, s128 b)
+{
+	int acc;
+	s128 out;
+	VU0_OP("vopmula.xyz ACC,%1,%2" : "=l"(acc) : "j"(a), "j"(b));
+	VU0_OP("vopmsub.xyz %0,%2,%3" : "=j"(out) : "l"(acc), "j"(b), "j"(a), "0"(b));
+	return out;
+}
+
+static inline void mineHitStats(Hero *pHero, int weapon)
+{
+	int idx = pHero->mpIndex;
+	if (idx < 2)
+		ST_PlayerStatistics[idx].shotsThatHit[weapon]++;
+}
+
+static inline void mineMissStats(Hero *pHero, int weapon)
+{
+	int idx = pHero->mpIndex;
+	if (idx < 2)
+		ST_PlayerStatistics[idx].shotsThatMiss[weapon]++;
+}
+
+static inline s128 mineRight(s128 v, const s128 *a)
+{
+	s128 b = *a;
+	return mineCross(v, b);
+}
+
+static inline s128 mineOver(const s128 *a, s128 v)
+{
+	return mineCross(*a, v);
+}
+
+/* Apply the mine damage and record one hit or miss per detonation. */
+static inline void mineDamage(moby *pMoby, Hero *pHero, update4249_t *pVar)
+{
+	collDamIn_t damIn;
+	float dam = pVar->fPrimaryDamage;
+	int damStrength;
+	if (pHero)
+		damStrength = GadgetBox::GetGadgetDef(6, 0).knockback;
+	else {
+		dam = GetGadgetDamageDirectly(6, 0, 0, 1);
+		damStrength = 0;
+	}
+	damIn.pMoby = pMoby;
+	damIn.damageFlags = pVar->damageFlags | 0x80801;
+	damIn.damageHp = dam;
+	damIn.flags = 1;
+	damIn.damageClass = 4;
+	damIn.damageStrength = damStrength;
+	if (g_gameType == 1)
+		damIn.damageStrength = 3;
+	damIn.shotUID = -1;
+	damIn.damageIndex = pMoby->oClass;
+	s128 fwd;
+	if (pVar->reticuleFlags == -1) {
+		fwd = pVar->reticuleNormal.v;
+		fwd = mineUnit(fwd);
+	} else
+		fwd = mineUp();
+	float fDmgRadius = 6.0f;
+	register int numImpact __asm__("$22");
+	if (pHero) {
+		int areaMods = NumModActive(pHero->pGadgetBox, 6, MOD_BSC_AREA);
+		if (areaMods > 0) {
+			ModBasicDef def = GadgetBox::GetModBasicDefDirectly(MOD_BSC_AREA);
+			fDmgRadius += def.fModifier * areaMods;
+		}
+		if (g_gameType == 1)
+			WPN_TurnOnHoloShields(pHero->mpTeam);
+		numImpact = NumModActive(pHero->pGadgetBox, 6, MOD_BSC_IMPACT);
+	} else
+		numImpact = 0;
+	if (numImpact > 0) {
+		damIn.damageFlags |= 0x20;
+		damIn.damageStrength += numImpact;
+	}
+	if (pVar->smallExplode)
+		fDmgRadius /= 5.0f;
+	int numHit = CollMobysSphere_Fix(pMoby->pos, fDmgRadius, 0x1000, pMoby, 0);
+
+	for (int i = 0; i < numHit; i++) {
+		s128 v = mineUnit(vecSub3Free(CollMobyList[i]->pos.v, pMoby->pos.v));
+		s128 side = mineUnit(mineRight(v, &fwd));
+		v = mineUnit(mineOver(&fwd, side));
+		mineImpulse(&damIn.momentum.v, v, fwd);
+		register float mult __asm__("$f0") = numImpact;
+		register float bias __asm__("$f2") = 1.0f;
+		/* Preserve the retail momentum W component when scaling XYZ. */
+		register s128 raw __asm__("$3");
+		WORDS_CONST_X_ORDERED(raw, 0x45afdf66);
+		register u64 zw __asm__("$2") = (u64)raw << 32;
+		s128 w;
+		MMI_OP("pcpyld %0,%1,$0" : "=r"(w) : "r"(zw));
+		register s128 impulse __asm__("vf1") = damIn.momentum.v;
+		VU0_OP("vmove.w %0,%1" : "+j"(impulse) : "j"(w));
+		damIn.momentum.v = impulse;
+		register int bits __asm__("$5") = floatBits(mult * mineImpactScale + bias);
+		damIn.momentum.v = vecScale3Free(damIn.momentum.v, vecFromBitsV0Free(bits));
+		if (g_gameType == 1) {
+			if (pHero) {
+				float from = 3.0f;
+				float range = fDmgRadius;
+				float d = mineLength(vecSub3Free(CollMobyList[i]->pos.v, pMoby->pos.v));
+				range -= from;
+				d -= from;
+				if (d < 0.0f)
+					d = 0.0f;
+				damIn.damageHp = pVar->fSecondaryDamage +
+								 (range - d) / range * (pVar->fPrimaryDamage - pVar->fSecondaryDamage);
+			} else
+				damIn.damageHp = GetGadgetDamageDirectly(6, 0, 0, 1);
+		}
+		if (damIn.damageHp > 0.0f)
+			CollDamageMobyDirect(CollMobyList[i], damIn);
+	}
+	if (g_gameType != 1 && pHero) {
+		if (numHit)
+			mineHitStats(pHero, 6);
+		else
+			mineMissStats(pHero, 6);
+	}
+}
+
+static inline GAMECAMERA *mineGetCamera(Hero *hero)
+{
+	typedef int (*mineCameraQuery_t)(Hero *);
+	return &GameCamera[((mineCameraQuery_t *)hero->__vtable)[19](hero)];
+}
+
+/* The shot message stores coordinates in 1/64 world units. */
+static inline int minePackPos(float p)
+{
+	p = p <? 1024.0f;
+	p = p >? 0.0f;
+	/* Retail stages each component at the start of a packed XYZ temporary. */
+	u16 packed[3];
+	int n = (u16)(int)(p * 64.0f);
+	return packed[0] = n;
+}
+
+static inline int mineLocalOnly()
+{
+	return g_nwInfo.onlyLocalPlayers;
+}
+
+static inline void mineBroadcast(void *out, int len)
+{
+	if (!mineLocalOnly())
+		NetSendApplicationMessage(g_nwInfo.m_RussiaHouseTransportFlagHack | 0x40, g_nwInfo.MyConnectionIndex,
+								  -1, g_NetMessageIdAll[1], len, out);
+}
+
+static inline void mineSend(moby *pMoby, Hero *pHero, update4249_t *pVar, u8 mode)
+{
+	tNW_ShotSpawnMessage msg;
+	msg.type = 0xe;
+	msg.shotUID = (pHero->mpIndex << 16) | pVar->mineId;
+	msg.sourceUID = 0x10;
+	if (mode == 1)
+		msg.sourceUID = 0x50;
+	s128 p = pMoby->pos.v;
+	int x = minePackPos(vecXFloat(p));
+	int y = minePackPos(vecYFloat(p));
+	int z = minePackPos(vecZFloat(p));
+	msg.targetUID = kInvalidUID;
+	msg.timeStamp = g_nwInfo.NetFrameTime;
+	msg.targetPosX = x;
+	msg.targetPosY = y;
+	msg.targetPosZ = z;
+	mineBroadcast(&msg, sizeof(msg));
+}
+
+void M4249_Detonate(moby *, Hero *, u8) __asm__("FUN_00415f40");
+/* Not byte-exact yet: 18 instruction words differ (register allocation, stack addressing and scheduling). */
+GAME_SECTION(FUN_00415f40)
+void M4249_Detonate(moby *pMoby, Hero *pHero, u8 InLauncher)
+{
+	update4249_t *pVar = (update4249_t *)pMoby->pVar;
+	vec4 groundHeight;
+	if (InLauncher == 0 && pVar->level10 && pVar->step < 2 && numSpawnableMobys > 20) {
+		vec4 vel;
+		register float high __asm__("$f22") = 8.0f;
+		register float low __asm__("$f20") = -8.0f;
+		register float dt __asm__("$f23") = 0.016666668f;
+		float x = MB_randRange(low, high) * dt;
+		float y = MB_randRange(low, high) * dt;
+		float z = MB_randRange(3, high) * dt;
+		u64 xy = floatsJoinXFirst(x, y);
+		s128 zw;
+		MMI_OP("pextlw %0,$0,%1" : "=r"(zw) : "r"(z));
+		vel.v = WORDS_JOIN_XY_ZW(xy, zw);
+		moby *mine = Spawn_Moby4249_mine(pMoby->pParent, pHero, pMoby->pos, vel, 1, 0xffffffff);
+		if (mine) {
+			update4249_t *pMineVar = (update4249_t *)mine->pVar;
+			if (pVar->step)
+				pMineVar->step = pVar->step + 1;
+			else
+				pMineVar->step = 1;
+			pMineVar->pUserIdx = pVar->pUserIdx;
+			pMineVar->postFXflags = pVar->postFXflags;
+			mine->alpha = 0x30;
+			mine->scale *= 2.0f - pVar->step * 0.5f;
+			mine->modeBits |= 0x200;
+			mine->modeBits2 |= 8;
+			pMineVar->level10 = 1;
+			FUN_0041a4a0(pMoby->pos, mine, vel);
+		}
+	}
+	if (!pVar->inWater && !pVar->stickVars.pTarget)
+		mineDamage(pMoby, pHero, pVar);
+	if (g_gameType == 1)
+		WPN_TurnOffHoloShields();
+	M4249_GetGround(pMoby, groundHeight, pMoby->pos);
+	if (pVar->inWater)
+		M4249_WaterExplode(pMoby);
+	else {
+		/* Retail also normalizes the impact normal here before building world up. */
+		if (pVar->reticuleFlags == -1)
+			mineUnit(pVar->reticuleNormal.v);
+		vec4 up;
+		s128 xy = wordsZeroPair();
+		s128 zw;
+		int a, b;
+		WORDS_CONST_PAIR(zw, a, b, 0x3f800000, 0);
+		up.v = wordsJoinXyZw(xy, zw);
+		if (pHero && pVar->postFXflags == 0x10) {
+			modPostFXDef_t def = GetModPostFXDefDirectly(MOD_PFX_BOMBLETS);
+			int level = GetGadgetLevel(pHero->pGadgetBox, 6);
+			float power;
+			if (level < 10)
+				power = def.fDamage * (level + 1);
+			else
+				power = def.fDamage * 10.0f + (level - 9) * def.fDamage * 0.111111f;
+			vec4 rootVel;
+			rootVel.v = 0;
+			SpawnMoby_6295s(pMoby, (int)def.fModifier, rootVel, 0.16666667f, power, 0x800,
+							def.sFXtimer - (def.sFXtimer >> 2), def.sFXtimer + (def.sFXtimer >> 2), 6);
+		}
+		if (pHero && pVar->postFXflags == 2) {
+			int level = GetGadgetLevel(pHero->pGadgetBox, 6);
+			float power;
+			if (level < 10)
+				power = (level + 1) * 3.0f;
+			else
+				power = (level - 9) * 0.333333f + 30.0f;
+			if (g_gameType == 1)
+				power = 10.0f;
+			SpawnMoby_8374(pMoby->pos, pVar->vel, pVar->reticuleNormal, pHero, pVar->randSeed, power, 6);
+		} else if (pHero && pVar->postFXflags == 4) {
+			Sticky_StuckState(pMoby, pVar->stickVars, -1, 0x10, false);
+			SpawnMoby_9456(pMoby, pHero, &pVar->stickVars, 6, pVar->stickVars.pTarget != 0);
+		} else {
+			vec4 zero;
+			zero.v = 0;
+			if (__builtin_fabsf(((volatile vec4f *)&pMoby->pos)->z - ((volatile vec4f *)&groundHeight)->z) <
+				2.0f)
+				M4249_ImpactFX(pMoby, zero, up);
+			else if (!pVar->bomber)
+				M4249_ImpactFX(pMoby, zero, up);
+		}
+	}
+	pMoby->subState = 0;
+	sound_MobyPlay(2, 0, pMoby);
+	if (pHero) {
+		s128 cameraPos = pHero->camPos.v;
+		float d = mineFlatLength(vecSub3Free(pMoby->pos.v, cameraPos));
+		if (d <= 20.0f && pHero->isLocal) {
+			mineGetCamera(pHero)->shake.strength = d < 8.0f ? 0.55f - d * 0.0225f : 0.100000024f;
+			mineGetCamera(pHero)->shake.time = 0x41;
+			mineGetCamera(pHero)->shake.div = 0;
+		}
+	}
+	if (InLauncher != 2 && pHero)
+		mineSend(pMoby, pHero, pVar, InLauncher);
+	pMoby->scale *= 1.75f;
+	vec4 momentum;
+	momentum.v = 0;
+	MB_BlowCorn(pMoby, 3, momentum, 3.0f, 6.0f, 3.0f, 6.0f, 0xff, -1.0f, -1.0f, 0xb4, false, 0, 0x23, 1.0f, 0,
+				3, 1.0f, 0, 0);
+
+	if (pHero)
+		MB_DeleteMobyFromDynamicGroup(pMoby, ((mineList_t *)(pathData + 0x3f8))[pHero->mpIndex].indices);
+	else if ((u16)pVar->pUserIdx < 10)
+		MB_DeleteMobyFromDynamicGroup(pMoby, ((mineList_t *)(pathData + 0x3f8))[pVar->pUserIdx].indices);
+	M4249_Death(pMoby);
 }
 }

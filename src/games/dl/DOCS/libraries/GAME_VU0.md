@@ -313,6 +313,7 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M3303_DrawBolt | update/moby3303 | VU0/MMI | Build camera-facing frames from the path and place the core and glow corners for each segment. |
 | SpawnMoby_3709 | update/moby3709 | VU0 | Set up the morphed object and resize its motion vector. |
 | M3303_UpdateSparkleEmitters | update/moby3303 | VU0 | Rotate each active emitter around local up, spawn a sparkle, and advance the emitter. |
+| M4249_Detonate (FUN_00415f40) | update/moby4249 | VU0/MMI | Spawn a child mine, apply radial damage, trigger effects and report the explosion to peers. |
 | M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
 | M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
 | M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |
