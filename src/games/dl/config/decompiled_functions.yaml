@@ -731,6 +731,7 @@ functions:
   UpdatePart_089: 0x00493BF8
   MVE_GetGroundInfo2: 0x00483650
   ShadowVolume_Electric: 0x0044E7C8
+  ShadowVolume_Fire: 0x0044EC80
   NAVG_UpdateMe: 0x0048DEC0
   MB_MistDeathEffect: 0x00476710
   CS_SpawnChunk: 0x0043DAF0
@@ -746,6 +747,7 @@ functions:
   Help_Update: 0x0045D168
   SetPalMode: 0x00448350
   SetupUVMatrix: 0x00446C88
+  ComposeCameraMatrix: 0x00446E90
   GetPathPoint: 0x00495518
   UpdateSkyShellMatrix: 0x004DEBA0
   TransitionSpace_DrawMobyPlanet: 0x004F5E48

@@ -1,3 +1,4 @@
+// GAME_EXTRA_FLAGS: -mvu0-use-vf0-vf14
 #include "common.h"
 #include "game_section.h"
 #include "vector.h"
@@ -305,345 +306,276 @@ GAME_SECTION(ShadowVolume_Electric) void ShadowVolume_Electric(void *self, moby 
 	}
 }
 
-#ifndef GAME_DRAFT_SHADOW_VOLUME_FIRE
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/FXSpawn", ShadowVolume_Fire);
-#else
 extern "C" int rand(void);
 TargetVars *MB_getTargetVars(MobyInstance *) __asm__("MB_getTargetVars");
 
 typedef enum fireStyle { FXS_FIRE_FLAMES, FXS_FIRE_ARMOR_UPGRADE, FXS_FIRE_TELEPORTY_WATER } fireStyle_e;
 
-static inline void fireWaterTexture(PartInstance *part, u8 **textures, int alpha)
+/* v.w of a register value (one asm: the schedule needs pcpyud, prot3w and mtc1 as one insn). */
+static inline float fireRegW(s128 v)
 {
-	part->tex = textures[0x5b][4];
-	part->gs_alpha = alpha;
+	s128 tmp2;
+	s128 tmp1;
+	float ret;
+	MMI_OP("pcpyud %1, %3, %3\n\tprot3w %2, %1\n\tmtc1 %2, %0" : "=f"(ret), "=&r"(tmp1), "=&r"(tmp2) : "r"(v));
+	return ret;
 }
 
-static inline void fireArmorTexture(PartInstance *part, u8 **textures, int color)
+/* v.w read from memory with one lwc1. */
+static inline float fireMemW(const vec4 *v)
 {
-	part->rgba = color;
-	part->tex = textures[0x61][3];
+	s128 tmp2;
+	s128 tmp1;
+	float ret;
+	__asm__("lwc1 %0, %3" : "=f"(ret), "=r"(tmp1), "=r"(tmp2) : "m"(((const vec4f *)v)->w));
+	return ret;
 }
 
-static inline PartInstance *fireSpawn(vec4 &pos, vec4 &vel, int life, float start, float end, float gravity, int alpha)
+/* v.w = 1 in place. */
+static inline void fireSetW1(vec4 *v)
 {
-	return SpawnPart_085(pos, vel, life, 0x808080, MB_randRangeInt(-2, 4), alpha, 0,
-						 start * 3.0f * 210000.0f, end * 3.0f * 210000.0f, gravity, 0);
+	register s128 one __asm__("vf0");
+	v->v = vecCopyWFree(v->v, one);
 }
 
-static inline void fireFlameAlpha(PartInstance *part)
+/* v.z += x.x in place. */
+static inline void fireAddZ(vec4 *v, s128 x)
 {
-	part->gs_alpha = MB_rand(4) ? 0x44 : 0x48;
+	v->v = vecAddZFree(v->v, x);
 }
 
-static inline void fireFlameTexture(PartInstance *part, u8 **tex)
+/* (x, y) packed into the low 64 bits with pextlw. */
+static inline s128 fireJoinXy(float x, float y)
 {
-	part->tex = tex[0x61][3];
-	fireFlameAlpha(part);
+	s128 pair;
+	int a, b;
+	MMI_OP("pextlw %2, %4, %3" : "=r"(a), "=r"(b), "=r"(pair) : "r"(x), "r"(y));
+	return pair;
 }
 
-static inline void fireVolumeParticle(vec4 pos, vec4 vel, int life, float start, float end, int color,
-									  fireStyle_e style)
+/* a + (b - a) * t.x over xyz. */
+static inline s128 fireLerp(s128 a, s128 b, s128 t)
 {
-	float gravity;
-	int alpha;
-	if (start > end) {
-		gravity = MB_randRange(15.0f, 25.0f) * 0.00027777778f;
-		alpha = 127;
-		float dz = MB_randRange(1.0f, 6.0f);
-		register float dt __asm__("$f1") = 0.016666668f;
-		register int bits __asm__("$4") = floatBits(dz * dt);
-		s128 rise = vecFromBitsV0Free(bits);
-		vel.v = vecAddZ(vel.v, rise);
+	int acc;
+	VU0_OP("vaddax.xyz ACC, %1, vf0x" : "=l"(acc) : "j"(a));
+	VU0_OP("vmsubax.xyz ACC, %2, %3x" : "=l"(acc) : "0"(acc), "j"(a), "j"(t));
+	VU0_OP("vmaddx.xyz %0, %1, %2x" : "+j"(a) : "j"(b), "j"(t), "l"(acc));
+	return a;
+}
+
+/* x = v.x + v.y + v.z, weighted by the ones in weight. */
+static inline s128 fireSum3(s128 v, s128 weight)
+{
+	s128 sum;
+	int acc;
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v));
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight), "j"(v), "l"(acc));
+	return sum;
+}
+
+/* fireSum3 with the caller's accumulator. */
+#define FIRE_SUM3_ACC(sum, v, weight, acc) \
+	VU0_OP("vadday.x ACC, %1, %1y" : "=l"(acc) : "j"(v)); \
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight), "j"(v), "l"(acc))
+
+/* FIRE_SUM3_ACC, ordered after the previous use of the accumulator. */
+#define FIRE_SUM3_AFTER(sum, v, weight, acc) \
+	VU0_OP("vadday.x ACC, %1, %1y" : "+l"(acc) : "j"(v)); \
+	VU0_OP("vmaddz.x %0, %1, %2z" : "=j"(sum) : "j"(weight), "j"(v), "l"(acc))
+
+/* |v.xyz|, with the sum and the root kept in saved[0] and saved[1]. */
+static inline s128 fireLength(s128 v, s128 weight)
+{
+	s128 saved[2];
+	return vecSqrtXSaved(fireSum3(vecProductFree(v, v), weight), saved);
+}
+
+/* *unit scaled to length one, or zeroed when it has no length. */
+static inline void fireNormalize(vec4 *unit, s128 sum)
+{
+	s128 saved[2];
+	int q;
+	int bits;
+	saved[0] = sum;
+	VU0_OP("vrsqrt Q, vf0w, %1x" : "=h"(q) : "j"(sum));
+	bits = vecBitsFree(sum);
+	if (bits) {
+		s128 r;
+		/* Keeps *unit on the stack and read through the pointer. */
+		__asm__ __volatile__("" : : "r"(unit));
+		VU0_ASM("vwaitq");
+		r = unit->v;
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(r), "=h"(q) : "1"(q));
+		unit->v = r;
 	} else {
+		s128 zero;
+		VU0_OP("vsub.xyz %0, vf0, vf0" : "=j"(zero));
+		unit->v = saved[1] = zero;
+	}
+}
+
+/* *v scaled to the given length. */
+static inline void fireSetLength(vec4 *v, s128 sum, float length)
+{
+	if (length == 1.0f) {
+		fireNormalize(v, sum);
+	} else {
+		s128 r;
+		int q;
+		VU0_OP("vrsqrt Q, %1x, %2x" : "=h"(q) : "j"(vecFromFloatFree(length)), "j"(sum));
+		VU0_ASM("vwaitq");
+		r = v->v;
+		VU0_OP("vmulq.xyz %0, %0, Q" : "+j"(r), "=h"(q) : "1"(q));
+		v->v = r;
+	}
+}
+
+/* v.x as a float, through a saved copy. */
+static inline float fireSavedX(s128 v)
+{
+	s128 saved[1];
+	saved[0] = v;
+	return vecXFloatVu(saved[0]);
+}
+
+/* One flame particle at pos; a shrinking one starts opaque with extra upward speed. */
+static inline void fireParticle(vec4 pos, vec4 *vel, int life, float start, float end, int style, int tint)
+{
+	vec4 speed = *vel;
+	PartInstance *part;
+	int alpha;
+	float gravity;
+	if (end < start) {
+		alpha = 0x7f;
+		gravity = MB_randRange(15.0f, 25.0f) * 0.00027777778f;
+		fireAddZ(&speed, wordsFromFloat(MB_randRange(1.0f, 6.0f) * 0.016666668f));
+	} else {
+		alpha = 0x40;
 		gravity = MB_randRange(-4.0f, -10.0f) * 0.00027777778f;
-		alpha = 64;
 	}
-	PartInstance *part = fireSpawn(pos, vel, life, start, end, gravity, alpha);
-	if (!part)
-		return;
-	register int armor __asm__("$2") = FXS_FIRE_ARMOR_UPGRADE;
-	if (style == armor)
-		goto armorPart;
-	{
-		register int low __asm__("$2") = (int)style < 2;
-		if (low) {
-			if (style == FXS_FIRE_FLAMES)
-				goto flamePart;
-		} else {
-			register int water __asm__("$2") = FXS_FIRE_TELEPORTY_WATER;
-			if (style == water)
-				goto waterPart;
+	part = SpawnPart_085(pos, speed, life, 0x808080, MB_randRangeInt(-2, 4), alpha, 0,
+						 start * 3.0f * 210000.0f, end * 3.0f * 210000.0f, gravity, 0);
+	if (part) {
+		switch (style) {
+		case FXS_FIRE_FLAMES:
+			if (tint) {
+				part->rgba = tint;
+				part->tex = PartClassTexs[0x61][3];
+				part->gs_alpha = MB_rand(4) ? 0x44 : 0x48;
+			} else if (MB_rand(3)) {
+				part->rgba = 0x7f407fff;
+				part->tex = PartClassTexs[0x61][3];
+				part->gs_alpha = MB_rand(4) ? 0x44 : 0x48;
+			} else {
+				part->tex = PartClassTexs[0x5b][4];
+				part->gs_alpha = 0x48;
+			}
+			break;
+		case FXS_FIRE_ARMOR_UPGRADE:
+			part->rgba = tint;
+			part->tex = PartClassTexs[0x61][3];
+			break;
+		case FXS_FIRE_TELEPORTY_WATER:
+			part->tex = PartClassTexs[0x5b][4];
+			part->gs_alpha = 0x48;
+			break;
 		}
-		return;
 	}
-flamePart: {
-	if (color) {
-		part->rgba = color;
-		fireFlameTexture(part, PartClassTexs);
-		return;
-	}
-	if (!MB_rand(3))
-		goto waterPart;
-	{
-		register int fire __asm__("$2") = 0x7f407fff;
-		part->rgba = fire;
-	}
-	{
-		register u8 *bank __asm__("$3") = (u8 *)PartClassTexs[0x61];
-		part->tex = bank[3];
-	}
-	fireFlameAlpha(part);
-	return;
-}
-armorPart: {
-	fireArmorTexture(part, PartClassTexs, color);
-	return;
-}
-waterPart: {
-	fireWaterTexture(part, PartClassTexs, 0x48);
-}
 }
 
 void ShadowVolume_Fire(void *, moby *, vec4, int, float, int, fireStyle_e) __asm__("ShadowVolume_Fire");
-static inline void fireParticle(vec4 pos, vec4 vel, int life, float start, float end, int color,
-								fireStyle_e style, int defaultTint, int waterAlpha, u8 **tex)
-{
-	float gravity;
-	int alpha;
-	if (start > end) {
-		gravity = MB_randRange(15.0f, 25.0f) * 0.00027777778f;
-		alpha = 127;
-		s128 &velocity = vel.v;
-		float dz = MB_randRange(1.0f, 6.0f);
-		float dt = 0.016666668f;
-		register int bits __asm__("$3") = floatBits(dz * dt);
-		s128 rise = vecFromBitsV0Free(bits);
-		register s128 v __asm__("vf1");
-		v = velocity;
-		v = vecAddZFree(v, rise);
-		velocity = v;
-	} else {
-		gravity = MB_randRange(-4.0f, -10.0f) * 0.00027777778f;
-		alpha = 64;
-	}
-	PartInstance *part = fireSpawn(pos, vel, life, start, end, gravity, alpha);
-	if (!part)
-		return;
-	if (start > end) {
-		int upgrade = FXS_FIRE_ARMOR_UPGRADE;
-		if (style == upgrade)
-			goto armor;
-	} else {
-		register int waterUpgrade __asm__("$6") = FXS_FIRE_ARMOR_UPGRADE;
-		if (style == waterUpgrade)
-			goto armor;
-	}
-	if ((int)style < 2) {
-		if (style == FXS_FIRE_FLAMES)
-			goto flame;
-	} else if (style == FXS_FIRE_TELEPORTY_WATER) {
-		goto water;
-	}
-	return;
-flame: {
-	if (color) {
-		part->rgba = color;
-		fireFlameTexture(part, tex);
-		return;
-	}
-	if (!MB_rand(3))
-		goto water;
-	part->rgba = defaultTint;
-	fireFlameTexture(part, tex);
-	return;
-}
-armor: {
-	fireArmorTexture(part, tex, color);
-	return;
-}
-water: {
-	fireWaterTexture(part, tex, waterAlpha);
-	return;
-}
-}
 
-static inline s128 fireWToLow(s128 v)
-{
-	return wordsYzx(wordsJoinHighFree(v, v));
-}
-
-static inline s128 fireDelta(float x, float y, float z)
-{
-	register int bx __asm__("$2");
-	register int by __asm__("$6");
-	FLOAT_BITS_REG(bx, x);
-	FLOAT_BITS_REG(by, y);
-	s128 xy = wordsMergeLowNewFree(by, bx);
-	int bz = floatBits(z);
-	register s128 zw __asm__("$2");
-	MMI_OP("pextlw %0,$0,%1" : "=r"(zw) : "r"(bz));
-	return wordsJoinLowFree(zw, xy);
-}
-
-/* Not byte-exact yet: 55 instruction words differ (register allocation, stack addresses and scheduling). */
+/* Flames over a moby: along its shadow volumes when it has them (spheres, or segments between two
+   points), otherwise at random points on its prims. */
 GAME_SECTION(ShadowVolume_Fire)
-void ShadowVolume_Fire(void *self, moby *pMoby, vec4 kickVel, int primMask, float intensityArg, int color,
-					   fireStyle_e inStyle)
+void ShadowVolume_Fire(void *self, moby *pMoby, vec4 kickVel, int primMask, float intensity, int color,
+					   fireStyle_e style)
 {
-	register float intensity __asm__("$f27") = intensityArg;
-	register fireStyle_e savedStyle __asm__("$18") = inStyle;
-	fireStyle_e style = savedStyle;
 	vec4 points[8];
-	vec4 lengthWork[2];
+	vec4 pos;
 	int count = GetMobyShadowVolumes(pMoby, 0);
-	if (count) {
-		register vec4 *prims __asm__("$20") = (vec4 *)0x70000000;
-		for (int is = 0; is < count; is++, prims += 2) {
-			if (!(intensity >= 1.0f || MB_randRange(0.0f, 1.0f) < intensity))
-				continue;
-			vec4 partPos;
-			vec4 partEnd;
-			register float zero __asm__("$f12") = 0.0f;
-			register s128 endRotate __asm__("$2") = fireWToLow(prims[1].v);
-			float endRadius;
-			VEC_LOW_ORDERED(endRadius, endRotate);
-			if (endRadius == zero) {
-				vec4 outRad;
-				register vec4 *out __asm__("$4") = &outRad;
-				partPos = prims[0];
-				s128 bits;
-				MMI_OP("por %0,$0,%1" : "=r"(bits) : "r"(partPos.v));
-				s128 pos = vecFromBitsFree(bits);
-				s128 lane = fireWToLow(bits);
-				float radius;
-				VEC_LOW_ORDERED(radius, lane);
-				pos = vecSetW1Free(pos);
-				partPos.v = pos;
-				MB_randSphere(*out, zero, radius);
-				partPos.v = vecAdd3Free(partPos.v, outRad.v);
-			} else {
-				partEnd.v = vecSetW1Free(prims[1].v);
-				s128 a = prims[0].v;
-				float f = MB_randRange(0.0f, 1.0f);
-				register float rate __asm__("$f1") = 0.4f;
-				register float range __asm__("$f23") = vecWFloatMemory(prims[0].v);
-				range *= rate;
-				VU0_ASM("vmove.w %0,vf0" : "+j"(a));
-				register int bits __asm__("$4");
-				bits = floatBits(f);
-				s32 acc;
-				VU0_ASM("vaddax.xyz ACC, %1, vf0x" : "=l"(acc) : "j"(a));
-				register s128 t __asm__("vf2");
-				t = vecFromBitsV0Free(bits);
-				VU0_OP("vmsubax.xyz ACC, %1, %2x" : "+l"(acc) : "j"(a), "j"(t));
-				VU0_OP("vmaddx.xyz %0, %1, %2x" : "+j"(a) : "j"(partEnd.v), "j"(t), "l"(acc));
-				partPos.v = a;
-				register float lower __asm__("$f22") = -range;
-				float x = MB_randRange(lower, range);
-				float y = MB_randRange(lower, range);
-				float z = MB_randRange(lower, range);
-				partPos.v = vecAdd3(partPos.v, fireDelta(x, y, z));
-			}
-			if (rand() & 4) {
-				int life = MB_randRangeInt(10, 20);
-				register s128 startBits __asm__("$1") = WORDS_CONST_X(0x3f4ccccd);
-				register float startScale __asm__("$f1");
-				VEC_LOW_ORDERED(startScale, startBits);
-				register s128 endBits __asm__("$1") = WORDS_CONST_X(0x3e4ccccd);
-				register float endScale __asm__("$f2");
-				VEC_LOW_ORDERED(endScale, endBits);
-				float r = vecWFloatMemory(prims[0].v);
-				fireVolumeParticle(partPos, kickVel, life, r * startScale, r * endScale, color, style);
-			} else {
-				register int life __asm__("$16") = MB_randRangeInt(10, 20);
-				register s128 startBits __asm__("$1") = WORDS_CONST_X(0x3f666666);
-				register float startScale __asm__("$f1");
-				VEC_LOW_ORDERED(startScale, startBits);
-				float r = vecWFloatMemory(prims[0].v);
-				fireVolumeParticle(partPos, kickVel, life, r * startScale, r * 2.0f, color, style);
+	if (count != 0) {
+		vec4 *prims = (vec4 *)0x70000000;
+		int is;
+		for (is = 0; is < count; is++, prims += 2) {
+			if (intensity >= 1.0f || MB_randRange(0.0f, 1.0f) < intensity) {
+				if (fireRegW(prims[1].v) == 0.0f) {
+					vec4 offset;
+					pos = prims[0];
+					fireSetW1(&pos);
+					MB_randSphere(offset, 0.0f, fireRegW(prims[0].v));
+					pos.v = vecAdd3Free(pos.v, offset.v);
+				} else {
+					vec4 to;
+					vec4 from;
+					float t, spread, x, y, z;
+					to = prims[1];
+					fireSetW1(&to);
+					from = prims[0];
+					t = MB_randRange(0.0f, 1.0f);
+					spread = fireMemW(&prims[0]) * 0.4f;
+					{
+						register s128 one __asm__("vf0");
+						from.v = vecCopyWFree(from.v, one);
+					}
+					pos.v = fireLerp(from.v, to.v, wordsFromFloat(t));
+					x = MB_randRange(-spread, spread);
+					y = MB_randRange(-spread, spread);
+					z = MB_randRange(-spread, spread);
+					pos.v = vecAdd3Free(pos.v, wordsJoinXyZw(fireJoinXy(x, y), wordsWidenLowFree(z)));
+				}
+				if (rand() & 4)
+					fireParticle(pos, &kickVel, MB_randRangeInt(10, 20), fireMemW(&prims[0]) * 0.8f,
+								 fireMemW(&prims[0]) * 0.2f, style, color);
+				else
+					fireParticle(pos, &kickVel, MB_randRangeInt(10, 20), fireMemW(&prims[0]) * 0.9f,
+								 fireMemW(&prims[0]) * 2.0f, style, color);
 			}
 		}
 	} else {
 		TargetVars *target = MB_getTargetVars(pMoby);
+		int number;
+		int i;
 		if (target && target->targetHeight > 5.0f)
 			return;
+		/* 8 x 4 nops, as in retail */
 		waitForShadowPoints();
-		int pointCnt = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
-		if (!pointCnt)
-			return;
-		if (pointCnt > 0) {
-			register s128 radiusVec __asm__("vf2");
-			int maxTimer;
-			int i = 0;
-			register s128 unitRaw __asm__("vf3") = vecOne();
-			s128 unit = unitRaw;
-			register int tint __asm__("$20") = 0x7f407fff;
-			float full = 1.0f;
-			do {
-				if (!(intensity >= full || MB_randRange(0.0f, 1.0f) < intensity))
-					continue;
-				s128 one = unit;
-				register s128 oneA __asm__("vf3") = one;
-				radiusVec = vecSub3(vecLoadFree(points[i].v), pMoby->pos.v);
-
-				s128 sq1 = vecSquareFree(radiusVec);
-				accSum2(sq1);
-				sq1 = accAddZSelf(sq1, oneA);
-				qSqrt(sq1);
-				vecStore(lengthWork[0].v, sq1);
-				qWait();
-
-				s128 w = vecFromBitsV0Free(0x3f4ccccd);
-				register moby *origin __asm__("$2") = pMoby;
-				register s128 len __asm__("vf5") = qRead();
-				register int at __asm__("$3") = i * sizeof(vec4);
-				int off = at;
-				radiusVec = vecScale3Free(radiusVec, w);
-				vec4 *targetPoint = &points[at / sizeof(vec4)];
-				register s128 src __asm__("vf4");
-				VU0_ASM("lqc2 %0,16(%1)" : "=j"(src) : "r"(origin), "m"(origin->pos.v));
-				s128 blended = vecAdd3Free(radiusVec, src);
-				lengthWork[1].v = len;
-				vecStore(targetPoint->v, blended);
-				register s128 lengthSq __asm__("vf3") = vecSquareFree(radiusVec);
-				accSum2(lengthSq);
-				lengthSq = accAddZSelf(lengthSq, one);
-				vec4 dir;
-				register vec4 *dp __asm__("$4") = &dir;
-				register s128 up __asm__("vf6") = vecOne();
-				int check = vecBits(lengthSq);
-				vecStore(dir.v, radiusVec);
-				qInvSqrt(lengthSq);
-				lengthWork[0].v = lengthSq;
-				if (check) {
-					qWait();
-					dp->v = qScale3Free(dp->v);
-				} else {
-					dir.v = vecZero3();
-					vecStore(lengthWork[1].v, dir.v);
+		number = MB_randPrimPoints(pMoby, 6.0f, 8, points, primMask);
+		if (number != 0) {
+			for (i = 0; i < number; i++) {
+				if (intensity >= 1.0f || MB_randRange(0.0f, 1.0f) < intensity) {
+					vec4 away;
+					vec4 unit;
+					int acc;
+					s128 sum;
+					/* Pull the point 20% toward the moby; the length is computed and unused. */
+					away.v = vecSub3Free((points + i)->v, pMoby->pos.v);
+					fireLength(away.v, vecOneFree());
+					away.v = vecScale3Free(away.v, WORDS_CONST_FLOAT_X(0.8f));
+					(points + i)->v = vecAdd3Free(away.v, pMoby->pos.v);
+					unit = away;
+					FIRE_SUM3_ACC(sum, vecProductFree(unit.v, unit.v), vecOneFree(), acc);
+					fireSetLength(&unit, sum, 1.0f);
+					{
+						s128 dot;
+						float rise;
+						int extra;
+						int j;
+						/* Points facing the moby's up axis live longer. */
+						FIRE_SUM3_AFTER(dot, vecProductFree(unit.v, pMoby->rMtx.m_v2.v), vecOneFree(), acc);
+						rise = fireSavedX(dot);
+						extra = rise * rise * rise * rise * rise * rise * 20.0f;
+						for (j = 0; j < 1; j++) {
+							if (rand() & 4)
+								fireParticle(*(points + i), &kickVel, MB_randRangeInt(10, 20) + extra, 0.2f, 0.1f,
+											 style, color);
+							else
+								fireParticle(*(points + i), &kickVel, MB_randRangeInt(10, 20) + extra, 0.3f, 1.0f,
+											 style, color);
+						}
+					}
 				}
-				register int waterAlpha __asm__("$30") = 0x48;
-				u8 **tex = PartClassTexs;
-				s128 d = vecMul4Free(dir.v, pMoby->rMtx.m_v2.v);
-				s128 acc = accSum2Free(d);
-				register float scale __asm__("$f2") = 20.0f;
-				d = accAddZSelfFree(d, up, acc);
-				float dot = vecXFloatVu(d);
-				lengthWork[0].v = d;
-				maxTimer = (int)(dot * dot * dot * dot * dot * dot * scale);
-				for (int j = 0; j >= 0; --j) {
-					if (rand() & 4)
-						fireParticle(points[off / sizeof(vec4)], kickVel,
-									 MB_randRangeInt(10, 20) + maxTimer, 0.2f, 0.1f, color, style, tint,
-									 waterAlpha, tex);
-					else
-						fireParticle(points[off / sizeof(vec4)], kickVel,
-									 MB_randRangeInt(10, 20) + maxTimer, 0.3f, 1.0f, color, style, tint,
-									 waterAlpha, tex);
-				}
-			} while (++i < pointCnt);
+			}
 		}
 	}
 }
-#endif // GAME_DRAFT_SHADOW_VOLUME_FIRE
