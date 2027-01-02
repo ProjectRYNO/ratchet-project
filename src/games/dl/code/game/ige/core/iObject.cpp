@@ -35,4 +35,9 @@ GAME_SECTION(CopyFrom___dupe2) bool CopyFrom_iObject(iObject *object, iObject *p
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/iObject", func_005015F0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005015F0,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\tsw $5, 0x0($2)\n"
+	"\tnop\n");

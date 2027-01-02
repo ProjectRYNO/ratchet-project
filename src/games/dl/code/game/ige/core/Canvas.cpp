@@ -167,7 +167,14 @@ GAME_SECTION(GetCanvasId) unsigned int GetCanvasId(Canvas *canvas)
 	return canvas->mp_data->m_canvas_id;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_004FFB80);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FFB80,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");
 
 GAME_SECTION(ResetTimeLineMemory) void ResetTimeLineMemory(Canvas *canvas)
 {
@@ -201,7 +208,10 @@ GAME_SECTION(GetCurrentThread) int GetCurrentThread(Canvas *canvas)
 	return canvas->mp_data->mCurrentThread;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_004FFC78);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FFC78,
+	"\tlw $2, 0xe4($3)\n"
+	"\tnop\n");
 
 GAME_SECTION(SetLayer) bool SetLayer(Canvas *canvas, int whichLayer, HANDLE_ID frameId)
 {
@@ -221,7 +231,10 @@ GAME_SECTION(SetLayer) bool SetLayer(Canvas *canvas, int whichLayer, HANDLE_ID f
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_004FFD58);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FFD58,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(ClearLayer) bool ClearLayer(Canvas *canvas, int whichLayer)
 {
@@ -237,7 +250,10 @@ GAME_SECTION(ClearLayer) bool ClearLayer(Canvas *canvas, int whichLayer)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_004FFDF0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FFDF0,
+	"\tdaddu $2, $0, $0\n"
+	"\tnop\n");
 
 GAME_SECTION(ResetFrameLayerMemory) void ResetFrameLayerMemory(Canvas *canvas)
 {
@@ -489,7 +505,10 @@ GAME_SECTION(SwapTo) bool SwapTo(Canvas *canvas, GuiState *state)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_005005A0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005005A0,
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n");
 
 GAME_SECTION(AddObject) bool AddObject(Canvas *canvas, iObject *object, HANDLE_ID handleId)
 {
@@ -742,4 +761,7 @@ GAME_SECTION(Remove) iObject *HashTable_iObject_Remove(HashTable<iObject, 1024> 
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Canvas", func_00500CA0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00500CA0,
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n");

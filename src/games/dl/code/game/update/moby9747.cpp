@@ -6,6 +6,11 @@
 #include "lights.h"
 #include "update/rocket.h"
 
+#include "guber/GameController.h"
+#include "guber/GadgetBox.h"
+#include "guber/HeroInitBodyState.h"
+#include "actuator.h"
+
 struct Hero;
 
 typedef struct update9747 {
@@ -47,9 +52,52 @@ JUNK_ASM(func_004312B8,
 	"\taddiu $2, $2, 0\n"
 	"\tnop\n");
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby9747", M9747_SetupTargetPaths);
+/* CollOutput.ip at +0x20. Retail loads through the member address. */
+extern "C" vec4 CollOutputIP;
+int CollLine_Fix(vec4 *, vec4 *, int, moby *, void *) __asm__("CollLine_Fix");
+float MB_randRange2(float, float) __asm__("MB_randRange2");
 
 bool M9747_SetupTargetPaths(vec4, mtx3 &, vec4 *, int) __asm__("M9747_SetupTargetPaths");
+GAME_SECTION(M9747_SetupTargetPaths)
+bool M9747_SetupTargetPaths(vec4 barrel, mtx3 &shot, vec4 *targets, int count)
+{
+	vec4 start, end, middle, left;
+	s128 reach = WORDS_CONST_X(0x40400000);
+	s128 point = barrel.v;
+	start.v = point;
+	point = vecAdd3Free(point, vecScale3Free(shot.m_v0.v, reach));
+	end.v = point;
+	middle.v = point;
+	if (CollLine_Fix(&start, &end, 0x82, 0, 0))
+		return false;
+	start.v = vecAdd3Free(middle.v, vecScale3Free(shot.m_v2.v, reach));
+	end.v = vecSub3Free(middle.v, vecScale3Free(shot.m_v2.v, reach));
+	if (CollLine_Fix(&start, &end, 0x82, 0, 0))
+		middle.v = vecAdd3Free(CollOutputIP.v, vecScale3Free(shot.m_v2.v, reach));
+	start.v = middle.v;
+
+	register s128 width __asm__("$16") = WORDS_CONST_X(0x40e00000);
+	s128 off = shot.m_v1.v;
+	VU0_OP("vmulx.xyz %0,%0,%1x" : "+j"(off) : "j"(width));
+	end.v = vecAdd3Free(middle.v, off);
+	int hit = CollLine_Fix(&start, &end, 0x82, 0, 0);
+	s128 span = width;
+	if (hit)
+		left.v = CollOutputIP.v;
+	else
+		left.v = end.v;
+	end.v = vecSub3Free(middle.v, vecScale3Free(shot.m_v1.v, span));
+	s128 right = CollLine_Fix(&start, &end, 0x82, 0, 0) ? CollOutputIP.v : end.v;
+	s128 step = vecScale3Free(vecSub3Free(right, left.v), wordsFromFloat(1.0f / (count + 1)));
+	middle.v = left.v;
+	for (int i = 0; i < count; ++i) {
+		middle.v = vecAdd3Free(middle.v, step);
+		targets[i].v = vecAdd3Free(middle.v, vecScale3Free(shot.m_v2.v, wordsFromFloat(MB_randRange2(0.0f, 1.0f))));
+		s128 lateral = vecScale3Free(shot.m_v1.v, wordsFromFloat(MB_randRange2(0.0f, 0.4f)));
+		targets[i].v = vecAdd3Free(targets[i].v, lateral);
+	}
+	return true;
+}
 
 extern "C" {
 GAME_SECTION(M9747_SetRocketTargets)
@@ -213,4 +261,156 @@ void M9747_PickTargets(vec4 vPos, vec4 vFireDir)
 }
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/update/moby9747", FUN_00431a50);
+extern "C" {
+extern GameData g_GameControllerData;
+void GB_AssignLocalPlayerToWeapon(moby *, Hero **);
+void GB_SetGunpointMobyIfTarget(Hero *);
+int GetGadgetLevel(GadgetBox *, int);
+void BangelizeWeapons(moby *, int, int);
+s32 GetGadgetEvent(Hero *, u8, bool, GadgetEvent *);
+void MB_setState(moby *, int, int);
+void MB_transAnim(moby *, int, float, int);
+int FastDecTimer___dupe5(float *);
+int FastDecTimer___dupe4(char *);
+s16 sound_MobyPlay(u32, u32, moby *);
+void actuator_killWave(int, PAD *);
+int actuator_SetWave(actuatorWave *, PAD *);
+int GadgetAmmoAdd(GadgetBox *, int, int);
+int GB_GadgetIdToIndex(int);
+float GetGadgetRefireRate(int);
+void PlayFiringAnim(Hero *, int);
+}
+extern actuatorWave M9747_AW[8] __asm__("D_3CEEB0");
+
+static inline int launcherFirstFrame(moby *m)
+{
+	if ((m->triggers ^ 1) & 1) {
+		m->triggers |= 1;
+		return 1;
+	}
+	return 0;
+}
+
+static inline s128 launcherCross(s128 a, s128 b)
+{
+	int acc;
+	VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
+	s128 r = vecCopyFree(b);
+	VU0_OP("vopmsub.xyz %0, %2, %3" : "=j"(r) : "l"(acc), "j"(b), "j"(a), "0"(r));
+	return r;
+}
+
+static inline s128 launcherCrossInPlace(s128 a, s128 b)
+{
+	int acc;
+	VU0_OP("vopmula.xyz ACC, %1, %2" : "=l"(acc) : "j"(a), "j"(b));
+	VU0_OP("vopmsub.xyz %0, %2, %3" : "=j"(b) : "l"(acc), "j"(b), "j"(a), "0"(b));
+	return b;
+}
+
+void UpdateMoby_9747(moby *) __asm__("FUN_00431a50");
+GAME_SECTION(FUN_00431a50)
+void UpdateMoby_9747(moby *pMoby)
+{
+	update9747_t *pVar = (update9747_t *)pMoby->pVar;
+	vec4 barrel;
+
+	GadgetEvent event;
+	if (pMoby->state == 0)
+		GB_AssignLocalPlayerToWeapon(pMoby, &pVar->pUser);
+	if (!M9747_GetHero(pMoby))
+		return;
+	if (!pVar->pUser->isLocal)
+		GB_SetGunpointMobyIfTarget(pVar->pUser);
+	M9747_UpdatePointLights(pMoby);
+	BangelizeWeapons(pMoby, 10, GetGadgetLevel(pVar->pUser->pGadgetBox, 10));
+	pMoby->bangles = 0;
+	for (int i = 0; i < (u8)pVar->cCurShown; ++i)
+		pMoby->bangles |= 1 << i;
+	GetMobyJointWorld(pMoby, 0, barrel);
+	int trigger = GetGadgetEvent(pVar->pUser, 0, true, &event);
+	switch (pMoby->state) {
+	case 0:
+		MB_setState(pMoby, 1, -1);
+		pVar->pointlight = -1;
+		pVar->candidateTimer = 5;
+		pVar->cCurShown = 6;
+		pVar->actuatorIdx = -1;
+		pVar->pointlighttimer = 0;
+		pVar->pTarget = 0;
+		pVar->actionTimer = 0.0f;
+		pVar->lookMode = 0;
+	case 1:
+		if (pMoby->animFlags & 2)
+			MB_transAnim(pMoby, 1, 0.0f, 4);
+		FastDecTimer___dupe5(&pVar->actionTimer);
+		if (pVar->pUser->state == HERO_STATE_LOOK) {
+			Hero *h = pVar->pUser;
+			typedef s32 (*initBodyState_t)(Hero *, s32, s32, bool, bool);
+			((initBodyState_t *)h->__vtable)[15](h, HERO_STATE_TARGETING, 0, false, true);
+		}
+		if (pVar->pUser->lockOn.pMoby)
+			pVar->pUser->attack.pGunPointMoby = pVar->pUser->lockOn.pMoby;
+		if (trigger == 8)
+			MB_setState(pMoby, 2, -1);
+		else if (trigger == 4)
+			sound_MobyPlay(2, 0, pMoby);
+		if ((trigger != 8 || !pVar->pUser->firing) && pVar->actuatorIdx >= 0) {
+			actuator_killWave(pVar->actuatorIdx, pVar->pUser->pPad);
+			pVar->actuatorIdx = -1;
+		}
+		if (pMoby->state != 2)
+			break;
+	case 2:
+		if (launcherFirstFrame(pMoby)) {
+			mtx3 shot;
+			// Preserve the temporary up vector at sp + 0x80.
+			volatile vec4 up;
+			register s128 shotUp __asm__("vf2");
+			VU0_OP("vmr32.xyzw %0, vf0" : "=j"(shotUp));
+			up.v = shotUp;
+			shot.m_v2.v = shotUp;
+			s128 forward = pVar->pUser->mtx.m_v0.v;
+			VU0_OP("sqc2 %1, %0" : "=m"(shot.m_v0.v) : "j"(forward));
+			s128 side = launcherCross(shotUp, forward);
+			shot.m_v1.v = side;
+			shot.m_v0.v = launcherCrossInPlace(side, shotUp);
+			if ((!M9747_SetRocketTargets(pMoby, barrel, shot)) & 0xff) {
+				GadgetAmmoAdd(pVar->pUser->pGadgetBox, 10, 1);
+				MB_setState(pMoby, 1, -1);
+				sound_MobyPlay(3, 0, pMoby);
+				break;
+			}
+			sound_MobyPlay(0, 0, pMoby);
+			g_GameControllerData.playerStats.weaponShotsFired[pVar->pUser->mpIndex][GB_GadgetIdToIndex(10)]++;
+			pVar->actionTimer = GetGadgetRefireRate(10);
+			pVar->pointlighttimer = 15;
+			pVar->actuatorIdx = actuator_SetWave(M9747_AW, pVar->pUser->pPad);
+			pVar->vFireDir = shot.m_v0;
+			MB_transAnim(pMoby, 2, 0.0f, 0);
+			PlayFiringAnim(pVar->pUser, -1);
+			M9747_PickTargets(pMoby->pos, shot.m_v0);
+		}
+		if (FastDecTimer___dupe4(&pVar->cFireTimer)) {
+			pVar->cFireTimer = 6;
+			M9747_SpawnRocket(pMoby, &event);
+			if (FastDecTimer___dupe4(&pVar->cCurShown))
+				MB_setState(pMoby, 3, -1);
+		}
+		break;
+	case 3:
+		if (launcherFirstFrame(pMoby) && pVar->pUser)
+			pVar->cFlapTimer = pVar->pUser->timers.gadgetRefire * 0.7f;
+		if (FastDecTimer___dupe4(&pVar->cFlapTimer)) {
+			MB_transAnim(pMoby, 1, 0.0f, 15);
+			if (!*(u8 *)&pVar->cCurShown)
+				pVar->cCurShown = 6;
+			MB_setState(pMoby, 4, -1);
+		}
+		break;
+	case 4:
+		if (pMoby->animFlags & 2)
+			MB_setState(pMoby, 1, -1);
+		break;
+	}
+}

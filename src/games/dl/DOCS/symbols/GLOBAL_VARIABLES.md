@@ -1,9 +1,16 @@
 # Retail global-variable map
 
-The symbol files now name **806 additional globals**, alongside the 54 globals
-already recovered for boot and 989snd. No Makefile or linker-code changes are
-needed. The added names live in the marked `RECOVERED RETAIL GLOBALS` block at
-the end of `config/symbols_core.text.txt`.
+The boot audit verifies **813 mapped globals** in the symbol files. These names
+refer to existing retail storage. The original mapping batch is in the
+`RECOVERED RETAIL GLOBALS` block of `config/symbols_core.text.txt`.
+
+Five additions come from `_167_DrawMesh`. The strip and second quad pointers
+at `0x0021e6d0` and `0x0021e6d8` point to `0x003cd7c0` and `0x003ced70`.
+The first-person camera offsets at `0x0021e6dc`, `0x0021e6e4` and `0x0021e6e8`
+follow the prototype declaration order. The two 0.25 values are distinguished
+by their use in the backward and lateral direction calculations. The CSV records
+the retail load address and corresponding prototype use for each. All loaded
+bytes were unchanged after linking these names.
 
 | Examples | Retail address |
 | --- | --- |
@@ -41,15 +48,16 @@ The accepted entries have a unique plain identifier and retail address, at
 least one retail reference, an address in an allocated non-code section, and
 matching prototype declaration/source evidence. Existing symbols are preserved.
 
-The inventory contains 1,522 retail data labels: 806 newly mapped, 20 already
-mapped by the same name, six already mapped under another name, and 690 deferred.
+The inventory contains 1,592 entries. In addition to the 813 mapped rows,
+56 are marked accepted, 20 existing, seven alias, six existing_alias and
+690 deferred.
 Hardware registers/out-of-image labels, namespace/mangled identifiers, missing
 prototype declarations, unreferenced labels, and ambiguous duplicates were not
 blindly imported. In particular, Ghidra's `M9454_Sparkles` label at `0x0022597F`
 coincides with `_gp`; that is not sufficient evidence of an object at that address.
 Two `__clz_tab` addresses and the shared `_fbss`/`errno` address also need review.
 
-[GLOBALS_UNMAPPED.csv](GLOBALS_UNMAPPED.csv) records 1,925 prototype declarations
+[GLOBALS_UNMAPPED.csv](GLOBALS_UNMAPPED.csv) records 1,920 prototype declarations
 without an exact named retail counterpart. These are a research backlog, not
 proof that all those variables exist in retail. Some names are class-scoped,
 version-specific, or require matching references in a known retail function.
@@ -79,8 +87,8 @@ The forced rebuild matters: the current Makefile does not track header or
 references even after splitting regenerated the assembly with named globals.
 
 Build and validation reports for this pass are under `build/global-map`.
-The independent full-clean build passes the compiled-function/layout audit and
-all 3,013 sound differential cases. The global-name audit confirms all 806 linked
+The original independent full-clean build passed the compiled-function/layout audit and
+all 3,013 sound differential cases. The original global-name audit confirmed all 806 linked
 addresses, and comparison with the pre-mapping ELF finds identical runtime
 headers and all 5,158,456 loaded bytes. These checks establish that adding the
 names did not change the executable's loaded contents.

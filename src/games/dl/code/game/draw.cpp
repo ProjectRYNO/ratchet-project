@@ -379,9 +379,6 @@ GAME_SECTION(SetupUVMatrix) void SetupUVMatrix()
 	uvScaleRows(&uvCameraRows[5], m, uvJoin(uvQuadFloats(uvVecX(size), uvVecY(size)), zwPair));
 }
 
-#ifndef GAME_DRAFT_COMPOSE_CAMERA_MATRIX
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/draw", ComposeCameraMatrix);
-#else
 extern volatile s32 D_21EB78[];
 extern unsigned char CheatsActivated[8] __asm__("CheatsActivated");
 extern CAMERA CameraState __asm__("D_229A80");
@@ -390,7 +387,7 @@ void ComposeCameraMatrix() __asm__("ComposeCameraMatrix");
 
 static inline float cameraW(s128 v) { return vecYFloat(wordsJoinHighFree(v, v)); }
 
-/* Not byte-exact yet: 223 instruction words differ from retail. */
+/* Not byte-exact yet: 223 instruction words differ (matrix scheduling, register allocation and spills). */
 GAME_SECTION(ComposeCameraMatrix)
 void ComposeCameraMatrix()
 {
@@ -603,7 +600,6 @@ void ComposeCameraMatrix()
 		}
 	}
 }
-#endif // GAME_DRAFT_COMPOSE_CAMERA_MATRIX
 
 GAME_SECTION(UpdateFog) void UpdateFog(int cameraIndex)
 {

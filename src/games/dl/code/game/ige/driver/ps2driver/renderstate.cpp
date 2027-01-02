@@ -63,4 +63,7 @@ GAME_SECTION(DoTextureUploads) void DoTextureUploads(void)
 	DoGifPaging();
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/renderstate", func_00501980);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00501980,
+	"\tswc1 $f13, 0($28)\n"
+	"\tnop\n");

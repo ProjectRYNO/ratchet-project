@@ -235,11 +235,21 @@ which encodes the same as the literal. They were identified from the reversed mi
 |---|---|---|---|
 | GetHeroGroundPos | update/camera0 | VU0 | Two lqc2 reads for the hero's up vector and position. Shared vector helpers scale the ground offset. |
 | GetWorldHeightAtHeroGndOfs | update/camera0 | VU0 | Scale the hero up vector and project the ground point. |
+| HandleSpecialTargetUpVec | update/camera0 | VU0/MMI | Project and interpolate the camera target along the hero up vector. |
 | GetIdealPitchTarget | update/camera0 | VU0 | Shared vector add for the selected camera target. |
 | M6298_SpawnMobyWithoutParent | update/moby6298 | VU0, MMI | Clear the rotation and construct its matrix using the shared fxuEuler.h helpers. |
 | SpawnMoby_428 | update/moby428 | VU0, MMI | Add random lift, shift along velocity and halve the second rotation row. |
+| SpawnMoby_775_V2 | update/moby775 | MMI | Load the spawn position. The user approved a single lwc1 for Z here only. Prototype dlfuncs.txt line 1252 records the temporary. |
 | SpawnMoby_775rot | update/moby775 | MMI | Load the full spawn position quadword before setting the initial rotation. |
 | M4265_CheckCollisions (FUN_004339c0) | update/moby4265 | VU0 | Trace the center line and the two offset edges using the shield axes. |
+| UpdateMoby_4265 (FUN_00433f30) | update/moby4265 | VU0/MMI | Grow and settle the shield, select targets and direct return fire. |
+| UpdateMoby_4249_mine (FUN_00417038) | update/moby4249 | VU0/MMI | Normalize impact vectors, tilt the mine, track moving targets and pack the position for network events. |
+| M7326_Init | update/moby7326 | VU0/MMI | Normalize the ground axes, rotate dust offsets and pack the radius in W. |
+| M4265_SetupStripVerts | update/moby4265 | VU0 | Scale the shield axes per row and write both strip edges, UVs and colors. |
+| M4265_SetupQuadVerts | update/moby4265 | VU0/MMI | Normalize the up axis and write two rows of shield positions, texture coordinates and colors. |
+| M4265_PostFX_Layer01 | update/moby4265 | VU0 | Compute camera facing and draw the layered shield strips and quad. |
+| M4265_PostFX_HitLayer01 | update/moby4265 | VU0/MMI | Rotate and draw both layers of the shield hit effect using the hit timer and team color. |
+| M4265_DrawParticleTrail | update/moby4265 | VU0 | Step along the shield path and spawn trail and fragment particles. |
 | M4265_GrowShield | update/moby4265 | VU0 | Resize shield axes to the current width and height with zero-length handling. |
 | Cam_GetCurrHeroElv | update/camera0 | VU0/MMI | Project the direction to the hero into the camera elevation plane and determine its signed angle. |
 | FUN_0042eb18 | update/moby3709 | VU0/MMI | Offset the upper and lower sphere sweep endpoints for the morphed hero. |
@@ -251,11 +261,19 @@ which encodes the same as the literal. They were identified from the reversed mi
 | FUN_0041a4a0 | update/moby4249 | VU0/MMI | Compute mine launch spread, gravity and collision reflection. |
 | M4249_ImpactFX | update/moby4249 | VU0/MMI | Scale the mine debris velocities along the shot direction, local axes and up vector. |
 | Camera_DeactivateMobyDrivenCam | update/camera5 | VU0/MMI | Rebuild orientation from hero angles and offset the exiting camera along its up and back axes. |
+| UpdateMoby_9747 | update/moby9747 | VU0 | Build the firing frame with two cross products. The first preserves forward.w and the second preserves up.w. |
+| M8076_Init | update/moby8076 | VU0 | Initialize pillar motion using the same dot product and length helpers as M9532_Init. |
+| M9450_SpawnMoby | update/moby9450 | VU0, MMI | Offset the spawned piece along its initial velocity and construct the rotation quaternion from a randomized axis. |
+| SpawnMoby_9532 | update/moby9532 | VU0 | Normalize particle velocity with the shared burstVelocity helper used by SpawnMoby_8076. |
+| M9532_Init | update/moby9532 | VU0 | Reflect pillar velocity into the normal-facing hemisphere and measure its speed. |
+| M9747_SetupTargetPaths | update/moby9747 | VU0/MMI | Trace the launch corridor and distribute targets between the side hits. CollOutputIP is CollOutput.ip at +0x20. |
 | SpawnMoby_8263 | update/moby8263 | VU0 | Normalize the up vector, direction to the camera and perpendicular axis to orient the blast. |
 | M8263_Stage2_A_FX | update/moby8263 | VU0/MMI | Pack random offsets and turn particle velocities away from the camera. |
 | M3303_UpdateMyBoltExp | update/moby3303 | VU0/MMI | Move the bolt endpoints with the hero and interpolate the tip. |
+| UpdateMoby_3709 (FUN_0042bd60) | update/moby6295 | VU0/MMI | Compute movement, steering and target direction for morphed characters. |
 | M3709_LayEgg | update/moby3709 | VU0/MMI | Offset the spawn along the up vector and update velocity xyz in place. |
 | Sticky_SetClosestPrim | update/moby8244Closest | VU0/MMI | Compare squared distances to point volumes and segment midpoints. |
+| Sticky_PointRelativeToShadowVolumeJoint | update/moby8244 | VU0/MMI | Test sphere and capsule volumes and transform the contact into joint space. |
 | Sticky_UpdatePos_NearestPrim | update/moby8244 | VU0/MMI | Approach the chosen point or midpoint and reject jumps over ten units. |
 | M3303_DrawSparkles | update/moby3303 | VU0 | Translate each owned particle by the hero position before drawing both layers. |
 | M8244_AttachPointToJoint | update/moby8244 | VU0/MMI | Transform an attachment point with the cached joint matrix. |
@@ -264,6 +282,11 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M8340_DrawShell | update/moby8340 | VU0/MMI | Scale the three mine basis vectors with the pulse angle. |
 | M8340_FX_MineBasic | update/moby8340 | VU0/MMI | Normalize barrel spark directions and scale the random particle velocity. |
 | M8340_FX_SpawnSparks | update/moby8340 | VU0/MMI | Pack the velocity offset and use its dot product to select the hemisphere. |
+| M8340_FX_UpdateFiringLightning | update/moby8340 | VU0/MMI | Offset the three gun strands from the piston positions. |
+| UpdateMoby_8340 (FUN_0041eda0) | update/moby8340 | VU0 | Calculate the mine radius and update the launcher state. |
+| M8340_UpdateMinePos (FUN_0041e3b0) | update/moby8340 | VU0/MMI | Cast from the barrel, smooth the collision point and limit the loaded mine velocity. |
+| M8340_CalcTrajectory | update/moby8340 | VU0/MMI | Choose the mine launch direction and adjust the velocity for a double jump. |
+| M8340_FX_UpdateAirStrand | update/moby8340 | VU0/MMI | Rotate both arc directions, interpolate the strand and advance the parameter in W. |
 | M8340_FX_UpdateTangent | update/moby8340 | VU0/MMI | Normalize the node direction and endpoint gap, then scale the interpolated tangent. |
 | M8340_FX_UpdateGroundStrand | update/moby8340 | VU0/MMI | Trace across the hero's vertical axis and normalize the ground contact. |
 | M8340_DrawGroundArc | update/moby8340 | VU0 + MMI | Compare squared endpoint distance against 7 and clear the tip particle velocity using the hardware zero register. |
@@ -280,6 +303,21 @@ which encodes the same as the literal. They were identified from the reversed mi
 | SpawnMoby_7257 | update/moby7257 | VU0, MMI | Compute sine and cosine, assemble the rotation rows and scale the spin vector. |
 | Sticky_FX | update/moby8244 | VU0 | Translate the particle position and scale its upward velocity. |
 | M8340_FX_ResetAirStrand | update/moby8340 | VU0, MMI | Rotate the initial arc direction around a random axis and clear the interpolation fraction. |
+| M4249_RelativeZ | update/moby4249 | VU0 | Project the position delta onto the normalized reticule normal. The vmove memory clobber keeps the copy before the stack adjustment. |
+| M4249_WaterExplode | update/moby4249 | VU0 | Emit water droplets and normalized puffs, reducing particle counts at a distance. |
+| M357_UpdateTracking | update/moby357 | VU0/MMI | Rotate the position and orientation with the tracked object, optionally undoing its old rotation first. |
+| M3709_SpawnFeatherEffect | update/moby3709 | VU0 | Share puff and fragment generation with SpawnPoofEffect. The death branch adds eight debris objects. |
+| M3709_SpawnPoofEffect | update/moby3709 | VU0 | Spawn two groups of particles. Keep the center Y coordinate separate from its randomized value and preserve the fourth lane when setting XYZ. |
+| Spawn_Moby4249_mine | update/moby4249 | VU0 | Compare squared distances to deployed mines before choosing one to retire. |
+| M3709_PigDeath | update/moby3709 | VU0/MMI | Scatter 25 particles relative to the camera, then launch flaming debris. |
+| M3709_PigFlames | update/moby3709 | VU0 | Emit eight joint flames and a smoke particle using the local up direction. |
+| UpdateMoby_3303 | update/moby3303 | VU0 | Compute the bolt direction and damage impulse. |
+| _167_CreatePartFx | update/moby167 | VU0/MMI | Transform the thruster offsets and compute particle distances. |
+| UpdateMoby_167 | update/moby167 | VU0/MMI | Scatter particles about the thruster joint and set their downward velocity. |
+| M3303_DrawBolt | update/moby3303 | VU0/MMI | Build camera-facing frames from the path and place the core and glow corners for each segment. |
+| SpawnMoby_3709 | update/moby3709 | VU0 | Set up the morphed object and resize its motion vector. |
+| M3303_UpdateSparkleEmitters | update/moby3303 | VU0 | Rotate each active emitter around local up, spawn a sparkle, and advance the emitter. |
+| M4249_Detonate (FUN_00415f40) | update/moby4249 | VU0/MMI | Spawn a child mine, apply radial damage, trigger effects and report the explosion to peers. |
 | M4249_GetGround | update/moby4249 | VU0 | Normalize the reticule normal and build the two collision line endpoints. |
 | M3303_DrawBoltExp | update/moby3303 | VU0 | Interpolate the bolt and normalize the random displacement of each point. |
 | M3303_AddMyBoltExp | update/moby3303 | MMI | Clear both control vectors with vecStoreZero. |
@@ -313,6 +351,8 @@ which encodes the same as the literal. They were identified from the reversed mi
 | M4265_CreatePointLight | update/moby4265 | VU0/MMI | Pack RG and BA with pextlw and adjacent D25 constants, then set the sphere radius in W. |
 | M4265_BsphereCheck | update/moby4265 | VU0/MMI | Construct the radius in the W lane and copy it into the sphere. |
 | M4244_UpdateShotTargeting | update/moby4244 | VU0 | Shared vector helpers for shot targeting. |
+| SpawnMoby_5025 | update/moby5025 | VU0 | Orient the explosion toward the camera and normalize the ground ring direction. |
+| M5025_Explode | update/moby5025Explode | VU0/MMI | Rotate and launch the explosion fragments and apply inherited velocity. |
 | M5025_DamageSphere | update/moby5025 | VU0/MMI | Normalize momentum and pack the retail W constant with sphereDamage.h. |
 | M8076_DamageSphere | update/moby8076Damage | VU0/MMI | Shared sphere damage implementation. Separate SN compilation preserves the moby9923 object boundary. |
 | M9532_DamageSphere | update/moby9532 | VU0/MMI | Same prototype layout and damage calculations as M8076_DamageSphere. |

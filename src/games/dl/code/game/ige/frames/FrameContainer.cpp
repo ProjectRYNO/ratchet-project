@@ -68,7 +68,10 @@ GAME_SECTION(AddFrame) bool FrameContainer_AddFrame(FrameContainer *container, H
 	return FrameContainer_InsertFrameAt(container, handleId, container->mp_data.m_current_cell);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/FrameContainer", func_0050C760);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050C760,
+	"\taddiu $29, $29, 0x20\n"
+	"\tnop\n");
 
 GAME_SECTION(RemoveAllFrames) void FrameContainer_RemoveAllFrames(FrameContainer *container)
 {

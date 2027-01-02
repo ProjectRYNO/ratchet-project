@@ -79,7 +79,10 @@ GAME_SECTION(GetWidgetTextControlFlags) bool GetWidgetTextControlFlags(WidgetTex
 	return (widget->m_widget_text_control & flags) != 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/WidgetText", func_0050E438);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050E438,
+	"\tswc1 $f12, 0x58($4)\n"
+	"\tnop\n");
 
 GAME_SECTION(ManageActionEvents___dupe4) bool WidgetText_ManageActionEvents(WidgetText *widget, Event *r)
 {

@@ -76,7 +76,12 @@ GAME_SECTION(Update___dupe98) void TimeLine_Update(TimeLine *timeline, unsigned 
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/behaviors/TimeLine", func_004FF870);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FF870,
+	"\tsw $3, 0x0($4)\n"
+	"\tnop\n"
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n");
 
 GAME_SECTION(GetCell) int *GetCell(ArrayList<int> *list, int cell)
 {
@@ -86,4 +91,15 @@ GAME_SECTION(GetCell) int *GetCell(ArrayList<int> *list, int cell)
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/behaviors/TimeLine", func_004FF8A8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_004FF8A8,
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x30\n"
+	"\tnop\n"
+	"\tswc1 $f1, 0x8($4)\n"
+	"\tnop\n"
+	"\tswc1 $f4, 0xc($4)\n"
+	"\tnop\n"
+	"\tswc1 $f0, 0xc($4)\n"
+	"\tnop\n");

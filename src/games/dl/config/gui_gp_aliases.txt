@@ -1,0 +1,6 @@
+// Link-only GP-relative aliases for globals also accessed by absolute address.
+// Their ordinary addresses are also used within the same translation units.
+D_21EDD4 = 0x0021edd4;
+D_21DE10 = 0x0021de10; // Level, GP-relative view in MenuMain
+D_21DE80 = 0x0021de80;
+D_2216B0 = 0x002216b0; // HudBot_Screen

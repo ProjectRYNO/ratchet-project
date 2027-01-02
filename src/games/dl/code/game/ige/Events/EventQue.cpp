@@ -21,7 +21,10 @@ GAME_SECTION(EventQue) EventQue *EventQue_EventQue(EventQue *que)
 	return que;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/Events/EventQue", func_00503D70);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00503D70,
+	"\tsw $0, 0x4($4)\n"
+	"\tnop\n");
 
 GAME_SECTION(Enqueue) bool Enqueue(EventQue *que, Event *rEvent)
 {
@@ -55,4 +58,7 @@ GAME_SECTION(Dequeue___dupe2) bool Dequeue_Event(EventQue *que, Event *rEvent)
 	return 1;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/Events/EventQue", func_00503ED8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00503ED8,
+	"\tslt $2, $0, $2\n"
+	"\tnop\n");

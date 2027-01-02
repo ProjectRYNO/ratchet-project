@@ -10,7 +10,10 @@ GAME_SECTION(Interpolate) void Channel2f_Interpolate(float t, Channel2f *result,
 	result->m_y = remaining * key0->m_y + t * key1->m_y;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Channels", func_00500CE8);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00500CE8,
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n");
 
 GAME_SECTION(Interpolate___dupe2) void Channel1f_Interpolate(float t, Channel1f *result, Channel1f *key0, Channel1f *key1)
 {
@@ -20,11 +23,23 @@ GAME_SECTION(Interpolate___dupe2) void Channel1f_Interpolate(float t, Channel1f 
 	result->m_t = start + (t * (key1->m_t - start));
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Channels", func_00500D10);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00500D10,
+	"\tswc1 $f13, 0x0($4)\n"
+	"\tnop\n"
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n"
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n");
 
 GAME_SECTION(Interpolate___dupe3) void ChannelARGB_Interpolate(float t, ChannelARGB *result, ChannelARGB *key0, ChannelARGB *key1)
 {
 	result->m_argb = FastTweenColor(key0->m_argb, key1->m_argb);
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/core/Channels", func_00500D60);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00500D60,
+	"\tsltiu $2, $2, 0x1\n"
+	"\tnop\n");

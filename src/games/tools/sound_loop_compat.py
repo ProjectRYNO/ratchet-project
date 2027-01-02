@@ -39,6 +39,12 @@ def single_word(op, args, small_symbols=()):
         if len(a) != 2 or reg(a[0]) is None:
             return False
         memory = re.fullmatch(r'(-?(?:0x[0-9a-fA-F]+|[0-9]+))\((\$[a-zA-Z0-9]+)\)', a[1])
+        # An explicit LO16 relocation uses the displacement of this instruction.
+        # Bare symbols may expand into multiple instructions.
+        if GAME_MODE:
+            low = re.fullmatch(r'%lo\([a-zA-Z_][a-zA-Z_0-9]*\)\((\$[a-zA-Z0-9]+)\)', a[1])
+            if low:
+                return reg(low[1]) is not None
         if memory:
             return reg(memory[2]) is not None and -32768 <= number(memory[1]) <= 32767
         return a[1] in small_symbols
@@ -206,7 +212,10 @@ def adapt(source, likely=False):
             if not single_word(instr, operands, small_symbols):
                 reason = f'unsupported instruction/directive {instr}'
                 break
-            count += 1 + int(instr == 'jal' and mode)
+            # In reorder mode the assembler adds a delay slot to a return,
+            # just as it does to a call. Only game mode accepts j $31 here.
+            implicit_delay = mode and (instr == 'jal' or (GAME_MODE and instr == 'j' and operands.strip() == '$31'))
+            count += 1 + int(implicit_delay)
         if reason is None and not reorder:
             # An explicit delay instruction must exist and be exactly one word.
             j = i+1

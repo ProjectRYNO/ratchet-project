@@ -127,7 +127,14 @@ GAME_SECTION(CopyFrom___dupe9) bool Widget3d_2D_CopyFrom(Widget3d_2D *widget, iO
 	return 0;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/Widget3d", func_00510A20);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510A20,
+	"\tswc1 $f12, 0x14($4)\n"
+	"\tnop\n"
+	"\tswc1 $f12, 0x1c($4)\n"
+	"\tnop\n"
+	"\tsw $5, 0x50($4)\n"
+	"\tnop\n");
 
 GAME_SECTION(_Widget3d_2D) void Widget3d_2D_Destroy(Widget3d_2D *widget, int flags)
 {
@@ -137,4 +144,9 @@ GAME_SECTION(_Widget3d_2D) void Widget3d_2D_Destroy(Widget3d_2D *widget, int fla
 	}
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/Widget3d", func_00510A68);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_00510A68,
+	"\tsw $5, 0x4c($4)\n"
+	"\tnop\n"
+	"\taddiu $29, $29, 0x10\n"
+	"\tnop\n");

@@ -29,7 +29,10 @@ GAME_SECTION(UpdateCurrentToOriginalMaxPixelRatios) void UpdateCurrentToOriginal
 	IGE_DRIVER_PS2_SCREEN_CURRENT_TO_ORIGINAL_YMAX_RATIO = IGE_DRIVER_PS2_SCREEN_YMAX / IGE_DRIVER_PS2_SCREEN_ORIGINAL_YMAX;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/driver/ps2driver/ScreenDefs", func_005019C0);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_005019C0,
+	"\tswc1 $f1, 0x0($5)\n"
+	"\tnop\n");
 
 GAME_SECTION(InitIgeDriver) void InitIgeDriver(eScreenTypes screenTypes)
 {

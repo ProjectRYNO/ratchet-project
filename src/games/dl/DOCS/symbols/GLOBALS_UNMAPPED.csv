@@ -291,11 +291,6 @@ M8263_RingRot8,X:/rcb/code/stable/game/update/moby8263.cpp,649,float M8263_RingR
 M8263_RingRot9,X:/rcb/code/stable/game/update/moby8263.cpp,650,float M8263_RingRot9;
 M8263_RingRot10,X:/rcb/code/stable/game/update/moby8263.cpp,651,float M8263_RingRot10;
 M8263_RingRot11,X:/rcb/code/stable/game/update/moby8263.cpp,652,float M8263_RingRot11;
-_M167_StripXYZ0,X:/rcb/code/stable/game/update/moby167.cpp,665,vec4 *_M167_StripXYZ0;
-_167_Verts_Sq2,X:/rcb/code/stable/game/update/moby167.cpp,669,vec4 *_167_Verts_Sq2;
-thursterFpsBack,X:/rcb/code/stable/game/update/moby167.cpp,671,float thursterFpsBack;
-thursterFpsLr,X:/rcb/code/stable/game/update/moby167.cpp,673,float thursterFpsLr;
-thursterFpsTVert,X:/rcb/code/stable/game/update/moby167.cpp,674,float thursterFpsTVert;
 _M167_Xform_StripXYZ0,X:/rcb/code/stable/game/update/moby167.cpp,675,vec3 _M167_Xform_StripXYZ0[196];
 M6244_AW,X:/rcb/code/stable/game/update/moby6244.cpp,681,actuatorWave M6244_AW[8];
 _M6244_FLASH_DEV,X:/rcb/code/stable/game/update/moby6244.cpp,683,float _M6244_FLASH_DEV;

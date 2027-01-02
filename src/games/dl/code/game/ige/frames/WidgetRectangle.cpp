@@ -118,7 +118,10 @@ GAME_SECTION(SetVertexColors___dupe2) void WidgetRectangle_SetVertexColors(Widge
 	widget->color3.m_argb = botright;
 }
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/ige/frames/WidgetRectangle", func_0050DE30);
+// D21: Unreferenced instruction fragments following a return or tail jump.
+JUNK_ASM(func_0050DE30,
+	"\taddiu $29, $29, 0x40\n"
+	"\tnop\n");
 
 static inline float WidgetRectangle_Clamp(float x, float low, float high)
 {

@@ -1,5 +1,19 @@
 #include "common.h"
+#include "game_section.h"
+#include "ige/facadeapi/facadeApi.h"
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/projectgui/guicutscene", GuiCutScene_Start);
+extern "C" void HudFlyby_Show(void);
+extern "C" void HudFlyby_Hide(void);
 
-INCLUDE_ASM("/ProjectRYNO/dl/code/asm/nonmatchings/game/projectgui/guicutscene", GuiCutScene_Stop);
+extern "C" GAME_SECTION(GuiCutScene_Start) void GuiCutScene_Start(void)
+{
+	int iTmp = GetCurrentCanvas();
+	SetCurrentCanvas(0);
+	SetCurrentCanvas(iTmp);
+	HudFlyby_Show();
+}
+
+extern "C" GAME_SECTION(GuiCutScene_Stop) void GuiCutScene_Stop(void)
+{
+	HudFlyby_Hide();
+}

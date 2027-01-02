@@ -82,6 +82,13 @@ static inline int floatBits(float f)
 	return res;
 }
 
+/* Keep the three transfers/operations on one expansion line. SN debug labels
+ * between statements add a hazard nop before vrsqrt. */
+#define VU0_RSQRT_FLOAT(state, bits, scale, spacing, squared) \
+	VU0_OP(".set noreorder\n\tmfc1 %0,%1" : "=r"(bits) : "f"(spacing)); \
+	VU0_OP("qmtc2.ni %1,%0" : "=j"(scale) : "r"(bits)); \
+	VU0_OP("vrsqrt Q,%1x,%2x\n\t.set reorder" : "=h"(state) : "j"(scale), "j"(squared))
+
 // Ordered transfers used by InitBodyState.
 static inline float vecLowFloatOrdered(s128 value)
 {
@@ -144,6 +151,8 @@ static inline s128 wordsConstX(int word)
 	return x;
 }
 
+/* Preserve the order of constant loads feeding VU transfers and packed lanes. */
+#define WORDS_CONST_X_ORDERED(out, word) MMI_ASM("li %0, %1" : "=r"(out) : "i"(word))
 #define WORDS_CONST_X(word) __extension__({ s128 x_; __asm__("li %0, %1" : "=r"(x_) : "i"(word)); x_; })
 
 /* Load a float literal into the low GPR word for a VU transfer. */

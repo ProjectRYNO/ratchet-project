@@ -37,7 +37,7 @@ typedef struct sphereInit { // 0x80
 	/* 0x74 */ float pillarFireDensity;
 } sphereInit_t;
 
-extern vec4 ZeroVec __asm__("ZeroVec");
+extern vec4 ZeroVec __asm__("ZeroVec") __attribute__((section(".sbss")));
 int CollMobysSphere_Fix(vec4 &pos, float radius, int collFlags, moby *ignore, collDamIn_t *damage) __asm__("CollMobysSphere_Fix");
 
 static inline s128 sphereSum(s128 sq)

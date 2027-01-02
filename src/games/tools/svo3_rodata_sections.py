@@ -47,7 +47,45 @@ def literal_owner(lines, start, family):
     return owners.pop()
 
 
+# SN GCC puts a dynamically initialized local static and its one-time guard
+# in consecutive BSS blocks. A marked static uses retained game storage for
+# both. Its guard must already be declared with GAME_GP_DATA so Ps2EeAs
+# generates the usual GP-relative references. Never infer addresses from
+# compiler-generated serial numbers.
+GAME_STATIC = re.compile(
+    r'^\s*\.section\s+\.bss\s+'
+    r'\.size\s+(?P<label>__game_static_(?P<array>D_[0-9A-F]+)_(?P<guard>D_[0-9A-F]+)),(?P<size>\d+)\s+'
+    r'(?P=label):\s+\.align\s+\d+\s+\.space\s+(?P=size)\s+\.previous\s+'
+    r'\.section\s+\.sbss\s+\.size\s+(?P<tmp>_\$tmp_\d+\.\d+),4\s+'
+    r'(?P=tmp):\s+\.align\s+2\s+\.space\s+4\s+\.previous[ \t]*$',
+    re.MULTILINE,
+)
+
+
+def route_game_statics(text):
+    if '__game_static_' not in text:
+        return text
+    names = {}
+    for match in GAME_STATIC.finditer(text):
+        guard = match['guard']
+        if not re.search(r'^' + guard + r':\s+\.word\s+0$', text, re.MULTILINE):
+            raise ValueError('missing GAME_GP_DATA guard ' + guard)
+        if guard in names.values() or match['array'] in names.values():
+            raise ValueError('duplicate game static storage')
+        names[match['label']] = match['array']
+        names[match['tmp']] = guard
+    text = GAME_STATIC.sub('', text)
+    # N_LCSYM needs a local definition. External data has no local STABS record.
+    text = re.sub(r'^[ \t]*\.stabs "[^"]+:V[^"]+",40,0,\d+,__game_static_D_[0-9A-F]+_D_[0-9A-F]+$', '', text, flags=re.MULTILINE)
+    for old, new in names.items():
+        text = re.sub(r'(?<![\w$.])' + re.escape(old) + r'(?![\w$.])', new, text)
+    if '__game_static_' in text:
+        raise ValueError('unrecognized game static or initialization guard')
+    return text
+
+
 def rewrite(text):
+    text = route_game_statics(text)
     current = None
     out = []
     table_counts = {}
